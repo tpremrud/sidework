@@ -63,6 +63,53 @@ class HandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different inputs"):
             submit(self.db, "Snake", "owner-1", True)
 
+    def test_restoring_a_revision_creates_a_new_sync_and_preserves_keyed_receipts(self):
+        first = self.sync("initial-handoff")
+        self.check.write_text("print('second')\n")
+        second = self.sync()
+        self.check.write_text("print('first')\n")
+        self.assertEqual(self.sync("initial-handoff"), first)
+        restored = self.sync()
+        self.assertEqual(len({first, second, restored}), 3)
+        self.assertEqual(self.sync(), restored)
+        for run in [first, second, restored]:
+            self.assertEqual(work_one(self.db, self.home), run)
+        current = self.db.execute("SELECT accepted_snapshot,accepted_seq FROM projects").fetchone()
+        self.assertEqual(tuple(current), (self.read(first)["snapshot"], self.read(restored)["sequence"]))
+        self.assertEqual(self.read(restored)["result"], "first\n")
+
+    def test_legacy_unkeyed_receipt_is_reused_only_while_current(self):
+        first = self.sync()
+        # Recreate the request-key format stored by the original controller.
+        with self.db:
+            self.db.execute("UPDATE runs SET reqkey='sync-' || definition WHERE id=?", (first,))
+            self.db.execute("DROP TABLE latest_sync")
+        reopened = connect(self.home)
+        self.addCleanup(reopened.close)
+        self.db = reopened
+        self.assertEqual(self.sync(), first)
+        self.check.write_text("print('second')\n")
+        second = self.sync()
+        self.check.write_text("print('first')\n")
+        self.assertNotIn(self.sync(), [first, second])
+
+    def test_declared_output_cannot_reuse_an_imported_result(self):
+        self.check.write_text("pass\n")
+        (self.root / "report.txt").write_text("old success")
+        env = {**os.environ, "SIDEWORK_DATA_DIR": str(self.home.parent / "client")}
+        cmd = [sys.executable, "-B", str(HERE / "sidework.py"), "preview", "Snake", str(self.root),
+               "--file", "check.py", "--file", "report.txt", "--check", "check.py", "--task", "Check wall",
+               "--output", "report.txt"]
+        preview = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        self.assertNotEqual(preview.returncode, 0)
+        self.assertIn("selected input", preview.stderr)
+        # Previously saved configurations still pass through worker validation.
+        register(self.db, "Snake", {**self.config, "files": ["check.py", "report.txt"], "output": "report.txt"})
+        run = self.sync()
+        work_one(self.db, self.home)
+        self.assertEqual(self.read(run)["status"], "failed")
+        self.assertIn("selected input", self.read(run)["error"])
+
     def test_rejected_new_import_preserves_accepted_revision(self):
         first = self.sync()
         work_one(self.db, self.home)

@@ -58,6 +58,9 @@ def run_check(files, config):
             target = workspace / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+        output = workspace / safe_name(config["output"]) if config["output"] else None
+        if output is not None and output.exists():
+            raise ValueError("The declared output must be separate from every selected input")
         script = safe_name(config["check"])
         runner = sys.executable if script.endswith(".py") else "/bin/bash"
         cmd = [runner, str(workspace / script), *config["args"]]
@@ -76,11 +79,10 @@ def run_check(files, config):
             if exit_code:
                 detail = stderr.read(MAX_RESULT).decode(errors="replace").strip()
                 raise ValueError(f"Check exited {exit_code}: {detail[-1000:]}")
-            if config["output"]:
-                path = workspace / safe_name(config["output"])
-                if path.resolve() != path or not path.is_file():
+            if output is not None:
+                if output.resolve() != output or not output.is_file():
                     raise ValueError("Expected the declared output file")
-                with path.open("rb") as stream:
+                with output.open("rb") as stream:
                     result = stream.read(MAX_RESULT + 1)
             else:
                 result = stdout.read(MAX_RESULT + 1)

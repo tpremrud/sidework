@@ -31,6 +31,8 @@ def configuration(args):
         raise ValueError("Choose up to 50 files with paths of at most 250 characters")
     if args.check not in selected or not args.check.endswith((".py", ".sh")):
         raise ValueError("Select the trusted .py or .sh check in --file too")
+    if args.output in selected:
+        raise ValueError("The declared output must be separate from every selected input")
     result = {"root": str(root), "files": selected, "task": args.task, "check": args.check,
               "args": args.arg, "output": safe_name(args.output) if args.output else None,
               "auto": args.auto, "backend": args.backend}

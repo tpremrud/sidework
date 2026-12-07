@@ -15,6 +15,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects(name TEXT PRIMARY KEY, config TEXT NOT NULL,
     accepted_source TEXT, accepted_snapshot TEXT, accepted_seq INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS bundles(hash TEXT PRIMARY KEY, files TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS latest_sync(project TEXT PRIMARY KEY, run TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS runs(seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, reqkey TEXT UNIQUE NOT NULL,
     definition TEXT NOT NULL, project TEXT NOT NULL, config TEXT NOT NULL, snapshot TEXT NOT NULL, kind TEXT NOT NULL,
     status TEXT NOT NULL, submitted_at TEXT NOT NULL, started_at TEXT, finished_at TEXT,
@@ -80,20 +81,31 @@ def submit(db, name, key, explicit):
     snapshot, files = read_selection(config)
     kind = "check" if explicit or config["auto"] else "sync"
     definition = digest(encoded([name, config, snapshot, kind]))
-    if key is None:
-        key = str(uuid4()) if explicit else "sync-" + definition
     with db:
         db.execute("BEGIN IMMEDIATE")
-        row = db.execute("SELECT id,definition FROM runs WHERE reqkey=?", (key,)).fetchone()
-        if row:
-            if row["definition"] != definition:
-                raise ValueError("Request key already identifies different inputs")
-            return {"id": row["id"], "duplicate": True, "snapshot": snapshot}
+        if key is not None:
+            previous = db.execute("SELECT id,definition FROM runs WHERE reqkey=?", (key,)).fetchone()
+            if previous:
+                if previous["definition"] != definition:
+                    raise ValueError("Request key already identifies different inputs")
+                return {"id": previous["id"], "duplicate": True, "snapshot": snapshot}
+        elif not explicit:
+            # Only the most recent submission can represent the current selection.
+            # Older databases identified automatic syncs by their request key.
+            latest = db.execute("""SELECT r.id,r.definition,r.reqkey,s.run AS synced
+                                   FROM runs r LEFT JOIN latest_sync s ON s.project=r.project
+                                   WHERE r.project=? ORDER BY r.seq DESC LIMIT 1""", (name,)).fetchone()
+            if latest and latest["definition"] == definition and (
+                latest["synced"] == latest["id"] or latest["reqkey"] == "sync-" + definition
+            ):
+                return {"id": latest["id"], "duplicate": True, "snapshot": snapshot}
         run = uuid4().hex
         db.execute("INSERT OR IGNORE INTO bundles VALUES(?,?)", (snapshot, json.dumps(files)))
         db.execute("""INSERT INTO runs(id,reqkey,definition,project,config,snapshot,kind,status,submitted_at)
                       VALUES(?,?,?,?,?,?,?,'queued',?)""",
-                   (run, key, definition, name, json.dumps(config), snapshot, kind, now()))
+                   (run, key if key is not None else str(uuid4()), definition, name, json.dumps(config), snapshot, kind, now()))
+        if not explicit:
+            db.execute("INSERT OR REPLACE INTO latest_sync VALUES(?,?)", (name, run))
     return {"id": run, "duplicate": False, "snapshot": snapshot}
 
 
