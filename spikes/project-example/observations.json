@@ -1,0 +1,22 @@
+{
+  "observed_on": "2026-12-06",
+  "discovery_query": "site:docs.djangoproject.com/en/ Django 6.0 5.2 release notes Python compatibility 3.11 3.12",
+  "releases": [
+    {
+      "django": "5.2.8",
+      "documented_python_minors": ["3.10", "3.11", "3.12", "3.13", "3.14"],
+      "requires_python": ">=3.10",
+      "passage": "Django 5.2 supports Python 3.10, 3.11, 3.12, 3.13, and 3.14 (as of 5.2.8).",
+      "source": "https://docs.djangoproject.com/en/6.1/releases/5.2/#python-compatibility",
+      "distribution": "https://pypi.org/pypi/Django/5.2.8/json"
+    },
+    {
+      "django": "6.0",
+      "documented_python_minors": ["3.12", "3.13", "3.14"],
+      "requires_python": ">=3.12",
+      "passage": "Django 6.0 supports Python 3.12, 3.13, and 3.14.",
+      "source": "https://docs.djangoproject.com/en/6.1/releases/6.0/#python-compatibility",
+      "distribution": "https://pypi.org/pypi/Django/6.0/json"
+    }
+  ]
+}

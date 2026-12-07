@@ -1,0 +1,5 @@
+{
+  "task": "Check the existing Snake game's right wall before I change it.",
+  "test_file": "test_snake.py",
+  "check": "test_right_wall_collision"
+}

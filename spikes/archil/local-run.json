@@ -1,0 +1,12 @@
+{
+  "mode": "local",
+  "run": "sidework-d0-a207a74734e34c8089f57d590dafe02d",
+  "controller_python": "3.13.7",
+  "before_manifest": "no manifest",
+  "fresh_attempt_result": {
+    "sha256": "8230d61a17d525cfd4c43b249ff03183d101fb150e4e47a5c3a5303ae481a0dd",
+    "count": 3,
+    "sum": 42
+  },
+  "same_length_corruption": "manifest mismatch"
+}

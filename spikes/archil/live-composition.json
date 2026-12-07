@@ -1,0 +1,143 @@
+{
+  "mode": "live",
+  "run": "sidework-d0-eb2f7d1cf37646d0bac02fec578e98ad",
+  "region": "aws-us-east-1",
+  "sdk": "0.26.0",
+  "driver_sha256": "27ecb3dfbd23473ea876655d0842f1b7f81512326763cf967bc87f7fc6b4079f",
+  "calls": [
+    {
+      "role": "project",
+      "started": "2026-12-06T21:59:22.961083+00:00",
+      "service_ms": {
+        "total_ms": 343,
+        "queue_ms": 40,
+        "execute_ms": 303
+      },
+      "exit": 0,
+      "output": {
+        "pinned": {
+          "observations.json": "984d10d0f54df33df3c119c750934f27616a172810849df6c8dca21ab8064433",
+          "compare.py": "a2e987f2b2d5ff2e52c9941e553d9f2087d1e434667c66ec1239110d00e2793c"
+        }
+      },
+      "returned": "2026-12-06T21:59:23.540678+00:00"
+    },
+    {
+      "role": "explore",
+      "started": "2026-12-06T21:59:22.961348+00:00",
+      "service_ms": {
+        "total_ms": 700,
+        "queue_ms": 37,
+        "execute_ms": 663
+      },
+      "exit": 0,
+      "output": {
+        "status": "ready",
+        "sources": [
+          {
+            "title": "December 2026: What's in the sky this month?",
+            "url": "https://www.astronomy.com/observing/sky-this-month-december-2026/"
+          },
+          {
+            "title": "What\u2019s up in the night sky: December 2026 | The Planetary Society",
+            "url": "https://www.planetary.org/night-sky/night-sky-what-to-see-this-month"
+          },
+          {
+            "title": "Visible planets and December night sky guide",
+            "url": "https://earthsky.org/astronomy-essentials/visible-planets-tonight-mars-jupiter-venus-saturn-mercury/"
+          }
+        ]
+      },
+      "returned": "2026-12-06T21:59:23.902920+00:00"
+    },
+    {
+      "role": "replay",
+      "started": "2026-12-06T21:59:23.540797+00:00",
+      "service_ms": {
+        "total_ms": 310,
+        "queue_ms": 50,
+        "execute_ms": 260
+      },
+      "exit": 0,
+      "output": {
+        "eligible": [
+          [
+            "5.2.8"
+          ],
+          [
+            "5.2.8",
+            "6.0"
+          ]
+        ],
+        "policies": [
+          [
+            "3.11",
+            "3.12"
+          ],
+          [
+            "3.12"
+          ]
+        ],
+        "pinned": {
+          "observations.json": "984d10d0f54df33df3c119c750934f27616a172810849df6c8dca21ab8064433",
+          "compare.py": "a2e987f2b2d5ff2e52c9941e553d9f2087d1e434667c66ec1239110d00e2793c"
+        },
+        "network_or_shell_attempts": []
+      },
+      "returned": "2026-12-06T21:59:23.863932+00:00"
+    },
+    {
+      "role": "interrupt",
+      "started": "2026-12-06T21:59:23.903274+00:00",
+      "service_ms": {
+        "total_ms": 341,
+        "queue_ms": 39,
+        "execute_ms": 302
+      },
+      "exit": 41,
+      "returned": "2026-12-06T21:59:24.290022+00:00"
+    },
+    {
+      "role": "verify",
+      "started": "2026-12-06T21:59:24.290034+00:00",
+      "service_ms": {
+        "total_ms": 315,
+        "queue_ms": 43,
+        "execute_ms": 272
+      },
+      "exit": 0,
+      "output": {
+        "incomplete": "withheld",
+        "explore": {
+          "status": "ready",
+          "sources": [
+            {
+              "title": "December 2026: What's in the sky this month?",
+              "url": "https://www.astronomy.com/observing/sky-this-month-december-2026/"
+            },
+            {
+              "title": "What\u2019s up in the night sky: December 2026 | The Planetary Society",
+              "url": "https://www.planetary.org/night-sky/night-sky-what-to-see-this-month"
+            },
+            {
+              "title": "Visible planets and December night sky guide",
+              "url": "https://earthsky.org/astronomy-essentials/visible-planets-tonight-mars-jupiter-venus-saturn-mercury/"
+            }
+          ]
+        },
+        "pinned": {
+          "observations.json": "984d10d0f54df33df3c119c750934f27616a172810849df6c8dca21ab8064433",
+          "compare.py": "a2e987f2b2d5ff2e52c9941e553d9f2087d1e434667c66ec1239110d00e2793c"
+        }
+      },
+      "returned": "2026-12-06T21:59:24.646352+00:00"
+    }
+  ],
+  "checks": {
+    "project_publication": true,
+    "two_policies": true,
+    "fresh_reads_of_both_outputs": true,
+    "incomplete_withheld": true,
+    "explore_source_found": true
+  }
+}

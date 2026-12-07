@@ -1,0 +1,61 @@
+{
+  "run": "sidework-snake-06a1ab0ae7d94dc39f1a759d7049eb0e",
+  "mode": "archil",
+  "started_utc": "2026-12-07T05:43:00.111806+00:00",
+  "calls": [
+    {
+      "role": "stage",
+      "started_utc": "2026-12-07T05:43:00.252180+00:00",
+      "service_total_ms": 653,
+      "exit": 0,
+      "returned_utc": "2026-12-07T05:43:01.151218+00:00",
+      "result": {
+        "v1": {
+          "handoff.json": "c66b947918a281a93a2b27b5ea792d444cf2bc868ec1070e6fd771f2ed927e1f",
+          "snake.py": "51a62e979a603c649eb65a64a57df95104629e67418f7d347c28fc1054fa54f6",
+          "test_snake.py": "38a5c46c524cd188eca192dcafd9daf2c8417b7a2717a1c445f4d7c830e2431a"
+        },
+        "v2": {
+          "handoff.json": "c66b947918a281a93a2b27b5ea792d444cf2bc868ec1070e6fd771f2ed927e1f",
+          "snake.py": "286a62c5c80c86d916bff6f4a31544efcf650e1073f6c86afbf97d9334c90f3e",
+          "test_snake.py": "38a5c46c524cd188eca192dcafd9daf2c8417b7a2717a1c445f4d7c830e2431a"
+        }
+      }
+    },
+    {
+      "role": "test",
+      "started_utc": "2026-12-07T05:43:01.151270+00:00",
+      "service_total_ms": 244,
+      "exit": 0,
+      "returned_utc": "2026-12-07T05:43:01.444539+00:00",
+      "result": {
+        "sha256": "02023e28ae0ab2090804cfc19d6e6719c70828047188c5067fbfba78dfa2a902",
+        "file": "wall-check.json"
+      }
+    },
+    {
+      "role": "read",
+      "started_utc": "2026-12-07T05:43:01.444666+00:00",
+      "service_total_ms": 156,
+      "exit": 0,
+      "returned_utc": "2026-12-07T05:43:01.620854+00:00",
+      "result": {
+        "v1": {
+          "check": "test_right_wall_collision",
+          "detail": "AssertionError: expected a collision, got position (4, 1)",
+          "program_sha256": "51a62e979a603c649eb65a64a57df95104629e67418f7d347c28fc1054fa54f6",
+          "test_exit": 1
+        },
+        "v2": {
+          "check": "test_right_wall_collision",
+          "detail": "passed",
+          "program_sha256": "286a62c5c80c86d916bff6f4a31544efcf650e1073f6c86afbf97d9334c90f3e",
+          "test_exit": 0
+        }
+      }
+    }
+  ],
+  "region": "aws-us-east-1",
+  "sdk": "0.26.0",
+  "verified": true
+}

@@ -1,0 +1,68 @@
+import React, {useState} from 'react';
+import {Box, Text, render, useApp, useInput, useWindowSize} from 'ink';
+import {Projects, projectsHelp} from './projects.mjs';
+import {Explore, exploreHelp} from './explore.mjs';
+
+const h = React.createElement;
+const accent = '#89c7b6';
+
+function SideWork() {
+  const {exit} = useApp();
+  const {columns, rows} = useWindowSize();
+  const [tab, setTab] = useState('Projects');
+  const [projectDetail, setProjectDetail] = useState(false);
+  const [articleDetail, setArticleDetail] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const inProjects = tab === 'Projects';
+  const width = Math.max(1, columns - 4);
+  const height = Math.max(1, rows - 4);
+  const small = columns < 30 || rows < 9;
+
+  useInput((input, key) => {
+    if (key.eventType === 'release') return;
+    if (small) {
+      if (input === 'q') exit();
+      return;
+    }
+    if (key.escape) {
+      if (editing) setEditing(false);
+      else if (inProjects) setProjectDetail(false);
+      else setArticleDetail(false);
+      return;
+    }
+    if (editing) return;
+    if (key.tab) setTab(inProjects ? 'Explore' : 'Projects');
+    if (input === 'q' && !key.meta && !key.ctrl) exit();
+  });
+
+  const help = inProjects
+    ? projectsHelp({width, detail: projectDetail})
+    : exploreHelp({width, detail: articleDetail, editing});
+  const rule = () => h(Text, {dimColor: true, wrap: 'truncate-end'}, '─'.repeat(width));
+  const tabLabel = name => h(Text, {
+    key: name,
+    bold: tab === name,
+    color: tab === name ? 'black' : undefined,
+    backgroundColor: tab === name ? accent : undefined,
+  }, ' ' + name + ' ');
+
+  return h(Box, {width: columns, height: rows, flexDirection: 'column', paddingX: small ? 0 : 2},
+    small ? h(Text, null, 'Enlarge pane to 30×9 · q quit') : h(Box, {height: 1},
+      h(Text, {bold: true}, 'SideWork '),
+      ['Projects', 'Explore'].map(tabLabel),
+      h(Box, {marginLeft: 'auto'}, h(Text, {dimColor: true},
+        editing ? '' : width >= 49 ? 'Tab switch  ·  q quit' : width >= 35 ? 'Tab ⇄  q' : '⇥'))),
+    !small && rule(),
+    h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},
+      h(Projects, {active: !small && inProjects, width, height, detail: projectDetail, setDetail: setProjectDetail}),
+      h(Explore, {active: !small && !inProjects, width, height, top: 3, left: 3, detail: articleDetail, setDetail: setArticleDetail, editing, setEditing})),
+    !small && rule(),
+    !small && h(Text, {wrap: 'truncate-end'}, help));
+}
+
+if (!process.stdin.isTTY || !process.stdout.isTTY) {
+  process.stderr.write('SideWork needs an interactive terminal. Run npm start in a terminal pane.\n');
+  process.exitCode = 1;
+} else {
+  await render(h(SideWork), {alternateScreen: true, interactive: true}).waitUntilExit();
+}
