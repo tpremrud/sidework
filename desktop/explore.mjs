@@ -147,9 +147,13 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     !a.dismissed && (filter==='Inbox'||(filter==='Saved'?a.saved:a.is_read)));
   const selected=entries.find(a=>a.url===chosen) || entries[0];
   const articleIndex=entries.indexOf(selected);
-  const names=[...new Set([...state.topics.map(x=>x.name),...state.suggested,...state.catalog])];
+  const savedNames = new Set(state.topics.map(t => t.name.toLowerCase()));
+  const suggestions = [...new Set([...state.suggested, ...state.catalog])]
+    .filter(name => !savedNames.has(name.toLowerCase()));
+  const names = [...state.topics.map(t => t.name), ...suggestions];
   const topic=names.find(n=>n===chosenTopic) || names[0];
-  const subscription=state.topics.find(t=>t.name===topic && t.enabled);
+  const storedTopic = state.topics.find(t => t.name === topic);
+  const subscription = storedTopic?.enabled ? storedTopic : null;
   async function feedback(action) {
     if(!selected)return;
     if(selected.url===article.url) {
@@ -164,7 +168,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     const value=await feed(['follow',name,'--cadence',cadence]);
     wakeCollector(value.topic);
     setScreen('topics');setChosenTopic(value.topic);
-    setNotice('Following '+value.topic+' · first brief requested');
+    const wasFollowing = state.topics.some(t => t.enabled && t.name.toLowerCase() === value.topic.toLowerCase());
+    setNotice('Following '+value.topic+(wasFollowing ? ' · '+cadence+' schedule saved' : ' · first brief requested'));
   }
   function beginEdit(mode,text='') {setDraft(text);setNotice('');setEditing(mode);}
   usePaste(text=>{
@@ -197,7 +202,10 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       if(step)setChosenTopic(names[Math.max(0,Math.min(names.length-1,names.indexOf(topic)+step))]);
       else if(input==='c')setCadence(intervals[(intervals.indexOf(cadence)+1)%intervals.length]);
       else if(input==='a')beginEdit('topic');
-      else if(input==='e'&&topic)beginEdit('topic',topic);
+      else if(input==='e' && topic) {
+        if (storedTopic) setNotice('Use a to add an interest. Suggested topics can be edited before following.');
+        else beginEdit('topic',topic);
+      }
       else if((key.return||input==='f')&&topic)change(()=>subscribe(topic));
       else if(input==='u'&&subscription)change(async()=>{await feed(['unfollow',topic]);setNotice('Schedule paused.');});
       return;
@@ -222,10 +230,12 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const pick=(text,selected)=>{if(selected)marker=lines.length;add((selected?'› ':'  ')+text,selected?'selected':undefined);};
   if(screen==='topics'){
     add('Followed interests','title');
-    add('↵ follow · c cadence ('+cadence+') · e edit · a new · u pause · t back','quiet');
+    const action = subscription ? 'apply cadence' : storedTopic ? 'resume' : 'follow';
+    add('↵ '+action+' · c cadence ('+cadence+')'+(storedTopic ? '' : ' · e edit suggestion')+
+      ' · a new'+(subscription ? ' · u pause' : '')+' · t back','quiet');
     for(const name of names){
-      const own=state.topics.find(t=>t.name===name&&t.enabled);
-      pick(name+(own?' · '+own.cadence:state.suggested.includes(name)?' · from Saved':''),name===topic);
+      const own=state.topics.find(t=>t.name===name);
+      pick(name+(own?' · '+(own.enabled?own.cadence:'paused'):state.suggested.includes(name)?' · from Saved':''),name===topic);
     }
     if(subscription)add('Next collection '+new Date(subscription.due*1000).toLocaleString(),'quiet');
   }else{
