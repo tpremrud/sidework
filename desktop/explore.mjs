@@ -2,7 +2,8 @@ import React, {useEffect, useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
 import {article} from './article.mjs';
 import {ArticleImage} from './graphics.mjs';
-import {maxLinkLength, normalizeLink, readLibrary, saveLink} from './library.mjs';
+import {readLibrary, saveLink} from './library.mjs';
+import {feed, wakeCollector, visibleText} from './job-client.mjs';
 import {openOriginal} from './open-original.mjs';
 import {rowText, wrapParagraph} from './text.mjs';
 
@@ -35,7 +36,7 @@ function line(text, kind, key) {
   return h(Text, {key, wrap: 'truncate-end', ...style[kind]}, text || ' ');
 }
 
-function Reader({url, savedAt, width, height, top, left}) {
+function Reader({url, savedAt, articleRow, width, height, top, left}) {
   const [scroll, setScroll] = useState(0);
   const [openNote, setOpenNote] = useState('');
   const sample = url === article.url;
@@ -43,8 +44,8 @@ function Reader({url, savedAt, width, height, top, left}) {
   function add(text, kind) {
     for (const part of wrapParagraph(text, width)) lines.push({text: part, kind});
   }
-  add(sample ? article.title : rowText(new URL(url).host, width), 'title');
-  add(sample ? `${article.publisher} · ${article.publishedAt}` : `Saved on this Mac · ${localDate.format(new Date(savedAt))}`, 'quiet');
+  add(sample ? article.title : visibleText(articleRow?.title || new URL(url).host), 'title');
+  add(sample ? `${article.publisher} · ${article.publishedAt}` : new URL(url).host, 'quiet');
   add('');
   let imageRow, imageHeight = 0;
   if (sample) {
@@ -58,7 +59,10 @@ function Reader({url, savedAt, width, height, top, left}) {
     add(article.caption);
     add(article.credit, 'quiet');
   } else {
-    add('Only the link is saved. Open the original to read the article.');
+    if (articleRow?.published) add('Published ' + visibleText(articleRow.published));
+    if (savedAt) add('Added ' + localDate.format(new Date(savedAt)));
+    if (articleRow?.topics?.length) add('Topics · ' + articleRow.topics.map(visibleText).join(', '));
+    add('Open the publisher to read the article.');
   }
   add('');
   add(sample ? 'ORIGINAL  ·  bundled article' : 'ORIGINAL', 'label');
@@ -89,140 +93,157 @@ function Reader({url, savedAt, width, height, top, left}) {
   return h(Box, {width, height, flexDirection: 'column', overflow: 'hidden'}, screen);
 }
 
+const empty = {articles:[], topics:[], briefs:[], suggested:[], catalog:[]};
+const intervals = ['daily','weekly','hourly'];
+
 export function exploreHelp({width, detail, editing}) {
-  if (editing) return '↵ save  Esc cancel';
-  if (detail && width < 32) return '↑↓ scroll  o open  Esc back';
-  if (detail) return width < 55 ? '↑↓ scroll  o original  Esc back' : '↑↓ scroll   o open original   Esc back';
-  return width < 55 ? '↑↓ select  ↵ read  a add' : '↑↓ select   Enter read   a add link';
+  if (editing) return 'Enter confirm · Esc cancel';
+  if (detail) return '↑↓ scroll · o original · Esc back';
+  return width < 55 ? 't topics · a paste · s save · d dismiss' : '↑↓ select · ↵ read · a paste links · t topics · s save · d dismiss · x filter';
 }
 
-export function Explore({active, detail, setDetail, editing, setEditing, width, height, top = 1, left = 1}) {
-  const [shelf, setShelf] = useState({links: [], warning: ''});
-  const [chosen, setChosen] = useState(null);
-  const [draft, setDraft] = useState('');
-  const [cursor, setCursor] = useState(0);
-  const [notice, setNotice] = useState('');
-  const [fieldError, setFieldError] = useState('');
-  const links = shelf.links;
-  const sampleSaved = links.some(link => link.url === article.url);
-  const entries = sampleSaved ? links : [...links, {url: article.url}];
-  const index = Math.max(0, entries.findIndex(entry => entry.url === chosen));
-  const current = entries[index];
-  const cols = Math.max(1, width);
-  const rows = Math.max(1, height);
-
+export function Explore({active, detail, setDetail, editing, setEditing, width, height, top=1, left=1}) {
+  const [state,setState] = useState(empty);
+  const [legacy,setLegacy] = useState({links:[],warning:''});
+  const [screen,setScreen] = useState('articles');
+  const [chosen,setChosen] = useState('');
+  const [chosenTopic,setChosenTopic] = useState('');
+  const [cadence,setCadence] = useState('daily');
+  const [filter,setFilter] = useState('Inbox');
+  const [draft,setDraft] = useState('');
+  const [notice,setNotice] = useState('');
+  const [busy,setBusy] = useState(false);
+  const refresh = () => feed(['list']).then(setState);
   useEffect(() => {
-    if (active) {
-      const next = readShelf();
-      setShelf(next);
-      setChosen(last => last === article.url || next.links.some(link => link.url === last) ? last : next.links[0]?.url || article.url);
+    if (!active) return;
+    let alive=true, pending=false;
+    setLegacy(readShelf());
+    async function update() {
+      if (pending) return;
+      pending=true;
+      try { const data=await feed(['list']); if(alive)setState(data); }
+      catch (e) { if(alive)setNotice(e.message); }
+      finally { pending=false; }
     }
-  }, [active]);
-
-  function save(input) {
-    let url;
-    try { url = normalizeLink(input); } catch (error) { setFieldError(error.message); return; }
-    try {
-      const result = saveLink(url);
-      setShelf(readShelf());
-      setChosen(result.url);
-      setNotice(result.added ? 'Saved on this Mac.' : 'Already in Saved.');
-      setFieldError('');
-      setEditing(false);
-    } catch {
-      const message = 'Save failed. Check the data directory and try again.';
-      if (editing) setFieldError(message);
-      else setNotice(message);
-    }
+    update();
+    const timer=setInterval(update,3500);
+    return () => {alive=false; clearInterval(timer);};
+  },[active]);
+  async function change(fn) {
+    if(busy)return;
+    setBusy(true);
+    try { await fn(); await refresh(); } catch(e) { setNotice(e.message); }
+    finally { setBusy(false); }
   }
-
-  function insert(input, newEditor = false) {
-    const value = newEditor ? '' : draft;
-    const at = newEditor ? 0 : cursor;
-    if (value.length + input.length > maxLinkLength || /[\p{Cc}\p{Cf}]/u.test(input)) {
-      setFieldError(`Paste a single URL, up to ${maxLinkLength} characters.`);
+  const legacyRows=legacy.links.map(i=>{
+    const url=new URL(i.url);
+    if(i.url!==article.url)url.hash='';
+    return {url:url.href,title:linkTitle(i.url),saved:1,first_seen:Date.parse(i.savedAt)/1000,old:true};
+  });
+  const all=new Map(legacyRows.map(a=>[a.url,a]));
+  if (!all.has(article.url)) all.set(article.url,{url:article.url,title:article.title,sample:true});
+  for (const row of state.articles) all.set(row.url,row);
+  const entries=[...all.values()].filter(a=>filter==='Dismissed'?a.dismissed:
+    !a.dismissed && (filter==='Inbox'||(filter==='Saved'?a.saved:a.is_read)));
+  const selected=entries.find(a=>a.url===chosen) || entries[0];
+  const articleIndex=entries.indexOf(selected);
+  const names=[...new Set([...state.topics.map(x=>x.name),...state.suggested,...state.catalog])];
+  const topic=names.find(n=>n===chosenTopic) || names[0];
+  const subscription=state.topics.find(t=>t.name===topic && t.enabled);
+  async function feedback(action) {
+    if(!selected)return;
+    if(selected.url===article.url) {
+      if(action==='save') {saveLink(article.url);setLegacy(readShelf());setNotice('Saved on this Mac.');}
       return;
     }
-    setDraft(value.slice(0, at) + input + value.slice(at));
-    setCursor(at + input.length);
-    setFieldError('');
+    if(selected.old) await feed(['import'],selected.url);
+    await feed(['mark',selected.url,action]);
+    setNotice(action==='dismiss'?'Dismissed. Press x to see dismissed stories.':'Reading state saved.');
   }
-
-  usePaste(paste => {
-    if (!editing) { setEditing(true); setDraft(''); setCursor(0); setNotice(''); }
-    insert(paste.trim(), !editing);
-  }, {isActive: active && !detail});
-
-  useInput((input, key) => {
-    if (key.tab || key.escape || key.eventType === 'release') return;
-    if (editing) {
-      if (key.return) return save(draft);
-      if (key.home || (key.ctrl && input === 'a')) return setCursor(0);
-      if (key.end || (key.ctrl && input === 'e')) return setCursor(draft.length);
-      if (key.leftArrow) return setCursor(Math.max(0, cursor - 1));
-      if (key.rightArrow) return setCursor(Math.min(draft.length, cursor + 1));
-      if (key.backspace && cursor > 0) {
-        setDraft(draft.slice(0, cursor - 1) + draft.slice(cursor));
-        setCursor(cursor - 1);
-      } else if (key.delete) {
-        setDraft(draft.slice(0, cursor) + draft.slice(cursor + 1));
-      } else if (key.ctrl && input === 'u') {
-        setDraft(''); setCursor(0);
-      } else if (input && !key.ctrl && !key.meta) insert(input);
+  async function subscribe(name) {
+    const value=await feed(['follow',name,'--cadence',cadence]);
+    wakeCollector(value.topic);
+    setScreen('topics');setChosenTopic(value.topic);
+    setNotice('Following '+value.topic+' · first brief requested');
+  }
+  function beginEdit(mode,text='') {setDraft(text);setNotice('');setEditing(mode);}
+  usePaste(text=>{
+    if(editing==='topic')setDraft(old=>(old+text).slice(0,120));
+    else {if(!editing)setEditing('links'); setDraft(old=>((editing?old:'')+text).slice(0,340000));}
+  },{isActive:active&&!detail});
+  useInput((input,key)=>{
+    if(key.eventType==='release'||key.escape||key.tab||busy)return;
+    if(editing) {
+      if(key.return) {
+        const action=editing;
+        change(async()=>{
+          if(action==='topic')await subscribe(draft.trim());
+          else if(draft.trim()===article.url) {saveLink(article.url);setLegacy(readShelf());setNotice('Saved on this Mac.');}
+          else {
+            const r=await feed(['import'],draft.trim());
+            setFilter('Saved');setChosen(r.url);setNotice(r.count+' saved · t to explore suggested topics');
+          }
+          setEditing(false);setDraft('');
+        });
+      } else if(key.backspace||key.delete) setDraft(old=>old.slice(0,-1));
+      else if(key.ctrl&&input==='u')setDraft('');
+      else if(input&&!key.meta&&!key.ctrl)setDraft(old=>(old+input).slice(0,editing==='topic'?120:340000));
       return;
     }
-    if (key.ctrl || key.meta) return;
-    const step = key.downArrow || input === 'j' ? 1 : key.upArrow || input === 'k' ? -1 : 0;
-    if (input === 'a') {
-      setDraft(''); setCursor(0); setNotice(''); setFieldError(''); setEditing(true);
-    } else if (step) {
-      setNotice('');
-      setChosen(entries[Math.max(0, Math.min(entries.length - 1, index + step))].url);
-    } else if (key.return) {
-      setNotice(''); setDetail(true);
-    } else if (input === 's' && current.url === article.url && !sampleSaved) {
-      save(article.url);
+    if(key.ctrl||key.meta)return;
+    if(input==='t') {setScreen(s=>s==='articles'?'topics':'articles');setNotice('');return;}
+    const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
+    if(screen==='topics') {
+      if(step)setChosenTopic(names[Math.max(0,Math.min(names.length-1,names.indexOf(topic)+step))]);
+      else if(input==='c')setCadence(intervals[(intervals.indexOf(cadence)+1)%intervals.length]);
+      else if(input==='a')beginEdit('topic');
+      else if(input==='e'&&topic)beginEdit('topic',topic);
+      else if((key.return||input==='f')&&topic)change(()=>subscribe(topic));
+      else if(input==='u'&&subscription)change(async()=>{await feed(['unfollow',topic]);setNotice('Schedule paused.');});
+      return;
     }
-  }, {isActive: active && !detail});
-
-  if (!active) return null;
-  if (detail) return h(Reader, {key: current.url, url: current.url, savedAt: current.savedAt, width: cols, height: rows, top, left});
-  if (editing) {
-    const offset = Math.max(0, cursor - Math.max(1, cols - 4));
-    const leftPart = draft.slice(offset, cursor);
-    const rightPart = draft.slice(cursor + 1, offset + Math.max(1, cols - 2));
-    return h(Box, {width: cols, height: rows, flexDirection: 'column', overflow: 'hidden'},
-      line('Save a reading link', 'title'),
-      line('Paste an article URL.', 'quiet'),
-      rows >= 7 && line(''),
-      h(Text, {wrap: 'truncate-end'}, h(Text, {color: accent}, '› '), leftPart, h(Text, {inverse: true}, draft[cursor] || ' '), rightPart),
-      fieldError && h(Text, {color: 'yellow'}, fieldError));
+    if(step&&entries.length)setChosen(entries[Math.max(0,Math.min(entries.length-1,articleIndex+step))].url);
+    else if(input==='a')beginEdit('links');
+    else if(input==='x') {const filters=['Inbox','Saved','Read','Dismissed'];setFilter(filters[(filters.indexOf(filter)+1)%filters.length]);}
+    else if(key.return&&selected){setChosen(selected.url);setDetail(true);if(selected.url!==article.url)change(()=>feedback('read'));}
+    else if(input==='s')change(()=>feedback('save'));
+    else if(input==='d')change(()=>feedback(filter==='Dismissed'?'restore':'dismiss'));
+  },{isActive:active&&!detail});
+  if(!active)return null;
+  if(detail&&selected)return h(Reader,{key:selected.url,url:selected.url,articleRow:selected,
+    savedAt:selected.first_seen?selected.first_seen*1000:null,width,height,top,left});
+  if(editing)return h(Box,{width,height,flexDirection:'column'},
+    line(editing==='topic'?'Follow a topic':'Save reading links','title'),
+    line(editing==='topic'?'Edit the topic, then press Enter.':'One URL per line. Optionally add a tab and title.','quiet'),
+    line('› '+visibleText(draft).slice(-Math.max(6,width-4)),'selected'),
+    line(notice || (busy?'Saving…':''),'quiet'));
+  const lines=[];let marker=0;
+  const add=(text,kind)=>lines.push(line(rowText(text,width),kind,lines.length));
+  const pick=(text,selected)=>{if(selected)marker=lines.length;add((selected?'› ':'  ')+text,selected?'selected':undefined);};
+  if(screen==='topics'){
+    add('Followed interests','title');
+    add('↵ follow · c cadence ('+cadence+') · e edit · a new · u pause · t back','quiet');
+    for(const name of names){
+      const own=state.topics.find(t=>t.name===name&&t.enabled);
+      pick(name+(own?' · '+own.cadence:state.suggested.includes(name)?' · from Saved':''),name===topic);
+    }
+    if(subscription)add('Next collection '+new Date(subscription.due*1000).toLocaleString(),'quiet');
+  }else{
+    add('Reading list · '+filter,'title');
+    const latest=state.briefs[0];
+    if(latest)add(latest.name+' · '+(latest.status==='ready'?latest.count+' sources':latest.status+(latest.note?' · '+latest.note:''))+
+      ' · '+localDate.format(new Date(latest.started*1000)),'label');
+    else add('t follow an interest · a paste a reading list','quiet');
+    if(!entries.length)add('No articles here yet.','quiet');
+    for(const a of entries){
+      const title=a.url===article.url?article.title:visibleText(a.title || linkTitle(a.url));
+      pick((a.saved?'★ ':a.is_read?'✓ ':'')+title,a.url===selected?.url);
+    }
+    if(selected)add(selected.url===article.url?'Included article · '+article.publisher:new URL(selected.url).host,'quiet');
   }
-
-  const shelfLines = [];
-  const add = (text, kind) => shelfLines.push(line(text, kind, shelfLines.length));
-  let selectionRow = 0;
-  add('Reading list', 'title');
-  add('');
-  add(`SAVED  ·  ${links.length}`, 'label');
-  if (!links.length && !shelf.warning) add('No saved links yet. Press a to add one.', 'quiet');
-  for (const [i, item] of entries.entries()) {
-    if (i === links.length) { add(''); add('INCLUDED ARTICLE', 'label'); }
-    const selected = i === index;
-    if (selected) selectionRow = shelfLines.length;
-    add(rowText(`${selected ? '›' : ' '} ${linkTitle(item.url)}`, cols).padEnd(cols), selected ? 'selected' : undefined);
-  }
-  add('─'.repeat(Math.min(cols, 76)), 'quiet');
-  if (current.url === article.url) {
-    add(`${article.publisher} · ${article.publishedAt}`, 'quiet');
-    if (!sampleSaved) add('s save this article', 'quiet');
-  } else {
-    add(`Saved on this Mac · ${localDate.format(new Date(current.savedAt))}`, 'quiet');
-  }
-  const status = notice || shelf.warning;
-  const visible = Math.max(1, rows - (status ? 1 : 0));
-  const start = Math.max(0, selectionRow - visible + 1);
-  return h(Box, {width: cols, height: rows, flexDirection: 'column', overflow: 'hidden'},
-    shelfLines.slice(start, start + visible),
-    status && h(Box, {marginTop: 'auto'}, line(status, 'quiet')));
+  const msg=notice || legacy.warning;
+  const count=Math.max(1,height-(msg?1:0));
+  const start=Math.max(0,marker-count+1);
+  return h(Box,{width,height,flexDirection:'column',overflow:'hidden'},lines.slice(start,start+count),
+    msg?h(Box,{marginTop:'auto'},line(msg,'quiet')):null);
 }
