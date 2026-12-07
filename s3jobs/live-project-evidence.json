@@ -1,0 +1,75 @@
+{
+  "method": "One live public-source collection. Two trusted rule executions reopened the resulting snapshot. Each accepted outcome below was checked against a fresh read-only Archil execution. Two earlier exploratory replays used the same snapshot.",
+  "totalDefaultSizeExecCallsInThisProjectExperiment": 7,
+  "capture": {
+    "checked": 2,
+    "observedAt": "2026-12-07T06:29:47.993683+00:00",
+    "scriptSha256": "a2e987f2b2d5ff2e52c9941e553d9f2087d1e434667c66ec1239110d00e2793c",
+    "snapshotId": "a3e5c2c7deab3ec8b2d68b4ed62c9c5e1b258b729cd390d64c28971d9fabb2f2",
+    "sourceCalls": 2,
+    "sources": [
+      {
+        "django": "5.2.8",
+        "documentSha256": "a56b664e27ecab1bccaad1c9b396ccd7c200d221d652982db8c36b4186f9c10e",
+        "documented_python_minors": [
+          "3.10",
+          "3.11",
+          "3.12",
+          "3.13",
+          "3.14"
+        ],
+        "error": null,
+        "passage": "Django 5.2 supports Python 3.10, 3.11, 3.12, 3.13, and 3.14 (as of 5.2.8).",
+        "source": "https://docs.djangoproject.com/en/5.2/releases/5.2/#python-compatibility",
+        "verified": true
+      },
+      {
+        "django": "6.0",
+        "documentSha256": "3c074ac689139570678348ca12ab8e4df71b37588ebd6cebb9c5213217cf39ab",
+        "documented_python_minors": [
+          "3.12",
+          "3.13",
+          "3.14"
+        ],
+        "error": null,
+        "passage": "Django 6.0 supports Python 3.12, 3.13, and 3.14.",
+        "source": "https://docs.djangoproject.com/en/6.0/releases/6.0/#python-compatibility",
+        "verified": true
+      }
+    ],
+    "status": "ready",
+    "total": 2
+  },
+  "outcomes": [
+    {
+      "runId": "42ec5498ff154061b044d4d6fa10e33f",
+      "snapshotId": "a3e5c2c7deab3ec8b2d68b4ed62c9c5e1b258b729cd390d64c28971d9fabb2f2",
+      "completedAt": "2026-12-07T06:31:22.534335+00:00",
+      "status": "ready",
+      "rule": [
+        "3.11",
+        "3.12"
+      ],
+      "eligible": [
+        "5.2.8"
+      ],
+      "sourceCalls": 0,
+      "scriptSha256": "a2e987f2b2d5ff2e52c9941e553d9f2087d1e434667c66ec1239110d00e2793c"
+    },
+    {
+      "runId": "e3b4f3df60a1446f86b24317fd85f760",
+      "snapshotId": "a3e5c2c7deab3ec8b2d68b4ed62c9c5e1b258b729cd390d64c28971d9fabb2f2",
+      "completedAt": "2026-12-07T06:31:23.403191+00:00",
+      "status": "ready",
+      "rule": [
+        "3.12"
+      ],
+      "eligible": [
+        "5.2.8",
+        "6.0"
+      ],
+      "sourceCalls": 0,
+      "scriptSha256": "a2e987f2b2d5ff2e52c9941e553d9f2087d1e434667c66ec1239110d00e2793c"
+    }
+  ]
+}
