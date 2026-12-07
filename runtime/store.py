@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS runs(seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE
 CREATE TABLE IF NOT EXISTS events(run TEXT, attempt INTEGER, at TEXT, phase TEXT, detail TEXT);
 CREATE INDEX IF NOT EXISTS run_events ON events(run);
 CREATE INDEX IF NOT EXISTS run_status ON runs(status, seq);
+CREATE INDEX IF NOT EXISTS project_runs ON runs(project, seq);
 """
 
 
@@ -90,15 +91,18 @@ def submit(db, name, key, explicit):
                     raise ValueError("Request key already identifies different inputs")
                 return {"id": previous["id"], "duplicate": True, "snapshot": snapshot}
         elif not explicit:
-            # Only the most recent submission can represent the current selection.
             # Older databases identified automatic syncs by their request key.
-            latest = db.execute("""SELECT r.id,r.definition,r.reqkey,s.run AS synced
+            latest = db.execute("""SELECT r.id,r.seq,r.definition,r.snapshot,r.config
                                    FROM runs r LEFT JOIN latest_sync s ON s.project=r.project
-                                   WHERE r.project=? ORDER BY r.seq DESC LIMIT 1""", (name,)).fetchone()
-            if latest and latest["definition"] == definition and (
-                latest["synced"] == latest["id"] or latest["reqkey"] == "sync-" + definition
-            ):
-                return {"id": latest["id"], "duplicate": True, "snapshot": snapshot}
+                                   WHERE r.project=? AND (r.id=s.run OR r.reqkey='sync-' || r.definition)
+                                   ORDER BY r.seq DESC LIMIT 1""", (name,)).fetchone()
+            if latest and latest["definition"] == definition:
+                # A manual recheck of those same inputs leaves the sync receipt current.
+                changed = db.execute("""SELECT 1 FROM runs WHERE project=? AND seq>?
+                                        AND (snapshot<>? OR config<>?) LIMIT 1""",
+                                     (name, latest["seq"], latest["snapshot"], latest["config"])).fetchone()
+                if not changed:
+                    return {"id": latest["id"], "duplicate": True, "snapshot": snapshot}
         run = uuid4().hex
         db.execute("INSERT OR IGNORE INTO bundles VALUES(?,?)", (snapshot, json.dumps(files)))
         db.execute("""INSERT INTO runs(id,reqkey,definition,project,config,snapshot,kind,status,submitted_at)
@@ -114,7 +118,7 @@ def view(home, row, include_text=True):
     result = {k: row[k] for k in ("id", "project", "snapshot", "status", "attempt", "source", "artifact",
                                     "error", "submitted_at", "started_at", "finished_at", "kind")}
     result.update(sequence=row["seq"], task=config["task"], files=config["files"], backend=config["backend"], result=None)
-    if row["status"] == "ready" and row["kind"] == "check":
+    if include_text and row["status"] == "ready" and row["kind"] == "check":
         try:
             data = (home / "results" / row["id"] / str(row["attempt"])).read_bytes()
             checksum = json.loads(row["receipt"])["sha256"]
@@ -122,8 +126,7 @@ def view(home, row, include_text=True):
                 raise ValueError("Published result changed")
             if digest(data) != checksum:
                 raise ValueError("Accepted result changed")
-            if include_text:
-                result["result"] = data.decode()
+            result["result"] = data.decode()
         except (OSError, ValueError) as error:
             result.update(status="invalid", error=f"Cannot verify accepted result: {error}")
     return result

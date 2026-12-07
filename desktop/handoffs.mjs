@@ -24,6 +24,7 @@ function clean(value) { return String(value || '').replace(/[\u0000-\u001f\u007f
 
 export function Handoffs({close, height}) {
   const [items, setItems] = useState([]);
+  const [detail, setDetail] = useState(null);
   const [projects, setProjects] = useState([]);
   const [index, setIndex] = useState(0);
   const [projectIndex, setProjectIndex] = useState(0);
@@ -32,12 +33,21 @@ export function Handoffs({close, height}) {
   const [input, setInput] = useState('');
   const [preview, setPreview] = useState(null);
   function refresh() {
-    try { setItems(call('runs')); setProjects(call('projects')); }
+    try { setItems(call('runs', '--metadata-only')); setProjects(call('projects')); }
     catch (e) { setMessage(e.message); }
   }
   useEffect(() => { refresh(); const timer = setInterval(refresh, 2500); return () => clearInterval(timer); }, []);
   const project = projects[projectIndex % (projects.length || 1)];
-  const row = items[index % (items.length || 1)];
+  const item = items[index % (items.length || 1)];
+  useEffect(() => {
+    if (item?.status !== 'ready' || item.kind !== 'check') {
+      setDetail(null);
+      return;
+    }
+    try { setDetail(call('show', item.id)); }
+    catch (e) { setDetail(null); setMessage(e.message); }
+  }, [item]);
+  const row = item && item.status === 'ready' && detail?.id === item.id && detail.attempt === item.attempt ? detail : item;
   useInput((ch, key) => {
     if (key.eventType === 'release') return;
     try {

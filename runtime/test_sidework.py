@@ -93,6 +93,38 @@ class HandoffTests(unittest.TestCase):
         self.check.write_text("print('first')\n")
         self.assertNotIn(self.sync(), [first, second])
 
+    def test_manual_run_of_current_revision_preserves_the_automatic_receipt(self):
+        first = self.sync()
+        manual = submit(self.db, "Snake", None, True)["id"]
+        self.assertNotEqual(first, manual)
+        self.assertEqual(first, self.sync())
+        self.check.write_text("print('second')\n")
+        submit(self.db, "Snake", None, True)
+        self.check.write_text("print('first')\n")
+        self.assertNotEqual(first, self.sync())
+
+    def test_changed_or_missing_output_before_acceptance_has_unknown_effects(self):
+        original = Backend.call
+        for change in ["corrupt", "remove"]:
+            with self.subTest(change=change):
+                def alter_before_read(backend, role, attempt, payload):
+                    if role == "read":
+                        artifact = Path(backend.source(attempt)) / "result.txt"
+                        if change == "remove":
+                            artifact.unlink()
+                        else:
+                            artifact.write_text("changed")
+                    return original(backend, role, attempt, payload)
+                run = submit(self.db, "Snake", None, True)["id"]
+                with patch.object(Backend, "call", alter_before_read):
+                    work_one(self.db, self.home)
+                observed = self.read(run)
+                self.assertEqual(observed["status"], "unknown")
+                self.assertIsNone(observed["result"])
+                self.assertIn("verify result", observed["error"])
+                with self.assertRaisesRegex(ValueError, "Review external effects"):
+                    reconcile(self.db, run, confirmed=False)
+
     def test_declared_output_cannot_reuse_an_imported_result(self):
         self.check.write_text("pass\n")
         (self.root / "report.txt").write_text("old success")
@@ -196,6 +228,36 @@ class HandoffTests(unittest.TestCase):
         card = cli("show", run, "--verify-source")
         self.assertTrue(card["verified_source"])
         self.assertEqual([e["phase"] for e in card["events"]], ["running", "worker-start", "ready"])
+
+    def test_large_history_lists_metadata_and_opens_one_verified_report(self):
+        self.check.write_text("print('R' * 65536, end='')\n")
+        run = self.sync()
+        work_one(self.db, self.home)
+        card = self.read(run)
+        self.assertEqual(len(card["result"]), 65536)
+        # Each completed run has its own accepted result file.
+        for index in range(128):
+            clone = str(index)
+            with self.db:
+                self.db.execute("""INSERT INTO runs
+                    (id,reqkey,definition,project,config,snapshot,kind,status,submitted_at,attempt,artifact,receipt)
+                    SELECT ?,?,definition,project,config,snapshot,kind,status,submitted_at,attempt,artifact,receipt
+                    FROM runs WHERE id=?""", (clone, "test-" + clone, run))
+            target = self.home / "results" / clone / "1"
+            target.parent.mkdir()
+            os.link(self.home / "results" / run / "1", target)
+        # Expose the temporary controller state through the normal CLI data root.
+        (self.home.parent / "runtime").symlink_to(self.home, target_is_directory=True)
+        env = {**os.environ, "SIDEWORK_DATA_DIR": str(self.home.parent)}
+        def cli(*args):
+            return subprocess.check_output([sys.executable, "-B", str(HERE / "sidework.py"), *args], env=env)
+        self.assertGreater(len(cli("runs")), 8 * 1024 * 1024)
+        metadata = cli("runs", "--metadata-only")
+        self.assertLess(len(metadata), 1024 * 1024)
+        rows = json.loads(metadata)
+        self.assertEqual(len(rows), 129)
+        self.assertTrue(all(row["result"] is None for row in rows))
+        self.assertEqual(json.loads(cli("show", rows[0]["id"]))["result"], card["result"])
 
 
 if __name__ == "__main__":

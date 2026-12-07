@@ -110,7 +110,8 @@ def main():
         p.add_argument("project")
         p.add_argument("--key", help="Use the same key to retrieve the receipt for the same submission")
     commands.add_parser("projects")
-    commands.add_parser("runs")
+    p = commands.add_parser("runs")
+    p.add_argument("--metadata-only", action="store_true", help="List recorded statuses without opening result files")
     p = commands.add_parser("show")
     p.add_argument("id")
     p.add_argument("--verify-source", action="store_true", help="Read accepted artifact again from its backing store")
@@ -136,7 +137,8 @@ def main():
         if args.cmd == "projects":
             return [{**dict(r), "config": json.loads(r["config"])} for r in db.execute("SELECT * FROM projects ORDER BY name")]
         if args.cmd == "runs":
-            return [view(home, r) for r in db.execute("SELECT * FROM runs ORDER BY seq DESC")]
+            return [view(home, r, include_text=not args.metadata_only)
+                    for r in db.execute("SELECT * FROM runs ORDER BY seq DESC")]
         if args.cmd == "show":
             row = db.execute("SELECT * FROM runs WHERE id=?", (args.id,)).fetchone()
             if not row:
