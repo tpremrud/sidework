@@ -1,26 +1,19 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {mkdir, readdir, readFile, writeFile} from 'node:fs/promises';
+import {mkdir, readdir, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {dataRoot,pythonJob,visibleText} from './job-client.mjs';
+import {dataRoot,pythonJob,visibleText,runtime} from './job-client.mjs';
 
 export const researchRoot=()=>join(dataRoot(),'research');
 export async function researchHistory() {
-  const base=researchRoot();
-  async function each(kind, read) {
-    let names;
-    try { names=await readdir(join(base,kind)); }
-    catch(err) { if(err.code==='ENOENT')return []; throw err; }
-    const rows=await Promise.all(names.filter(n=>/^[0-9a-f-]{36}(\.json)?$/.test(n)).map(async n=>{
-      try { return await read(join(base,kind,n)); }
-      catch(err) { if(err.code==='ENOENT')return null; throw err; }
-    }));
-    return rows.filter(Boolean);
+  return pythonJob('s3jobs/project.py',['history','--root',researchRoot()]);
+}
+export async function runSummaries() {
+  try {
+    return await runtime(['runs','--metadata-only']);
+  } catch (error) {
+    if (!error.message.includes('unrecognized arguments: --metadata-only')) throw error;
+    return runtime(['runs']);
   }
-  const snapshots=(await each('snapshots',async path=>({path,...JSON.parse(await readFile(join(path,'snapshot.json'),'utf8')).record})))
-    .sort((a,b)=>b.observedAt.localeCompare(a.observedAt));
-  const results=(await each('results',async path=>JSON.parse(await readFile(path,'utf8'))))
-    .sort((a,b)=>b.completedAt.localeCompare(a.completedAt));
-  return {snapshots,results};
 }
 export async function refreshSources() {
   const path=join(researchRoot(),'snapshots',randomUUID());
@@ -28,7 +21,7 @@ export async function refreshSources() {
 }
 export async function replaySnapshot(snapshot,rule) {
   const path=join(researchRoot(),'results',randomUUID()+'.json');
-  return pythonJob('s3jobs/project.py',['replay','--snapshot',snapshot.path,
+  return pythonJob('s3jobs/project.py',['replay','--snapshot',snapshot.path,'--expect-snapshot',snapshot.snapshotId,
     ...rule.flatMap(v=>['--rule',v]),'--out',path]);
 }
 const pending = new Set(['queued','running']);

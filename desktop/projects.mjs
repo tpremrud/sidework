@@ -1,7 +1,7 @@
 import React, {useEffect,useRef,useState} from 'react';
 import {Box, Text, useInput} from 'ink';
 import {hasRuntime,runtime,visibleText} from './job-client.mjs';
-import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,seenIds} from './brief-data.mjs';
+import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds} from './brief-data.mjs';
 import {getProjectSession,openSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
@@ -190,6 +190,8 @@ export function Projects(props) {
   const [busy,setBusy]=useState(false);
   const [older,setOlder]=useState(false);
   const [bound,setBound]=useState(null);
+  const [openedRun,setOpenedRun]=useState(null);
+  const [sourceIndex,setSourceIndex]=useState(0);
   const [runtimeError,setRuntimeError]=useState('');
   const seenAtEntry=useRef(null);
   const busyRef=useRef(false);
@@ -202,7 +204,7 @@ export function Projects(props) {
       if(polling)return;
       polling=true;
       try{
-        const [hist, rows]=await Promise.all([researchHistory(),hasRuntime()?runtime(['runs']):Promise.resolve([])]);
+        const [hist, rows]=await Promise.all([researchHistory(),hasRuntime()?runSummaries():Promise.resolve([])]);
         if(!Array.isArray(rows))throw new Error('Controller returned an unreadable run list.');
         const known=seenAtEntry.current ?? await seenIds(rows);
         if(!alive)return;
@@ -226,6 +228,14 @@ export function Projects(props) {
   const row=current?.run;
   const currentProject=row?.project;
   useEffect(()=>{
+    if (!active || !detail || !row) return;
+    let alive=true;
+    runtime(['show',row.id]).then(report=>{if(alive)setOpenedRun(report);})
+      .catch(error=>{if(alive)setOpenedRun({id:row.id,status:'unavailable',error:error.message});});
+    return ()=>{alive=false;};
+  },[active,detail,row?.id,row?.status]);
+
+  useEffect(()=>{
     let alive=true;
     setBound(null);
     if(active&&detail&&currentProject)getProjectSession(currentProject).then(b=>{if(alive)setBound(b);})
@@ -233,15 +243,15 @@ export function Projects(props) {
     return ()=>{alive=false;};
   },[active,detail,currentProject]);
   const [confirm,setConfirm]=useState(null);
-  const nextRule=latest?.rule?.length===2?['3.12']:['3.11','3.12'];
+
   async function act(action) {
     if(busyRef.current)return;
     busyRef.current=true;setBusy(true);
-    setConfirm(null);setNotice(action==='collect'?'Checking two publisher sources…':'Replaying the saved evidence…');
+    setConfirm(null);setNotice(action.kind==='collect'?'Checking two publisher sources…':'Replaying the saved evidence…');
     try{
-      const result=action==='collect'?await refreshSources():await replaySnapshot(snapshot,nextRule);
+      const result=action.kind==='collect'?await refreshSources():await replaySnapshot(action.snapshot,action.rule);
       setHistory(await researchHistory());setChosen('research');
-      setNotice(action==='collect'?result.checked+' of '+result.total+' sources checked':
+      setNotice(action.kind==='collect'?result.checked+' of '+result.total+' sources checked':
         'Replayed · '+result.sourceCalls+' new source calls');
     }catch(e){setNotice(e.message);}
     finally{busyRef.current=false;setBusy(false);}
@@ -249,6 +259,22 @@ export function Projects(props) {
   const previousFull=newestResearch?.status!=='ready' && history.results.find(r=>r.status==='ready' &&
     (!newestResearch?.rule || JSON.stringify(r.rule)===JSON.stringify(newestResearch.rule)));
   const result=older&&previousFull?previousFull:newestResearch;
+  const verifiedSources=result?.sources?.filter(s=>s.verified) || [];
+  const selectedSource=verifiedSources[Math.min(sourceIndex,verifiedSources.length-1)];
+  function prepare(action) {
+    if(current.kind!=='research') {
+      setNotice('Select Django release check to collect or replay its sources.');
+      return;
+    }
+    if(action==='collect') { setConfirm({kind:'collect'}); return; }
+    const pinned=history.snapshots.find(item=>item.snapshotId===result?.snapshotId);
+    if(!pinned) {
+      setNotice(result?'The original snapshot is unavailable. Collect fresh sources with c.':'Collect source passages with c first.');
+      return;
+    }
+    const rule=result?.rule?.length===2?['3.12']:['3.11','3.12'];
+    setConfirm({kind:'replay',snapshot:pinned,rule});
+  }
   useInput((input,key)=>{
     if(key.eventType==='release'||key.ctrl||key.meta||key.tab)return;
     if(key.escape){setConfirm(null);setOlder(false);return;}
@@ -261,24 +287,27 @@ export function Projects(props) {
     const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
     if(detail){
       if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
-      if(input==='p'&&current.kind==='research'&&previousFull){setOlder(!older);setScroll(0);}
-      if(input==='o'&&sourceURL)openOriginal(sourceURL).then(()=>setNotice('Opened publisher.'),e=>setNotice(e.message));
+      if(input==='p'&&current.kind==='research'&&previousFull){setOlder(!older);setScroll(0);setSourceIndex(0);}
+      if(current.kind==='research'&&verifiedSources.length>1&&(input==='['||input===']')){
+        const increment=input===']'?1:-1;
+        setSourceIndex((sourceIndex+increment+verifiedSources.length)%verifiedSources.length);
+      }
+      if(current.kind==='research'&&input==='r'&&!busy)prepare('replay');
+      if(input==='o'&&current.kind==='research'&&selectedSource)openOriginal(selectedSource.source).then(()=>setNotice('Opened publisher.'),e=>setNotice(e.message));
       if(input==='g'&&bound)openSessionLink(bound.ref,{cwd:bound.cwd}).then(()=>setNotice('Opened linked chat.'),e=>setNotice(e.message));
       return;
     }
     if(step)setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))].id);
     else if(input==='v'||(key.return&&current.kind==='example')){setSample(true);setNotice('');}
-    else if(key.return){setChosen(current.id);setScroll(0);setOlder(false);setNotice('');setDetail(true);}
-    else if(input==='c'&&!busy)setConfirm('collect');
-    else if(input==='r'&&!busy) {
-      if(snapshot)setConfirm('replay');else setNotice('Press c to collect the two source passages first.');
-    }
+    else if(key.return){setChosen(current.id);setScroll(0);setSourceIndex(0);setOlder(false);setOpenedRun(null);setNotice('');setDetail(true);}
+    else if(!busy&&(input==='c'||input==='r'))prepare(input==='c'?'collect':'replay');
   },{isActive:active});
-  const lines=[];let selectedLine=0,sourceURL;
+  const lines=[];let selectedLine=0;
   const add=(v,kind)=>{for(const text of wrapParagraph(visibleText(v),Math.max(1,width)))lines.push({text,kind});};
   if(detail&&current.kind==='run'){
-    add(current.headline,'title');add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
-    add('Run '+row.id);add('Snapshot '+row.snapshot);add(row.error||row.result||'Awaiting a completed result.');
+    const report=openedRun?.id===row.id?openedRun:null;
+    add(report && report.status!==row.status?row.task+' · '+report.status:current.headline,'title');add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
+    add('Run '+row.id);add('Snapshot '+row.snapshot);add(report?(report.error||report.result||'Awaiting a completed result.'):'Opening saved run…');
     if(row.source)add('Source '+row.source);
     if(row.artifact)add('Result '+row.artifact);
     if(current.latest && current.latest.id!==row.id)add('Latest: '+current.latest.status+' · '+date(current.latest.finished_at)+' · '+current.latest.id,'muted');
@@ -292,8 +321,9 @@ export function Projects(props) {
       add(result.checked+' of '+result.total+' sources checked');
       if(result.rule){add('Required Python '+result.rule.join(' + '));add('Eligible releases: '+eligible(result));}
       add('Snapshot '+result.snapshotId,'muted');if(result.runId)add('Run '+result.runId,'muted');
-      for(const s of result.sources||[]){add('Django '+s.django,'title');add(s.passage||s.error||'Source unavailable');add(s.source,'muted');}
-      sourceURL=result.sources?.find(s=>s.verified)?.source;
+      if(result.verification==='recomputed')add('Older result · decision checked from saved inputs; original execution receipt unavailable.','muted');
+      for(const s of result.sources||[]){add((s===selectedSource?'› ':'')+'Django '+s.django,'title');add(s.passage||s.error||'Source unavailable');add(s.source,'muted');}
+      if(selectedSource)add((verifiedSources.length>1?'[ / ] select source · ':'')+'o Open Django '+selectedSource.django,'label');
       if(previousFull)add('p '+(older?'current evidence':'previous complete result'),'label');
     }
   }else{
@@ -307,8 +337,12 @@ export function Projects(props) {
     }
     if(runtimeError)add(runtimeError,'muted');
   }
-  const message=confirm==='collect'?'Collect two Django sources now? Enter run · n cancel':
-    confirm==='replay'?'Replay Python '+nextRule.join(' + ')+' on '+date(snapshot?.observedAt)+'? Enter run · n cancel':notice;
+  if(history.issues?.length && (!detail || current.kind==='research')){
+    add('Integrity check · '+history.issues.length+' unavailable evidence record'+(history.issues.length===1?'':'s'),'label');
+    if(detail)for(const issue of history.issues)add(issue.kind+'/'+issue.name+' · '+issue.error,'muted');
+  }
+  const message=confirm?.kind==='collect'?'Collect two Django sources now? Enter run · n cancel':
+    confirm?.kind==='replay'?'Replay Python '+confirm.rule.join(' + ')+' on '+date(confirm.snapshot.observedAt)+' · '+confirm.snapshot.snapshotId.slice(0,8)+'? Enter run · n cancel':notice;
   const space=Math.max(1,height-(message?1:0));
   const last=Math.max(0,lines.length-space);
   const start=detail?Math.min(scroll,last):Math.max(0,selectedLine-space+1);

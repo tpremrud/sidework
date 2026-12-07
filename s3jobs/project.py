@@ -10,7 +10,8 @@ import sys
 import tempfile
 from uuid import uuid4
 
-from research_worker import check_snapshot, collect, encoded, replay
+from research_worker import check_snapshot, collect, encoded, replay, sha
+from research_history import history, receipt_for
 
 
 HERE = Path(__file__).resolve().parent
@@ -49,6 +50,8 @@ def new_file(path, data):
 def cli(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest="action", required=True)
+    reader = subs.add_parser("history", help="validate Projects evidence on this computer")
+    reader.add_argument("--root", type=Path, required=True)
     c, r = subs.add_parser("collect"), subs.add_parser("replay")
     for p in (c, r):
         p.add_argument("--out", type=Path, required=True)
@@ -56,9 +59,13 @@ def cli(argv=None):
                        help="trusted comparison program, supplied again when replaying")
         p.add_argument("--backend", choices=("local", "archil"), default=None)
     r.add_argument("--snapshot", type=Path, required=True)
+    r.add_argument("--expect-snapshot", help="source identity selected before confirming the replay")
     r.add_argument("--rule", action="append", required=True, metavar="PYTHON_MINOR")
     args = parser.parse_args(argv)
-    if args.out.exists():
+    if args.action == "history":
+        print(json.dumps(history(args.root, DEFAULT_SCRIPT)))
+        return
+    if args.out.exists() or (args.action == "replay" and receipt_for(args.out).exists()):
         raise FileExistsError(f"choose a new output path: {args.out}")
     script = args.script.read_text()
     if args.action == "collect":
@@ -75,17 +82,18 @@ def cli(argv=None):
             raise ValueError("use Python minor versions such as 3.12")
         saved = json.loads((args.snapshot / "snapshot.json").read_bytes())
         snapshot = saved["record"]
-        check_snapshot(snapshot, snapshot["snapshotId"])
+        check_snapshot(snapshot, args.expect_snapshot or snapshot["snapshotId"])
         backend = args.backend or saved["backend"]
         run = uuid4().hex
         if backend == "archil":
             reported = archil("replay", saved["locator"], {
                 "snapshotId": snapshot["snapshotId"], "script": script, "rules": args.rule, "runId": run})
-            from research_worker import sha
             record = archil("read", saved["locator"], {
                 "snapshotId": snapshot["snapshotId"], "runId": run, "sha256": sha(encoded(reported))})
         else:
             record = replay(snapshot, args.rule, script, run)
+        record = {**record, "localReceiptVersion": 1}
+        new_file(receipt_for(args.out), sha(encoded(record)))
         new_file(args.out, record)
     print(json.dumps(record))
 

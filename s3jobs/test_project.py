@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import project
@@ -65,6 +66,48 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(result["eligible"], ["5.2.8"])
         self.assertIn("timeout", result["sources"][1]["error"])
         self.assertTrue(result["sources"][0]["passage"])
+
+    def test_history_isolates_corruption_and_checks_new_and_legacy_results(self):
+        from research_history import receipt_for
+
+        folder = self.root / "snapshots" / str(uuid4())
+        self.snapshot = folder
+        snapshot = self.collect()
+        results = self.root / "results"
+        accepted = results / (str(uuid4()) + ".json")
+        record = self.replay(accepted, "3.11", "3.12")
+        legacy = results / (str(uuid4()) + ".json")
+        old_record = {key: value for key, value in record.items() if key != "localReceiptVersion"}
+        legacy.write_text(json.dumps(old_record))
+        malformed = results / (str(uuid4()) + ".json")
+        malformed.write_text("{")
+        state = self.call("history", "--root", self.root)
+        self.assertCountEqual([item["verification"] for item in state["results"]], ["receipt", "recomputed"])
+        self.assertEqual(state["snapshots"][0]["snapshotId"], snapshot["snapshotId"])
+        self.assertEqual([item["name"] for item in state["issues"]], [malformed.name])
+
+        accepted.write_text(json.dumps({**record, "eligible": ["6.0"]}))
+        state = self.call("history", "--root", self.root)
+        self.assertEqual([item["verification"] for item in state["results"]], ["recomputed"])
+        self.assertIn("accepted digest", next(i["error"] for i in state["issues"] if i["name"] == accepted.name))
+
+        receipt_for(accepted).unlink()
+        accepted.write_text(json.dumps(record))
+        legacy.write_text(json.dumps({**old_record, "eligible": ["6.0"]}))
+        saved = json.loads((folder / "snapshot.json").read_bytes())
+        saved["record"]["sources"][0]["passage"] = "edited"
+        (folder / "snapshot.json").write_text(json.dumps(saved))
+        state = self.call("history", "--root", self.root)
+        self.assertEqual((state["results"], state["snapshots"]), ([], []))
+        self.assertCountEqual([item["name"] for item in state["issues"]],
+                              [accepted.name, legacy.name, malformed.name, folder.name])
+
+    def test_confirmed_identity_rejects_same_path_replacement(self):
+        self.collect()
+        with self.assertRaisesRegex(ValueError, "digest"):
+            self.call("replay", "--snapshot", self.snapshot, "--expect-snapshot", "0"*64,
+                      "--rule", "3.12", "--out", self.root / "swapped.json")
+        self.assertFalse((self.root / "swapped.json").exists())
 
     def test_modified_snapshot_is_rejected_before_script_execution(self):
         self.collect()
