@@ -3,12 +3,15 @@ import {Box, Text, render, useApp, useInput, useWindowSize} from 'ink';
 import {Projects, projectsHelp} from './projects.mjs';
 import {Explore, exploreHelp} from './explore.mjs';
 
+import {Handoffs} from './handoffs.mjs';
+
 const h = React.createElement;
 const accent = '#89c7b6';
 
 function SideWork() {
   const {exit} = useApp();
   const {columns, rows} = useWindowSize();
+  const [handoffs, setHandoffs] = useState(false);
   const [tab, setTab] = useState('Projects');
   const [projectDetail, setProjectDetail] = useState(false);
   const [articleDetail, setArticleDetail] = useState(false);
@@ -19,7 +22,8 @@ function SideWork() {
   const small = columns < 30 || rows < 9;
 
   useInput((input, key) => {
-    if (key.eventType === 'release') return;
+    if (key.eventType === 'release' || handoffs) return;
+    if (tab === 'Projects' && input === 'h' && !small) { setHandoffs(true); return; }
     if (small) {
       if (input === 'q') exit();
       return;
@@ -35,8 +39,8 @@ function SideWork() {
     if (input === 'q' && !key.meta && !key.ctrl) exit();
   });
 
-  const help = inProjects
-    ? projectsHelp({width, detail: projectDetail})
+  const help = handoffs ? 'Esc back' : inProjects
+    ? 'h handoffs · ' + projectsHelp({width, detail: projectDetail})
     : exploreHelp({width, detail: articleDetail, editing});
   const rule = () => h(Text, {dimColor: true, wrap: 'truncate-end'}, '─'.repeat(width));
   const tabLabel = name => h(Text, {
@@ -54,7 +58,8 @@ function SideWork() {
         editing ? '' : width >= 49 ? 'Tab switch  ·  q quit' : width >= 35 ? 'Tab ⇄  q' : '⇥'))),
     !small && rule(),
     h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},
-      h(Projects, {active: !small && inProjects, width, height, detail: projectDetail, setDetail: setProjectDetail}),
+      handoffs && h(Handoffs, {close: () => setHandoffs(false), height}),
+      h(Projects, {active: !handoffs && !small && inProjects, width, height, detail: projectDetail, setDetail: setProjectDetail}),
       h(Explore, {active: !small && !inProjects, width, height, top: 3, left: 3, detail: articleDetail, setDetail: setArticleDetail, editing, setEditing})),
     !small && rule(),
     !small && h(Text, {wrap: 'truncate-end'}, help));

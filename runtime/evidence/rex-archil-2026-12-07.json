@@ -1,0 +1,30 @@
+{
+  "id": "37772bea028b41f88b1a537b3e0a1280",
+  "project": "Snake",
+  "task": "Confirm the right wall",
+  "snapshot": "0559b6c8eff558a77f64000d224047c071f4afbbbd02813988504818048b3a14",
+  "status": "ready",
+  "submitted_at": "2026-12-07T06:33:12.676631+00:00",
+  "started_at": "2026-12-07T06:33:20.305851+00:00",
+  "finished_at": "2026-12-07T06:33:21.575189+00:00",
+  "files": [
+    "handoff.md",
+    "snake.py",
+    "test_snake.py",
+    "verify.py"
+  ],
+  "result": "Right wall collision passed on this revision\n",
+  "submitting_rex_exited_at": "2026-12-07T06:33:13.066663+00:00",
+  "independent_read_only_source_recheck": true,
+  "provider": "Archil",
+  "region": "aws-us-east-1",
+  "expected_worker_calls": [
+    "stage",
+    "verify",
+    "check",
+    "read",
+    "read"
+  ],
+  "terminal": "Rex",
+  "returned_view": "Right wall collision passed on this revision"
+}
