@@ -1,0 +1,96 @@
+"""Check the visible Projects detail after Enter in a 34 × 18 terminal."""
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import pty
+import re
+import select
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+TRACE = ROOT / "s3jobs/evidence/combined-rex-2026-12-07.json"
+CSI = re.compile(rb"\x1b\[[?\d;:]*[a-zA-Z~]")
+
+
+def stage_app(app):
+    # S3 can be checked out without S2. Only the runtime CLI is a recorded stand-in.
+    desktop = app / "desktop"
+    desktop.mkdir()
+    for module in (ROOT / "desktop").glob("*.mjs"):
+        shutil.copyfile(module, desktop / module.name)
+    for path in ("desktop/node_modules", "desktop/articles", "s3jobs", "spikes"):
+        (app / path).symlink_to(ROOT / path, target_is_directory=True)
+    (app / "runtime").mkdir()
+    (app / "runtime/sidework.py").symlink_to(ROOT / "desktop/test/fixtures/snake-runtime.py")
+
+
+def read_frame(master, width, height, ready):
+    # Ink repaints complete text frames, each bounded by the SideWork header and footer.
+    # Evaluate only the latest full viewport so an old or scrolled-off line cannot pass.
+    received = bytearray()
+    deadline = time.monotonic() + 8
+    frame = ""
+    while time.monotonic() < deadline:
+        if not select.select([master], [], [], 0.1)[0]:
+            continue
+        received.extend(os.read(master, 65536))
+        clean = CSI.sub(b"", received).decode(errors="replace").replace("\r", "")
+        header = clean.rfind("  SideWork ")
+        if header < 0:
+            continue
+        frame = clean[header:].rstrip("\n")
+        rows = frame.split("\n")
+        if len(rows) == height and all(len(row) <= width for row in rows) and ready(frame):
+            return frame
+    raise AssertionError(f"Timed out waiting for the {width} × {height} viewport:\n{frame}")
+
+
+def walkthrough(app, receipt, width, height):
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
+    env = dict(os.environ, SIDEWORK_DATA_DIR=str(app / f"library-{width}"), SIDEWORK_PYTHON=sys.executable,
+               SIDEWORK_GRAPHICS="text", CI="false", FORCE_COLOR="0", TERM="xterm-256color")
+    child = subprocess.Popen(["node", "desktop/main.mjs"], cwd=app, stdin=slave, stdout=slave,
+                             stderr=slave, env=env, start_new_session=True)
+    os.close(slave)
+    try:
+        read_frame(master, width, height, lambda frame: "› " + receipt["task"] in frame)
+        os.write(master, b"\r")
+        detail = read_frame(master, width, height, lambda frame:
+                            "Esc back" in frame and "Opening saved run" not in frame)
+        # Hard-wrapped digests have no spaces. The title and outcome wrap at word boundaries.
+        words = " ".join(detail.split())
+        compact = "".join(detail.split())
+        outcome = receipt["result"].strip()
+        title = receipt["task"]
+        assert title in words and outcome in words, f"Outcome missing from first viewport:\n{detail}"
+        for label in ("Run ", "Snapshot "):
+            assert label not in words or words.index(outcome) < words.index(label), detail
+        assert words.index(title) < words.index(outcome), detail
+        if width >= 80:
+            assert receipt["id"] in compact and receipt["snapshot"] in compact, detail
+        print(f"{width} × {height}\n{detail}\n")
+        os.write(master, b"q")
+        assert child.wait(timeout=3) == 0
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait()
+        os.close(master)
+
+
+if __name__ == "__main__":
+    run = json.loads(TRACE.read_text())["previously_recorded_live_snake"]
+    with tempfile.TemporaryDirectory() as temporary:
+        app = Path(temporary)
+        stage_app(app)
+        for size in ((34, 18), (95, 18)):
+            walkthrough(app, run, *size)
