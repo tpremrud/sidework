@@ -180,7 +180,7 @@ function eligible(r) {
   return Array.isArray(r.eligible)?r.eligible.map(visibleText).join(', ') || 'none':'unknown';
 }
 export function Projects(props) {
-  const {active,detail,setDetail,width,height}=props;
+  const {active,detail,setDetail,width,height,panel,setPanel}=props;
   const [sample,setSample]=useState(false);
   const [runs,setRuns]=useState([]);
   const [liveHistory,setHistory]=useState({snapshots:[],results:[]});
@@ -294,7 +294,7 @@ export function Projects(props) {
   }
   useInput((input,key)=>{
     if(key.eventType==='release'||key.ctrl||key.meta||key.tab)return;
-    if(key.escape){setConfirm(null);setOlder(false);return;}
+    if(key.escape){setConfirm(null);if(panel)setScroll(0);else setOlder(false);return;}
     if(sample){if(input==='v'&&!detail)setSample(false);return;}
     if(confirm){
       if(key.return)act(confirm);else if(input==='n')setConfirm(null);
@@ -304,6 +304,10 @@ export function Projects(props) {
     const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
     if(detail){
       if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
+      if(input==='l' && current.kind==='run') {
+        setPanel(panel==='history' ? null : 'history');
+        setScroll(0);
+      }
       if(input==='p'&&current.kind==='research'&&previousFull){setOlder(!older);setScroll(0);setSourceIndex(0);}
       if(current.kind==='research'&&verifiedSources.length>1&&(input==='['||input===']')){
         const increment=input===']'?1:-1;
@@ -330,13 +334,33 @@ export function Projects(props) {
     const outcome = completedSync ? 'Project snapshot saved.' : 'Awaiting a completed result.';
     add(report?(report.error||report.result||outcome):'Opening saved run…');
     add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
-    add('Run '+row.id);
-    add('Snapshot '+row.snapshot);
-    if(row.source)add('Source '+row.source);
-    if(row.artifact)add('Result '+row.artifact);
-    if(current.latest && current.latest.id!==row.id)add('Latest: '+current.latest.status+' · '+date(current.latest.finished_at)+' · '+current.latest.id,'muted');
-    if(current.previous)add('Previous: '+current.previous.status+' · '+date(current.previous.finished_at)+' · '+current.previous.id,'muted');
-    add(bound?'g open linked '+bound.ref.provider+' chat':'Chat link can be bound locally with desktop/session-link.mjs.','muted');
+    if (panel === 'history') {
+      add('Run history','label');
+      if (report && !report.events?.length) add('No attempt events recorded.','muted');
+      let attempt;
+      const phases = {'running':'Started', 'worker-start':'Check started', 'ready':'Completed',
+        'failed':'Failed', 'unknown':'Outcome unknown', 'invalid':'Evidence invalid'};
+      for (const event of report?.events || []) {
+        if (event.attempt !== attempt) {
+          attempt = event.attempt;
+          add('Attempt '+attempt,'title');
+        }
+        const phase = phases[event.phase] || event.phase;
+        const time = event.at ? new Date(event.at).toLocaleString() : '';
+        add([phase,time].filter(Boolean).join(' · '));
+        if (event.detail && event.phase !== 'worker-start') add(event.detail,'muted');
+      }
+      add('Run '+row.id,'muted');
+      add('Snapshot '+row.snapshot,'muted');
+      if(row.source)add('Source '+row.source,'muted');
+      if(row.artifact)add('Result '+row.artifact,'muted');
+    } else {
+      const files = report?.files || row.files || [];
+      if (files.length) {
+        add(row.kind === 'sync' ? 'Selected files' : 'Files checked','label');
+        for (const file of files) add(file);
+      }
+    }
   }else if(detail){
     add('Django release check','title');
     if(!result)add('Collect the dated release notes with c from the daily brief. Then replay the saved bytes using r.');
@@ -415,6 +439,10 @@ export function Projects(props) {
     feedback.push('Enter run · n cancel');
   }else{
     if(notice)feedback.push(notice);
+    if(detail && current.kind==='run' && !panel) {
+      feedback.push('l run history');
+      if(bound) feedback.push('g open linked '+bound.ref.provider+' chat');
+    }
     if(current.kind==='research'&&!busy){
       const actions=[];
       if(!detail)actions.push(width<48?'c collect':'c collect sources');

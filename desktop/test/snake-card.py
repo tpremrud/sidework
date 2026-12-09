@@ -99,13 +99,18 @@ def walkthrough(app, receipt, width, height):
         compact = "".join(detail.split())
         title = receipt["task"]
         assert title in words and outcome in words, f"Outcome missing from first viewport:\n{detail}"
-        for label in ("Run ", "Snapshot "):
-            assert label not in words or words.index(outcome) < words.index(label), detail
+        assert receipt["id"] not in compact and receipt["snapshot"] not in compact, detail
         assert words.index(title) < words.index(outcome), detail
-        if width >= 80:
-            assert receipt["id"] in compact and receipt["snapshot"] in compact, detail
+        assert "Files checked" in detail and "snake.py" in detail
+        assert "l run history" in detail
         print(f"{width} × {height}\n{detail}\n")
         if width == 95:
+            os.write(master, b"l")
+            history = read_frame(master, width, height, lambda f: "Run history" in f and "Attempt 2" in f)
+            assert all(label in history for label in ("Attempt 1", "Failed", "Attempt 2", "Completed"))
+            assert "Snapshot " + receipt["snapshot"] in history
+            os.write(master, b"\x1b")
+            read_frame(master, width, height, lambda f: "Files checked" in f and outcome in " ".join(f.split()))
             library = app / f"library-{width}"
             (library / "publish-next").touch()
             # The fixture records each completed metadata poll and each full report read.
@@ -122,7 +127,7 @@ def walkthrough(app, receipt, width, height):
             os.write(master, b"\x1b")
             read_frame(master, width, height, lambda frame: "New check outcome" in frame)
             os.write(master, b"\r")
-            later = read_frame(master, width, height, lambda frame: "Run next-snake-run" in frame and "New check outcome" in frame)
+            later = read_frame(master, width, height, lambda frame: "Files checked" in frame and "New check outcome" in frame)
             assert "New check outcome" in later
 
 def retry_walkthrough(app):
@@ -159,7 +164,11 @@ def sync_walkthrough(app, receipt):
         read_frame(master, width, height, lambda f: "› Project sync · ready" in f)
         os.write(master, b"\r")
         detail = read_frame(master, width, height, lambda f: "Project snapshot saved." in f)
-        assert "Snapshot " + receipt["snapshot"] in detail
+        assert receipt["snapshot"] not in detail
+        os.write(master, b"l")
+        history = read_frame(master, width, height, lambda f: "Run history" in f)
+        assert "Snapshot " + receipt["snapshot"] in history
+        assert "No attempt events recorded." in history
         assert "Awaiting a completed result." not in detail
         print(detail)
 

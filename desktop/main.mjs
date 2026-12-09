@@ -14,6 +14,7 @@ function SideWork() {
   const [handoffs, setHandoffs] = useState(false);
   const [tab, setTab] = useState('Projects');
   const [projectDetail, setProjectDetail] = useState(false);
+  const [projectPanel, setProjectPanel] = useState(null);
   const [articleDetail, setArticleDetail] = useState(false);
   const [editing, setEditing] = useState(false);
   const inProjects = tab === 'Projects';
@@ -30,6 +31,7 @@ function SideWork() {
     }
     if (key.escape) {
       if (editing) setEditing(false);
+      else if (inProjects && projectPanel) setProjectPanel(null);
       else if (inProjects) setProjectDetail(false);
       else setArticleDetail(false);
       return;
@@ -40,7 +42,7 @@ function SideWork() {
   });
 
   const help = handoffs ? 'Esc back' : inProjects
-    ? 'h handoffs · ' + projectsHelp({width, detail: projectDetail})
+    ? (projectDetail ? '' : 'h handoffs · ') + projectsHelp({width, detail: projectDetail})
     : exploreHelp({width, detail: articleDetail, editing});
   const rule = () => h(Text, {dimColor: true, wrap: 'truncate-end'}, '─'.repeat(width));
   const tabLabel = name => h(Text, {
@@ -59,7 +61,7 @@ function SideWork() {
     !small && rule(),
     h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},
       handoffs && h(Handoffs, {close: () => setHandoffs(false), height}),
-      h(Projects, {active: !handoffs && !small && inProjects, width, height, detail: projectDetail, setDetail: setProjectDetail}),
+      h(Projects, {active: !handoffs && !small && inProjects, width, height, detail: projectDetail, setDetail: setProjectDetail, panel: projectPanel, setPanel: setProjectPanel}),
       h(Explore, {active: !small && !inProjects, width, height, top: 3, left: 3, detail: articleDetail, setDetail: setArticleDetail, editing, setEditing})),
     !small && rule(),
     !small && h(Text, {wrap: 'truncate-end'}, help));
