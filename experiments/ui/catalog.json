@@ -1,0 +1,95 @@
+{
+  "runId": "ui-abo-sofas-20261208-v1",
+  "locale": "en_US",
+  "domain": "amazon.com",
+  "task": "Find a blue sofa or loveseat no more than 60 inches wide.",
+  "ranking": "Fixed study order selected from the ABO catalog",
+  "sources": [
+    {
+      "url": "https://amazon-berkeley-objects.s3.amazonaws.com/static_html/assets/listings.json",
+      "sha256": "660f4d01bf817802c4fc664e848af12b72246efdb15324ad1d0d2bce33f54fe9"
+    },
+    {
+      "url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/metadata/images.csv.gz",
+      "sha256": "915263ef354d7a5d3503e899e610082f510c0011cccd5b4dc4f4c5efa86ef539"
+    }
+  ],
+  "answerIds": [
+    "B071FMSY5S",
+    "B07HZ4NFSL"
+  ],
+  "products": [
+    {
+      "id": "B071ZLY1BR",
+      "name": "Revolve Sofa",
+      "color": "Denim blue",
+      "width": 80,
+      "kind": "Sofa",
+      "photo": "/photos/B071ZLY1BR.jpg",
+      "imageId": "91q4Mb3lGiL",
+      "photoSource": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/11/1149da30.jpg",
+      "photoSha256": "7474d2b172a7b548fcd8aa46b7c4e5ccfb68ad712611aa60ee6280d65fbb7b59",
+      "title": "Amazon Brand \u2013 Rivet Revolve Modern Upholstered Sofa Couch, 80\"W, Denim Blue"
+    },
+    {
+      "id": "B07HZ6GF42",
+      "name": "Goodwin Loveseat",
+      "color": "Navy blue",
+      "width": 61.8,
+      "kind": "Loveseat",
+      "photo": "/photos/B07HZ6GF42.jpg",
+      "imageId": "91b-yRKWkmL",
+      "photoSource": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/e4/e47e12b8.jpg",
+      "photoSha256": "776e9daf3c35dc40a172ae3cc5b856dba128800f52a27cccc1c5fed1fdb28247",
+      "title": "Amazon Brand \u2013 Rivet Goodwin Modern Loveseat, 61.8\"W, Navy-Blue Fabric"
+    },
+    {
+      "id": "B071FMSY5S",
+      "name": "Revolve Loveseat",
+      "color": "Denim blue",
+      "width": 56,
+      "kind": "Loveseat",
+      "photo": "/photos/B071FMSY5S.jpg",
+      "imageId": "91SGN5erCeL",
+      "photoSource": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/6f/6fcbe9a8.jpg",
+      "photoSha256": "fcdc459af15835075c94cc53d7864a5e35956a636eb2ef923ad77d4ceaf23135",
+      "title": "Amazon Brand \u2013 Rivet Revolve Modern Upholstered Loveseat Sofa, 56\"W, Denim Blue"
+    },
+    {
+      "id": "B07DB95WHM",
+      "name": "Mayes Sofa",
+      "color": "Cream",
+      "width": 87,
+      "kind": "Sofa",
+      "photo": "/photos/B07DB95WHM.jpg",
+      "imageId": "91nVBCLJkgL",
+      "photoSource": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/48/483bc74a.jpg",
+      "photoSha256": "67829c6adcb4c27d44a9b0eb9849a0eeea005b2ce2aabfbf45c3b99a19b92cfa",
+      "title": "Amazon Brand \u2013 Ravenna Home Mayes Sloped Nailhead Sofa, 87\"W, Cream"
+    },
+    {
+      "id": "B07HZ4NFSL",
+      "name": "Blaine Loveseat",
+      "color": "Navy blue",
+      "width": 55.9,
+      "kind": "Loveseat",
+      "photo": "/photos/B07HZ4NFSL.jpg",
+      "imageId": "81TUInwtENL",
+      "photoSource": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/ee/ee039d79.jpg",
+      "photoSha256": "5ed23dd833c5e4a1bba87ef60c27108d74b3b8a6a9e3f5264ac7fe0b9dcf5aac",
+      "title": "Amazon Brand \u2013 Stone & Beam Blaine Modern Loveseat Sofa, 55.9\"W, Navy Blue"
+    },
+    {
+      "id": "B07HZ6SC9H",
+      "name": "Blaine Sleeper",
+      "color": "Navy blue",
+      "width": 78,
+      "kind": "Sleeper sofa",
+      "photo": "/photos/B07HZ6SC9H.jpg",
+      "imageId": "81Pj4UQ7SEL",
+      "photoSource": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/b8/b8fa49b0.jpg",
+      "photoSha256": "0c675f58463b300a9d6246cd43ce9b5ed72631e8c5a717888802e32705e6703b",
+      "title": "Amazon Brand \u2013 Stone & Beam Blaine Modern Sleeper Sofa Bed, 78\"W, Navy Blue"
+    }
+  ]
+}
