@@ -65,7 +65,8 @@ def walkthrough(app, receipt, width, height):
         read_frame(master, width, height, lambda frame: "› " + receipt["task"] in frame)
         os.write(master, b"\r")
         detail = read_frame(master, width, height, lambda frame:
-                            "Esc back" in frame and "Opening saved run" not in frame)
+                            any(line.strip() == receipt["task"] + " · ready" for line in frame.splitlines())
+                            and "Opening saved run" not in frame)
         # Hard-wrapped digests have no spaces. The title and outcome wrap at word boundaries.
         words = " ".join(detail.split())
         compact = "".join(detail.split())
