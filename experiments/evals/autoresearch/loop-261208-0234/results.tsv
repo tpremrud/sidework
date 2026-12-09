@@ -1,0 +1,20 @@
+# metric_direction: higher_is_better
+suite	iteration	timestamp	commit	metric	delta	guard	status	description
+wdc	control	2026-12-08T07:37:19+00:00	44e736d488bcaf32dfe9a962acc0f47e6abc7d11	0.0	0	pass	control	Original simple baseline
+wdc	0	2026-12-08T07:37:19+00:00	44e736d488bcaf32dfe9a962acc0f47e6abc7d11	0.2872579918955426	0	pass	baseline	December 8 incumbent
+wdc	1	2026-12-08T07:37:19+00:00	c7ef2320092c269c6d603a81619a7efcea852261	0.26201448321263987	-0.025243508682902704	pass	discard	Raise the overlap cutoff
+wdc	2	2026-12-08T07:37:19+00:00	685224560f2a9ace7d659cda6bec31f2cb95c304	0.28376436781609193	-0.0034936240794506412	pass	discard	Lower the overlap cutoff
+wdc	3	2026-12-08T07:37:19+00:00	f2c078bb0ff065389d34b9ea0de40909b02ea1dc	0.28961950498707056	0.002361513091527989	pass	keep	Reward shorter titles contained in longer offers
+wdc	4	2026-12-08T07:37:20+00:00	2f479b84d19b540ac115e1e5b7d584e88218c6a8	0.3014240506329114	0.011804545645840825	pass	keep	Blend token overlap with character trigrams
+wdc	5	2026-12-08T07:37:20+00:00	8747f2d2f002563c07349081a0461388dcb8dd14	0.35970464135021096	0.058280590717299574	pass	keep	Reject pairs with conflicting model-like codes
+squad	control	2026-12-08T07:37:20+00:00	44e736d488bcaf32dfe9a962acc0f47e6abc7d11	0.48054421768707484	0	pass	control	Original simple baseline
+squad	0	2026-12-08T07:37:20+00:00	44e736d488bcaf32dfe9a962acc0f47e6abc7d11	0.839408518642123	0	pass	baseline	December 8 incumbent
+squad	1	2026-12-08T07:37:21+00:00	4ac11654535251606294eef2a7f0a4555bc85c6e	0.8388481247876114	-0.000560393854511565	pass	discard	Require a larger span to null margin
+squad	2	2026-12-08T07:37:21+00:00	3ff77a9d80cd41bbf96d6efae763fd887d5e18a1	0.8362193087590355	-0.0031892098830874627	pass	discard	Permit a smaller span to null margin
+squad	3	2026-12-08T07:37:21+00:00	e54edaac61daaf7d9e83d60e908ae8f87200794e	0.8411409449459779	0.0017324263038549503	pass	keep	Let any overlapping window supply the best span
+squad	4	2026-12-08T07:37:22+00:00	9fbc58eaf84c2de17777f4aeaf9fe9ecb9de1e3c	0.840188563993597	-0.0009523809523809268	pass	discard	Require numeric evidence for quantity questions
+bfcl	control	2026-12-08T07:37:22+00:00	44e736d488bcaf32dfe9a962acc0f47e6abc7d11	0.0	0	pass	control	Original simple baseline
+bfcl	0	2026-12-08T07:37:22+00:00	44e736d488bcaf32dfe9a962acc0f47e6abc7d11	0.1	0	pass	baseline	December 8 incumbent
+bfcl	1	2026-12-08T07:37:22+00:00	85a5829315fb097247016e0bb9f5c081870fdd31	0.125	0.024999999999999994	pass	keep	Parse sentence-final signed and decimal operands
+bfcl	2	2026-12-08T07:37:22+00:00	609ad1458789e6721979a3bbf65de70decc5b13a	0.125	0.0	pass	discard	Weight tool names separately from descriptions
+bfcl	3	2026-12-08T07:37:22+00:00	b5e5172796a72b2efb35e9d965063a598f113e27	0.125	0.0	pass	discard	Recognize explicitly written boolean and date values
