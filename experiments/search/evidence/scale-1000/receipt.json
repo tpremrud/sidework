@@ -1,0 +1,9 @@
+{
+  "accepted": true,
+  "kind": "extract of the verified US receipt",
+  "local_rows_sha256": "cda2f4c55ec4c6077eb0c305dbf766c73b3d90b407676ab8ac39a41517e133b9",
+  "original_receipt_sha256": "0d07c318c724ebcaef5cdc9ba51cbd71471d70d3779a08fb68b6b64538f8d911",
+  "region": "aws-us-east-1",
+  "remote_rows_sha256": "cda2f4c55ec4c6077eb0c305dbf766c73b3d90b407676ab8ac39a41517e133b9",
+  "run_id": "esci-us-heldout-20261208"
+}

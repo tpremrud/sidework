@@ -1,0 +1,37 @@
+{
+  "1 word": {
+    "queries": 295,
+    "pairs": 6386,
+    "baseline_mean_ndcg_at_10": 0.6917176042195254,
+    "attributes_mean_ndcg_at_10": 0.7083622369863221,
+    "delta": 0.01664463276679662
+  },
+  "20+ candidates": {
+    "queries": 1807,
+    "pairs": 69055,
+    "baseline_mean_ndcg_at_10": 0.6299117307520797,
+    "attributes_mean_ndcg_at_10": 0.6305936785306248,
+    "delta": 0.0006819477785450223
+  },
+  "2–3 words": {
+    "queries": 3817,
+    "pairs": 74038,
+    "baseline_mean_ndcg_at_10": 0.7029591430769285,
+    "attributes_mean_ndcg_at_10": 0.7057208696062842,
+    "delta": 0.0027617265293556903
+  },
+  "4+ words": {
+    "queries": 4844,
+    "pairs": 101277,
+    "baseline_mean_ndcg_at_10": 0.6890682689527718,
+    "attributes_mean_ndcg_at_10": 0.6924557955781544,
+    "delta": 0.003387526625382553
+  },
+  "under 20 candidates": {
+    "queries": 7149,
+    "pairs": 112646,
+    "baseline_mean_ndcg_at_10": 0.7115467813271248,
+    "attributes_mean_ndcg_at_10": 0.7158310974785135,
+    "delta": 0.00428431615138869
+  }
+}
