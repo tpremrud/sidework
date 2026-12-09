@@ -122,5 +122,40 @@ with tempfile.TemporaryDirectory() as state:
         frame(b"\x1b")
         assert b"Earthrise" in frame(b"\r")
 
+
+with tempfile.TemporaryDirectory() as state:
+    original = "https://example.org/paper#methods"
+    log = Path(state) / "opened-url"
+    hook = Path(state) / "capture-open.mjs"
+    hook.write_text("""
+import childProcess from 'node:child_process';
+import {syncBuiltinESMExports} from 'node:module';
+import {writeFileSync} from 'node:fs';
+const execFile = childProcess.execFile;
+childProcess.execFile = function (program, ...args) {
+    if (program === '/usr/bin/open' || program === 'xdg-open') {
+        writeFileSync(process.env.SIDEWORK_TEST_OPENED, args[0].at(-1));
+        return execFile('/usr/bin/true', [], args.at(-1));
+    }
+    return execFile(program, ...args);
+};
+syncBuiltinESMExports();
+""")
+    env = dict(os.environ, SIDEWORK_DATA_DIR=state, SIDEWORK_GRAPHICS="text",
+               CI="false", TERM="xterm-256color", FORCE_COLOR="0",
+               NODE_OPTIONS="--import=" + hook.as_uri(), SIDEWORK_TEST_OPENED=str(log))
+    with terminal(env, 95, 24) as (frame, _, _):
+        frame(b"\t")
+        frame(b"a")
+        frame(b"\x1b[200~" + original.encode() + b"\x1b[201~")
+        assert b"Saved" in frame(b"\r", 0.8)
+    with terminal(env, 95, 24) as (frame, _, _):
+        frame(b"\t")
+        frame(b"j")
+        frame(b"j")
+        assert original.encode() in frame(b"\r")
+        assert b"Opened original." in frame(b"o", 0.8)
+        assert log.read_text() == original
+
 print("PASS Earthrise full text, original, exact photo bytes, credit, narrow fallback, "
       "resize, selection, pasted/saved restart, owned article, MQSim link only.")

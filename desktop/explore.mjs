@@ -41,7 +41,7 @@ function Reader({url, savedAt, articleRow, width, height, top, left}) {
   const [scroll, setScroll] = useState(0);
   const [openNote, setOpenNote] = useState('');
   const reading = readingFor(url);
-  const original = reading?.url || url;
+  const original = articleRow?.fragment ? url + '#' + articleRow.fragment : reading?.url || url;
   const lines = [];
   function add(text, kind) {
     for (const part of wrapParagraph(text, width)) lines.push({text: part, kind});
@@ -153,14 +153,18 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   }
   const legacyRows=legacy.links.map(i=>{
     const url=new URL(i.url);
+    const fragment = i.url === article.url ? '' : url.hash.slice(1);
     if(i.url!==article.url)url.hash='';
-    return {url:url.href,title:linkTitle(i.url),saved:1,first_seen:Date.parse(i.savedAt)/1000,old:true};
+    return {url:url.href,title:linkTitle(i.url),saved:1,first_seen:Date.parse(i.savedAt)/1000,old:true,fragment};
   });
   const featured = [...state.articles, ...legacyRows].find(row => readingFor(row.url) === earthrise)
     || {url:earthrise.url, title:earthrise.title, included:true};
   const all=new Map([[featured.url, featured], ...legacyRows.map(a=>[a.url,a])]);
   if (!all.has(article.url)) all.set(article.url,{url:article.url,title:article.title,sample:true});
-  for (const row of state.articles) all.set(row.url,row);
+  for (const row of state.articles) {
+    const fragment = row.fragment || all.get(row.url)?.fragment;
+    all.set(row.url,{...row,fragment});
+  }
   const entries=[...all.values()].filter(a=>filter==='Dismissed'?a.dismissed:
     !a.dismissed && (filter==='Inbox'||(filter==='Saved'?a.saved:a.is_read)));
   const selected=entries.find(a=>a.url===chosen) || entries[0];
@@ -178,7 +182,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       if(action==='save') {saveLink(article.url);setLegacy(readShelf());setNotice('Saved on this Mac.');}
       return;
     }
-    if(selected.old) await feed(['import'],selected.url);
+    if(selected.old) await feed(['import'],selected.fragment ? selected.url+'#'+selected.fragment : selected.url);
     await feed(['mark',selected.url,action,...(selected.included ? ['--title', earthrise.title] : [])]);
     setNotice(action==='dismiss'?'Dismissed. Press x to see dismissed stories.':'Reading state saved.');
   }

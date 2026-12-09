@@ -67,6 +67,8 @@ def connect():
         CREATE TABLE IF NOT EXISTS articles (
           url TEXT PRIMARY KEY, title TEXT NOT NULL, published TEXT, first_seen INTEGER NOT NULL,
           is_read INTEGER NOT NULL DEFAULT 0, saved INTEGER NOT NULL DEFAULT 0, dismissed INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS article_anchors (
+          url TEXT PRIMARY KEY REFERENCES articles(url), fragment TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS mentions (
           brief TEXT REFERENCES briefs(id), url TEXT REFERENCES articles(url), PRIMARY KEY(brief,url));
         CREATE INDEX IF NOT EXISTS mention_url ON mentions(url);
@@ -246,17 +248,25 @@ def imported(db, value):
     lines = [line.strip() for line in value.splitlines() if line.strip()]
     if not 1 <= len(lines) <= MAX_IMPORT:
         raise ValueError(f"Paste 1–{MAX_IMPORT} links")
-    now, rows = int(time.time()), []
+    now, rows, anchors = int(time.time()), [], []
     for line in lines:
         fields = line.split("\t", 1)
         url = link(fields[0])
         title = clean(fields[1]) if len(fields) == 2 else ""
         rows.append((url, title or url, now))
+        fragment = urlsplit(fields[0]).fragment
+        if fragment:
+            anchors.append((url, fragment))
     with db:
         db.executemany(
             """INSERT INTO articles(url,title,first_seen,saved) VALUES(?,?,?,1)
                        ON CONFLICT(url) DO UPDATE SET saved=1,dismissed=0""",
             rows,
+        )
+        db.executemany(
+            """INSERT INTO article_anchors(url,fragment) VALUES(?,?)
+               ON CONFLICT(url) DO UPDATE SET fragment=excluded.fragment""",
+            anchors,
         )
     return {"url": rows[0][0], "count": len(set(row[0] for row in rows))}
 
@@ -286,7 +296,11 @@ def mark(db, url, action, title=None):
 def show(db):
     articles = [
         dict(row)
-        for row in db.execute("SELECT * FROM articles ORDER BY first_seen DESC,url")
+        for row in db.execute(
+            """SELECT articles.*,article_anchors.fragment FROM articles
+               LEFT JOIN article_anchors ON articles.url=article_anchors.url
+               ORDER BY first_seen DESC,articles.url"""
+        )
     ]
     topics = [
         dict(row)
