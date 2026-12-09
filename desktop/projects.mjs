@@ -227,13 +227,22 @@ export function Projects(props) {
   const index=rows.indexOf(current);
   const row=current?.run;
   const currentProject=row?.project;
+  const previewCheck = row?.status === 'ready' && (row.kind || 'check') === 'check';
+  const report = openedRun?.id === row?.id && openedRun?.listedAttempt === row?.attempt &&
+    openedRun?.listedStatus === row?.status ? openedRun : null;
   useEffect(()=>{
-    if (!active || !detail || !row) return;
+    if (!active || sample || !row || (!detail && !previewCheck)) return;
     let alive=true;
-    runtime(['show',row.id]).then(report=>{if(alive)setOpenedRun(report);})
-      .catch(error=>{if(alive)setOpenedRun({id:row.id,status:'unavailable',error:error.message});});
+    function present(value) {
+      if (!alive || (value.attempt != null && row.attempt != null && value.attempt !== row.attempt)) {
+        return;
+      }
+      setOpenedRun({...value, listedAttempt:row.attempt, listedStatus:row.status});
+    }
+    runtime(['show',row.id]).then(present)
+      .catch(error=>present({id:row.id,status:'unavailable',error:error.message}));
     return ()=>{alive=false;};
-  },[active,detail,row?.id,row?.status]);
+  },[active,sample,detail,previewCheck,row?.id,row?.attempt,row?.status]);
 
   useEffect(()=>{
     let alive=true;
@@ -305,7 +314,6 @@ export function Projects(props) {
   const lines=[];let selectedLine=0;
   const add=(v,kind)=>{for(const text of wrapParagraph(visibleText(v),Math.max(1,width)))lines.push({text,kind});};
   if(detail&&current.kind==='run'){
-    const report=openedRun?.id===row.id?openedRun:null;
     add(report && report.status!==row.status?row.task+' · '+report.status:current.headline,'title');
     add(report?(report.error||report.result||'Awaiting a completed result.'):'Opening saved run…');
     add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
@@ -339,10 +347,42 @@ export function Projects(props) {
   }else{
     add('Daily project brief','title');
     const activeCount=live.filter(r=>r.changed).length;
-    add(live.length?(activeCount?activeCount+' new project '+(activeCount===1?'result':'results'):'Up to date'):'No project checks yet.','muted');
+    if (live.length) {
+      add(activeCount?activeCount+' new project '+(activeCount===1?'result':'results'):'Up to date','muted');
+    } else if (!newestResearch) {
+      add('No project checks yet.','muted');
+    }
     for(const entry of rows){
-      if(entry===current)selectedLine=lines.length;
-      lines.push({text:rowText((entry===current?'› ':'  ')+entry.headline,width),kind:entry===current?'selected':undefined,ackIds:entry.changed?entry.ackIds:[]});
+      const selected = entry === current;
+      const partial = entry.kind === 'research' && newestResearch?.status === 'incomplete';
+      let headline = entry.headline;
+      if (partial) {
+        headline = 'Django · Incomplete' + (selected ? '' : ' · '+newestResearch.checked+'/'+newestResearch.total);
+      }
+      if (selected && previewCheck) {
+        const task = visibleText(row.task);
+        if (report && report.status !== row.status) {
+          headline = task+' · '+report.status;
+        } else if (headline === task+' · ready' && headline.length + 2 > width) {
+          headline = task;
+        }
+      }
+      lines.push({text:rowText((selected?'› ':'  ')+headline,width),kind:selected?'selected':undefined,ackIds:entry.changed?entry.ackIds:[]});
+      if (selected) {
+        if (partial) {
+          add(newestResearch.checked+' of '+newestResearch.total+' sources checked');
+        }
+        if (previewCheck) {
+          const finding = visibleText(report?.error || report?.result || (report ? 'No result text.' : 'Opening saved run…'));
+          const preview = wrapParagraph(finding.slice(0, width * 2 + 1), width);
+          lines.push({text:preview[0]});
+          if (preview.length > 1) {
+            const more = preview.length > 2 || finding.length > width * 2 + 1;
+            lines.push({text:more ? preview[1].slice(0, width - 1).trimEnd()+'…' : preview[1]});
+          }
+        }
+        selectedLine = lines.length - 1;
+      }
       if(entry.run)add(visibleText(entry.run.project)+' · '+date(entry.run.finished_at||entry.run.submitted_at),'muted');
     }
     if(runtimeError)add(runtimeError,'muted');

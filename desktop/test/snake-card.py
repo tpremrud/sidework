@@ -62,7 +62,11 @@ def walkthrough(app, receipt, width, height):
                              stderr=slave, env=env, start_new_session=True)
     os.close(slave)
     try:
-        read_frame(master, width, height, lambda frame: "› " + receipt["task"] in frame)
+        outcome = receipt["result"].strip()
+        overview = read_frame(master, width, height, lambda frame:
+                              "› " + receipt["task"] in frame and outcome in " ".join(frame.split()))
+        assert receipt["id"] not in "".join(overview.split()), overview
+        print(f"{width} × {height} before Enter\n{overview}\n")
         os.write(master, b"\r")
         detail = read_frame(master, width, height, lambda frame:
                             any(line.strip() == receipt["task"] + " · ready" for line in frame.splitlines())
@@ -70,7 +74,6 @@ def walkthrough(app, receipt, width, height):
         # Hard-wrapped digests have no spaces. The title and outcome wrap at word boundaries.
         words = " ".join(detail.split())
         compact = "".join(detail.split())
-        outcome = receipt["result"].strip()
         title = receipt["task"]
         assert title in words and outcome in words, f"Outcome missing from first viewport:\n{detail}"
         for label in ("Run ", "Snapshot "):
