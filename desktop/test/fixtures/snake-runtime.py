@@ -1,6 +1,7 @@
 """Serve the two read-only CLI responses for the archived completed Snake run."""
 
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -10,9 +11,18 @@ row = {key: run[key] for key in ("id", "task", "project", "snapshot", "status", 
 base = f"archil://{run['region']}/<disk>/sidework/{run['id']}/1"
 row.update(kind="check", sequence=1, source=base, artifact=base + "/result.txt")
 
+library = Path(os.environ["SIDEWORK_DATA_DIR"])
+library.mkdir(parents=True, exist_ok=True)
+newer = {**row, "id": "next-snake-run", "sequence": 2, "result": "New check outcome"}
+with (library / "runtime-calls").open("a") as log:
+    print(" ".join(sys.argv[1:]).replace("runs --metadata-only", "runs"), file=log)
+
 if sys.argv[1:] == ["runs", "--metadata-only"]:
-    print(json.dumps([{**row, "result": None}]))
+    rows = [row, newer] if (library / "publish-next").exists() else [row]
+    print(json.dumps([{**item, "result": None} for item in rows]))
 elif sys.argv[1:] == ["show", row["id"]]:
     print(json.dumps({**row, "result": run["result"]}))
+elif sys.argv[1:] == ["show", newer["id"]]:
+    print(json.dumps(newer))
 else:
     sys.exit("Unexpected runtime request")

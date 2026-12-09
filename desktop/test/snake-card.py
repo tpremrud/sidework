@@ -82,6 +82,25 @@ def walkthrough(app, receipt, width, height):
         if width >= 80:
             assert receipt["id"] in compact and receipt["snapshot"] in compact, detail
         print(f"{width} × {height}\n{detail}\n")
+        if width == 95:
+            library = app / f"library-{width}"
+            (library / "publish-next").touch()
+            # The fixture records each completed metadata poll and each full report read.
+            calls = library / "runtime-calls"
+            before = calls.read_text().splitlines().count("runs")
+            deadline = time.monotonic() + 9
+            frames = bytearray()
+            while calls.read_text().splitlines().count("runs") < before + 2:
+                assert time.monotonic() < deadline, "Expected two live metadata polls"
+                if select.select([master], [], [], 0.1)[0]:
+                    frames.extend(os.read(master, 65536))
+            assert "show next-snake-run" not in calls.read_text(), calls.read_text()
+            assert b"New check outcome" not in frames
+            os.write(master, b"\x1b")
+            read_frame(master, width, height, lambda frame: "New check outcome" in frame)
+            os.write(master, b"\r")
+            later = read_frame(master, width, height, lambda frame: "Run next-snake-run" in frame)
+            assert "New check outcome" in later
         os.write(master, b"q")
         # Ink flushes the final frame on exit. Keep draining the PTY so it can finish.
         deadline = time.monotonic() + 3
