@@ -1,4 +1,5 @@
 import {fileURLToPath} from 'node:url';
+import record from './articles/earthrise.json' with {type: 'json'};
 
 export const article = {
   title: 'Why stars leave arcs',
@@ -11,3 +12,19 @@ export const article = {
   caption: 'Star trails circle the north celestial pole.',
   credit: 'Illustration by SideWork.',
 };
+
+
+export const earthrise = {
+  ...record,
+  imagePath: fileURLToPath(new URL('./articles/earthrise.png', import.meta.url)),
+};
+
+export function readingFor(value) {
+  if (value === article.url) return article;
+  const url = new URL(value);
+  if (url.username || url.password) return;
+  // Only tracking parameters and the document fragment can vary on this reviewed resource.
+  if ([...url.searchParams.keys()].some(key => !key.startsWith('utm_'))) return;
+  const page = url.origin + url.pathname.replace(/\/?$/, '/');
+  if (page === earthrise.url) return earthrise;
+}

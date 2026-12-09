@@ -261,16 +261,23 @@ def imported(db, value):
     return {"url": rows[0][0], "count": len(set(row[0] for row in rows))}
 
 
-def mark(db, url, action):
+def mark(db, url, action, title=None):
     updates = {
         "read": "is_read=1",
         "save": "saved=1,dismissed=0",
         "dismiss": "saved=0,dismissed=1",
         "restore": "dismissed=0",
     }
+    url = link(url)
     with db:
+        if title:
+            # An included reading joins the database on its first reader action.
+            db.execute(
+                "INSERT OR IGNORE INTO articles(url,title,first_seen) VALUES(?,?,?)",
+                (url, clean(title), int(time.time())),
+            )
         if not db.execute(
-            f"UPDATE articles SET {updates[action]} WHERE url=?", (link(url),)
+            f"UPDATE articles SET {updates[action]} WHERE url=?", (url,)
         ).rowcount:
             raise ValueError("Unknown article")
     return {"action": action}
@@ -328,6 +335,7 @@ def main():
     f.add_argument("topic")
     f = commands.add_parser("mark")
     f.add_argument("url")
+    f.add_argument("--title", help="Title when marking an included article for the first time")
     f.add_argument("feedback", choices=["read", "save", "dismiss", "restore"])
     args = p.parse_args()
     with closing(connect()) as db:
@@ -346,7 +354,7 @@ def main():
         elif args.action == "import":
             result = imported(db, sys.stdin.read(400_001))
         elif args.action == "mark":
-            result = mark(db, args.url, args.feedback)
+            result = mark(db, args.url, args.feedback, args.title)
     print(json.dumps(result))
     return int(result.get("status") == "failed")
 

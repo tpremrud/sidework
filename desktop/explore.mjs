@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
-import {article} from './article.mjs';
+import {article, earthrise, readingFor} from './article.mjs';
 import {ArticleImage} from './graphics.mjs';
 import {readLibrary, saveLink} from './library.mjs';
 import {feed, wakeCollector, visibleText} from './job-client.mjs';
@@ -18,7 +18,8 @@ const style = {
 };
 
 function linkTitle(url) {
-  if (url === article.url) return article.title;
+  const reading = readingFor(url);
+  if (reading) return reading.title;
   const parsed = new URL(url);
   return parsed.host + (parsed.pathname === '/' ? '' : parsed.pathname) + parsed.search + parsed.hash;
 }
@@ -39,43 +40,58 @@ function line(text, kind, key) {
 function Reader({url, savedAt, articleRow, width, height, top, left}) {
   const [scroll, setScroll] = useState(0);
   const [openNote, setOpenNote] = useState('');
-  const sample = url === article.url;
+  const reading = readingFor(url);
+  const original = reading?.url || url;
   const lines = [];
   function add(text, kind) {
     for (const part of wrapParagraph(text, width)) lines.push({text: part, kind});
   }
-  add(sample ? article.title : visibleText(articleRow?.title || new URL(url).host), 'title');
-  add(sample ? `${article.publisher} · ${article.publishedAt}` : new URL(url).host, 'quiet');
+  add(reading ? reading.title : visibleText(articleRow?.title || new URL(url).host), 'title');
+  add(reading ? `${reading.publisher} · ${reading.publishedAt}` : new URL(url).host, 'quiet');
   add('');
   let imageRow, imageHeight = 0;
-  if (sample) {
-    add(article.excerpt);
+  if (reading) {
+    if (reading.summary) add('SIDEWORK SUMMARY', 'label');
+    add(reading.summary || reading.excerpt);
     add('');
     imageRow = lines.length;
-    const captionRows = wrapParagraph(article.caption, width).length + wrapParagraph(article.credit, width).length;
+    const captionRows = wrapParagraph(reading.caption, width).length + wrapParagraph(reading.credit, width).length;
     imageHeight = Math.min(10, Math.max(0, height - imageRow - captionRows - 3));
     if (imageHeight < 3) imageHeight = 0;
     for (let i = 0; i < imageHeight; i++) lines.push({graphic: true});
-    add(article.caption);
-    add(article.credit, 'quiet');
+    if (!imageHeight) add(reading.alt, 'quiet');
+    add(reading.caption);
+    add(reading.credit, 'quiet');
   } else {
+    add('LINK ONLY', 'label');
     if (articleRow?.published) add('Published ' + visibleText(articleRow.published));
     if (savedAt) add('Added ' + localDate.format(new Date(savedAt)));
     if (articleRow?.topics?.length) add('Topics · ' + articleRow.topics.map(visibleText).join(', '));
     add('Open the publisher to read the article.');
   }
   add('');
-  add(sample ? 'ORIGINAL  ·  bundled article' : 'ORIGINAL', 'label');
-  add(url);
+  add(reading === article ? 'ORIGINAL  ·  bundled article' : 'ORIGINAL', 'label');
+  add(original);
+  if (reading?.body) {
+    add('');
+    add('NASA TEXT', 'label');
+    add(reading.body[0]);
+    add('');
+    add('Original Caption', 'title');
+    add(reading.body[1]);
+  }
   const visible = Math.max(1, height - (openNote ? 1 : 0));
   const last = Math.max(0, lines.length - visible);
   const start = Math.min(scroll, last);
   useInput((input, key) => {
     if (key.ctrl || key.meta || key.eventType === 'release') return;
     const step = key.downArrow || input === 'j' ? 1 : key.upArrow || input === 'k' ? -1 : 0;
-    if (step) setScroll(value => Math.max(0, Math.min(last, Math.min(value, last) + step)));
+    const delta = key.pageDown ? visible : key.pageUp ? -visible : step;
+    if (delta) setScroll(value => Math.max(0, Math.min(last, Math.min(value, last) + delta)));
+    if (key.home) setScroll(0);
+    if (key.end) setScroll(last);
     if (input === 'o') {
-      openOriginal(url).then(() => setOpenNote('Opened original.'), () => setOpenNote('Could not open original. Use the link above.'));
+      openOriginal(original).then(() => setOpenNote('Opened original.'), () => setOpenNote('Could not open original. Use the link above.'));
     }
   });
   const screen = [];
@@ -83,7 +99,7 @@ function Reader({url, savedAt, articleRow, width, height, top, left}) {
   const imageEnd = Math.min(start + visible, (imageRow ?? 0) + imageHeight);
   for (let i = start; i < Math.min(lines.length, start + visible); i++) {
     if (lines[i].graphic && i === imageStart) {
-      screen.push(h(ArticleImage, {key: 'still', width, height: imageEnd - imageStart, top: top + i - start, left}));
+      screen.push(h(ArticleImage, {key: 'still', imagePath: reading.imagePath, alt: reading.alt, width, height: imageEnd - imageStart, top: top + i - start, left}));
       i = imageEnd - 1;
     } else {
       screen.push(line(lines[i].text, lines[i].kind, i));
@@ -98,7 +114,7 @@ const intervals = ['daily','weekly','hourly'];
 
 export function exploreHelp({width, detail, editing}) {
   if (editing) return 'Enter confirm · Esc cancel';
-  if (detail) return '↑↓ scroll · o original · Esc back';
+  if (detail) return width < 36 ? '↑↓ scroll  o open  Esc back' : '↑↓ scroll · o original · Esc back';
   return width < 55 ? 't topics · a paste · s save · d dismiss' : '↑↓ select · ↵ read · a paste links · t topics · s save · d dismiss · x filter';
 }
 
@@ -140,7 +156,9 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(i.url!==article.url)url.hash='';
     return {url:url.href,title:linkTitle(i.url),saved:1,first_seen:Date.parse(i.savedAt)/1000,old:true};
   });
-  const all=new Map(legacyRows.map(a=>[a.url,a]));
+  const featured = [...state.articles, ...legacyRows].find(row => readingFor(row.url) === earthrise)
+    || {url:earthrise.url, title:earthrise.title, included:true};
+  const all=new Map([[featured.url, featured], ...legacyRows.map(a=>[a.url,a])]);
   if (!all.has(article.url)) all.set(article.url,{url:article.url,title:article.title,sample:true});
   for (const row of state.articles) all.set(row.url,row);
   const entries=[...all.values()].filter(a=>filter==='Dismissed'?a.dismissed:
@@ -161,7 +179,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       return;
     }
     if(selected.old) await feed(['import'],selected.url);
-    await feed(['mark',selected.url,action]);
+    await feed(['mark',selected.url,action,...(selected.included ? ['--title', earthrise.title] : [])]);
     setNotice(action==='dismiss'?'Dismissed. Press x to see dismissed stories.':'Reading state saved.');
   }
   async function subscribe(name) {
@@ -246,10 +264,13 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     else add('t follow an interest · a paste a reading list','quiet');
     if(!entries.length)add('No articles here yet.','quiet');
     for(const a of entries){
-      const title=a.url===article.url?article.title:visibleText(a.title || linkTitle(a.url));
+      const title=readingFor(a.url)?.title || visibleText(a.title || linkTitle(a.url));
       pick((a.saved?'★ ':a.is_read?'✓ ':'')+title,a.url===selected?.url);
     }
-    if(selected)add(selected.url===article.url?'Included article · '+article.publisher:new URL(selected.url).host,'quiet');
+    if(selected){
+      const reading=readingFor(selected.url);
+      add(reading ? reading.publisher : new URL(selected.url).host+' · Link only','quiet');
+    }
   }
   const msg=notice || legacy.warning;
   const count=Math.max(1,height-(msg?1:0));
