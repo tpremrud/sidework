@@ -97,7 +97,7 @@ def main():
         local_summary = json.loads((args.attempt / "summary.json").read_bytes())
         assert local_summary["run_id"] == RUN_ID
         assert local_summary["batches_verified"] == 100
-        evidence.update(accepted_reference=str(args.attempt),
+        evidence.update(accepted_reference=args.attempt.name,
                         accepted_rows_sha256=local_summary["rows_sha256"],
                         recipe_sha256=sha(args.inputs / "recipe.json"))
         artifacts = [*args.attempt.glob("batch-*.jsonl"), *args.attempt.glob("worker-*.json")]

@@ -1,16 +1,22 @@
+import argparse
 from collections import Counter
 from decimal import Decimal, localcontext
 import gzip
 import hashlib
 from itertools import zip_longest
 import json
-import sys
 from pathlib import Path
 
-source = Path("experiments/search/multilingual")
-fresh_dir = Path(sys.argv[1])
-local_dir = source / "runs/local-100"
-cloud_dir = source / "runs/archil-100"
+source = Path(__file__).resolve().parent
+parser = argparse.ArgumentParser(description="Compare fresh multilingual results with local and cloud results.")
+parser.add_argument("fresh_dir", type=Path)
+parser.add_argument("--data", type=Path, default=source / "data")
+parser.add_argument("--local", type=Path, default=source / "runs/local-100")
+parser.add_argument("--cloud", type=Path, default=source / "runs/archil-100")
+parser.add_argument("--us-rows", type=Path, help="Canonical queries.jsonl or gzip output from the US run",
+                    default=source.parent / "evidence/esci-us-heldout-20261208.jsonl.gz")
+args = parser.parse_args()
+fresh_dir, local_dir, cloud_dir = args.fresh_dir, args.local, args.cloud
 published = {"us": (8956, 181701), "es": (2417, 65883), "jp": (3123, 88789)}
 
 
@@ -38,7 +44,7 @@ counts, pairs = Counter(), Counter()
 seen = set()
 wins = {}
 projection = hashlib.sha256()
-with gzip.open(source / "data/test.jsonl.gz", "rt") as input_file, (fresh_dir / "queries.jsonl").open() as output_file:
+with gzip.open(args.data / "test.jsonl.gz", "rt") as input_file, (fresh_dir / "queries.jsonl").open() as output_file:
     for input_line, output_line in zip_longest(input_file, output_file):
         query, row = json.loads(input_line), json.loads(output_line)
         locale = query["locale"]
@@ -59,11 +65,11 @@ with gzip.open(source / "data/test.jsonl.gz", "rt") as input_file, (fresh_dir / 
                 wins[locale] = delta, query, row
 
 assert {locale: (counts[locale], pairs[locale]) for locale in counts} == published
-root = Path("experiments/search/evidence")
+root = source.parent / "evidence"
 us_digest = projection.hexdigest()
-original_receipt = load(root / "scale-100/receipt.json")
+original_receipt = load(root / "scale-1000/receipt.json")
 assert original_receipt["accepted"]
-assert us_digest == digest(root / "esci-us-heldout-20261208.jsonl.gz", gzip.open) == original_receipt["remote_rows_sha256"]
+assert us_digest == digest(args.us_rows, gzip.open if args.us_rows.suffix == ".gz" else open) == original_receipt["remote_rows_sha256"]
 assert us_digest == cloud["us_legacy_rows_sha256"] == local["us_legacy_rows_sha256"] == fresh["us_legacy_rows_sha256"]
 
 gains = dict(zip("ESCI", map(Decimal, ("1.0", ".1", ".01", "0"))))
