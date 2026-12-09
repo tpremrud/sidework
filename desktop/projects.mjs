@@ -2,7 +2,7 @@ import React, {useEffect,useRef,useState} from 'react';
 import {Box, Text, useInput} from 'ink';
 import {hasRuntime,runtime,visibleText} from './job-client.mjs';
 import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds} from './brief-data.mjs';
-import {getProjectSession,openSessionLink} from './session-link.mjs';
+import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
 import {wrapParagraph, rowText} from './text.mjs';
@@ -191,6 +191,8 @@ export function Projects(props) {
   const [busy,setBusy]=useState(false);
   const [older,setOlder]=useState(false);
   const [bound,setBound]=useState(null);
+  const [chats,setChats]=useState(null);
+  const [chatIndex,setChatIndex]=useState(0);
   const [openedRun,setOpenedRun]=useState(null);
   const [sourceIndex,setSourceIndex]=useState(0);
   const [runtimeError,setRuntimeError]=useState('');
@@ -259,6 +261,20 @@ export function Projects(props) {
       .catch(e=>{if(alive)setNotice(e.message);});
     return ()=>{alive=false;};
   },[active,detail,currentProject]);
+  useEffect(() => {
+    if (!active || panel !== 'chats' || !row?.root) return;
+    let alive = true;
+    setChats(null);
+    setChatIndex(0);
+    listProjectChats(row.root).then(found => {
+      if (alive) setChats(found);
+    }, error => {
+      if (!alive) return;
+      setChats([]);
+      setNotice(error.message);
+    });
+    return () => {alive = false;};
+  },[active,panel,row?.root]);
   const [confirm,setConfirm]=useState(null);
 
   async function act(action) {
@@ -303,6 +319,19 @@ export function Projects(props) {
     if(!active)return;
     const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
     if(detail){
+      if (panel === 'chats') {
+        if (step && chats?.length) {
+          setChatIndex(i => Math.max(0,Math.min(chats.length-1,i+step)));
+        }
+        if (key.return && chats?.[chatIndex]) {
+          const chat = chats[chatIndex];
+          bindProjectSession(currentProject,row.root,'codex '+chat.id)
+            .then(() => getProjectSession(currentProject))
+            .then(link => {setBound(link);setPanel(null);setScroll(0);setNotice('Codex chat linked.');},
+              error => setNotice(error.message));
+        }
+        return;
+      }
       if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
       if(input==='l' && current.kind==='run') {
         setPanel(panel==='history' ? null : 'history');
@@ -316,6 +345,10 @@ export function Projects(props) {
       if(current.kind==='research'&&input==='r'&&!busy)prepare('replay');
       if(input==='o'&&current.kind==='research'&&selectedSource)openOriginal(selectedSource.source).then(()=>setNotice('Opened publisher.'),e=>setNotice(e.message));
       if(input==='g'&&bound)openSessionLink(bound.ref,{cwd:bound.cwd}).then(()=>setNotice('Opened linked chat.'),e=>setNotice(e.message));
+      else if (input==='g' && current.kind==='run' && row.root && !panel) {
+        setNotice('');
+        setPanel('chats');
+      }
       return;
     }
     if(step)setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))].id);
@@ -328,7 +361,16 @@ export function Projects(props) {
   },{isActive:active});
   const lines=[];let selectedLine=0;
   const add=(v,kind)=>{for(const text of wrapParagraph(visibleText(v),Math.max(1,width)))lines.push({text,kind});};
-  if(detail&&current.kind==='run'){
+  if(detail && panel==='chats'){
+    add('Link an existing Codex chat','title');
+    if (!chats) add('Looking for chats in this folder…');
+    else if (!chats.length) add('No Codex chats found in this folder.');
+    for (const [i,chat] of (chats || []).entries()) {
+      if (i === chatIndex) selectedLine=lines.length;
+      lines.push({text:rowText((i===chatIndex?'› ':'  ')+visibleText(chat.label),width),
+        kind:i===chatIndex?'selected':undefined});
+    }
+  }else if(detail&&current.kind==='run'){
     add(report && report.status!==row.status?row.task+' · '+report.status:current.headline,'title');
     const completedSync = report?.status === 'ready' && row.kind === 'sync';
     const outcome = completedSync ? 'Project snapshot saved.' : 'Awaiting a completed result.';
@@ -442,7 +484,9 @@ export function Projects(props) {
     if(detail && current.kind==='run' && !panel) {
       feedback.push('l run history');
       if(bound) feedback.push('g open linked '+bound.ref.provider+' chat');
+      else if (row.root) feedback.push('g link a Codex chat');
     }
+    if(panel==='chats' && chats?.length) feedback.push('Enter link selected chat');
     if(current.kind==='research'&&!busy){
       const actions=[];
       if(!detail)actions.push(width<48?'c collect':'c collect sources');
@@ -453,7 +497,7 @@ export function Projects(props) {
   const footer=feedback.flatMap(text=>wrapParagraph(visibleText(text),width)).slice(-height);
   const space=height-footer.length;
   const last=Math.max(0,lines.length-space);
-  const start=detail?Math.min(scroll,last):Math.max(0,selectedLine-space+1);
+  const start=detail&&panel!=='chats'?Math.min(scroll,last):Math.max(0,selectedLine-space+1);
   const shown=lines.slice(start,start+space);
   const shownIds=shown.flatMap(line=>line.ackIds||[]).join('|');
   useEffect(()=>{
