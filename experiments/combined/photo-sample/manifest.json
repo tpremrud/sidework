@@ -1,0 +1,415 @@
+{
+  "schema_version": 1,
+  "run_id": "abo-photo-1980da90364e71e2",
+  "dataset": "Amazon Berkeley Objects",
+  "source_url": "https://amazon-berkeley-objects.s3.amazonaws.com/index.html",
+  "inputs": {
+    "abo-listings.tar": {
+      "source_url": "https://amazon-berkeley-objects.s3.amazonaws.com/archives/abo-listings.tar",
+      "sha256": "b7f7ceacb328fa5ab6e143b88e1f948443a877cfc95b67ff09c8ebabd50644e3",
+      "bytes": 87480320
+    },
+    "images.csv.gz": {
+      "source_url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/metadata/images.csv.gz",
+      "sha256": "915263ef354d7a5d3503e899e610082f510c0011cccd5b4dc4f4c5efa86ef539",
+      "bytes": 6430535
+    }
+  },
+  "pillow_version": "13.0.0",
+  "attribution": {
+    "credit": "Amazon.com",
+    "dataset_builders": "Matthieu Guillaumin, Thomas Dideriksen, Kenan Deng, Himanshu Arora, Arnab Dhua, Xi (Brian) Zhang and Tomas Yago-Vicente (Amazon.com), and Jasmine Collins, Shubham Goel and Jitendra Malik (UC Berkeley)",
+    "source": "https://amazon-berkeley-objects.s3.amazonaws.com/index.html#attribution",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "image_changes": "Publisher downscaled thumbnails. Sample files preserve publisher bytes."
+  },
+  "coverage": {
+    "scope": "Curated US furniture sample and one genuine missing-photo case",
+    "selected_listings": 9,
+    "main_image_ids": 8,
+    "indexed_main_images": 8,
+    "decoded_thumbnails": 8
+  },
+  "products": [
+    {
+      "item_id": "B075X4QMX3",
+      "domain": "amazon.com",
+      "locale": "us",
+      "title": "Stone & Beam Westport Modern Nailhead Upholstered Sofa, 87\"W, Linen",
+      "title_language": "en_US",
+      "listing_archive_member": "listings/metadata/listings_6.json.gz",
+      "listing_dimensions": {
+        "height": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 33
+          },
+          "unit": "inches",
+          "value": 33
+        },
+        "length": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 37.75
+          },
+          "unit": "inches",
+          "value": 37.75
+        },
+        "width": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 87
+          },
+          "unit": "inches",
+          "value": 87
+        }
+      },
+      "image_status": "decoded",
+      "image": {
+        "image_id": "814aS-KaUBL",
+        "path": "images/56c20bba.jpg",
+        "source_url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/56/56c20bba.jpg",
+        "width_px": 256,
+        "height_px": 256,
+        "original_width_px": 2560,
+        "original_height_px": 2560,
+        "bytes": 5691,
+        "sha256": "af7c5d6d5f122dab0364460255729c4ab218bb17e98191dd9d96860b907fadd3"
+      }
+    },
+    {
+      "item_id": "B07HZ5RT6C",
+      "domain": "amazon.com",
+      "locale": "us",
+      "title": "Stone & Beam Carrigan Casual Sofa Chaise, 95\"W, Navy",
+      "title_language": "en_US",
+      "listing_archive_member": "listings/metadata/listings_4.json.gz",
+      "listing_dimensions": {
+        "height": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 44
+          },
+          "unit": "inches",
+          "value": 44
+        },
+        "length": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 100
+          },
+          "unit": "inches",
+          "value": 100
+        },
+        "width": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 37
+          },
+          "unit": "inches",
+          "value": 37
+        }
+      },
+      "image_status": "decoded",
+      "image": {
+        "image_id": "71tSO-fyn5L",
+        "path": "images/d0fe7fb8.jpg",
+        "source_url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/d0/d0fe7fb8.jpg",
+        "width_px": 256,
+        "height_px": 256,
+        "original_width_px": 2560,
+        "original_height_px": 2560,
+        "bytes": 4158,
+        "sha256": "3bb82dd06fab8ade119e94ed00cc660843fc2b10dd48838c74778bb5de5651dc"
+      }
+    },
+    {
+      "item_id": "B07QBMQ4K3",
+      "domain": "amazon.com",
+      "locale": "us",
+      "title": "Stone & Beam Abigail Loveseat Sofa, 64\"W, Golden Brown",
+      "title_language": "en_US",
+      "listing_archive_member": "listings/metadata/listings_e.json.gz",
+      "listing_dimensions": {
+        "height": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 35
+          },
+          "unit": "inches",
+          "value": 35
+        },
+        "length": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 41
+          },
+          "unit": "inches",
+          "value": 41
+        },
+        "width": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 64
+          },
+          "unit": "inches",
+          "value": 64
+        }
+      },
+      "image_status": "decoded",
+      "image": {
+        "image_id": "91VNIihycdL",
+        "path": "images/338de142.jpg",
+        "source_url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/33/338de142.jpg",
+        "width_px": 256,
+        "height_px": 160,
+        "original_width_px": 2411,
+        "original_height_px": 1504,
+        "bytes": 5343,
+        "sha256": "89b588b625290792587b07b5ef5fcc0d242303b73c8470d3c57814aac50cd2e6"
+      }
+    },
+    {
+      "item_id": "B071J7Q6KB",
+      "domain": "amazon.com",
+      "locale": "us",
+      "title": "Rivet Revolve Modern Upholstered Sofa Bed, 70\"W, Grey Weave",
+      "title_language": "en_US",
+      "listing_archive_member": "listings/metadata/listings_d.json.gz",
+      "listing_dimensions": {
+        "height": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 35.4
+          },
+          "unit": "inches",
+          "value": 35.4
+        },
+        "length": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 69.7
+          },
+          "unit": "inches",
+          "value": 69.7
+        },
+        "width": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 36.6
+          },
+          "unit": "inches",
+          "value": 36.6
+        }
+      },
+      "image_status": "decoded",
+      "image": {
+        "image_id": "914yVADx0kL",
+        "path": "images/a20a0139.jpg",
+        "source_url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/a2/a20a0139.jpg",
+        "width_px": 256,
+        "height_px": 142,
+        "original_width_px": 2560,
+        "original_height_px": 1415,
+        "bytes": 5973,
+        "sha256": "c7be58178c492e42747ca2ff9aec089bae1cf10395e5eaa9f2fd73b95c40cbbf"
+      }
+    },
+    {
+      "item_id": "B07QCMBKTN",
+      "domain": "amazon.com",
+      "locale": "us",
+      "title": "Stone & Beam Abigail Living Room Accent Chair, 40\"W, Golden Brown",
+      "title_language": "en_US",
+      "listing_archive_member": "listings/metadata/listings_4.json.gz",
+      "listing_dimensions": {
+        "height": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 35
+          },
+          "unit": "inches",
+          "value": 35
+        },
+        "length": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 41
+          },
+          "unit": "inches",
+          "value": 41
+        },
+        "width": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 40
+          },
+          "unit": "inches",
+          "value": 40
+        }
+      },
+      "image_status": "decoded",
+      "image": {
+        "image_id": "812Yl0XWszL",
+        "path": "images/add78be0.jpg",
+        "source_url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/ad/add78be0.jpg",
+        "width_px": 256,
+        "height_px": 206,
+        "original_width_px": 1755,
+        "original_height_px": 1410,
+        "bytes": 6850,
+        "sha256": "4e5c9ac4b53428519c739118b4fb9ac0ced3028d06fb646fa16cf5e9ab0be8f4"
+      }
+    },
+    {
+      "item_id": "B074KLN3HW",
+      "domain": "amazon.com",
+      "locale": "us",
+      "title": "Stone & Beam Parson Coffee Table, 45\"L, Oak",
+      "title_language": "en_US",
+      "listing_archive_member": "listings/metadata/listings_6.json.gz",
+      "listing_dimensions": {
+        "height": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 19
+          },
+          "unit": "inches",
+          "value": 19
+        },
+        "length": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 26
+          },
+          "unit": "inches",
+          "value": 26
+        },
+        "width": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 45
+          },
+          "unit": "inches",
+          "value": 45
+        }
+      },
+      "image_status": "decoded",
+      "image": {
+        "image_id": "91F65Wx0JVL",
+        "path": "images/2ff8da53.jpg",
+        "source_url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/2f/2ff8da53.jpg",
+        "width_px": 256,
+        "height_px": 256,
+        "original_width_px": 2560,
+        "original_height_px": 2560,
+        "bytes": 9410,
+        "sha256": "3bd26ed40b4163565b3b6f283d4e9b21b9ccc9836feab2fb9b85d8cd6076226c"
+      }
+    },
+    {
+      "item_id": "B0845WFQBP",
+      "domain": "amazon.com",
+      "locale": "us",
+      "title": "Stone & Beam Stella Storage Ottoman on Wheels, 47\"W, Blue (Renewed)",
+      "title_language": "en_US",
+      "listing_archive_member": "listings/metadata/listings_c.json.gz",
+      "listing_dimensions": {
+        "height": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 18
+          },
+          "unit": "inches",
+          "value": 18
+        },
+        "length": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 27
+          },
+          "unit": "inches",
+          "value": 27
+        },
+        "width": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 47
+          },
+          "unit": "inches",
+          "value": 47
+        }
+      },
+      "image_status": "decoded",
+      "image": {
+        "image_id": "91QandAX71L",
+        "path": "images/2a95f77b.jpg",
+        "source_url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/2a/2a95f77b.jpg",
+        "width_px": 256,
+        "height_px": 256,
+        "original_width_px": 2560,
+        "original_height_px": 2560,
+        "bytes": 4397,
+        "sha256": "287f278da3cdc8667479b5cb6794c8eeab46f2d4b29a554e26ba237531ddeb59"
+      }
+    },
+    {
+      "item_id": "B07BWK7K1Z",
+      "domain": "amazon.com",
+      "locale": "us",
+      "title": "Stone & Beam Hoffman Down-Filled Performance Fabric Ottoman, 41\" W, Dark Grey Tweed",
+      "title_language": "en_US",
+      "listing_archive_member": "listings/metadata/listings_6.json.gz",
+      "listing_dimensions": {
+        "height": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 19
+          },
+          "unit": "inches",
+          "value": 19
+        },
+        "length": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 41
+          },
+          "unit": "inches",
+          "value": 41
+        },
+        "width": {
+          "normalized_value": {
+            "unit": "inches",
+            "value": 28
+          },
+          "unit": "inches",
+          "value": 28
+        }
+      },
+      "image_status": "decoded",
+      "image": {
+        "image_id": "A1r2Wok1D-L",
+        "path": "images/db0dd417.jpg",
+        "source_url": "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/db/db0dd417.jpg",
+        "width_px": 256,
+        "height_px": 133,
+        "original_width_px": 2560,
+        "original_height_px": 1329,
+        "bytes": 7357,
+        "sha256": "3524cd2a1cba5a16f3361aa95a07e4fd50fe2165d5d2045d6f9cb44dbcf1383f"
+      }
+    },
+    {
+      "item_id": "B000ETTLVG",
+      "domain": "amazon.com",
+      "locale": "us",
+      "title": "Strathwood Mercer Furniture Collection",
+      "title_language": "en_US",
+      "listing_archive_member": "listings/metadata/listings_c.json.gz",
+      "listing_dimensions": null,
+      "image_status": "no_image_ids",
+      "image": null
+    }
+  ]
+}

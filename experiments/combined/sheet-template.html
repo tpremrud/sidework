@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon Berkeley Objects photo sheet</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f5f3ec; color: #232821; font: 1rem/1.55 system-ui, sans-serif }
+  main { max-width: 75rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem) }
+  h1 { max-width: 24ch; margin: 0; font: 700 clamp(2.1rem, 6vw, 4rem)/1.05 Georgia, serif }
+  header { border-bottom: 1px solid #b9bfad; padding-bottom: 1rem; margin-bottom: 1.5rem }
+  header p { margin: .6rem 0 }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem }
+  article { min-width: 0; background: #fff; border: 1px solid #d9ddcf; padding: .8rem }
+  .photo { display: grid; place-items: center; min-height: 12rem; background: #f4f4ef; }
+  img { display: block; max-width: 100%; width: auto; height: auto; max-height: 12rem; object-fit: contain }
+  .missing { padding: 1rem; color: #415441; text-align: center }
+  h2 { margin: .75rem 0 .35rem; font-size: 1rem; line-height: 1.35 }
+  article p { font-size: .82rem; margin: .28rem 0; overflow-wrap: anywhere }
+  .id { font-family: ui-monospace, monospace }
+  a { color: #214d44; text-underline-offset: .2em }
+  a:focus-visible { outline: 2px solid #214d44; outline-offset: 2px }
+  footer { margin-top: 1.5rem; font-size: .9rem }
+</style>
+<main>
+  <header>
+    <h1>Amazon Berkeley Objects photo sheet</h1>
+    <p>{{COVERAGE}} selected US listings have a decoded thumbnail. The sample focuses on furniture.</p>
+    <p><a href="manifest.json">Product manifest</a> · <a href="listing-evidence.jsonl">Source listing records</a></p>
+  </header>
+  <section class="grid" aria-label="Sample listings">
+    {{CARDS}}
+  </section>
+  <footer>
+    <p>Photos and listing data © Amazon.com. The publisher downscaled the thumbnails. The linked files retain the publisher’s bytes. This sheet scales the display to fit.</p>
+    <p>Dataset builders include {{BUILDERS}}.</p>
+    <p><a href="https://amazon-berkeley-objects.s3.amazonaws.com/index.html#attribution">Dataset source and credits</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+  </footer>
+</main>
+</html>
