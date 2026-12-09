@@ -37,6 +37,66 @@ class HandoffTests(unittest.TestCase):
     def read(self, run):
         return view(self.home, self.db.execute("SELECT * FROM runs WHERE id=?", (run,)).fetchone())
 
+    def cli(self, command, *args, error=None):
+        env = {**os.environ, "SIDEWORK_DATA_DIR": str(self.home.parent / "client")}
+        completed = subprocess.run([sys.executable, "-B", str(HERE / "sidework.py"), command, *args],
+                                   capture_output=True, text=True, env=env)
+        if error is not None:
+            self.assertEqual(completed.returncode, 1, completed.stderr)
+            self.assertIn(error, json.loads(completed.stderr)["error"])
+            return
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        return json.loads(completed.stdout)
+
+    def selection_args(self, path, task):
+        return ["Snake", str(self.root), "--file", "check.py", "--file", path,
+                "--check", "check.py", "--task", task, "--auto"]
+
+    def test_confirming_two_previews_queues_each_selection_in_either_order(self):
+        for order in [(0, 1), (1, 0)]:
+            with self.subTest(order=order):
+                a = self.selection_args("handoff.md", f"Task A in order {order}")
+                b = self.selection_args("ignore", f"Task B in order {order}")
+                selections = [a, b]
+                previews = [self.cli("preview", *args) for args in selections]
+                for index in order:
+                    # A second console changes the shared registration just before Enter.
+                    self.cli("configure", *selections[1 - index])
+                    preview = previews[index]
+                    receipt = self.cli("confirm", *selections[index], "--preview", preview["confirmation"])
+                    run = self.cli("show", receipt["id"])
+                    for record in [receipt, run]:
+                        self.assertEqual(record["files"], preview["files"])
+                        self.assertEqual(record["task"], preview["config"]["task"])
+                        self.assertEqual(record["snapshot"], preview["snapshot"])
+                    self.assertEqual(self.cli("serve", "--once")["processed"], run["id"])
+                    worker_files = Path(self.cli("show", run["id"])["source"]) / "files"
+                    self.assertEqual(sorted(path.name for path in worker_files.iterdir()), preview["files"])
+
+    def test_confirm_requires_a_fresh_preview_when_files_or_settings_change(self):
+        args = self.selection_args("handoff.md", "Original task")
+        preview = self.cli("preview", *args)
+        self.assertEqual(self.cli("runs"), [])
+        self.assertEqual(self.cli("projects"), [])
+        self.cli("confirm", *self.selection_args("handoff.md", "Changed task"), "--preview", preview["confirmation"],
+                 error="preview again")
+        (self.root / "handoff.md").write_text("Edited after preview")
+        self.cli("confirm", *args, "--preview", preview["confirmation"], error="preview again")
+        self.assertEqual(self.cli("runs"), [])
+        self.assertEqual(self.cli("projects"), [])
+
+    def test_confirm_replays_key_once_and_rejects_a_different_definition(self):
+        a = self.selection_args("handoff.md", "Task A")
+        b = self.selection_args("ignore", "Task B")
+        previews = [self.cli("preview", *args) for args in [a, b]]
+        first = self.cli("confirm", *a, "--preview", previews[0]["confirmation"], "--key", "confirmed")
+        self.cli("configure", *b)
+        repeat = self.cli("confirm", *a, "--preview", previews[0]["confirmation"], "--key", "confirmed")
+        self.assertEqual(repeat, {**first, "duplicate": True})
+        self.assertEqual(self.cli("projects")[0]["config"], previews[1]["config"])
+        self.cli("confirm", *b, "--preview", previews[1]["confirmation"], "--key", "confirmed", error="different inputs")
+        self.assertEqual([run["id"] for run in self.cli("runs")], [first["id"]])
+
     def test_explicit_selection_pinned_between_queued_revisions(self):
         one = self.sync()
         self.check.write_text("print('second')\n")

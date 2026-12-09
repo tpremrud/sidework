@@ -11,7 +11,7 @@ import sys
 import time
 
 from backend import Backend
-from store import connect, now, read_selection, reconcile, register, submit, view, work_one
+from store import connect, now, read_selection, reconcile, register, submission_definition, submit, view, work_one
 from worker import safe_name
 
 HERE = Path(__file__).resolve()
@@ -92,7 +92,7 @@ def serve(db, home, once, interval):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="cmd", required=True)
-    for name in ["preview", "configure"]:
+    for name in ["preview", "configure", "confirm"]:
         p = commands.add_parser(name)
         p.add_argument("project")
         p.add_argument("root")
@@ -105,6 +105,9 @@ def main():
         p.add_argument("--backend", choices=["local", "archil"], default="local")
         p.add_argument("--disk", default=os.getenv("SIDEWORK_ARCHIL_DISK_ID"))
         p.add_argument("--region", default=os.getenv("ARCHIL_REGION"))
+        if name == "confirm":
+            p.add_argument("--preview", required=True, help="Confirmation digest returned by preview")
+            p.add_argument("--key", help="Use the same key to retrieve the receipt for the same submission")
     for name in ["sync", "run"]:
         p = commands.add_parser(name)
         p.add_argument("project")
@@ -126,11 +129,20 @@ def main():
     home = home_path()
     db = connect(home)
     try:
-        if args.cmd in {"configure", "preview"}:
-            config = configuration(args)
+        if args.cmd in {"configure", "preview", "confirm"}:
+            try:
+                config = configuration(args)
+            except (ValueError, OSError) as error:
+                if args.cmd != "confirm":
+                    raise
+                raise ValueError(f"Run preview again before confirming. {error}") from error
             if args.cmd == "preview":
                 snapshot, files = read_selection(config)
-                return {"project": args.project, "snapshot": snapshot, "files": list(files), "config": config}
+                _, confirmation = submission_definition(args.project, config, snapshot)
+                return {"project": args.project, "snapshot": snapshot, "files": list(files), "config": config,
+                        "confirmation": confirmation}
+            if args.cmd == "confirm":
+                return submit(db, args.project, args.key, False, config=config, confirmation=args.preview)
             return register(db, args.project, config)
         if args.cmd in {"sync", "run"}:
             return submit(db, args.project, args.key, args.cmd == "run")

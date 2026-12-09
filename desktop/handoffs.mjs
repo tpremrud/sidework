@@ -58,8 +58,7 @@ export function Handoffs({close, height}) {
       }
       if (preview) {
         if (key.return) {
-          call('configure', ...preview.args);
-          const receipt = call('sync', preview.project);
+          const receipt = call('confirm', ...preview.args, '--preview', preview.confirmation);
           setMessage('Submitted ' + receipt.id); setPreview(null); refresh();
         }
         return;
@@ -77,7 +76,7 @@ export function Handoffs({close, height}) {
         for (const file of selection.split(',').map(f => f.trim())) args.push('--file', file);
         if (auto === 'yes') args.push('--auto');
         const result = call('preview', ...args);
-        setPreview({args, project:name, files: result.files}); setAnswers(null); setInput(''); setMessage('');
+        setPreview({args, project:name, files: result.files, confirmation: result.confirmation}); setAnswers(null); setInput(''); setMessage('');
         return;
       }
       if (ch === 'i') { setAnswers([]); setInput(''); setMessage(''); }

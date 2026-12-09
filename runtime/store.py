@@ -69,19 +69,38 @@ def connect(home):
 def register(db, name, config):
     snapshot, files = read_selection(config)
     with db:
-        db.execute("INSERT INTO projects(name,config) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET config=excluded.config",
-                   (name, json.dumps(config)))
+        save_project(db, name, config)
     return {"project": name, "snapshot": snapshot, "files": list(files), "auto": config["auto"]}
 
 
-def submit(db, name, key, explicit):
-    row = db.execute("SELECT config FROM projects WHERE name=?", (name,)).fetchone()
-    if row is None:
-        raise ValueError("Unknown project")
-    config = json.loads(row[0])
-    snapshot, files = read_selection(config)
+def save_project(db, name, config):
+    db.execute("INSERT INTO projects(name,config) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET config=excluded.config",
+               (name, json.dumps(config)))
+
+
+def submission_definition(name, config, snapshot, explicit=False):
     kind = "check" if explicit or config["auto"] else "sync"
-    definition = digest(encoded([name, config, snapshot, kind]))
+    return kind, digest(encoded([name, config, snapshot, kind]))
+
+
+def submit(db, name, key, explicit, *, config=None, confirmation=None):
+    if confirmation is None:
+        row = db.execute("SELECT config FROM projects WHERE name=?", (name,)).fetchone()
+        if row is None:
+            raise ValueError("Unknown project")
+        config = json.loads(row[0])
+    try:
+        snapshot, files = read_selection(config)
+    except (ValueError, OSError) as error:
+        if confirmation is None:
+            raise
+        raise ValueError(f"Cannot read the selected files. Run preview again before confirming. {error}") from error
+    kind, definition = submission_definition(name, config, snapshot, explicit)
+    receipt = {"snapshot": snapshot}
+    if confirmation is not None:
+        if definition != confirmation:
+            raise ValueError("Selected files or project settings changed. Run preview again before confirming.")
+        receipt.update(files=list(files), task=config["task"])
     with db:
         db.execute("BEGIN IMMEDIATE")
         if key is not None:
@@ -89,8 +108,10 @@ def submit(db, name, key, explicit):
             if previous:
                 if previous["definition"] != definition:
                     raise ValueError("Request key already identifies different inputs")
-                return {"id": previous["id"], "duplicate": True, "snapshot": snapshot}
-        elif not explicit:
+                return {"id": previous["id"], "duplicate": True, **receipt}
+        if confirmation is not None:
+            save_project(db, name, config)
+        if key is None and not explicit:
             # Older databases identified automatic syncs by their request key.
             latest = db.execute("""SELECT r.id,r.seq,r.definition,r.snapshot,r.config
                                    FROM runs r LEFT JOIN latest_sync s ON s.project=r.project
@@ -102,7 +123,7 @@ def submit(db, name, key, explicit):
                                         AND (snapshot<>? OR config<>?) LIMIT 1""",
                                      (name, latest["seq"], latest["snapshot"], latest["config"])).fetchone()
                 if not changed:
-                    return {"id": latest["id"], "duplicate": True, "snapshot": snapshot}
+                    return {"id": latest["id"], "duplicate": True, **receipt}
         run = uuid4().hex
         db.execute("INSERT OR IGNORE INTO bundles VALUES(?,?)", (snapshot, json.dumps(files)))
         db.execute("""INSERT INTO runs(id,reqkey,definition,project,config,snapshot,kind,status,submitted_at)
@@ -110,7 +131,7 @@ def submit(db, name, key, explicit):
                    (run, key if key is not None else str(uuid4()), definition, name, json.dumps(config), snapshot, kind, now()))
         if not explicit:
             db.execute("INSERT OR REPLACE INTO latest_sync VALUES(?,?)", (name, run))
-    return {"id": run, "duplicate": False, "snapshot": snapshot}
+    return {"id": run, "duplicate": False, **receipt}
 
 
 def view(home, row, include_text=True):
