@@ -79,6 +79,14 @@ def walkthrough(app, receipt, width, height):
             assert receipt["id"] in compact and receipt["snapshot"] in compact, detail
         print(f"{width} × {height}\n{detail}\n")
         os.write(master, b"q")
+        # Ink flushes the final frame on exit. Keep draining the PTY so it can finish.
+        deadline = time.monotonic() + 3
+        while child.poll() is None and time.monotonic() < deadline:
+            if select.select([master], [], [], 0.1)[0]:
+                try:
+                    os.read(master, 65536)
+                except OSError:
+                    break
         assert child.wait(timeout=3) == 0
     finally:
         if child.poll() is None:

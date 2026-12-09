@@ -306,8 +306,11 @@ export function Projects(props) {
   const add=(v,kind)=>{for(const text of wrapParagraph(visibleText(v),Math.max(1,width)))lines.push({text,kind});};
   if(detail&&current.kind==='run'){
     const report=openedRun?.id===row.id?openedRun:null;
-    add(report && report.status!==row.status?row.task+' · '+report.status:current.headline,'title');add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
-    add('Run '+row.id);add('Snapshot '+row.snapshot);add(report?(report.error||report.result||'Awaiting a completed result.'):'Opening saved run…');
+    add(report && report.status!==row.status?row.task+' · '+report.status:current.headline,'title');
+    add(report?(report.error||report.result||'Awaiting a completed result.'):'Opening saved run…');
+    add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
+    add('Run '+row.id);
+    add('Snapshot '+row.snapshot);
     if(row.source)add('Source '+row.source);
     if(row.artifact)add('Result '+row.artifact);
     if(current.latest && current.latest.id!==row.id)add('Latest: '+current.latest.status+' · '+date(current.latest.finished_at)+' · '+current.latest.id,'muted');
