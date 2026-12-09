@@ -183,7 +183,8 @@ export function Projects(props) {
   const {active,detail,setDetail,width,height}=props;
   const [sample,setSample]=useState(false);
   const [runs,setRuns]=useState([]);
-  const [history,setHistory]=useState({snapshots:[],results:[]});
+  const [liveHistory,setHistory]=useState({snapshots:[],results:[]});
+  const [pinnedDetail,setPinnedDetail]=useState(null);
   const [chosen,setChosen]=useState(null);
   const [scroll,setScroll]=useState(0);
   const [notice,setNotice]=useState('');
@@ -217,14 +218,18 @@ export function Projects(props) {
     return ()=>{alive=false;clearInterval(timer);};
   },[active,sample]);
   const live=returnRows(runs,seen);
-  const latest=history.results[0],snapshot=history.snapshots[0];
-  const newestResearch=snapshot && (!latest || snapshot.observedAt>latest.completedAt)?snapshot:latest;
-  const researchRow={id:'research',kind:'research',headline:newestResearch?
-    (newestResearch.status==='ready'?(newestResearch.runId?'Django eligibility · '+eligible(newestResearch):'Django sources collected'):
-      'Django · '+newestResearch.status+' · '+newestResearch.checked+' of '+newestResearch.total+' sources checked'):'Django release check · collect sources'};
+  const latest=liveHistory.results[0],snapshot=liveHistory.snapshots[0];
+  const liveResearch=snapshot && (!latest || snapshot.observedAt>latest.completedAt)?snapshot:latest;
+  const researchRow={id:'research',kind:'research',headline:liveResearch?
+    (liveResearch.status==='ready'?(liveResearch.runId?'Django eligibility · '+eligible(liveResearch):'Django sources collected'):
+      'Django · '+liveResearch.status+' · '+liveResearch.checked+' of '+liveResearch.total+' sources checked'):'Django release check · collect sources'};
   const rows=[...live,researchRow,{id:'example',kind:'example',headline:'Recorded Django walkthrough'}];
-  const current=rows.find(r=>r.id===chosen) || rows[0];
-  const index=rows.indexOf(current);
+  const selected=rows.find(r=>r.id===chosen) || rows[0];
+  const openDetail=detail ? pinnedDetail : null;
+  const current=openDetail?.entry || selected;
+  const history=openDetail?.history || liveHistory;
+  const newestResearch=openDetail ? openDetail.research : liveResearch;
+  const index=rows.indexOf(selected);
   const row=current?.run;
   const currentProject=row?.project;
   const previewCheck = row?.status === 'ready' && (row.kind || 'check') === 'check';
@@ -234,8 +239,11 @@ export function Projects(props) {
     if (!active || sample || !row || (!detail && !previewCheck)) return;
     let alive=true;
     function present(value) {
-      if (!alive || (value.attempt != null && row.attempt != null && value.attempt !== row.attempt)) {
+      if (!alive) {
         return;
+      }
+      if (value.attempt != null && row.attempt != null && value.attempt !== row.attempt) {
+        value={id:row.id,status:'unavailable',error:'This attempt’s saved evidence is unavailable.'};
       }
       setOpenedRun({...value, listedAttempt:row.attempt, listedStatus:row.status});
     }
@@ -308,7 +316,10 @@ export function Projects(props) {
     }
     if(step)setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))].id);
     else if(input==='v'||(key.return&&current.kind==='example')){setSample(true);setNotice('');}
-    else if(key.return){setChosen(current.id);setScroll(0);setSourceIndex(0);setOlder(false);setOpenedRun(null);setNotice('');setDetail(true);}
+    else if(key.return){
+      setPinnedDetail({entry:current,history:liveHistory,research:liveResearch});
+      setChosen(current.id);setScroll(0);setSourceIndex(0);setOlder(false);setOpenedRun(null);setNotice('');setDetail(true);
+    }
     else if(!busy&&(input==='c'||input==='r'))prepare(input==='c'?'collect':'replay');
   },{isActive:active});
   const lines=[];let selectedLine=0;

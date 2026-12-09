@@ -99,7 +99,7 @@ def walkthrough(app, receipt, width, height):
             os.write(master, b"\x1b")
             read_frame(master, width, height, lambda frame: "New check outcome" in frame)
             os.write(master, b"\r")
-            later = read_frame(master, width, height, lambda frame: "Run next-snake-run" in frame)
+            later = read_frame(master, width, height, lambda frame: "Run next-snake-run" in frame and "New check outcome" in frame)
             assert "New check outcome" in later
         os.write(master, b"q")
         # Ink flushes the final frame on exit. Keep draining the PTY so it can finish.
