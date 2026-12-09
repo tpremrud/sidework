@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const mode = process.argv[2];
+const rounds = Number(process.env.SNAKE_VERIFY_ROUNDS || 1);
+assert.ok(Number.isInteger(rounds) && rounds >= 1 && rounds <= 3, 'Use between one and three verification rounds');
 const { ARCHIL_API_KEY, ARCHIL_REGION, ARCHIL_DISK_ID, SIDEWORK_DATA_DIR, SNAKE_PROJECT_ROOT } = process.env;
 assert.ok(['verify', 'play'].includes(mode), 'Use verify or play');
 assert.ok(ARCHIL_API_KEY && ARCHIL_REGION && ARCHIL_DISK_ID && SIDEWORK_DATA_DIR && SNAKE_PROJECT_ROOT,
@@ -33,7 +35,7 @@ async function record(phase, detail, state) {
   await atomic(tracePath, trace);
   console.log(phase + ' · ' + detail);
 }
-let sandbox, browser, tunnel, ownsSandbox;
+let sandbox, browser, tunnel, ownsSandbox, failed;
 async function openServer() {
   await sandbox.run('node /opt/snake/server.mjs', {
     cwd: '/opt/snake', timeoutSeconds: 360, env: { HOST: '0.0.0.0', PORT: '3000', SNAKE_SAVE: savePath },
@@ -84,41 +86,50 @@ try {
     const playwright = resolve(process.env.SNAKE_PLAYWRIGHT_MODULE || 'node_modules/playwright/index.mjs');
     const { chromium } = await import(pathToFileURL(playwright));
     browser = await chromium.launch({ channel: process.env.SNAKE_BROWSER || 'chrome' });
-    let context = await browser.newContext();
-    let page = await context.newPage();
-    await page.goto(tunnel.url);
-    await page.getByRole('button', { name: 'Right', exact: true }).click();
-    await page.getByText('Score 1', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Down', exact: true }).click();
-    await page.getByText('Moves 2', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Save progress' }).click();
-    await page.getByText('Saved · moves 2', { exact: true }).waitFor();
-    const saved = await gameFrom(page);
-    const persisted = await sandbox.exec('sha256sum ' + savePath);
-    assert.equal(persisted.exitCode, 0);
-    const digest = createHash('sha256').update(JSON.stringify(saved)).digest('hex');
-    assert.equal(persisted.stdout.trim().split(/\s+/)[0], digest);
-    await record('Game saved to Archil Disk', 'Score 1 · move 2 · heading down');
-    await context.close();
+    const directions = ['Down', 'Up', 'Right'];
+    for (let round = 1; round <= rounds; round++) {
+      let context = await browser.newContext();
+      let page = await context.newPage();
+      await page.goto(tunnel.url);
+      if (round > 1) {
+        await page.getByRole('button', { name: 'New game' }).click();
+        await page.getByText('Moves 0', { exact: true }).waitFor();
+      }
+      await page.getByRole('button', { name: 'Right', exact: true }).click();
+      await page.getByText('Score 1', { exact: true }).waitFor();
+      const turn = directions[round - 1];
+      await page.keyboard.press('Arrow' + turn);
+      await page.getByText('Moves 2', { exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Save progress' }).click();
+      await page.getByText('Saved · moves 2', { exact: true }).waitFor();
+      const saved = await gameFrom(page);
+      const persisted = await sandbox.exec('sha256sum ' + savePath);
+      assert.equal(persisted.exitCode, 0);
+      const digest = createHash('sha256').update(JSON.stringify(saved)).digest('hex');
+      assert.equal(persisted.stdout.trim().split(/\s+/)[0], digest);
+      await record('Game saved to Archil Disk', `Round ${round} · score ${saved.score} · move ${saved.moves} · heading ${saved.direction}`);
+      await context.close();
 
-    await stop();
-    await record('Sandbox stopped', 'Archil confirmed stopped', 'Stopped');
-    await sandbox.start();
-    await openServer();
-    await record('Sandbox restarted', 'Same sandbox · new game server');
-    context = await browser.newContext();
-    page = await context.newPage();
-    await page.goto(tunnel.url);
-    await page.getByText('Restored · moves 2', { exact: true }).waitFor();
-    assert.deepEqual(await gameFrom(page), saved);
-    await record('Saved game restored', 'Exact board, score, direction, move count and revision matched');
-    await page.getByRole('button', { name: 'Right', exact: true }).click();
-    await page.getByText('Moves 3', { exact: true }).waitFor();
-    const resumed = await gameFrom(page);
-    assert.equal(resumed.moves, 3);
-    assert.notEqual(resumed.body[0], saved.body[0]);
-    await record('Play continued', 'Move 3 · score ' + resumed.score + ' · continued from the restored board', 'Restart verified');
-    await context.close();
+      await stop();
+      await record('Sandbox stopped', 'Archil confirmed stopped', 'Stopped');
+      await sandbox.start();
+      await openServer();
+      await record('Sandbox restarted', 'Same sandbox · new game server');
+      context = await browser.newContext();
+      page = await context.newPage();
+      await page.goto(tunnel.url);
+      await page.getByText('Restored · moves 2', { exact: true }).waitFor();
+      await page.getByText('Score ' + saved.score, { exact: true }).waitFor();
+      assert.deepEqual(await gameFrom(page), saved);
+      await record('Saved game restored', `Round ${round} · score ${saved.score} · exact board and revision matched`);
+      await page.keyboard.press(turn === 'Right' ? 'ArrowDown' : 'ArrowRight');
+      await page.getByText('Moves 3', { exact: true }).waitFor();
+      const resumed = await gameFrom(page);
+      assert.equal(resumed.moves, 3);
+      assert.notEqual(resumed.body[0], saved.body[0]);
+      await record('Play continued', `Round ${round} · move 3 · score ${resumed.score}`, 'Restart verified');
+      await context.close();
+    }
   } else {
     [sandbox] = await archil.sandboxes.list({ name });
     if (!sandbox) throw new Error('The saved sandbox was not found');
@@ -138,6 +149,7 @@ try {
     clearTimeout(expiry);
   }
 } catch (error) {
+  failed = true;
   await record('Preview unavailable', 'Check the launcher output for the reason.', 'Preview unavailable');
   throw error;
 } finally {
@@ -149,6 +161,6 @@ try {
   if (sandbox && ownsSandbox) {
     await sandbox.refresh();
     await stop();
-    await record('Sandbox stopped', 'Saved game remains on Archil Disk', 'Saved · sandbox stopped');
+    await record('Sandbox stopped', 'Sandbox is inactive', failed ? 'Preview unavailable' : 'Saved · sandbox stopped');
   }
 }

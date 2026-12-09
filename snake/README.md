@@ -12,7 +12,7 @@ export SNAKE_ARCHIL_MODULES="$PWD/.snake-tools/node_modules"
 export SNAKE_PLAYWRIGHT_MODULE="$SNAKE_ARCHIL_MODULES/playwright/index.mjs"
 ```
 
-Use a private environment for `ARCHIL_API_KEY`, `ARCHIL_REGION` and `ARCHIL_DISK_ID`. Set `SIDEWORK_DATA_DIR` to an isolated absolute library path and `SNAKE_PROJECT_ROOT` to the absolute folder that owns your existing Codex chat. Run `node snake/archil.mjs verify` with Chrome installed. The check plays two moves, saves at score 1, compares the saved bytes on Disk, stops and restarts the same sandbox, opens a fresh browser context, compares the entire game and then makes a third move. The runner stops the sandbox and keeps the save.
+Use a private environment for `ARCHIL_API_KEY`, `ARCHIL_REGION` and `ARCHIL_DISK_ID`. Set `SIDEWORK_DATA_DIR` to an isolated absolute library path and `SNAKE_PROJECT_ROOT` to the absolute folder that owns your existing Codex chat. Run `node snake/archil.mjs verify` with Chrome installed. The check plays two moves, saves at score 1, compares the saved bytes on Disk, stops and restarts the same sandbox, opens a fresh browser context, compares the entire game and then makes a third move. The runner stops the sandbox and keeps the save. Set `SNAKE_VERIFY_ROUNDS=3` to repeat the browser play, stop, restore, and continuation checks on three boards within the same sandbox. Use a separate library for verification runs that replace the board.
 
 ## Open the saved game from Rex
 
