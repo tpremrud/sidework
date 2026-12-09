@@ -13,6 +13,10 @@ row.update(kind="check", sequence=1, source=base, artifact=base + "/result.txt")
 
 library = Path(os.environ["SIDEWORK_DATA_DIR"])
 library.mkdir(parents=True, exist_ok=True)
+retry_stage = library / "retry-stage"
+if retry_stage.exists():
+    status = retry_stage.read_text()
+    row.update(status=status, attempt=2 if status == "ready" else 1)
 newer = {**row, "id": "next-snake-run", "sequence": 2, "result": "New check outcome"}
 with (library / "runtime-calls").open("a") as log:
     print(" ".join(sys.argv[1:]).replace("runs --metadata-only", "runs"), file=log)

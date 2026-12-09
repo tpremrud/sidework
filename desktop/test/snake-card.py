@@ -1,5 +1,6 @@
 """Check the visible Projects detail after Enter in a 34 × 18 terminal."""
 
+from contextlib import contextmanager
 import fcntl
 import json
 import os
@@ -53,15 +54,37 @@ def read_frame(master, width, height, ready):
     raise AssertionError(f"Timed out waiting for the {width} × {height} viewport:\n{frame}")
 
 
-def walkthrough(app, receipt, width, height):
+@contextmanager
+def terminal(app, library, width, height):
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
-    env = dict(os.environ, SIDEWORK_DATA_DIR=str(app / f"library-{width}"), SIDEWORK_PYTHON=sys.executable,
+    env = dict(os.environ, SIDEWORK_DATA_DIR=str(library), SIDEWORK_PYTHON=sys.executable,
                SIDEWORK_GRAPHICS="text", CI="false", FORCE_COLOR="0", TERM="xterm-256color")
     child = subprocess.Popen(["node", "desktop/main.mjs"], cwd=app, stdin=slave, stdout=slave,
                              stderr=slave, env=env, start_new_session=True)
     os.close(slave)
     try:
+        yield master
+        os.write(master, b"q")
+        # Ink flushes the final frame on exit. Keep draining the PTY so it can finish.
+        deadline = time.monotonic() + 3
+        while child.poll() is None and time.monotonic() < deadline:
+            if select.select([master], [], [], 0.1)[0]:
+                try:
+                    os.read(master, 65536)
+                except OSError:
+                    break
+        assert child.wait(timeout=3) == 0
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait()
+        os.close(master)
+
+
+def walkthrough(app, receipt, width, height):
+    library = app / f"library-{width}"
+    with terminal(app, library, width, height) as master:
         outcome = receipt["result"].strip()
         overview = read_frame(master, width, height, lambda frame:
                               "› " + receipt["task"] in frame and outcome in " ".join(frame.split()))
@@ -101,21 +124,30 @@ def walkthrough(app, receipt, width, height):
             os.write(master, b"\r")
             later = read_frame(master, width, height, lambda frame: "Run next-snake-run" in frame and "New check outcome" in frame)
             assert "New check outcome" in later
-        os.write(master, b"q")
-        # Ink flushes the final frame on exit. Keep draining the PTY so it can finish.
+
+def retry_walkthrough(app):
+    width, height = 95, 18
+    library = app / "retry-library"
+    library.mkdir()
+    stage = library / "retry-stage"
+    stage.write_text("failed")
+    with terminal(app, library, width, height) as master:
+        read_frame(master, width, height, lambda f: "Confirm the right wall · failed" in f)
         deadline = time.monotonic() + 3
-        while child.poll() is None and time.monotonic() < deadline:
-            if select.select([master], [], [], 0.1)[0]:
-                try:
-                    os.read(master, 65536)
-                except OSError:
-                    break
-        assert child.wait(timeout=3) == 0
-    finally:
-        if child.poll() is None:
-            child.kill()
-            child.wait()
-        os.close(master)
+        while not list((library / "brief-seen").glob("*")):
+            assert time.monotonic() < deadline, "Expected failure acknowledgement"
+            time.sleep(0.05)
+        stage.write_text("queued")
+        read_frame(master, width, height, lambda f: "Confirm the right wall · queued" in f)
+        stage.write_text("ready")
+        print(read_frame(master, width, height, lambda f: "Confirm the right wall · recovered" in f))
+        while len(list((library / "brief-seen").glob("*"))) < 2:
+            assert time.monotonic() < deadline + 9, "Expected retry acknowledgement"
+            time.sleep(0.05)
+    with terminal(app, library, width, height) as master:
+        reopened = read_frame(master, width, height, lambda f: "Confirm the right wall · latest ready" in f)
+        assert "recovered" not in reopened
+        print(reopened)
 
 
 if __name__ == "__main__":
@@ -125,3 +157,4 @@ if __name__ == "__main__":
         stage_app(app)
         for size in ((34, 18), (95, 18)):
             walkthrough(app, run, *size)
+        retry_walkthrough(app)

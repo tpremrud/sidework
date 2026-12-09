@@ -26,6 +26,10 @@ export async function replaySnapshot(snapshot,rule) {
 }
 const pending = new Set(['queued','running']);
 const blocked = new Set(['failed','unknown','invalid','incomplete']);
+function outcomeKey(run) {
+  return run.attempt == null ? run.id : JSON.stringify([run.id, run.attempt, run.status]);
+}
+
 export function returnRows(runs,seen) {
   const groups = new Map();
   for (const run of [...runs].sort((a,b)=>b.sequence-a.sequence)) {
@@ -40,15 +44,16 @@ export function returnRows(runs,seen) {
     if (latest) {
       // A later successful rerun must not erase a recovery the reader missed.
       const recoveryIndex=latest.status==='ready' ? finished.findIndex((run,i)=>
-        run.status==='ready' && !seen.has(run.id) && blocked.has(finished[i+1]?.status)) : -1;
+        run.status==='ready' && !seen.has(outcomeKey(run)) &&
+        (run.attempt>1 || blocked.has(finished[i+1]?.status))) : -1;
       const run=recoveryIndex>=0?finished[recoveryIndex]:latest;
       const previous=finished[(recoveryIndex>=0?recoveryIndex:0)+1];
-      const changed=!seen.has(latest.id) || recoveryIndex>=0;
+      const changed=!seen.has(outcomeKey(latest)) || recoveryIndex>=0;
       const title=run.kind==='sync'?'Project sync':visibleText(run.task);
       const state=recoveryIndex>=0?'recovered':changed||blocked.has(run.status)?run.status:'latest '+run.status;
       rows.push({id:run.id,kind:'run',run,previous,latest,changed,ackIds:
         // Reading the summary covers this task's older changes as well.
-        finished.filter(r=>r.sequence<=latest.sequence).map(r=>r.id),
+        finished.filter(r=>r.sequence<=latest.sequence).map(outcomeKey),
         headline:title+' · '+state});
     }
     const running=group[0];
@@ -64,7 +69,10 @@ export async function seenIds(runs) {
   let files;
   try {files=new Set(await readdir(seenDir()));}
   catch(e){if(e.code==='ENOENT')return new Set();throw e;}
-  return new Set(runs.filter(r=>files.has(marker(r.id))).map(r=>r.id));
+  return new Set(runs.filter(run =>
+    files.has(marker(outcomeKey(run))) ||
+    ((run.attempt ?? 1) <= 1 && files.has(marker(run.id)))
+  ).map(outcomeKey));
 }
 export async function markPresented(ids) {
   if(!ids.length)return;
