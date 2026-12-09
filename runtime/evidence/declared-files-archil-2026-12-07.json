@@ -1,0 +1,81 @@
+{
+  "code_commit": "b6c8b0afa61f720e8daa400f2bea000567399b43",
+  "provider": "Archil",
+  "region": "aws-us-east-1",
+  "purpose": "Two synthetic declared-file output checks using the S2 controller and fresh Archil workers",
+  "call_budget": 7,
+  "default_size": true,
+  "cases": [
+    {
+      "case": "stale-selected-output",
+      "run": "9f496c471695427b8836ddadf8d5c2db",
+      "snapshot": "de6cf135103cf9a853259efe35712920e808e6cf02352a86aefb331a8098969a",
+      "status": "failed",
+      "error": "The declared output must be separate from every selected input",
+      "selected": [
+        "check.py",
+        "report.txt"
+      ],
+      "output": "report.txt",
+      "result": null,
+      "receipt": null,
+      "calls": [
+        {
+          "role": "stage",
+          "started_at": "2026-12-07T06:45:06.979573+00:00",
+          "returned_at": "2026-12-07T06:45:07.665994+00:00"
+        },
+        {
+          "role": "verify",
+          "started_at": "2026-12-07T06:45:07.666004+00:00",
+          "returned_at": "2026-12-07T06:45:07.875552+00:00"
+        },
+        {
+          "role": "check",
+          "started_at": "2026-12-07T06:45:07.877348+00:00",
+          "returned_at": "2026-12-07T06:45:08.090713+00:00"
+        }
+      ]
+    },
+    {
+      "case": "fresh-declared-output",
+      "run": "80439234b0d544ce81eeec8646aeef78",
+      "snapshot": "9bffb1d4fc12f823d92767c2f3c50f259cdb768c0421651fb95226acf9464034",
+      "status": "ready",
+      "error": null,
+      "selected": [
+        "check.py"
+      ],
+      "output": "report.txt",
+      "result": "fresh wall-check result\n",
+      "receipt": {
+        "sha256": "3f5ff97f3a8d23a01fab484f5fda103172c141050188c0fc35d86de5f52de7d3",
+        "size": 24,
+        "snapshot": "9bffb1d4fc12f823d92767c2f3c50f259cdb768c0421651fb95226acf9464034"
+      },
+      "calls": [
+        {
+          "role": "stage",
+          "started_at": "2026-12-07T06:45:08.096965+00:00",
+          "returned_at": "2026-12-07T06:45:08.363341+00:00"
+        },
+        {
+          "role": "verify",
+          "started_at": "2026-12-07T06:45:08.363359+00:00",
+          "returned_at": "2026-12-07T06:45:08.583453+00:00"
+        },
+        {
+          "role": "check",
+          "started_at": "2026-12-07T06:45:08.585748+00:00",
+          "returned_at": "2026-12-07T06:45:08.914620+00:00"
+        },
+        {
+          "role": "read",
+          "started_at": "2026-12-07T06:45:08.914629+00:00",
+          "returned_at": "2026-12-07T06:45:09.138748+00:00"
+        }
+      ]
+    }
+  ],
+  "observed_calls": 7
+}
