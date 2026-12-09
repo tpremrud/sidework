@@ -17,6 +17,9 @@ retry_stage = library / "retry-stage"
 if retry_stage.exists():
     status = retry_stage.read_text()
     row.update(status=status, attempt=2 if status == "ready" else 1)
+sync_only = (library / "sync-only").exists()
+if sync_only:
+    row.update(kind="sync", source=None, artifact=None)
 newer = {**row, "id": "next-snake-run", "sequence": 2, "result": "New check outcome"}
 with (library / "runtime-calls").open("a") as log:
     print(" ".join(sys.argv[1:]).replace("runs --metadata-only", "runs"), file=log)
@@ -25,7 +28,7 @@ if sys.argv[1:] == ["runs", "--metadata-only"]:
     rows = [row, newer] if (library / "publish-next").exists() else [row]
     print(json.dumps([{**item, "result": None} for item in rows]))
 elif sys.argv[1:] == ["show", row["id"]]:
-    print(json.dumps({**row, "result": run["result"]}))
+    print(json.dumps({**row, "result": None if sync_only else run["result"]}))
 elif sys.argv[1:] == ["show", newer["id"]]:
     print(json.dumps(newer))
 else:

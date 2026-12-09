@@ -150,6 +150,20 @@ def retry_walkthrough(app):
         print(reopened)
 
 
+def sync_walkthrough(app, receipt):
+    width, height = 95, 18
+    library = app / "sync-library"
+    library.mkdir()
+    (library / "sync-only").touch()
+    with terminal(app, library, width, height) as master:
+        read_frame(master, width, height, lambda f: "› Project sync · ready" in f)
+        os.write(master, b"\r")
+        detail = read_frame(master, width, height, lambda f: "Project snapshot saved." in f)
+        assert "Snapshot " + receipt["snapshot"] in detail
+        assert "Awaiting a completed result." not in detail
+        print(detail)
+
+
 if __name__ == "__main__":
     run = json.loads(TRACE.read_text())["previously_recorded_live_snake"]
     with tempfile.TemporaryDirectory() as temporary:
@@ -158,3 +172,4 @@ if __name__ == "__main__":
         for size in ((34, 18), (95, 18)):
             walkthrough(app, run, *size)
         retry_walkthrough(app)
+        sync_walkthrough(app, run)

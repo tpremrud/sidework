@@ -326,7 +326,9 @@ export function Projects(props) {
   const add=(v,kind)=>{for(const text of wrapParagraph(visibleText(v),Math.max(1,width)))lines.push({text,kind});};
   if(detail&&current.kind==='run'){
     add(report && report.status!==row.status?row.task+' · '+report.status:current.headline,'title');
-    add(report?(report.error||report.result||'Awaiting a completed result.'):'Opening saved run…');
+    const completedSync = report?.status === 'ready' && row.kind === 'sync';
+    const outcome = completedSync ? 'Project snapshot saved.' : 'Awaiting a completed result.';
+    add(report?(report.error||report.result||outcome):'Opening saved run…');
     add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
     add('Run '+row.id);
     add('Snapshot '+row.snapshot);
