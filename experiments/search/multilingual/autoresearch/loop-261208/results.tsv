@@ -1,0 +1,7 @@
+# metric_direction: higher_is_better
+iteration	timestamp	base_commit	metric	delta	guard	guard-metric	status	description	run_id	recipe
+0	2026-12-08T07:37:02.239409+00:00	43600aa88d6341afdeefb621b4d0fcb04305c7ce	0.678835092143	0.000000000000	pass	-	baseline	initial	mlesci-261208-dev-00-initial	"{""attribute_weight"": 1.0, ""tokenizers"": {""es"": ""legacy"", ""jp"": ""legacy"", ""us"": ""legacy""}}"
+1	2026-12-08T07:37:18.321484+00:00	43600aa88d6341afdeefb621b4d0fcb04305c7ce	0.680616891995	0.001781799852	pass	0.0	keep	es_accents	mlesci-261208-dev-01-es_accents	"{""attribute_weight"": 1.0, ""tokenizers"": {""es"": ""es_accents"", ""jp"": ""legacy"", ""us"": ""legacy""}}"
+2	2026-12-08T07:37:41.190739+00:00	43600aa88d6341afdeefb621b4d0fcb04305c7ce	0.701672553161	0.021055661166	pass	0.0	keep	jp_bigrams	mlesci-261208-dev-02-jp_bigrams	"{""attribute_weight"": 1.0, ""tokenizers"": {""es"": ""es_accents"", ""jp"": ""jp_bigrams"", ""us"": ""legacy""}}"
+3	2026-12-08T07:38:11.404486+00:00	43600aa88d6341afdeefb621b4d0fcb04305c7ce	0.700973018169	-0.000699534992	pass	-0.0007376315466864902	discard	half_attributes	mlesci-261208-dev-03-half_attributes	"{""attribute_weight"": 0.5, ""tokenizers"": {""es"": ""es_accents"", ""jp"": ""jp_bigrams"", ""us"": ""legacy""}}"
+4	2026-12-08T07:38:42.299146+00:00	43600aa88d6341afdeefb621b4d0fcb04305c7ce	0.700752491056	-0.000920062105	pass	0.0	discard	jp_trigrams	mlesci-261208-dev-04-jp_trigrams	"{""attribute_weight"": 1.0, ""tokenizers"": {""es"": ""es_accents"", ""jp"": ""jp_trigrams"", ""us"": ""legacy""}}"

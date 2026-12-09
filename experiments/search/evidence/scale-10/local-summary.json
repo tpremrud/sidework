@@ -1,0 +1,31 @@
+{
+  "batches_expected": 10,
+  "batches_verified": 10,
+  "candidates_expected": 181701,
+  "candidates_scored": 181701,
+  "controller_seconds": 2.119,
+  "environments": [
+    "Darwin arm64 Python 3.13.7"
+  ],
+  "input_manifest_sha256": "6169515d2a791f9848c76eba5a5dc5542e94a6aca8cf96a8dc95895223f26e4f",
+  "input_sha256": {
+    "stats.json.gz": "d7f2fb8ac043dcb9e8105035c91cbebf0faeca1122e768a3a002174bb607fb88",
+    "test.jsonl.gz": "2eafef978d0e36f856c467bb5a39949447bab8c85bc044f1397c40a136757b07"
+  },
+  "joint_rank_query_p50_ms": 0.156042,
+  "joint_rank_query_p95_ms": 0.422125,
+  "mean_ndcg_at_10": {
+    "attributes": 0.6986332395018683,
+    "baseline": 0.6950757522528609
+  },
+  "peak_workers": 4,
+  "queries_expected": 8956,
+  "queries_scored": 8956,
+  "rows_bytes": 38276725,
+  "rows_sha256": "cda2f4c55ec4c6077eb0c305dbf766c73b3d90b407676ab8ac39a41517e133b9",
+  "run_id": "esci-us-heldout-20261208",
+  "runner_sha256": "67cabe415579dcd3b1ca168bb7bfd62d9808fb07bd8a4d3cf6b84eed9f0c9950",
+  "split": "test",
+  "worker_wall_ns": 1003026000,
+  "workers": 4
+}
