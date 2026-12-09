@@ -1,6 +1,9 @@
 import React, {useEffect,useRef,useState} from 'react';
 import {Box, Text, useInput} from 'ink';
-import {hasRuntime,runtime,visibleText} from './job-client.mjs';
+import {execFile} from 'node:child_process';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {dataRoot,hasRuntime,runtime,visibleText} from './job-client.mjs';
 import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds} from './brief-data.mjs';
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
@@ -179,10 +182,22 @@ function date(iso) {
 function eligible(r) {
   return Array.isArray(r.eligible)?r.eligible.map(visibleText).join(', ') || 'none':'unknown';
 }
+async function snakePreview() {
+  try {
+    const record = JSON.parse(await readFile(join(dataRoot(), 'snake-preview.json'), 'utf8'));
+    return record.project === 'Snake' && Array.isArray(record.events) ? record : null;
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
 export function Projects(props) {
   const {active,detail,setDetail,width,height,panel,setPanel}=props;
   const [sample,setSample]=useState(false);
   const [runs,setRuns]=useState([]);
+  const [snake,setSnake]=useState(null);
+  const [openingSnake,setOpeningSnake]=useState(false);
   const [liveHistory,setHistory]=useState({snapshots:[],results:[]});
   const [pinnedDetail,setPinnedDetail]=useState(null);
   const [chosen,setChosen]=useState(null);
@@ -207,12 +222,12 @@ export function Projects(props) {
       if(polling)return;
       polling=true;
       try{
-        const [hist, rows]=await Promise.all([researchHistory(),hasRuntime()?runSummaries():Promise.resolve([])]);
+        const [hist, rows, preview]=await Promise.all([researchHistory(),hasRuntime()?runSummaries():Promise.resolve([]),snakePreview()]);
         if(!Array.isArray(rows))throw new Error('Controller returned an unreadable run list.');
         const known=seenAtEntry.current ?? await seenIds(rows);
         if(!alive)return;
         seenAtEntry.current=known;
-        setSeen(known);setHistory(hist);setRuns(rows);setRuntimeError('');
+        setSeen(known);setHistory(hist);setRuns(rows);setSnake(preview);setRuntimeError('');
       }catch(e){if(alive)setRuntimeError(e.message);}
       finally{polling=false;}
     }
@@ -225,7 +240,8 @@ export function Projects(props) {
   const researchRow={id:'research',kind:'research',headline:liveResearch?
     (liveResearch.status==='ready'?(liveResearch.runId?'Django eligibility · '+eligible(liveResearch):'Django sources collected'):
       'Django · '+liveResearch.status+' · '+liveResearch.checked+' of '+liveResearch.total+' sources checked'):'Django release check · collect sources'};
-  const rows=[...live,researchRow,{id:'example',kind:'example',headline:'Recorded Django walkthrough'}];
+  const previews = snake ? [{id:'snake-preview',kind:'snake',headline:'Snake game · '+snake.status}] : [];
+  const rows=[...previews,...live,researchRow,{id:'example',kind:'example',headline:'Recorded Django walkthrough'}];
   const selected=rows.find(r=>r.id===chosen) || rows[0];
   const openDetail=detail ? pinnedDetail : null;
   const current=openDetail?.entry || selected;
@@ -233,7 +249,42 @@ export function Projects(props) {
   const newestResearch=openDetail ? openDetail.research : liveResearch;
   const index=rows.indexOf(selected);
   const row=current?.run;
-  const currentProject=row?.project;
+  const isSnake = current.kind === 'snake';
+  const currentProject = isSnake ? snake?.project : row?.project;
+  const projectRoot = isSnake ? snake?.root : row?.root;
+  useEffect(()=>{
+    if (!active || !openingSnake || !snake?.url) return;
+    setOpeningSnake(false);
+    openSnake(snake.url);
+  },[active,openingSnake,snake?.url]);
+
+  function openSnake(address) {
+    try {
+      const preview = new URL(address);
+      if (preview.protocol !== 'http:' || preview.hostname !== '127.0.0.1') {
+        throw new Error('Expected a private preview on this Mac.');
+      }
+      openOriginal(preview.href).then(()=>setNotice('Opened private Snake preview.'),e=>setNotice(e.message));
+    } catch (error) {
+      setNotice(error.message);
+    }
+  }
+
+  function playSnake() {
+    if (snake?.url) return openSnake(snake.url);
+    if (openingSnake) return;
+    if (!process.env.SNAKE_PREVIEW_LAUNCHER) {
+      setNotice('Start the private preview with the Snake launcher.');
+      return;
+    }
+    setOpeningSnake(true);
+    setNotice('Starting the private preview…');
+    execFile(process.env.SNAKE_PREVIEW_LAUNCHER, ['play'], {timeout:340_000}, error=>{
+      setOpeningSnake(false);
+      if (error) setNotice('Could not open Snake. See run history.');
+    });
+  }
+
   const previewCheck = row?.status === 'ready' && (row.kind || 'check') === 'check';
   const report = openedRun?.id === row?.id && openedRun?.listedAttempt === row?.attempt &&
     openedRun?.listedStatus === row?.status ? openedRun : null;
@@ -262,11 +313,11 @@ export function Projects(props) {
     return ()=>{alive=false;};
   },[active,detail,currentProject]);
   useEffect(() => {
-    if (!active || panel !== 'chats' || !row?.root) return;
+    if (!active || panel !== 'chats' || !projectRoot) return;
     let alive = true;
     setChats(null);
     setChatIndex(0);
-    listProjectChats(row.root).then(found => {
+    listProjectChats(projectRoot).then(found => {
       if (alive) setChats(found);
     }, error => {
       if (!alive) return;
@@ -274,7 +325,7 @@ export function Projects(props) {
       setNotice(error.message);
     });
     return () => {alive = false;};
-  },[active,panel,row?.root]);
+  },[active,panel,projectRoot]);
   const [confirm,setConfirm]=useState(null);
 
   async function act(action) {
@@ -325,7 +376,7 @@ export function Projects(props) {
         }
         if (key.return && chats?.[chatIndex]) {
           const chat = chats[chatIndex];
-          bindProjectSession(currentProject,row.root,'codex '+chat.id)
+          bindProjectSession(currentProject,projectRoot,'codex '+chat.id)
             .then(() => getProjectSession(currentProject))
             .then(link => {setBound(link);setPanel(null);setScroll(0);setNotice('Codex chat linked.');},
               error => setNotice(error.message));
@@ -333,10 +384,11 @@ export function Projects(props) {
         return;
       }
       if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
-      if(input==='l' && current.kind==='run') {
+      if(input==='l' && (current.kind==='run'||isSnake)) {
         setPanel(panel==='history' ? null : 'history');
         setScroll(0);
       }
+      if(input==='p'&&isSnake) playSnake();
       if(input==='p'&&current.kind==='research'&&previousFull){setOlder(!older);setScroll(0);setSourceIndex(0);}
       if(current.kind==='research'&&verifiedSources.length>1&&(input==='['||input===']')){
         const increment=input===']'?1:-1;
@@ -345,7 +397,7 @@ export function Projects(props) {
       if(current.kind==='research'&&input==='r'&&!busy)prepare('replay');
       if(input==='o'&&current.kind==='research'&&selectedSource)openOriginal(selectedSource.source).then(()=>setNotice('Opened publisher.'),e=>setNotice(e.message));
       if(input==='g'&&bound)openSessionLink(bound.ref,{cwd:bound.cwd}).then(()=>setNotice('Opened linked chat.'),e=>setNotice(e.message));
-      else if (input==='g' && current.kind==='run' && row.root && !panel) {
+      else if (input==='g' && (current.kind==='run'||isSnake) && projectRoot && !panel) {
         setNotice('');
         setPanel('chats');
       }
@@ -369,6 +421,19 @@ export function Projects(props) {
       if (i === chatIndex) selectedLine=lines.length;
       lines.push({text:rowText((i===chatIndex?'› ':'  ')+visibleText(chat.label),width),
         kind:i===chatIndex?'selected':undefined});
+    }
+  }else if(detail&&isSnake){
+    add('Snake game','title');
+    add(snake?.status || 'Preparing the preview','label');
+    if (panel === 'history') {
+      add('Run history','title');
+      for (const event of snake?.events || []) {
+        add(event.phase+' · '+new Date(event.time).toLocaleTimeString(),'label');
+        add(event.detail);
+      }
+    } else {
+      add(snake?.url ? 'The private preview is ready.' : 'Resume the saved game in a private preview.');
+      add(snake?.events.findLast(event=>event.phase==='Play continued')?.detail || '');
     }
   }else if(detail&&current.kind==='run'){
     add(report && report.status!==row.status?row.task+' · '+report.status:current.headline,'title');
@@ -481,10 +546,11 @@ export function Projects(props) {
     feedback.push('Enter run · n cancel');
   }else{
     if(notice)feedback.push(notice);
-    if(detail && current.kind==='run' && !panel) {
+    if(detail && (current.kind==='run'||isSnake) && !panel) {
       feedback.push('l run history');
       if(bound) feedback.push('g open linked '+bound.ref.provider+' chat');
-      else if (row.root) feedback.push('g link a Codex chat');
+      else if (projectRoot) feedback.push('g link a Codex chat');
+      if(isSnake) feedback.push('p play Snake');
     }
     if(panel==='chats' && chats?.length) feedback.push('Enter link selected chat');
     if(current.kind==='research'&&!busy){
