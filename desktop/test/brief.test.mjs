@@ -20,3 +20,25 @@ test('syncing does not unblock an invalid project check',()=>{
   assert.equal(rows[0].headline,'Right-wall test · invalid');
   assert.equal(rows[1].headline,'Project sync · ready');
 });
+
+test('a successful retry of an acknowledged failure is shown as recovered once', () => {
+  const failed = {...run('snake', 'failed', 1), attempt: 1};
+  const [first] = returnRows([failed], new Set());
+  const seen = new Set(first.ackIds);
+
+  const queued = {...failed, status: 'queued'};
+  const running = {...failed, status: 'running', attempt: 2};
+  for (const retry of [queued, running]) {
+    const [pending] = returnRows([retry], seen);
+    assert.equal(pending.changed, false);
+    assert.equal(pending.ackIds?.length ?? 0, 0);
+  }
+
+  const recovered = {...running, status: 'ready'};
+  const [success] = returnRows([recovered], seen);
+  assert.equal(success.headline, 'Right-wall test · recovered');
+  assert.equal(success.changed, true);
+  const [next] = returnRows([recovered], new Set([...seen, ...success.ackIds]));
+  assert.equal(next.headline, 'Right-wall test · latest ready');
+  assert.equal(next.changed, false);
+});
