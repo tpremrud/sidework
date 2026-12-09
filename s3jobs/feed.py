@@ -1,0 +1,381 @@
+"""Persistent reading interests. The Mac controller calls tick; use --help for actions."""
+
+import argparse
+from contextlib import closing
+import hashlib
+import json
+import os
+from pathlib import Path
+import shlex
+import sqlite3
+import sys
+import time
+import unicodedata
+from urllib.parse import urlsplit, urlunsplit
+import uuid
+
+from discover import clean, collect
+
+
+TOPICS = {
+    "Machine learning": (
+        "machine learning",
+        "arxiv.org",
+        "huggingface",
+        "machine-learning",
+    ),
+    "Search": ("search", "retrieval", "ranking"),
+    "Ecommerce": ("ecommerce", "shopify", "commerce", "marketplace"),
+    "Payments": ("payment", "stripe", "checkout", "ledger"),
+    "Storage systems": ("storage", "archil.com", "filesystem", "object store"),
+    "Data infrastructure": (
+        "streaming",
+        "pipeline",
+        "kafka",
+        "data infra",
+        "warehouse",
+    ),
+}
+CADENCES = {"hourly": 3600, "daily": 86400, "weekly": 604800}
+MAX_IMPORT = 40
+
+
+def data_dir():
+    return Path(
+        os.environ.get("SIDEWORK_DATA_DIR")
+        or (
+            Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+            / "sidework"
+        )
+    )
+
+
+def connect():
+    root = data_dir()
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    db = sqlite3.connect(root / "reading.sqlite3", timeout=5)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS topics (
+          id TEXT PRIMARY KEY, name TEXT NOT NULL, cadence TEXT NOT NULL, due INTEGER NOT NULL,
+          enabled INTEGER NOT NULL DEFAULT 1);
+        CREATE TABLE IF NOT EXISTS briefs (
+          id TEXT PRIMARY KEY, topic TEXT NOT NULL REFERENCES topics(id), slot INTEGER NOT NULL,
+          started INTEGER NOT NULL, finished INTEGER, status TEXT NOT NULL, note TEXT, artifact TEXT,
+          count INTEGER DEFAULT 0, UNIQUE(topic, slot));
+        CREATE TABLE IF NOT EXISTS articles (
+          url TEXT PRIMARY KEY, title TEXT NOT NULL, published TEXT, first_seen INTEGER NOT NULL,
+          is_read INTEGER NOT NULL DEFAULT 0, saved INTEGER NOT NULL DEFAULT 0, dismissed INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS article_anchors (
+          url TEXT PRIMARY KEY REFERENCES articles(url), fragment TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS mentions (
+          brief TEXT REFERENCES briefs(id), url TEXT REFERENCES articles(url), PRIMARY KEY(brief,url));
+        CREATE INDEX IF NOT EXISTS mention_url ON mentions(url);
+    """)
+    return db
+
+
+def link(value):
+    if (
+        not isinstance(value, str)
+        or len(value) > 8192
+        or any(
+            c.isspace() or unicodedata.category(c)[0] == "C" or c == "\\" for c in value
+        )
+    ):
+        raise ValueError("Enter a valid web URL")
+    u = urlsplit(value)
+    if (
+        u.scheme not in ("https", "http")
+        or not u.hostname
+        or u.username is not None
+        or u.password is not None
+    ):
+        raise ValueError("Only web URLs without credentials can be saved")
+    host = u.hostname.lower()
+    if ":" in host:
+        host = "[" + host + "]"
+    if u.port is not None and (u.scheme, u.port) not in (("http", 80), ("https", 443)):
+        host += ":" + str(u.port)
+    return urlunsplit((u.scheme, host, u.path or "/", u.query, ""))
+
+
+def follow(db, name, cadence, now):
+    name = clean(name, 121)
+    if not 1 <= len(name) <= 120:
+        raise ValueError("Topic must be 1–120 characters")
+    key = name.casefold()
+    with db:
+        db.execute(
+            """INSERT INTO topics(id,name,cadence,due) VALUES(?,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET name=excluded.name, cadence=excluded.cadence,
+            due=CASE WHEN topics.enabled=0 THEN excluded.due WHEN topics.cadence!=excluded.cadence
+              THEN ? ELSE topics.due END, enabled=1""",
+            (key, name, cadence, now, now + CADENCES[cadence]),
+        )
+    return {"topic": name, "cadence": cadence}
+
+
+def claim(db, now, requested=None):
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            """UPDATE briefs SET status='interrupted', finished=?, note='Collection ended before publication'
+                   WHERE status='collecting' AND started<?""",
+            (now, now - 300),
+        )
+        topic = db.execute(
+            """SELECT * FROM topics t WHERE enabled=1 AND due<=? AND (? IS NULL OR t.id=?)
+                           AND NOT EXISTS (SELECT 1 FROM briefs b WHERE b.topic=t.id AND b.status='collecting')
+                           ORDER BY due,id LIMIT 1""",
+            (now, requested, requested),
+        ).fetchone()
+        if topic is None:
+            return None
+        ident = uuid.uuid4().hex
+        slot, period = topic["due"], CADENCES[topic["cadence"]]
+        next_due = slot + ((now - slot) // period + 1) * period
+        db.execute("UPDATE topics SET due=? WHERE id=?", (next_due, topic["id"]))
+        inserted = db.execute(
+            "INSERT OR IGNORE INTO briefs(id,topic,slot,started,status) VALUES(?,?,?,?,'collecting')",
+            (ident, topic["id"], slot, now),
+        )
+        return (ident, topic["name"]) if inserted.rowcount else None
+
+
+def archil_brief(topic, ident):
+    from archil import Archil, ExecMountSpec
+
+    disk, region = os.environ["SIDEWORK_ARCHIL_DISK_ID"], os.environ["ARCHIL_REGION"]
+    key = (
+        os.getenv("ARCHIL_API_KEY")
+        or (Path.home() / ".config/sidework/archil-api-key").read_text().strip()
+    )
+    path = "/mnt/archil/workspace/sidework-feed/" + ident + ".json"
+    source = Path(__file__).with_name("discover.py").read_text()
+    with Archil(api_key=key, region=region, timeout=55, max_throttle_wait=0) as client:
+
+        def execute(role, arg):
+            mount = (
+                ExecMountSpec(disk, read_only=True)
+                if role == "read"
+                else ExecMountSpec(disk, conditional=True)
+            )
+            result = client.exec(
+                command=shlex.join(["python3", "-B", "-c", source, role, path, arg]),
+                disks={"workspace": mount},
+                timeout_seconds=35,
+            )
+            if result.exit_code:
+                raise RuntimeError(role + " worker failed")
+            return json.loads(result.stdout)
+
+        checksum = execute("write", topic)
+        brief = execute("read", checksum)
+        if (
+            hashlib.sha256(json.dumps(brief, sort_keys=True).encode()).hexdigest()
+            != checksum
+        ):
+            raise ValueError("Fresh reader returned a mismatched brief")
+    return brief, "sidework-feed/" + ident + ".json#sha256=" + checksum
+
+
+def tick(db, now, collector=None, requested=None):
+    work = claim(db, now, requested.casefold() if requested else None)
+    if not work:
+        return {"status": "idle"}
+    ident, topic = work
+    try:
+        backend = os.environ.get("SIDEWORK_FEED_BACKEND", "local")
+        if collector:
+            brief, artifact = collector(topic), None
+        elif backend == "archil":
+            brief, artifact = archil_brief(topic, ident)
+        elif backend == "local":
+            brief, artifact = collect(topic), None
+        else:
+            raise ValueError("Unknown discovery backend")
+        if brief["topic"] != topic:
+            raise ValueError("Unexpected topic from collector")
+        by_url = {
+            link(a["url"]): a
+            for a in brief["articles"][:3]
+            if clean(a.get("title", ""))
+        }
+        if not by_url:
+            raise ValueError("No usable source links")
+        with db:
+            finished = int(time.time())
+            cur = db.execute(
+                """UPDATE briefs SET finished=?, status='ready', count=?, artifact=?
+                            WHERE id=? AND status='collecting'""",
+                (finished, len(by_url), artifact, ident),
+            )
+            if cur.rowcount != 1:
+                raise ValueError("Collection claim expired")
+            for url, item in by_url.items():
+                db.execute(
+                    """INSERT INTO articles(url,title,published,first_seen) VALUES(?,?,?,?)
+                           ON CONFLICT(url) DO UPDATE SET title=excluded.title,
+                           published=COALESCE(excluded.published,articles.published)""",
+                    (
+                        url,
+                        clean(item["title"]),
+                        clean(item.get("published", "")) or None,
+                        finished,
+                    ),
+                )
+                db.execute("INSERT INTO mentions VALUES(?,?)", (ident, url))
+        return {
+            "id": ident,
+            "status": "ready",
+            "topic": topic,
+            "count": len(by_url),
+            "artifact": artifact,
+        }
+    except Exception as exc:
+        note = clean(str(exc)) if isinstance(exc, ValueError) else type(exc).__name__
+        with db:
+            db.execute(
+                "UPDATE briefs SET finished=?,status='failed',note=? WHERE id=? AND status='collecting'",
+                (int(time.time()), note, ident),
+            )
+        return {"id": ident, "status": "failed", "topic": topic, "error": note}
+
+
+def imported(db, value):
+    lines = [line.strip() for line in value.splitlines() if line.strip()]
+    if not 1 <= len(lines) <= MAX_IMPORT:
+        raise ValueError(f"Paste 1–{MAX_IMPORT} links")
+    now, rows, anchors = int(time.time()), [], []
+    for line in lines:
+        fields = line.split("\t", 1)
+        url = link(fields[0])
+        title = clean(fields[1]) if len(fields) == 2 else ""
+        rows.append((url, title or url, now))
+        fragment = urlsplit(fields[0]).fragment
+        if fragment:
+            anchors.append((url, fragment))
+    with db:
+        db.executemany(
+            """INSERT INTO articles(url,title,first_seen,saved) VALUES(?,?,?,1)
+                       ON CONFLICT(url) DO UPDATE SET saved=1,dismissed=0""",
+            rows,
+        )
+        db.executemany(
+            """INSERT INTO article_anchors(url,fragment) VALUES(?,?)
+               ON CONFLICT(url) DO UPDATE SET fragment=excluded.fragment""",
+            anchors,
+        )
+    return {"url": rows[0][0], "count": len(set(row[0] for row in rows))}
+
+
+def mark(db, url, action, title=None):
+    updates = {
+        "read": "is_read=1",
+        "save": "saved=1,dismissed=0",
+        "dismiss": "saved=0,dismissed=1",
+        "restore": "dismissed=0",
+    }
+    url = link(url)
+    with db:
+        if title:
+            # An included reading joins the database on its first reader action.
+            db.execute(
+                "INSERT OR IGNORE INTO articles(url,title,first_seen) VALUES(?,?,?)",
+                (url, clean(title), int(time.time())),
+            )
+        if not db.execute(
+            f"UPDATE articles SET {updates[action]} WHERE url=?", (url,)
+        ).rowcount:
+            raise ValueError("Unknown article")
+    return {"action": action}
+
+
+def show(db):
+    articles = [
+        dict(row)
+        for row in db.execute(
+            """SELECT articles.*,article_anchors.fragment FROM articles
+               LEFT JOIN article_anchors ON articles.url=article_anchors.url
+               ORDER BY first_seen DESC,articles.url"""
+        )
+    ]
+    topics = [
+        dict(row)
+        for row in db.execute(
+            "SELECT name,cadence,due,enabled FROM topics ORDER BY name"
+        )
+    ]
+    briefs = [
+        dict(row)
+        for row in db.execute("""SELECT b.*,t.name FROM briefs b JOIN topics t ON t.id=b.topic
+                  ORDER BY started DESC, b.rowid DESC LIMIT 30""")
+    ]
+    mentions = {}
+    for row in db.execute(
+        "SELECT m.url,b.topic FROM mentions m JOIN briefs b ON b.id=m.brief GROUP BY m.url,b.topic"
+    ):
+        mentions.setdefault(row["url"], []).append(row["topic"])
+    for item in articles:
+        item["topics"] = mentions.get(item["url"], [])
+    corpus = " ".join(
+        a["title"] + " " + a["url"] for a in articles if a["saved"]
+    ).casefold()
+    suggested = [
+        name for name, words in TOPICS.items() if any(word in corpus for word in words)
+    ]
+    return {
+        "articles": articles,
+        "topics": topics,
+        "briefs": briefs,
+        "suggested": suggested,
+        "catalog": list(TOPICS),
+    }
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    commands = p.add_subparsers(dest="action", required=True)
+    commands.add_parser("list")
+    t = commands.add_parser("tick")
+    t.add_argument("--topic")
+    commands.add_parser("import")
+    f = commands.add_parser("follow")
+    f.add_argument("topic")
+    f.add_argument("--cadence", choices=CADENCES, default="daily")
+    f = commands.add_parser("unfollow")
+    f.add_argument("topic")
+    f = commands.add_parser("mark")
+    f.add_argument("url")
+    f.add_argument("--title", help="Title when marking an included article for the first time")
+    f.add_argument("feedback", choices=["read", "save", "dismiss", "restore"])
+    args = p.parse_args()
+    with closing(connect()) as db:
+        if args.action == "list":
+            result = show(db)
+        elif args.action == "follow":
+            result = follow(db, args.topic, args.cadence, int(time.time()))
+        elif args.action == "unfollow":
+            with db:
+                db.execute(
+                    "UPDATE topics SET enabled=0 WHERE id=?", (args.topic.casefold(),)
+                )
+            result = {"topic": args.topic, "enabled": False}
+        elif args.action == "tick":
+            result = tick(db, int(time.time()), requested=args.topic)
+        elif args.action == "import":
+            result = imported(db, sys.stdin.read(400_001))
+        elif args.action == "mark":
+            result = mark(db, args.url, args.feedback, args.title)
+    print(json.dumps(result))
+    return int(result.get("status") == "failed")
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        print(clean(str(exc)), file=sys.stderr)
+        sys.exit(1)

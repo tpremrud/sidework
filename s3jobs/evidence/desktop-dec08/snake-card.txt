@@ -1,0 +1,79 @@
+34 × 18 before Enter
+  SideWork  Projects  Explore  ⇥
+  ──────────────────────────────
+  Daily project brief
+  1 new project result
+  › Confirm the right wall
+  Right wall collision passed on
+  this revision
+  Snake · Dec 7
+    Django release check · coll…
+    Recorded Django walkthrough
+
+
+
+
+
+
+  ──────────────────────────────
+  ↑↓ select · ↵ detail · v demo
+
+34 × 18
+  SideWork  Projects  Explore  ⇥
+  ──────────────────────────────
+  Confirm the right wall · ready
+  Right wall collision passed on
+  this revision
+  Snake · Dec 7
+  Run
+  37772bea028b41f88b1a537b3e0a12
+  80
+  Snapshot
+  0559b6c8eff558a77f64000d224047
+  c071f4afbbbd02813988504818048b
+  3a14
+  Source
+  archil://aws-us-east-1/<disk>/
+  sidework/37772bea028b41f88b1a5
+  ──────────────────────────────
+  ↑↓ scroll · Esc back
+
+95 × 18 before Enter
+  SideWork  Projects  Explore                                           Tab switch  ·  q quit
+  ───────────────────────────────────────────────────────────────────────────────────────────
+  Daily project brief
+  1 new project result
+  › Confirm the right wall · ready
+  Right wall collision passed on this revision
+  Snake · Dec 7
+    Django release check · collect sources
+    Recorded Django walkthrough
+
+
+
+
+
+
+
+  ───────────────────────────────────────────────────────────────────────────────────────────
+  ↑↓ select · Enter detail · v recorded demo
+
+95 × 18
+  SideWork  Projects  Explore                                           Tab switch  ·  q quit
+  ───────────────────────────────────────────────────────────────────────────────────────────
+  Confirm the right wall · ready
+  Right wall collision passed on this revision
+  Snake · Dec 7
+  Run 37772bea028b41f88b1a537b3e0a1280
+  Snapshot 0559b6c8eff558a77f64000d224047c071f4afbbbd02813988504818048b3a14
+  Source archil://aws-us-east-1/<disk>/sidework/37772bea028b41f88b1a537b3e0a1280/1
+  Result archil://aws-us-east-1/<disk>/sidework/37772bea028b41f88b1a537b3e0a1280/1/result.txt
+  Chat link can be bound locally with desktop/session-link.mjs.
+
+
+
+
+
+
+  ───────────────────────────────────────────────────────────────────────────────────────────
+  ↑↓ scroll · Esc back

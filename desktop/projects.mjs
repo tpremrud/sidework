@@ -1,5 +1,8 @@
-import React, {useState} from 'react';
+import React, {useEffect,useRef,useState} from 'react';
 import {Box, Text, useInput} from 'ink';
+import {hasRuntime,runtime,visibleText} from './job-client.mjs';
+import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds} from './brief-data.mjs';
+import {getProjectSession,openSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
 import {wrapParagraph, rowText} from './text.mjs';
@@ -76,12 +79,7 @@ function exampleLines(example, record) {
   return lines;
 }
 
-export function projectsHelp({width, detail}) {
-  if (detail) return width < 52 ? '↑↓ scroll  Esc back' : '↑↓ scroll   Esc back';
-  return width < 52 ? '↑↓ select  ↵ inspect' : '↑↓ select   Enter inspect';
-}
-
-export function Projects({width, height, active, detail, setDetail}) {
+function Recording({width, height, active, detail, setDetail}) {
   const [{record, error}] = useState(loadRecord);
   const [selection, setSelection] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -167,4 +165,276 @@ export function Projects({width, height, active, detail, setDetail}) {
       h(Text, {key: i, ...styles[style], wrap: 'truncate-end'}, text || ' ')),
     status ? h(Box, {marginTop: 'auto'}, h(Text, {dimColor: true, wrap: 'truncate-end'}, status)) : null,
   );
+}
+
+export function projectsHelp({width,detail}) {
+  if(detail)return '↑↓ scroll · Esc back';
+  return width<48?'↑↓ select · ↵ detail · v demo':'↑↓ select · Enter detail · v recorded demo';
+}
+function date(iso) {
+  if(!iso)return '';
+  const time=new Date(typeof iso==='number'?iso*1000:iso);
+  return Number.isNaN(time.valueOf())?'':time.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+}
+function eligible(r) {
+  return Array.isArray(r.eligible)?r.eligible.map(visibleText).join(', ') || 'none':'unknown';
+}
+export function Projects(props) {
+  const {active,detail,setDetail,width,height}=props;
+  const [sample,setSample]=useState(false);
+  const [runs,setRuns]=useState([]);
+  const [liveHistory,setHistory]=useState({snapshots:[],results:[]});
+  const [pinnedDetail,setPinnedDetail]=useState(null);
+  const [chosen,setChosen]=useState(null);
+  const [scroll,setScroll]=useState(0);
+  const [notice,setNotice]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [older,setOlder]=useState(false);
+  const [bound,setBound]=useState(null);
+  const [openedRun,setOpenedRun]=useState(null);
+  const [sourceIndex,setSourceIndex]=useState(0);
+  const [runtimeError,setRuntimeError]=useState('');
+  const seenAtEntry=useRef(null);
+  const busyRef=useRef(false);
+  const [seen,setSeen]=useState(new Set());
+  useEffect(()=>{
+    if(!active||sample)return;
+    let alive=true,polling=false;
+    seenAtEntry.current=null;
+    async function refresh(){
+      if(polling)return;
+      polling=true;
+      try{
+        const [hist, rows]=await Promise.all([researchHistory(),hasRuntime()?runSummaries():Promise.resolve([])]);
+        if(!Array.isArray(rows))throw new Error('Controller returned an unreadable run list.');
+        const known=seenAtEntry.current ?? await seenIds(rows);
+        if(!alive)return;
+        seenAtEntry.current=known;
+        setSeen(known);setHistory(hist);setRuns(rows);setRuntimeError('');
+      }catch(e){if(alive)setRuntimeError(e.message);}
+      finally{polling=false;}
+    }
+    refresh();const timer=setInterval(refresh,3500);
+    return ()=>{alive=false;clearInterval(timer);};
+  },[active,sample]);
+  const live=returnRows(runs,seen);
+  const latest=liveHistory.results[0],snapshot=liveHistory.snapshots[0];
+  const liveResearch=snapshot && (!latest || snapshot.observedAt>latest.completedAt)?snapshot:latest;
+  const researchRow={id:'research',kind:'research',headline:liveResearch?
+    (liveResearch.status==='ready'?(liveResearch.runId?'Django eligibility · '+eligible(liveResearch):'Django sources collected'):
+      'Django · '+liveResearch.status+' · '+liveResearch.checked+' of '+liveResearch.total+' sources checked'):'Django release check · collect sources'};
+  const rows=[...live,researchRow,{id:'example',kind:'example',headline:'Recorded Django walkthrough'}];
+  const selected=rows.find(r=>r.id===chosen) || rows[0];
+  const openDetail=detail ? pinnedDetail : null;
+  const current=openDetail?.entry || selected;
+  const history=openDetail?.history || liveHistory;
+  const newestResearch=openDetail ? openDetail.research : liveResearch;
+  const index=rows.indexOf(selected);
+  const row=current?.run;
+  const currentProject=row?.project;
+  const previewCheck = row?.status === 'ready' && (row.kind || 'check') === 'check';
+  const report = openedRun?.id === row?.id && openedRun?.listedAttempt === row?.attempt &&
+    openedRun?.listedStatus === row?.status ? openedRun : null;
+  useEffect(()=>{
+    if (!active || sample || !row || (!detail && !previewCheck)) return;
+    let alive=true;
+    function present(value) {
+      if (!alive) {
+        return;
+      }
+      if (value.attempt != null && row.attempt != null && value.attempt !== row.attempt) {
+        value={id:row.id,status:'unavailable',error:'This attempt’s saved evidence is unavailable.'};
+      }
+      setOpenedRun({...value, listedAttempt:row.attempt, listedStatus:row.status});
+    }
+    runtime(['show',row.id]).then(present)
+      .catch(error=>present({id:row.id,status:'unavailable',error:error.message}));
+    return ()=>{alive=false;};
+  },[active,sample,detail,previewCheck,row?.id,row?.attempt,row?.status]);
+
+  useEffect(()=>{
+    let alive=true;
+    setBound(null);
+    if(active&&detail&&currentProject)getProjectSession(currentProject).then(b=>{if(alive)setBound(b);})
+      .catch(e=>{if(alive)setNotice(e.message);});
+    return ()=>{alive=false;};
+  },[active,detail,currentProject]);
+  const [confirm,setConfirm]=useState(null);
+
+  async function act(action) {
+    if(busyRef.current)return;
+    busyRef.current=true;setBusy(true);
+    setConfirm(null);setNotice(action.kind==='collect'?'Checking two publisher sources…':'Replaying the saved evidence…');
+    try{
+      const result=action.kind==='collect'?await refreshSources():await replaySnapshot(action.snapshot,action.rule);
+      setHistory(await researchHistory());setChosen('research');
+      setNotice(action.kind==='collect'?result.checked+' of '+result.total+' sources checked':
+        'Replayed · '+result.sourceCalls+' new source calls');
+    }catch(e){setNotice(e.message);}
+    finally{busyRef.current=false;setBusy(false);}
+  }
+  const previousFull=newestResearch?.status!=='ready' && history.results.find(r=>r.status==='ready' &&
+    (!newestResearch?.rule || JSON.stringify(r.rule)===JSON.stringify(newestResearch.rule)));
+  const result=older&&previousFull?previousFull:newestResearch;
+  const pinned=history.snapshots.find(item=>item.snapshotId===result?.snapshotId);
+  const verifiedSources=result?.sources?.filter(s=>s.verified) || [];
+  const selectedSource=verifiedSources[Math.min(sourceIndex,verifiedSources.length-1)];
+  function prepare(action) {
+    if(current.kind!=='research') {
+      setNotice('Select Django release check to collect or replay its sources.');
+      return;
+    }
+    if(action==='collect') { setConfirm({kind:'collect'}); return; }
+    if(!pinned) {
+      setNotice(result?'The original snapshot is unavailable. Collect fresh sources with c.':'Collect source passages with c first.');
+      return;
+    }
+    const rule=result?.rule?.length===2?['3.12']:['3.11','3.12'];
+    setConfirm({kind:'replay',snapshot:pinned,originalRule:result?.rule,rule});
+  }
+  useInput((input,key)=>{
+    if(key.eventType==='release'||key.ctrl||key.meta||key.tab)return;
+    if(key.escape){setConfirm(null);setOlder(false);return;}
+    if(sample){if(input==='v'&&!detail)setSample(false);return;}
+    if(confirm){
+      if(key.return)act(confirm);else if(input==='n')setConfirm(null);
+      return;
+    }
+    if(!active)return;
+    const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
+    if(detail){
+      if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
+      if(input==='p'&&current.kind==='research'&&previousFull){setOlder(!older);setScroll(0);setSourceIndex(0);}
+      if(current.kind==='research'&&verifiedSources.length>1&&(input==='['||input===']')){
+        const increment=input===']'?1:-1;
+        setSourceIndex((sourceIndex+increment+verifiedSources.length)%verifiedSources.length);
+      }
+      if(current.kind==='research'&&input==='r'&&!busy)prepare('replay');
+      if(input==='o'&&current.kind==='research'&&selectedSource)openOriginal(selectedSource.source).then(()=>setNotice('Opened publisher.'),e=>setNotice(e.message));
+      if(input==='g'&&bound)openSessionLink(bound.ref,{cwd:bound.cwd}).then(()=>setNotice('Opened linked chat.'),e=>setNotice(e.message));
+      return;
+    }
+    if(step)setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))].id);
+    else if(input==='v'||(key.return&&current.kind==='example')){setSample(true);setNotice('');}
+    else if(key.return){
+      setPinnedDetail({entry:current,history:liveHistory,research:liveResearch});
+      setChosen(current.id);setScroll(0);setSourceIndex(0);setOlder(false);setOpenedRun(null);setNotice('');setDetail(true);
+    }
+    else if(!busy&&(input==='c'||input==='r'))prepare(input==='c'?'collect':'replay');
+  },{isActive:active});
+  const lines=[];let selectedLine=0;
+  const add=(v,kind)=>{for(const text of wrapParagraph(visibleText(v),Math.max(1,width)))lines.push({text,kind});};
+  if(detail&&current.kind==='run'){
+    add(report && report.status!==row.status?row.task+' · '+report.status:current.headline,'title');
+    const completedSync = report?.status === 'ready' && row.kind === 'sync';
+    const outcome = completedSync ? 'Project snapshot saved.' : 'Awaiting a completed result.';
+    add(report?(report.error||report.result||outcome):'Opening saved run…');
+    add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
+    add('Run '+row.id);
+    add('Snapshot '+row.snapshot);
+    if(row.source)add('Source '+row.source);
+    if(row.artifact)add('Result '+row.artifact);
+    if(current.latest && current.latest.id!==row.id)add('Latest: '+current.latest.status+' · '+date(current.latest.finished_at)+' · '+current.latest.id,'muted');
+    if(current.previous)add('Previous: '+current.previous.status+' · '+date(current.previous.finished_at)+' · '+current.previous.id,'muted');
+    add(bound?'g open linked '+bound.ref.provider+' chat':'Chat link can be bound locally with desktop/session-link.mjs.','muted');
+  }else if(detail){
+    add('Django release check','title');
+    if(!result)add('Collect the dated release notes with c from the daily brief. Then replay the saved bytes using r.');
+    else {
+      add((older?'Previous complete result':'Current evidence')+' · '+result.status+' · '+date(result.completedAt||result.observedAt),'label');
+      add(result.checked+' of '+result.total+' sources checked');
+      if(result.rule){
+        add('Required Python '+result.rule.join(' + '));add('Eligible releases: '+eligible(result));
+        if(result.verification==='receipt')add('Replay · '+result.sourceCalls+' new source calls','muted');
+        const prior=history.results.find(run=>run.snapshotId===result.snapshotId && run.completedAt<result.completedAt &&
+          run.rule.join(' + ')!==result.rule.join(' + '));
+        if(prior)add('Earlier on these sources: Python '+prior.rule.join(' + ')+' → Django '+eligible(prior),'muted');
+      }
+      add('Sources observed '+date(result.observedAt),'muted');
+      add('Snapshot '+result.snapshotId,'muted');if(result.runId)add('Run '+result.runId,'muted');
+      if(result.verification==='recomputed')add('Older result · decision checked from saved inputs; original execution receipt unavailable.','muted');
+      for(const s of result.sources||[]){add((s===selectedSource?'› ':'')+'Django '+s.django,'title');add(s.passage||s.error||'Source unavailable');add(s.source,'muted');}
+      if(selectedSource)add((verifiedSources.length>1?'[ / ] select source · ':'')+'o Open Django '+selectedSource.django,'label');
+      if(previousFull)add('p '+(older?'current evidence':'previous complete result'),'label');
+    }
+  }else{
+    add('Daily project brief','title');
+    const activeCount=live.filter(r=>r.changed).length;
+    if (live.length) {
+      add(activeCount?activeCount+' new project '+(activeCount===1?'result':'results'):'Up to date','muted');
+    } else if (!newestResearch) {
+      add('No project checks yet.','muted');
+    }
+    for(const entry of rows){
+      const selected = entry === current;
+      const partial = entry.kind === 'research' && newestResearch?.status === 'incomplete';
+      let headline = entry.headline;
+      if (partial) {
+        headline = 'Django · Incomplete' + (selected ? '' : ' · '+newestResearch.checked+'/'+newestResearch.total);
+      }
+      if (selected && previewCheck) {
+        const task = visibleText(row.task);
+        if (report && report.status !== row.status) {
+          headline = task+' · '+report.status;
+        } else if (headline === task+' · ready' && headline.length + 2 > width) {
+          headline = task;
+        }
+      }
+      lines.push({text:rowText((selected?'› ':'  ')+headline,width),kind:selected?'selected':undefined,ackIds:entry.changed?entry.ackIds:[]});
+      if (selected) {
+        if (partial) {
+          add(newestResearch.checked+' of '+newestResearch.total+' sources checked');
+        }
+        if (previewCheck) {
+          const finding = visibleText(report?.error || report?.result || (report ? 'No result text.' : 'Opening saved run…'));
+          const preview = wrapParagraph(finding.slice(0, width * 2 + 1), width);
+          lines.push({text:preview[0]});
+          if (preview.length > 1) {
+            const more = preview.length > 2 || finding.length > width * 2 + 1;
+            lines.push({text:more ? preview[1].slice(0, width - 1).trimEnd()+'…' : preview[1]});
+          }
+        }
+        selectedLine = lines.length - 1;
+      }
+      if(entry.run)add(visibleText(entry.run.project)+' · '+date(entry.run.finished_at||entry.run.submitted_at),'muted');
+    }
+    if(runtimeError)add(runtimeError,'muted');
+  }
+  if(history.issues?.length && (!detail || current.kind==='research')){
+    add('Integrity check · '+history.issues.length+' unavailable evidence record'+(history.issues.length===1?'':'s'),'label');
+    if(detail)for(const issue of history.issues)add(issue.kind+'/'+issue.name+' · '+issue.error,'muted');
+  }
+  const feedback=[];
+  if(confirm){
+    if(confirm.kind==='collect')feedback.push('Collect two Django sources?');
+    else {
+      feedback.push('Saved '+date(confirm.snapshot.observedAt)+' · '+confirm.snapshot.snapshotId.slice(0,8));
+      feedback.push(confirm.originalRule?'Original Python '+confirm.originalRule.join(' + '):'Original rule: none run yet');
+      feedback.push('Replay Python '+confirm.rule.join(' + '));
+    }
+    feedback.push('Enter run · n cancel');
+  }else{
+    if(notice)feedback.push(notice);
+    if(current.kind==='research'&&!busy){
+      const actions=[];
+      if(!detail)actions.push(width<48?'c collect':'c collect sources');
+      if(pinned)actions.push(width<48?'r rerun rule':'r rerun on saved sources');
+      if(actions.length)feedback.push(actions.join(' · '));
+    }
+  }
+  const footer=feedback.flatMap(text=>wrapParagraph(visibleText(text),width)).slice(-height);
+  const space=height-footer.length;
+  const last=Math.max(0,lines.length-space);
+  const start=detail?Math.min(scroll,last):Math.max(0,selectedLine-space+1);
+  const shown=lines.slice(start,start+space);
+  const shownIds=shown.flatMap(line=>line.ackIds||[]).join('|');
+  useEffect(()=>{
+    if(active&&!sample&&!detail&&shownIds)markPresented(shownIds.split('|')).catch(e=>setNotice(e.message));
+  },[active,sample,detail,shownIds]);
+  if(sample)return h(Recording,{...props});
+  if(!active)return null;
+  return h(Box,{width,height,flexDirection:'column',overflow:'hidden'},
+    shown.map(({text,kind},i)=>h(Text,{key:i,...styles[kind],wrap:'truncate-end'},text||' ')),
+    footer.length?h(Box,{marginTop:'auto',flexDirection:'column'},footer.map((text,i)=>
+      h(Text,{key:i,color:accent,wrap:'truncate-end'},text))):null);
 }

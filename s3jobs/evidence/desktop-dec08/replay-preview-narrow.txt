@@ -1,0 +1,63 @@
+  SideWork  Projects  Explore  ⇥
+  ──────────────────────────────
+  Django release check
+  Current evidence · ready · Dec
+  8
+  2 of 2 sources checked
+  Required Python 3.11 + 3.12
+  Eligible releases: 5.2.8
+  Replay · 0 new source calls
+  Sources observed Dec 7
+  Snapshot
+  a3e5c2c7deab3ec8b2d68b4ed62c9c
+  5e1b258b729cd390d64c28971d9fab
+  b2f2
+  Run
+  e6904be5d5c947d1925ed09bba6be3
+  e8
+  › Django 5.2.8
+  Django 5.2 supports Python
+  3.10, 3.11, 3.12, 3.13, and
+  3.14 (as of 5.2.8).
+  https://docs.djangoproject.com
+  /en/5.2/releases/5.2/#python-c
+  ompatibility
+  Django 6.0
+  Django 6.0 supports Python
+  3.12, 3.13, and 3.14.
+  https://docs.djangoproject.com
+  /en/6.0/releases/6.0/#python-c
+  ompatibility
+  [ / ] select source · o Open
+  Django 5.2.8
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  Saved Dec 7 · a3e5c2c7
+  Original Python 3.11 + 3.12
+  Replay Python 3.12
+  Enter run · n cancel
+  ──────────────────────────────
+  ↑↓ scroll · Esc back

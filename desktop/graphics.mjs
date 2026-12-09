@@ -3,7 +3,6 @@ import {randomInt} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import React, {useEffect, useMemo, useState} from 'react';
 import {Box, Text, useApp, useIsScreenReaderEnabled, useStdout} from 'ink';
-import {article} from './article.mjs';
 
 const esc = '\x1b';
 const kitty = (params, data = '') => `${esc}_G${params};${data}${esc}\\`;
@@ -36,7 +35,7 @@ function loadPng(imagePath, id) {
 }
 
 // libghostty can stretch an image when both placement dimensions are set.
-// Read the PTY's pixel and cell dimensions directly so we can fit a 2:1
+// Read the PTY's pixel and cell dimensions directly so we can fit the
 // still by specifying only its width. Some PTYs report zero pixels. In that
 // case square cells give a conservative bound for ordinary terminal fonts.
 function cellHeightToWidth(stdout) {
@@ -55,13 +54,13 @@ function cellHeightToWidth(stdout) {
 
 // Ink owns the text frame. Write the still only after its frame flushes, then
 // restore the cursor that Ink uses as the origin of its next frame update.
-export function ArticleImage({width, height, top, left}) {
+export function ArticleImage({imagePath, alt, width, height, top, left}) {
   const {stdout} = useStdout();
   const {waitUntilRenderFlush} = useApp();
   const screenReader = useIsScreenReaderEnabled();
   const [id] = useState(() => randomInt(1, 0xffffffff));
   const graphics = supportsGraphics(stdout) && !screenReader;
-  const image = useMemo(() => graphics ? loadPng(article.imagePath, id) : null, [graphics, id]);
+  const image = useMemo(() => graphics ? loadPng(imagePath, id) : null, [graphics, imagePath, id]);
   const cellRatio = useMemo(() => image ? cellHeightToWidth(stdout) : 1,
     [image, stdout, stdout.columns, stdout.rows]);
   const columns = image ? Math.min(width, Math.floor(height * cellRatio * image.aspect)) : 0;
@@ -88,5 +87,5 @@ export function ArticleImage({width, height, top, left}) {
 
   return React.createElement(Box, {width, height, flexShrink: 0, overflow: 'hidden'},
     image ? null : React.createElement(Text, {dimColor: true},
-      graphics ? 'Still unavailable. ' + article.alt : article.alt));
+      graphics ? 'Still unavailable. ' + alt : alt));
 }

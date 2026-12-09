@@ -1,0 +1,160 @@
+{
+  "revisions": {
+    "s2": "3f0b08e078defa96ef1385733ae593b018922347",
+    "s3": "b39e8ca8af68148251acd4d91c9ff46967ffcf62",
+    "combinedTree": "2bb85fbafeeacf27f6701950ed1480cb8fab952d",
+    "method": "git merge-tree in a disposable clone, archive without changing any branch"
+  },
+  "test": "HACK-144 and HACK-157 independent combined native Rex verification",
+  "result": "passed",
+  "project_backend_for_interruption": "local",
+  "project_backend_for_completed_snake": "Archil",
+  "explore_backend": "Archil",
+  "simulated_clock": "Only the next hourly due timestamp of the synthetic subscription was advanced.",
+  "baseline_reading_item": "synthetic fixture",
+  "awake_mac": true,
+  "additional_provider_calls": {
+    "archil": 2,
+    "exa": 1,
+    "model": 0
+  },
+  "previously_recorded_live_snake": {
+    "id": "37772bea028b41f88b1a537b3e0a1280",
+    "project": "Snake",
+    "task": "Confirm the right wall",
+    "snapshot": "0559b6c8eff558a77f64000d224047c071f4afbbbd02813988504818048b3a14",
+    "status": "ready",
+    "submitted_at": "2026-12-07T06:33:12.676631+00:00",
+    "started_at": "2026-12-07T06:33:20.305851+00:00",
+    "finished_at": "2026-12-07T06:33:21.575189+00:00",
+    "files": [
+      "handoff.md",
+      "snake.py",
+      "test_snake.py",
+      "verify.py"
+    ],
+    "result": "Right wall collision passed on this revision\n",
+    "submitting_rex_exited_at": "2026-12-07T06:33:13.066663+00:00",
+    "independent_read_only_source_recheck": true,
+    "provider": "Archil",
+    "region": "aws-us-east-1",
+    "expected_worker_calls": [
+      "stage",
+      "verify",
+      "check",
+      "read",
+      "read"
+    ],
+    "terminal": "Rex",
+    "returned_view": "Right wall collision passed on this revision"
+  },
+  "independently_opened_snake_at_client_exit": "2026-12-07T06:37:36.444417+00:00",
+  "events": [
+    {
+      "at": "2026-12-07T06:37:22.925107+00:00",
+      "event": "submitting CLI exited successfully; fresh controller has not started",
+      "run": "c17dd07bf85246a5955fdc7aa204e40c"
+    },
+    {
+      "at": "2026-12-07T06:37:23.270428+00:00",
+      "event": "dependent worker started after submitter exited",
+      "worker_event": {
+        "at": "2026-12-07T06:37:23.013906+00:00",
+        "attempt": 1,
+        "phase": "worker-start",
+        "detail": "<temporary-test-state>/runtime/objects/c17dd07bf85246a5955fdc7aa204e40c/1"
+      }
+    },
+    {
+      "at": "2026-12-07T06:37:24.461061+00:00",
+      "event": "actual Rex client saw earlier item then quit",
+      "rex": {
+        "session": "sw-int-c344882a",
+        "phase": "before",
+        "process_exited": "2026-12-07T06:37:24.281526+00:00"
+      }
+    },
+    {
+      "at": "2026-12-07T06:37:24.530968+00:00",
+      "event": "accelerated one hour in disposable subscription only",
+      "topic": "Storage systems",
+      "previous_due": 1796629043,
+      "due": 1796625442,
+      "baseline_fixture": {
+        "id": "4e5d00af7a0a420683e53b24939bffcc",
+        "status": "ready",
+        "topic": "Storage systems",
+        "count": 1,
+        "artifact": null
+      }
+    },
+    {
+      "at": "2026-12-07T06:37:24.864990+00:00",
+      "event": "project requires reconciliation",
+      "run": "c17dd07bf85246a5955fdc7aa204e40c",
+      "unknown_at": "2026-12-07T06:37:24.567239+00:00",
+      "status": "unknown"
+    },
+    {
+      "at": "2026-12-07T06:37:25.956809+00:00",
+      "event": "new source-linked scheduled brief arrived; Project still unknown",
+      "run": "c17dd07bf85246a5955fdc7aa204e40c",
+      "brief": {
+        "id": "ed2dc6f8897846efb136fe10d0ff95a5",
+        "topic": "storage systems",
+        "slot": 1796625442,
+        "started": 1796625444,
+        "finished": 1796625445,
+        "status": "ready",
+        "note": null,
+        "artifact": "sidework-feed/ed2dc6f8897846efb136fe10d0ff95a5.json#sha256=7cf2b2cb7706271997cd1e6e8badadc18866ed50c946a16935c60274b88feb7c",
+        "count": 3,
+        "name": "Storage systems"
+      },
+      "articles": [
+        {
+          "title": "MQSim 2.0: A Framework for Realistic Studies of AI-Era SSDs and Disaggregated Storage | Proceedings of the 18th ACM Workshop on Hot Topics in Storage and File Systems",
+          "url": "https://dl.acm.org/doi/full/10.1145/3837053.3837342"
+        },
+        {
+          "title": "Fast Integrity Checking for Secure Cloud Storage: A Quantitative Approach",
+          "url": "https://dl.acm.org/doi/pdf/10.1145/3816432"
+        },
+        {
+          "title": "Reducing write amplification of DM-SMR disks by shingle-aware persistent cache | Scientific Reports",
+          "url": "https://www.nature.com/articles/s41598-026-58235-1"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-07T06:37:26.005825+00:00",
+      "event": "duplicate tick does not collect another brief",
+      "result": {
+        "status": "idle"
+      }
+    },
+    {
+      "at": "2026-12-07T06:37:26.093455+00:00",
+      "event": "fresh CLI reopened new brief and outstanding project",
+      "brief": "ed2dc6f8897846efb136fe10d0ff95a5",
+      "run": "c17dd07bf85246a5955fdc7aa204e40c"
+    },
+    {
+      "at": "2026-12-07T06:37:28.608656+00:00",
+      "event": "fresh Rex client saw unknown Project, opened live article details, saved and returned to Project",
+      "rex": {
+        "session": "sw-int-3312325c",
+        "phase": "after",
+        "process_exited": "2026-12-07T06:37:28.438393+00:00"
+      }
+    }
+  ],
+  "rex_terminal_captures": {
+    "snake_completed": "  SideWork  Projects  Explore                            Tab switch  \u00b7  q quit\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  Confirm the right wall \u00b7 ready\n  Snake \u00b7 Dec 7\n  Run 37772bea028b41f88b1a537b3e0a1280\n  Snapshot 0559b6c8eff558a77f64000d224047c071f4afbbbd02813988504818048b3a14\n  Right wall collision passed on this revision\n  Source\n  archil://aws-us-east-1/<disk>/sidework/37772bea028b41f88b1a537\n  b3e0a1280/1\n  Result\n  archil://aws-us-east-1/<disk>/sidework/37772bea028b41f88b1a537\n  b3e0a1280/1/result.txt\n  Chat link can be bound locally with desktop/session-link.mjs.\n\n\n\n\n\n\n\n\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  h handoffs \u00b7 \u2191\u2193 scroll \u00b7 o source \u00b7 g linked chat \u00b7 Esc back\n",
+    "old_reading_list": "  SideWork  Projects  Explore                            Tab switch  \u00b7  q quit\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  Reading list \u00b7 Inbox\n  Storage systems \u00b7 1 sources \u00b7 Dec 7, 2026\n  \u203a Why stars leave arcs\n    Earlier offline seed\n  Included article \u00b7 SideWork Field Notes\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  \u2191\u2193 select \u00b7 \u21b5 read \u00b7 a paste links \u00b7 t topics \u00b7 s save \u00b7 d dismiss \u00b7 x filt\u2026\n",
+    "project_interrupted": "  SideWork  Projects  Explore                            Tab switch  \u00b7  q quit\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  Daily project brief\n  1 new project result\n  \u203a Reconcile the interrupted check \u00b7 unknown\n  Snake blockers \u00b7 Dec 7\n    Django release check \u00b7 collect sources\n    Recorded Django walkthrough\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  h handoffs \u00b7 \u2191\u2193 select \u00b7 Enter detail \u00b7 c collect sources \u00b7 r replay rule \u00b7\u2026\n",
+    "new_reading_list": "  SideWork  Projects  Explore                            Tab switch  \u00b7  q quit\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  Reading list \u00b7 Inbox\n  Storage systems \u00b7 3 sources \u00b7 Dec 7, 2026\n  \u203a Why stars leave arcs\n    MQSim 2.0: A Framework for Realistic Studies of AI-Era SSDs and Disaggreg\u2026\n    Fast Integrity Checking for Secure Cloud Storage: A Quantitative Approach\n    Reducing write amplification of DM-SMR disks by shingle-aware persistent \u2026\n    Earlier offline seed\n  Included article \u00b7 SideWork Field Notes\n\n\n\n\n\n\n\n\n\n\n\n\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  \u2191\u2193 select \u00b7 \u21b5 read \u00b7 a paste links \u00b7 t topics \u00b7 s save \u00b7 d dismiss \u00b7 x filt\u2026\n",
+    "new_source": "  SideWork  Projects  Explore                            Tab switch  \u00b7  q quit\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  MQSim 2.0: A Framework for Realistic Studies of AI-Era SSDs and\n  Disaggregated Storage | Proceedings of the 18th ACM Workshop on Hot Topics\n  in Storage and File Systems\n  dl.acm.org\n\n  Added Dec 7, 2026\n  Topics \u00b7 storage systems\n  Open the publisher to read the article.\n\n  ORIGINAL\n  https://dl.acm.org/doi/full/10.1145/3837053.3837342\n\n\n\n\n\n\n\n\n\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  \u2191\u2193 scroll \u00b7 o original \u00b7 Esc back\n",
+    "returned_to_project": "  SideWork  Projects  Explore                            Tab switch  \u00b7  q quit\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  Daily project brief\n  Up to date\n  \u203a Reconcile the interrupted check \u00b7 unknown\n  Snake blockers \u00b7 Dec 7\n    Django release check \u00b7 collect sources\n    Recorded Django walkthrough\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  h handoffs \u00b7 \u2191\u2193 select \u00b7 Enter detail \u00b7 c collect sources \u00b7 r replay rule \u00b7\u2026\n"
+  }
+}
