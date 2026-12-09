@@ -192,8 +192,10 @@ def work_one(db, home):
                                  (source, run, attempt)).rowcount
             if not changed:
                 return run
+            # The attempt fence above owns this run's revision. A retry can refresh
+            # its source, but an older revision cannot replace a newer one.
             db.execute("""UPDATE projects SET accepted_source=?,accepted_snapshot=?,accepted_seq=?
-                          WHERE name=? AND accepted_seq<?""",
+                          WHERE name=? AND accepted_seq<=?""",
                        (source, row["snapshot"], row["seq"], row["project"], row["seq"]))
         if row["kind"] == "sync":
             fence(db, run, attempt, "ready")

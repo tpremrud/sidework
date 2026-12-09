@@ -276,6 +276,75 @@ class HandoffTests(unittest.TestCase):
         self.assertFalse(fence(self.db, run, 1, "failed", "late response"))
         self.assertEqual((self.read(run)["status"], self.read(run)["attempt"]), ("ready", 2))
 
+    def test_successful_retry_updates_the_project_source_and_reopens_the_result(self):
+        run = self.sync()
+        call = Backend.call
+
+        def fail_check(instance, role, location, payload):
+            if role == "check":
+                return {"failure": "check temporarily failed"}
+            return call(instance, role, location, payload)
+
+        with patch.object(Backend, "call", fail_check):
+            self.assertEqual(work_one(self.db, self.home), run)
+        failed = self.read(run)
+        self.assertEqual(failed["status"], "failed")
+        self.assertEqual(self.db.execute("SELECT accepted_source FROM projects").fetchone()[0], failed["source"])
+
+        reconcile(self.db, run, confirmed=False)
+        self.assertEqual(work_one(self.db, self.home), run)
+        reopened = connect(self.home)
+        self.addCleanup(reopened.close)
+        self.db = reopened
+        result = self.read(run)
+        accepted = reopened.execute("SELECT accepted_source,accepted_snapshot,accepted_seq FROM projects").fetchone()
+        self.assertEqual((result["status"], result["attempt"], result["result"]), ("ready", 2, "first\n"))
+        self.assertEqual(tuple(accepted), (result["source"], result["snapshot"], result["sequence"]))
+        self.assertEqual(Path(result["artifact"]).parent, Path(accepted["accepted_source"]))
+
+    def test_stale_stage_cannot_replace_the_current_attempt_source(self):
+        run = self.sync()
+        call = Backend.call
+
+        def retry_before_first_verification_returns(instance, role, location, payload):
+            response = call(instance, role, location, payload)
+            if role == "verify" and location == f"{run}/1":
+                # Reconcile the interrupted attempt before its verified stage reaches SQLite.
+                self.assertTrue(fence(self.db, run, 1, "unknown", "interrupted"))
+                reconcile(self.db, run, confirmed=True)
+                self.assertEqual(work_one(self.db, self.home), run)
+            return response
+
+        with patch.object(Backend, "call", retry_before_first_verification_returns):
+            self.assertEqual(work_one(self.db, self.home), run)
+        result = self.read(run)
+        accepted_source = self.db.execute("SELECT accepted_source FROM projects").fetchone()[0]
+        self.assertEqual((result["status"], result["attempt"]), ("ready", 2))
+        self.assertEqual(accepted_source, result["source"])
+        self.assertEqual(Path(accepted_source).name, "2")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM events WHERE attempt=1 AND phase='worker-start'").fetchone()[0], 0)
+
+    def test_retrying_an_older_revision_cannot_replace_the_newer_project_source(self):
+        older = self.sync()
+        self.check.write_text("print('newer')\n")
+        newer = self.sync()
+        call = Backend.call
+
+        def fail_older_check(instance, role, location, payload):
+            if role == "check" and location == f"{older}/1":
+                return {"failure": "check temporarily failed"}
+            return call(instance, role, location, payload)
+
+        with patch.object(Backend, "call", fail_older_check):
+            self.assertEqual(work_one(self.db, self.home), older)
+        self.assertEqual(work_one(self.db, self.home), newer)
+        reconcile(self.db, older, confirmed=False)
+        self.assertEqual(work_one(self.db, self.home), older)
+        self.assertEqual((self.read(older)["attempt"], self.read(older)["result"]), (2, "first\n"))
+        current = self.read(newer)
+        accepted = self.db.execute("SELECT accepted_source,accepted_snapshot,accepted_seq FROM projects").fetchone()
+        self.assertEqual(tuple(accepted), (current["source"], current["snapshot"], current["sequence"]))
+
     def test_cli_restart_views_same_receipt(self):
         data = self.home.parent / "external"
         env = {**os.environ, "SIDEWORK_DATA_DIR": str(data)}
