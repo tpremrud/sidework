@@ -168,8 +168,8 @@ function Recording({width, height, active, detail, setDetail}) {
 }
 
 export function projectsHelp({width,detail}) {
-  if(detail)return '↑↓ scroll · o source · g linked chat · Esc back';
-  return width<48?'↵ detail · c collect · r replay · v example':'↑↓ select · Enter detail · c collect sources · r replay rule · v recorded demo';
+  if(detail)return '↑↓ scroll · Esc back';
+  return width<48?'↑↓ select · ↵ detail · v demo':'↑↓ select · Enter detail · v recorded demo';
 }
 function date(iso) {
   if(!iso)return '';
@@ -259,6 +259,7 @@ export function Projects(props) {
   const previousFull=newestResearch?.status!=='ready' && history.results.find(r=>r.status==='ready' &&
     (!newestResearch?.rule || JSON.stringify(r.rule)===JSON.stringify(newestResearch.rule)));
   const result=older&&previousFull?previousFull:newestResearch;
+  const pinned=history.snapshots.find(item=>item.snapshotId===result?.snapshotId);
   const verifiedSources=result?.sources?.filter(s=>s.verified) || [];
   const selectedSource=verifiedSources[Math.min(sourceIndex,verifiedSources.length-1)];
   function prepare(action) {
@@ -267,13 +268,12 @@ export function Projects(props) {
       return;
     }
     if(action==='collect') { setConfirm({kind:'collect'}); return; }
-    const pinned=history.snapshots.find(item=>item.snapshotId===result?.snapshotId);
     if(!pinned) {
       setNotice(result?'The original snapshot is unavailable. Collect fresh sources with c.':'Collect source passages with c first.');
       return;
     }
     const rule=result?.rule?.length===2?['3.12']:['3.11','3.12'];
-    setConfirm({kind:'replay',snapshot:pinned,rule});
+    setConfirm({kind:'replay',snapshot:pinned,originalRule:result?.rule,rule});
   }
   useInput((input,key)=>{
     if(key.eventType==='release'||key.ctrl||key.meta||key.tab)return;
@@ -319,7 +319,14 @@ export function Projects(props) {
     else {
       add((older?'Previous complete result':'Current evidence')+' · '+result.status+' · '+date(result.completedAt||result.observedAt),'label');
       add(result.checked+' of '+result.total+' sources checked');
-      if(result.rule){add('Required Python '+result.rule.join(' + '));add('Eligible releases: '+eligible(result));}
+      if(result.rule){
+        add('Required Python '+result.rule.join(' + '));add('Eligible releases: '+eligible(result));
+        if(result.verification==='receipt')add('Replay · '+result.sourceCalls+' new source calls','muted');
+        const prior=history.results.find(run=>run.snapshotId===result.snapshotId && run.completedAt<result.completedAt &&
+          run.rule.join(' + ')!==result.rule.join(' + '));
+        if(prior)add('Earlier on these sources: Python '+prior.rule.join(' + ')+' → Django '+eligible(prior),'muted');
+      }
+      add('Sources observed '+date(result.observedAt),'muted');
       add('Snapshot '+result.snapshotId,'muted');if(result.runId)add('Run '+result.runId,'muted');
       if(result.verification==='recomputed')add('Older result · decision checked from saved inputs; original execution receipt unavailable.','muted');
       for(const s of result.sources||[]){add((s===selectedSource?'› ':'')+'Django '+s.django,'title');add(s.passage||s.error||'Source unavailable');add(s.source,'muted');}
@@ -341,9 +348,26 @@ export function Projects(props) {
     add('Integrity check · '+history.issues.length+' unavailable evidence record'+(history.issues.length===1?'':'s'),'label');
     if(detail)for(const issue of history.issues)add(issue.kind+'/'+issue.name+' · '+issue.error,'muted');
   }
-  const message=confirm?.kind==='collect'?'Collect two Django sources now? Enter run · n cancel':
-    confirm?.kind==='replay'?'Replay Python '+confirm.rule.join(' + ')+' on '+date(confirm.snapshot.observedAt)+' · '+confirm.snapshot.snapshotId.slice(0,8)+'? Enter run · n cancel':notice;
-  const space=Math.max(1,height-(message?1:0));
+  const feedback=[];
+  if(confirm){
+    if(confirm.kind==='collect')feedback.push('Collect two Django sources?');
+    else {
+      feedback.push('Saved '+date(confirm.snapshot.observedAt)+' · '+confirm.snapshot.snapshotId.slice(0,8));
+      feedback.push(confirm.originalRule?'Original Python '+confirm.originalRule.join(' + '):'Original rule: none run yet');
+      feedback.push('Replay Python '+confirm.rule.join(' + '));
+    }
+    feedback.push('Enter run · n cancel');
+  }else{
+    if(notice)feedback.push(notice);
+    if(current.kind==='research'&&!busy){
+      const actions=[];
+      if(!detail)actions.push(width<48?'c collect':'c collect sources');
+      if(pinned)actions.push(width<48?'r rerun rule':'r rerun on saved sources');
+      if(actions.length)feedback.push(actions.join(' · '));
+    }
+  }
+  const footer=feedback.flatMap(text=>wrapParagraph(visibleText(text),width)).slice(-height);
+  const space=height-footer.length;
   const last=Math.max(0,lines.length-space);
   const start=detail?Math.min(scroll,last):Math.max(0,selectedLine-space+1);
   const shown=lines.slice(start,start+space);
@@ -355,5 +379,6 @@ export function Projects(props) {
   if(!active)return null;
   return h(Box,{width,height,flexDirection:'column',overflow:'hidden'},
     shown.map(({text,kind},i)=>h(Text,{key:i,...styles[kind],wrap:'truncate-end'},text||' ')),
-    message?h(Box,{marginTop:'auto'},h(Text,{color:accent,wrap:'truncate-end'},visibleText(message))):null);
+    footer.length?h(Box,{marginTop:'auto',flexDirection:'column'},footer.map((text,i)=>
+      h(Text,{key:i,color:accent,wrap:'truncate-end'},text))):null);
 }
