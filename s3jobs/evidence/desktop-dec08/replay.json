@@ -1,0 +1,30 @@
+{
+  "snapshot": "a3e5c2c7deab3ec8b2d68b4ed62c9c5e1b258b729cd390d64c28971d9fabb2f2",
+  "source_date": "2026-12-07T06:29:47.993683+00:00",
+  "before": {
+    "runId": "e6904be5d5c947d1925ed09bba6be3e8",
+    "rule": [
+      "3.11",
+      "3.12"
+    ],
+    "eligible": [
+      "5.2.8"
+    ]
+  },
+  "after": {
+    "runId": "d33eadce3bff4e048a6351c8c9c75812",
+    "rule": [
+      "3.12"
+    ],
+    "eligible": [
+      "5.2.8",
+      "6.0"
+    ],
+    "sourceCalls": 0
+  },
+  "results_before_cancel": 1,
+  "results_after_cancel": 1,
+  "results_after_confirm": 2,
+  "python_host_url_requests": 0,
+  "python_host_socket_connects": 0
+}
