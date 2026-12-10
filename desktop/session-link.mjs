@@ -49,7 +49,7 @@ export async function getProjectSession(project) {
   if (record.project !== project || !ref || typeof record.cwd !== 'string' || !isAbsolute(record.cwd)) {
     throw new Error('Invalid local chat binding. Bind this project again.');
   }
-  return {ref, cwd: record.cwd};
+  return {ref, cwd: record.cwd, ...(record.label ? {label: record.label} : {})};
 }
 
 async function executable(name, fallback) {
@@ -76,7 +76,11 @@ export async function openSessionLink(ref, {cwd}) {
   const program = await executable(ref.provider);
   const rex = await executable('rex', process.platform === 'darwin' ? bundledRex : undefined);
   const action = ref.provider === 'codex' ? 'resume' : '--resume';
-  await exec(rex, ['split', '-b', block, '-c', project, '--shell=none', '--label', `${ref.provider} chat`, '--', program, action, ref.sessionId], {timeout: 12000});
+  try {
+    await exec(rex, ['split', '-b', block, '-c', project, '--shell=none', '--label', `${ref.provider} chat`, '--', program, action, ref.sessionId], {timeout: 12000});
+  } catch {
+    throw new Error('Could not open the linked chat in Rex.');
+  }
 }
 
 export async function listProjectChats(cwd) {
@@ -124,13 +128,16 @@ export async function listProjectChats(cwd) {
     send({id:1, method:'initialize', params:{clientInfo:{name:'sidework',version:'0.1.0'}}});
   });
   return threads.filter(thread => thread.cwd === folder && uuid.test(thread.id))
-    .map(thread => ({id:thread.id, label:thread.name || thread.preview || 'Untitled Codex chat'}));
+    .map(thread => {
+      const updated = Number.isFinite(thread.updatedAt) ? new Date(thread.updatedAt * 1000).toLocaleString() : '';
+      return {id:thread.id, label:thread.name?.trim() || ['Untitled chat',updated].filter(Boolean).join(' · ')};
+    });
 }
 
-export async function bindProjectSession(project, cwd, link) {
+export async function bindProjectSession(project, cwd, link, label) {
   const ref = parseSessionLink(link);
   if (!ref) throw new Error('Choose an existing chat.');
-  const record = {project, cwd: await checkCwd(cwd), link};
+  const record = {project, cwd: await checkCwd(cwd), link, ...(label ? {label} : {})};
   const dest = projectFile(project);
   await mkdir(dirname(dest), {recursive: true, mode: 0o700});
   const temp = join(dirname(dest), `.${randomUUID()}.tmp`);
