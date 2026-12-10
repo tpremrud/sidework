@@ -292,8 +292,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       pick((marks ? marks+' ' : '')+title,item.url===selected?.url);
       if (item !== selected) continue;
       const availability = reading ? 'Ready to read' : 'Link only';
-      const stage = item.url === article.url ? 'Included sample' : item.is_read ? 'Read' : 'Unread';
-      add(availability+' · '+stage,'label');
+      const stage = item.is_read ? 'Read' : 'Unread';
+      add(item.url === article.url ? 'Included sample · Readable' : availability+' · '+stage,'label');
       if (reading?.summary) {
         add('Summary available','quiet');
         const [first, second, ...rest] = wrapParagraph(visibleText(reading.summary), Math.min(width,64));
@@ -307,7 +307,10 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const hints = [];
   if (screen === 'articles') {
     hints.push('a paste · x views · t topics');
-    if (entries.length) hints.unshift(filter==='Dismissed'?'↵ read · d restore':'↵ read · s save · d dismiss');
+    if (selected) {
+      const actions = filter==='Dismissed' ? '↵ read · d restore' : '↵ read · s save';
+      hints.unshift(actions + (filter!=='Dismissed' && selected.url!==article.url ? ' · d dismiss' : ''));
+    }
   }
   const count=Math.max(1,height-hints.length-(msg?1:0));
   const start=Math.max(0,marker-count+1);

@@ -93,7 +93,9 @@ with tempfile.TemporaryDirectory() as state:
         assert row["is_read"] and not row["saved"]
         frame(b"j")
         assert b"Why stars leave arcs" in frame(b"\r")
-        frame(b"\x1b")
+        sample_row = frame(b"\x1b")
+        assert "Included sample · Readable".encode() in sample_row
+        assert b"d dismiss" not in sample_row
         frame(b"j")
         citation = frame(b"\r")
         for label in (b"LINK ONLY", b"MQSim 2.0", CITATION.encode()):
