@@ -1,0 +1,172 @@
+{
+  "esci": {
+    "source_sha256": {
+      "examples.parquet": "4a735b693b4a424a6fc67f5be6e4c811495c488bbf66d02a602d308b2744263a",
+      "products.parquet": "25124442d064d64b26f74082d6fa09438d679efc0c183cf28d19064a2b65a265"
+    },
+    "cases": [
+      {
+        "id": 38381,
+        "query": "ethika women",
+        "joined_candidates": 16,
+        "judgments": {
+          "S": 8,
+          "E": 1,
+          "I": 7
+        },
+        "models": {
+          "baseline": {
+            "paper_gains_at_10": 0.798981418158006,
+            "paper_gains_full": 0.9168613720601473,
+            "publisher_script_composed_gains_full": 0.9893277237668401,
+            "top_1": "B086B7QQR2",
+            "top_1_label": "E",
+            "ordered_ids": [
+              "B086B7QQR2",
+              "B01MR0ODY5",
+              "B07LB6XM3Z",
+              "B077FD8N8M",
+              "B07LFM36K4",
+              "B07YGPFL7H",
+              "B083KNNXFQ",
+              "B07MGJ49HB",
+              "B07THT9FM9",
+              "B07VBDZ5XP",
+              "B074QJHY9S",
+              "B07TN6X556",
+              "B07S4HJM6Z",
+              "B086X7RZTF",
+              "B07TP6NCNB",
+              "B085NS81KW"
+            ]
+          },
+          "attributes": {
+            "paper_gains_at_10": 0.2960073771075208,
+            "paper_gains_full": 0.4138873310096619,
+            "publisher_script_composed_gains_full": 0.34367382771230054,
+            "top_1": "B01MR0ODY5",
+            "top_1_label": "I",
+            "ordered_ids": [
+              "B01MR0ODY5",
+              "B07LB6XM3Z",
+              "B077FD8N8M",
+              "B07LFM36K4",
+              "B07YGPFL7H",
+              "B083KNNXFQ",
+              "B086B7QQR2",
+              "B07MGJ49HB",
+              "B07THT9FM9",
+              "B07VBDZ5XP",
+              "B07TN6X556",
+              "B07S4HJM6Z",
+              "B074QJHY9S",
+              "B086X7RZTF",
+              "B07TP6NCNB",
+              "B085NS81KW"
+            ]
+          }
+        }
+      },
+      {
+        "id": 91984,
+        "query": "sewing machines husqvarna viking",
+        "joined_candidates": 16,
+        "judgments": {
+          "C": 14,
+          "E": 1,
+          "S": 1
+        },
+        "models": {
+          "baseline": {
+            "paper_gains_at_10": 0.3922471282451144,
+            "paper_gains_full": 0.42069366718979617,
+            "publisher_script_composed_gains_full": 0.6292896655675746,
+            "top_1": "B07KKK58WK",
+            "top_1_label": "C",
+            "ordered_ids": [
+              "B07KKK58WK",
+              "B07KMD8179",
+              "B07D2BKS6N",
+              "B0746HYHCP",
+              "B0757VK1YX",
+              "B0191E2ARG",
+              "B075J2Y6MB",
+              "B074Z5PVPZ",
+              "B07HK5T84J",
+              "B07BMV71B9",
+              "B07FRXR7CB",
+              "B07BNF1YQG",
+              "B07Z2JN4MP",
+              "B07H262TXQ",
+              "B07PQFPS16",
+              "B005GXPOCK"
+            ]
+          },
+          "attributes": {
+            "paper_gains_at_10": 0.9480107343657068,
+            "paper_gains_full": 0.9686191019681802,
+            "publisher_script_composed_gains_full": 1.0,
+            "top_1": "B0757VK1YX",
+            "top_1_label": "E",
+            "ordered_ids": [
+              "B0757VK1YX",
+              "B07D2BKS6N",
+              "B07KKK58WK",
+              "B07KMD8179",
+              "B0191E2ARG",
+              "B0746HYHCP",
+              "B075J2Y6MB",
+              "B07HK5T84J",
+              "B074Z5PVPZ",
+              "B07BMV71B9",
+              "B07BNF1YQG",
+              "B07FRXR7CB",
+              "B07Z2JN4MP",
+              "B07H262TXQ",
+              "B07PQFPS16",
+              "B005GXPOCK"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "wands": {
+    "sha256": {
+      "query": "63b61660560fecc33ec490804c7e2b81402ee3e7c31a9cbb5e03736639f68e95",
+      "product": "d993926254572e6eba96c8fd87cc549a17fb91ad3748308036eee4cf92b10ac6",
+      "label": "c11fe81ad62f17f56f316b0ec9630ebe8fbe1393578cb0ca4f05c17253a180ef"
+    },
+    "queries": 480,
+    "distinct_normalized_query_text": 480,
+    "products": 42994,
+    "annotations": 233448,
+    "distinct_pairs": 231873,
+    "missing_foreign_keys": 0,
+    "repeated_keys": 1467,
+    "conflicting_keys": 14,
+    "conflict_example": {
+      "query_id": "0",
+      "product_id": "31306",
+      "labels": [
+        "Irrelevant",
+        "Partial"
+      ]
+    },
+    "label_counts": {
+      "Exact": 25614,
+      "Irrelevant": 61201,
+      "Partial": 146633
+    },
+    "illustration": {
+      "query_id": "0",
+      "query": "salon chair",
+      "judged_candidates": 3301,
+      "top_id": "209",
+      "top_name": "fashion casual lift chair office work chair beauty salon chair black",
+      "top_label": "Partial",
+      "precision_at_1_exact": 0,
+      "exact_in_top_ten": 0
+    }
+  }
+}
