@@ -7,7 +7,7 @@ import {Box, Text, useApp, useIsScreenReaderEnabled, useStdout} from 'ink';
 const esc = '\x1b';
 const kitty = (params, data = '') => `${esc}_G${params};${data}${esc}\\`;
 
-function supportsGraphics(stdout) {
+export function supportsGraphics(stdout) {
   const env = process.env;
   if (!stdout.isTTY || env.SIDEWORK_GRAPHICS === 'text' || env.TMUX || env.STY) return false;
   return env.SIDEWORK_GRAPHICS === 'kitty' || env.TERM_PROGRAM?.toLowerCase() === 'rex' ||
