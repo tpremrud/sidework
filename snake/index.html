@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake</title>
+<style>
+  :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#101511;color:#e0efdf}
+  body{max-width:34rem;margin:auto;padding:1.25rem;box-sizing:border-box}
+  h1,p{margin:.5rem 0}.score{display:flex;justify-content:space-between;align-items:center}
+  canvas{display:block;width:min(100%,27rem);margin:1rem auto;background:#142019;border:1px solid #45654e;border-radius:.65rem}
+  button{background:#233d2d;color:inherit;border:1px solid #51715a;border-radius:.4rem;padding:.65rem;min-height:2.75rem;cursor:pointer}
+  button:disabled{opacity:.55}button:focus-visible{outline:2px solid #a4e5ae}
+  .actions,.arrows{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center;margin:.6rem 0}
+</style>
+<main>
+  <div class="score"><h1>Snake</h1><p id="score">Score 0</p></div>
+  <p>Use the arrow keys or the direction buttons. Pause anytime.</p>
+  <canvas width="360" height="360" aria-label="Snake game board"></canvas>
+  <div class="actions">
+    <button id="play" disabled>Play</button>
+    <button id="save" disabled>Save progress</button>
+    <button id="new" disabled>New game</button>
+  </div>
+  <div class="arrows" aria-label="Direction controls">
+    <button data-direction="up" disabled>Up</button><button data-direction="left" disabled>Left</button>
+    <button data-direction="down" disabled>Down</button><button data-direction="right" disabled>Right</button>
+  </div>
+  <p id="status" role="status">Loading the game…</p>
+</main>
+<script type="module">
+  const board = document.querySelector('canvas').getContext('2d');
+  const play = document.querySelector('#play');
+  const status = document.querySelector('#status');
+  let game, timer, busy = false, direction;
+  function square(position, color, padding) {
+    board.fillStyle = color;
+    board.fillRect(position % 18 * 20 + padding, Math.floor(position / 18) * 20 + padding, 20 - padding * 2, 20 - padding * 2);
+  }
+  function render(message) {
+    board.clearRect(0, 0, 360, 360);
+    for (let i = 0; i < 324; i++) square(i, '#223227', 1);
+    if (game.food !== null) square(game.food, '#eb956b', 4);
+    game.body.forEach((cell, i) => square(cell, i ? '#7db487' : '#c4f5ab', 2));
+    document.querySelector('#score').textContent = 'Score ' + game.score;
+    if (game.phase !== 'playing') pause();
+    for (const button of document.querySelectorAll('button')) button.disabled = false;
+    play.disabled = game.phase !== 'playing';
+    play.textContent = timer ? 'Pause' : game.moves ? 'Resume' : 'Play';
+    status.textContent = message || (game.phase === 'lost' ? 'Game over' : game.phase === 'won' ? 'You won' : 'Moves ' + game.moves);
+  }
+  function pause() { clearInterval(timer); timer = undefined; }
+  async function act(action, move = direction) {
+    if (!game || busy) return;
+    busy = true;
+    try {
+      const result = await fetch('/game', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, direction: move, revision: game.revision }) });
+      if (!result.ok && result.status !== 409) throw new Error('The game could not save. Try again.');
+      game = await result.json();
+      if (result.status === 409) { pause(); direction = game.direction; }
+      render(result.status === 409 ? 'Loaded the newer saved game' : action === 'save' ? 'Saved · moves ' + game.moves : '');
+    } catch (error) {
+      pause(); render(error.message);
+    } finally { busy = false; }
+  }
+  function steer(move) {
+    if (!game || game.phase !== 'playing') return;
+    direction = move;
+    if (!timer) void act('move', move);
+  }
+  const keys = { ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right' };
+  document.addEventListener('keydown', event => {
+    if (!keys[event.key]) return;
+    event.preventDefault(); steer(keys[event.key]);
+  });
+  document.querySelectorAll('[data-direction]').forEach(button => button.onclick = () => steer(button.dataset.direction));
+  play.onclick = () => {
+    if (timer) pause();
+    else {
+      direction = game.direction;
+      timer = setInterval(() => void act('move'), 220);
+    }
+    render();
+  };
+  document.querySelector('#save').onclick = () => { pause(); void act('save'); };
+  document.querySelector('#new').onclick = () => { pause(); direction = 'right'; void act('new'); };
+  try {
+    const response = await fetch('/game');
+    if (!response.ok) throw new Error();
+    game = await response.json();
+    direction = game.direction;
+    render(game.revision ? 'Restored · moves ' + game.moves : 'Ready to play');
+  } catch { status.textContent = 'Could not load the saved game. Reload to try again.'; }
+</script>
