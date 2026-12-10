@@ -24,6 +24,10 @@ function SideWork() {
 
   useInput((input, key) => {
     if (key.eventType === 'release' || handoffs) return;
+    if (inProjects && projectPanel === 'add-app') {
+      if (key.escape) setProjectPanel(null);
+      return;
+    }
     if (tab === 'Projects' && input === 'h' && !small) { setHandoffs(true); return; }
     if (small) {
       if (input === 'q') exit();
@@ -41,7 +45,7 @@ function SideWork() {
     if (input === 'q' && !key.meta && !key.ctrl) exit();
   });
 
-  const help = handoffs ? 'Esc back' : inProjects
+  const help = inProjects && projectPanel === 'add-app' ? 'Enter add · Esc cancel' : handoffs ? 'Esc back' : inProjects
     ? (projectDetail ? '' : 'h handoffs · ') + projectsHelp({width, detail: projectDetail})
     : exploreHelp({width, detail: articleDetail, editing});
   const rule = () => h(Text, {dimColor: true, wrap: 'truncate-end'}, '─'.repeat(width));
@@ -57,7 +61,7 @@ function SideWork() {
       h(Text, {bold: true}, 'SideWork '),
       ['Projects', 'Explore'].map(tabLabel),
       h(Box, {marginLeft: 'auto'}, h(Text, {dimColor: true},
-        editing ? '' : width >= 49 ? 'Tab switch  ·  q quit' : width >= 35 ? 'Tab ⇄  q' : '⇥'))),
+        editing || projectPanel === 'add-app' ? '' : width >= 49 ? 'Tab switch  ·  q quit' : width >= 35 ? 'Tab ⇄  q' : '⇥'))),
     !small && rule(),
     h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},
       handoffs && h(Handoffs, {close: () => setHandoffs(false), height}),

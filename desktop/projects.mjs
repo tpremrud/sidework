@@ -1,8 +1,10 @@
 import React, {useEffect,useRef,useState} from 'react';
-import {Box, Text, useInput} from 'ink';
+import {Box, Text, useInput, usePaste} from 'ink';
 import {execFile} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
-import {join} from 'node:path';
+import {homedir} from 'node:os';
+import {isAbsolute, join} from 'node:path';
+import {appAction, useAppPreviews} from './prepared-previews.mjs';
 import {dataRoot,hasRuntime,runtime,visibleText} from './job-client.mjs';
 import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds} from './brief-data.mjs';
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink} from './session-link.mjs';
@@ -203,6 +205,11 @@ export function Projects(props) {
   const [chosen,setChosen]=useState(null);
   const [scroll,setScroll]=useState(0);
   const [notice,setNotice]=useState('');
+  const [folder, setFolder] = useState('');
+  const registering = useRef(false);
+  const {apps, registryError, request, run: runApp, addApp} = useAppPreviews(
+    active && !sample, detail ? pinnedDetail?.entry?.appId : null, setNotice,
+  );
   const [busy,setBusy]=useState(false);
   const [older,setOlder]=useState(false);
   const [bound,setBound]=useState(null);
@@ -241,7 +248,10 @@ export function Projects(props) {
     (liveResearch.status==='ready'?(liveResearch.runId?'Django eligibility · '+eligible(liveResearch):'Django sources collected'):
       'Django · '+liveResearch.status+' · '+liveResearch.checked+' of '+liveResearch.total+' sources checked'):'Django release check · collect sources'};
   const previews = snake ? [{id:'snake-preview',kind:'snake',headline:'Snake game · '+snake.status}] : [];
-  const rows=[...previews,...live,researchRow,{id:'example',kind:'example',headline:'Recorded Django walkthrough'}];
+  const appRows = apps.map(app => ({
+    id: 'app-' + app.id, appId: app.id, kind: 'app', headline: app.name + ' · ' + appAction(app.status),
+  }));
+  const rows=[...appRows,...previews,...live,researchRow,{id:'example',kind:'example',headline:'Recorded Django walkthrough'}];
   const selected=rows.find(r=>r.id===chosen) || rows[0];
   const openDetail=detail ? pinnedDetail : null;
   const current=openDetail?.entry || selected;
@@ -250,8 +260,11 @@ export function Projects(props) {
   const index=rows.indexOf(selected);
   const row=current?.run;
   const isSnake = current.kind === 'snake';
-  const currentProject = isSnake ? snake?.project : row?.project;
-  const projectRoot = isSnake ? snake?.root : row?.root;
+  const isApp = current.kind === 'app';
+  const app = isApp ? apps.find(item => item.id === current.appId) : null;
+  const currentProject = isApp ? current.id : isSnake ? snake?.project : row?.project;
+  const projectRoot = isApp ? app?.root : isSnake ? snake?.root : row?.root;
+  const canLink = current.kind === 'run' || isSnake || isApp;
   useEffect(()=>{
     if (!active || !openingSnake || !snake?.url) return;
     setOpeningSnake(false);
@@ -359,7 +372,41 @@ export function Projects(props) {
     const rule=result?.rule?.length===2?['3.12']:['3.11','3.12'];
     setConfirm({kind:'replay',snapshot:pinned,originalRule:result?.rule,rule});
   }
+  function appendFolder(text) {
+    setFolder(value => (value + text.replace(/[\x00-\x1f\x7f]/g, '')).slice(0, 4096));
+  }
+
+  async function registerFolder() {
+    if (registering.current) return;
+    const value = folder.trim();
+    const path = value.startsWith('~/') ? join(homedir(), value.slice(2)) : value;
+    if (!isAbsolute(path)) {
+      setNotice('Enter the full path to the project folder.');
+      return;
+    }
+    registering.current = true;
+    try {
+      const prepared = await addApp(path);
+      setChosen('app-' + prepared.id);
+      setPanel(null);
+      setNotice(prepared.name + ' added. Press Enter to open.');
+    } catch (error) {
+      setNotice(error.code === 'ENOENT' ? 'Could not find the folder, manifest or a listed file.' : error.message);
+    } finally {
+      registering.current = false;
+    }
+  }
+
+  usePaste(appendFolder, {isActive: active && panel === 'add-app'});
   useInput((input,key)=>{
+    if (active && panel === 'add-app') {
+      if (key.eventType === 'release' || key.escape || key.tab || key.meta) return;
+      if (key.return) registerFolder();
+      else if (key.backspace || key.delete) setFolder(value => value.slice(0, -1));
+      else if (key.ctrl && input === 'u') setFolder('');
+      else if (!key.ctrl && input) appendFolder(input);
+      return;
+    }
     if(key.eventType==='release'||key.ctrl||key.meta||key.tab)return;
     if(key.escape){setConfirm(null);if(panel)setScroll(0);else setOlder(false);return;}
     if(sample){if(input==='v'&&!detail)setSample(false);return;}
@@ -384,9 +431,13 @@ export function Projects(props) {
         return;
       }
       if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
-      if(input==='l' && (current.kind==='run'||isSnake)) {
+      if(input==='l' && canLink) {
         setPanel(panel==='history' ? null : 'history');
         setScroll(0);
+      }
+      if (!panel && isApp && app) {
+        if (key.return) runApp('open', app);
+        if (input === 's' && ['running','error'].includes(app.status)) runApp('stop', app);
       }
       if(input==='p'&&isSnake) playSnake();
       if(input==='p'&&current.kind==='research'&&previousFull){setOlder(!older);setScroll(0);setSourceIndex(0);}
@@ -397,10 +448,16 @@ export function Projects(props) {
       if(current.kind==='research'&&input==='r'&&!busy)prepare('replay');
       if(input==='o'&&current.kind==='research'&&selectedSource)openOriginal(selectedSource.source).then(()=>setNotice('Opened publisher.'),e=>setNotice(e.message));
       if(input==='g'&&bound)openSessionLink(bound.ref,{cwd:bound.cwd}).then(()=>setNotice('Opened linked chat.'),e=>setNotice(e.message));
-      else if (input==='g' && (current.kind==='run'||isSnake) && projectRoot && !panel) {
+      else if (input==='g' && canLink && projectRoot && !panel) {
         setNotice('');
         setPanel('chats');
       }
+      return;
+    }
+    if (input === 'a') {
+      setFolder('');
+      setNotice('');
+      setPanel('add-app');
       return;
     }
     if(step)setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))].id);
@@ -408,12 +465,19 @@ export function Projects(props) {
     else if(key.return){
       setPinnedDetail({entry:current,history:liveHistory,research:liveResearch});
       setChosen(current.id);setScroll(0);setSourceIndex(0);setOlder(false);setOpenedRun(null);setNotice('');setDetail(true);
+      if (isApp && app) runApp('open', app);
     }
     else if(!busy&&(input==='c'||input==='r'))prepare(input==='c'?'collect':'replay');
   },{isActive:active});
   const lines=[];let selectedLine=0;
   const add=(v,kind)=>{for(const text of wrapParagraph(visibleText(v),Math.max(1,width)))lines.push({text,kind});};
-  if(detail && panel==='chats'){
+  if (panel === 'add-app') {
+    add('Add a prepared app', 'title');
+    add('Enter the project folder containing sidework-app.json.');
+    add('Opening this app runs its declared command and uploads its listed files to your Archil sandbox.', 'muted');
+    add('Folder', 'label');
+    add(folder || '/path/to/project');
+  }else if(detail && panel==='chats'){
     add('Link an existing Codex chat','title');
     if (!chats) add('Looking for chats in this folder…');
     else if (!chats.length) add('No Codex chats found in this folder.');
@@ -421,6 +485,21 @@ export function Projects(props) {
       if (i === chatIndex) selectedLine=lines.length;
       lines.push({text:rowText((i===chatIndex?'› ':'  ')+visibleText(chat.label),width),
         kind:i===chatIndex?'selected':undefined});
+    }
+  }else if(detail && isApp){
+    add(app?.name || 'App unavailable', 'title');
+    if (panel === 'history') {
+      add('Run history', 'label');
+      if (!app?.events.length) add('No sandbox events recorded yet.');
+      for (const event of app?.events || []) {
+        add(event.phase + ' · ' + new Date(event.time).toLocaleTimeString(), 'label');
+        if (event.detail) add(event.detail);
+      }
+    } else if (app) {
+      const status = {ready: 'Ready to open', starting: 'Starting sandbox…', running: 'Private preview running',
+        stopped: 'Sandbox stopped', error: 'Preview unavailable'};
+      add(status[app.status] || 'Checking sandbox…', 'label');
+      if (app.events.at(-1)?.detail) add(app.events.at(-1).detail);
     }
   }else if(detail&&isSnake){
     add('Snake game','title');
@@ -530,13 +609,17 @@ export function Projects(props) {
       if(entry.run)add(visibleText(entry.run.project)+' · '+date(entry.run.finished_at||entry.run.submitted_at),'muted');
     }
     if(runtimeError)add(runtimeError,'muted');
+    if(registryError)add(registryError,'muted');
   }
   if(history.issues?.length && (!detail || current.kind==='research')){
     add('Integrity check · '+history.issues.length+' unavailable evidence record'+(history.issues.length===1?'':'s'),'label');
     if(detail)for(const issue of history.issues)add(issue.kind+'/'+issue.name+' · '+issue.error,'muted');
   }
   const feedback=[];
-  if(confirm){
+  if (panel === 'add-app') {
+    if (notice) feedback.push(notice);
+    feedback.push('Enter trust and add · Esc cancel');
+  }else if(confirm){
     if(confirm.kind==='collect')feedback.push('Collect two Django sources?');
     else {
       feedback.push('Saved '+date(confirm.snapshot.observedAt)+' · '+confirm.snapshot.snapshotId.slice(0,8));
@@ -546,7 +629,12 @@ export function Projects(props) {
     feedback.push('Enter run · n cancel');
   }else{
     if(notice)feedback.push(notice);
-    if(detail && (current.kind==='run'||isSnake) && !panel) {
+    if (!detail && !sample) feedback.push('a add app');
+    if(detail && canLink && !panel) {
+      if (isApp && app && request?.id !== app.id) {
+        feedback.push('Enter ' + appAction(app.status));
+        if (['running','error'].includes(app.status)) feedback.push('s Stop app');
+      }
       feedback.push('l run history');
       if(bound) feedback.push('g open linked '+bound.ref.provider+' chat');
       else if (projectRoot) feedback.push('g link a Codex chat');

@@ -27,7 +27,7 @@ def stage_app(app):
     desktop.mkdir()
     for module in (ROOT / "desktop").glob("*.mjs"):
         shutil.copyfile(module, desktop / module.name)
-    for path in ("desktop/node_modules", "desktop/articles", "s3jobs", "spikes"):
+    for path in ("desktop/node_modules", "desktop/articles", "s3jobs", "spikes", "apps"):
         (app / path).symlink_to(ROOT / path, target_is_directory=True)
     (app / "runtime").mkdir()
     (app / "runtime/sidework.py").symlink_to(ROOT / "desktop/test/fixtures/snake-runtime.py")
