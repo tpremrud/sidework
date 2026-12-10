@@ -136,7 +136,7 @@ function Recording({width, height, active, detail, setDetail}) {
   }
 
   const detailHint = sourceURL && detail ? 'o open original' : '';
-  const status = detail ? (notice || detailHint) : '';
+  const status = detail ? (notice || detailHint) : (record ? '↵ inspect · v back' : '');
   const visibleCount = Math.max(1, rows - (status ? 1 : 0));
   const lastOffset = Math.max(0, content.length - visibleCount);
   const start = detail ? Math.min(offset, lastOffset) : Math.max(0, selectedLine - visibleCount + 1);
@@ -176,7 +176,7 @@ function Recording({width, height, active, detail, setDetail}) {
 export function projectsHelp({width,detail,panel}) {
   if(panel==='add-app')return 'Enter add · Esc cancel';
   if(panel==='manual-chat')return 'Enter link · Esc cancel';
-  if(panel==='chats')return '↑↓ select · Esc cancel';
+  if(panel==='chats')return 'Esc cancel';
   if(detail)return '↑↓ scroll · Esc back';
   return width<48?'↑↓ select · v demo':'↑↓ select · v recorded demo';
 }
@@ -220,6 +220,9 @@ export function Projects(props) {
   const [chats,setChats]=useState(null);
   const [chatError,setChatError]=useState(false);
   const [manualLink,setManualLink]=useState('');
+  const validManualLink=manualLink.trim().startsWith('codex://threads/') &&
+    parseSessionLink(manualLink)?.provider === 'codex';
+  const historyOpen=panel==='history' || panel==='list-history';
   const chatOperation=useRef(null);
   const [chatIndex,setChatIndex]=useState(0);
   const [openedRun,setOpenedRun]=useState(null);
@@ -458,8 +461,7 @@ export function Projects(props) {
     }
     if (panel === 'manual-chat') {
       if (key.return) {
-        const link=manualLink.trim();
-        if (link.startsWith('codex://threads/') && parseSessionLink(link)?.provider === 'codex') linkChat(link);
+        if (validManualLink) linkChat(manualLink.trim());
         else setNotice('Paste a Codex chat link.');
       } else if (key.backspace || key.delete) {
         setManualLink(value => value.slice(0,-1));
@@ -494,7 +496,8 @@ export function Projects(props) {
       if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
       if(input==='l' && canLink) {
         setNotice('');
-        setPanel(panel==='history' ? null : 'history');
+        if (panel==='list-history') setDetail(false);
+        setPanel(historyOpen ? null : 'history');
         setScroll(0);
       }
       if (!panel && isApp && app) {
@@ -529,7 +532,7 @@ export function Projects(props) {
       setSample(true);
       setNotice('');
     } else if (input==='l' && canLink) {
-      openSelected('history');
+      openSelected('list-history');
     } else if(key.return){
       openSelected();
       if (isApp && app) runApp('open', app);
@@ -547,7 +550,7 @@ export function Projects(props) {
   }else if(detail && panel==='manual-chat'){
     add('Link a Codex chat','title');
     add('Paste its Codex chat link.');
-    add(manualLink ? 'Chat link entered' : 'Waiting for a link…','muted');
+    add(validManualLink ? 'Codex link ready.' : manualLink ? 'Check the Codex link.' : 'Waiting for a link…','muted');
   }else if(detail && panel==='chats'){
     add('Link an existing Codex chat','title');
     add('Folder · '+basename(projectRoot || ''),'muted');
@@ -563,7 +566,7 @@ export function Projects(props) {
     }
   }else if(detail && isApp){
     add(app?.name || 'App unavailable', 'title');
-    if (panel === 'history') {
+    if (historyOpen) {
       add('Run history', 'label');
       if (!app?.events.length) add('No sandbox events recorded yet.');
       for (const event of app?.events || []) {
@@ -582,7 +585,7 @@ export function Projects(props) {
   }else if(detail&&isSnake){
     add('Snake game','title');
     add(snake?.status || 'Preparing the preview','label');
-    if (panel === 'history') {
+    if (historyOpen) {
       add('Run history','title');
       for (const event of snake?.events || []) {
         add(event.phase+' · '+new Date(event.time).toLocaleTimeString(),'label');
@@ -598,7 +601,7 @@ export function Projects(props) {
     const outcome = completedSync ? 'Project snapshot saved.' : 'Awaiting a completed result.';
     add(report?(report.error||report.result||outcome):'Opening saved run…');
     add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
-    if (panel === 'history') {
+    if (historyOpen) {
       add('Run history','label');
       if (report && !report.events?.length) add('No attempt events recorded.','muted');
       let attempt;
@@ -706,7 +709,7 @@ export function Projects(props) {
     }
     feedback.push('Enter run · n cancel');
   }else{
-    if(notice && panel!=='history')feedback.push(notice);
+    if(notice && !historyOpen)feedback.push(notice);
     if (!detail && !sample) {
       const action = isApp && app ? appAction(app.status) : current.kind === 'example' ? 'Open demo' : 'View result';
       feedback.push('Enter '+action);
@@ -727,6 +730,7 @@ export function Projects(props) {
       if(isSnake) feedback.push('p play Snake');
     }
     if(panel==='chats') {
+      if (chats?.length > 1) feedback.push('↑↓ select a chat');
       if(chats?.length) feedback.push('Enter link selected chat');
       feedback.push('m paste a chat link');
     }

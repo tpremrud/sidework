@@ -36,7 +36,10 @@ function SideWork() {
     }
     if (key.escape) {
       if (editing) setEditing(false);
-      else if (inProjects && projectPanel) setProjectPanel(null);
+      else if (inProjects && projectPanel) {
+        if (projectPanel === 'list-history') setProjectDetail(false);
+        setProjectPanel(null);
+      }
       else if (inProjects) setProjectDetail(false);
       else setArticleDetail(false);
       return;

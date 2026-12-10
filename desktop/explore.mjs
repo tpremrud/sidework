@@ -119,7 +119,7 @@ const intervals = ['daily','weekly','hourly'];
 export function exploreHelp({width, detail, editing}) {
   if (editing) return 'Enter confirm · Esc cancel';
   if (detail) return width < 36 ? '↑↓ scroll · o original · Esc' : '↑↓ scroll · o original · Esc back';
-  return width < 55 ? '↵ read · a paste · x views' : '↑↓ select · ↵ read · a paste links · t topics · s save · d dismiss · x filter';
+  return width < 55 ? 'Tab switch · q quit' : '';
 }
 
 export function Explore({active, detail, setDetail, editing, setEditing, width, height, top=1, left=1}) {
@@ -283,7 +283,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     }
     if (!entries.length) {
       add(filter === 'Saved' ? 'No saved articles.' : 'No articles here yet.','quiet');
-      add('a paste a link · x change view','quiet');
+      add('Paste a link to start reading.','quiet');
     }
     for (const item of entries) {
       const reading = readingFor(item.url);
@@ -292,7 +292,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       pick((marks ? marks+' ' : '')+title,item.url===selected?.url);
       if (item !== selected) continue;
       const availability = reading ? 'Ready to read' : 'Link only';
-      const stage = item.is_read ? 'Read' : 'Unread';
+      const stage = item.url === article.url ? 'Included sample' : item.is_read ? 'Read' : 'Unread';
       add(availability+' · '+stage,'label');
       if (reading?.summary) {
         add('Summary available','quiet');
@@ -302,11 +302,17 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       }
       marker=lines.length-1;
     }
-    add('t topics · s save · d dismiss','quiet');
   }
   const msg=notice || legacy.warning;
-  const count=Math.max(1,height-(msg?1:0));
+  const hints = [];
+  if (screen === 'articles') {
+    hints.push('a paste · x views · t topics');
+    if (entries.length) hints.unshift(filter==='Dismissed'?'↵ read · d restore':'↵ read · s save · d dismiss');
+  }
+  const count=Math.max(1,height-hints.length-(msg?1:0));
   const start=Math.max(0,marker-count+1);
   return h(Box,{width,height,flexDirection:'column',overflow:'hidden'},lines.slice(start,start+count),
-    msg?h(Box,{marginTop:'auto'},line(msg,'quiet')):null);
+    msg || hints.length ? h(Box,{marginTop:'auto',flexDirection:'column'},
+      msg ? line(msg,'quiet','notice') : null,
+      hints.map(hint => line(hint,'label',hint))) : null);
 }

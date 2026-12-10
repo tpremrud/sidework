@@ -55,6 +55,12 @@ test('a local binding survives restart and Rex receives literal arguments in the
   await rm(join(bin, 'claude'));
   await assert.rejects(run(process.execPath, ['--input-type=module', '-e', open, project], {env}), /claude is unavailable/);
   await assert.rejects(run(process.execPath, ['--input-type=module', '-e', open, project], {env: {...env, REX_BLOCK: ''}}), /Open SideWork in Rex/);
+  await rm(cwd, {recursive: true});
+  await assert.rejects(run(process.execPath, ['--input-type=module', '-e', open, project], {env}), error => {
+    assert.match(error.stderr, /The linked project folder is unavailable/);
+    assert.ok(!error.stderr.includes(cwd));
+    return true;
+  });
   await run(process.execPath, [cli, 'unbind', project], {env});
   assert.equal((await run(process.execPath, ['--input-type=module', '-e', read, project], {env})).stdout.trim(), 'null');
 });

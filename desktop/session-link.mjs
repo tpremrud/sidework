@@ -32,8 +32,12 @@ function projectFile(project) {
 
 async function checkCwd(cwd) {
   if (typeof cwd !== 'string' || !isAbsolute(cwd)) throw new Error('Supply the absolute path to your project folder.');
-  if (!(await stat(cwd)).isDirectory()) throw new Error('The linked project folder must be a directory.');
-  return realpath(cwd);
+  try {
+    if ((await stat(cwd)).isDirectory()) return await realpath(cwd);
+  } catch {
+    // Filesystem errors include paths that do not belong in the notice.
+  }
+  throw new Error('The linked project folder is unavailable.');
 }
 
 export async function getProjectSession(project) {
