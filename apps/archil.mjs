@@ -1,0 +1,267 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { getApp } from './registry.mjs';
+
+const [action, root] = process.argv.slice(2);
+assert.ok(['open', 'stop'].includes(action) && root, 'Use open or stop followed by a registered project folder');
+const app = await getApp(root);
+await mkdir(app.dir, {recursive: true, mode: 0o700});
+const statePath = join(app.dir, 'state.json');
+const hash = value => createHash('sha256').update(value).digest('hex');
+const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
+
+async function readJson(path) {
+  try {
+    return JSON.parse(await readFile(path, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+async function publish(path, value) {
+  const temporary = path + '.' + randomUUID();
+  await writeFile(temporary, JSON.stringify(value) + '\n', {mode: 0o600, flush: true});
+  await rename(temporary, path);
+}
+
+function notifyUI(message) {
+  if (!process.connected) return;
+  process.send(message, () => {
+    if (process.connected) process.disconnect();
+  });
+}
+
+async function healthy(url) {
+  if (!url || new URL(url).hostname !== '127.0.0.1') return false;
+  const response = await fetch(url, {signal: AbortSignal.timeout(1500), redirect: 'manual'}).catch(() => null);
+  const ready = Boolean(response && response.status >= 200 && response.status < 400);
+  await response?.body?.cancel();
+  return ready;
+}
+
+async function reuseTunnel() {
+  if (!process.send) return;
+  let observed = null;
+  const deadline = Date.now() + 75_000;
+  while (Date.now() < deadline && process.connected) {
+    const state = await readJson(statePath);
+    if (state?.status === 'running' && await healthy(state.url)) {
+      const latest = await readJson(statePath);
+      if (latest.generation === state.generation && latest.status === 'running' && latest.url === state.url) {
+        notifyUI({type: 'preview-ready', url: latest.url});
+        return;
+      }
+    }
+    if (observed && state?.generation === observed && ['error', 'stopped'].includes(state.status)) break;
+    observed = state?.generation;
+    await delay(300);
+  }
+  notifyUI({type: 'preview-error', message: 'The active private preview did not become available. Retry Open app.'});
+}
+
+// The counter makes Stop durable even when it arrives before the opening
+// process has published its first state. A later Open takes a fresh baseline.
+const commands = new DatabaseSync(join(app.dir, 'commands.sqlite'));
+commands.exec('PRAGMA busy_timeout = 3000; CREATE TABLE IF NOT EXISTS stops (id INTEGER PRIMARY KEY, version INTEGER NOT NULL)');
+commands.exec('INSERT OR IGNORE INTO stops VALUES (1, 0)');
+if (action === 'stop') commands.exec('UPDATE stops SET version = version + 1 WHERE id = 1');
+const readVersion = commands.prepare('SELECT version FROM stops WHERE id = 1');
+const firstVersion = readVersion.get().version;
+
+// SQLite releases this OS-backed lock if the launcher dies. A second launcher
+// must never open a competing tunnel or stop a different generation's preview.
+const lock = new DatabaseSync(join(app.dir, 'lifecycle.sqlite'));
+let ownsLock = false;
+try {
+  lock.exec('BEGIN IMMEDIATE');
+  ownsLock = true;
+} catch (error) {
+  if (error.errcode !== 5) throw error;
+}
+try {
+  if (ownsLock) {
+    if (action === 'open' || readVersion.get().version === firstVersion) await run();
+  } else if (action === 'open') {
+    await reuseTunnel();
+  }
+} finally {
+  lock.close();
+  commands.close();
+}
+
+async function run() {
+  const state = (await readJson(statePath)) || {status: 'stopped', events: []};
+  if (action === 'stop' && state.status === 'stopped') return;
+  const generation = randomUUID();
+  state.generation = generation;
+  state.ownerPid = process.pid;
+  state.owner = state.owner || randomUUID();
+  state.url = null;
+  let cancelled = false;
+  const cancel = () => { cancelled = true; };
+  process.once('SIGINT', cancel);
+  process.once('SIGTERM', cancel);
+  const stopRequested = () => cancelled || readVersion.get().version !== firstVersion;
+  async function record(phase, detail, status) {
+    if (status) state.status = status;
+    state.events.push({phase, detail, time: new Date().toISOString()});
+    await publish(statePath, state);
+  }
+  const {ARCHIL_REGION, ARCHIL_DISK_ID} = process.env;
+  let stage = 'configure Archil credentials, region, Disk and SDK';
+  let sandbox, tunnel, archil, errored = false;
+  // Capture the recorded name even if the manifest changed since launch.
+  const name = action === 'stop' && state.sandboxName ? state.sandboxName
+    : 'sw-app-' + hash(state.owner + '\n' + app.image).slice(0, 20);
+  const subdirectory = 'sidework/apps/' + hash(state.owner).slice(0, 24);
+  const remoteSave = '/mnt/app-data';
+  const opts = {timeoutSeconds: 15};
+  async function findSandbox() {
+    const matches = await archil.sandboxes.list({name, labels: {sidework: state.owner}});
+    return matches.find(item => item.name === name);
+  }
+  async function stopSandbox() {
+    await sandbox.refresh();
+    if (sandbox.status !== 'stopped') await sandbox.stop();
+    await sandbox.refresh();
+    assert.equal(sandbox.status, 'stopped');
+  }
+  async function observeSave(restoring = false) {
+    if (!app.saveFile) return;
+    const file = quote(remoteSave + '/' + app.saveFile);
+    const result = await sandbox.exec('if test -f ' + file + '; then sha256sum -- ' + file + '; fi', opts);
+    assert.equal(result.exitCode, 0, 'Could not inspect saved file on Disk');
+    const digest = result.stdout.trim().split(/\s+/)[0];
+    if (!digest) {
+      assert.ok(!state.saveDigest, 'Previously verified save is missing');
+      return;
+    }
+    assert.match(digest, /^[a-f0-9]{64}$/);
+    const prior = state.saveDigest;
+    state.saveDigest = digest;
+    if (prior === digest && !restoring) return;
+    let phase = 'Save observed on Disk';
+    if (restoring && prior === digest) phase = 'Saved file restored';
+    else if (restoring && prior) phase = 'Save changed while away';
+    else if (prior) phase = 'Saved progress changed';
+    await record(phase, app.saveFile + ' · SHA-256 ' + digest);
+  }
+  try {
+    await record(action === 'open' ? 'Open requested' : 'Stop requested', app.name, 'starting');
+    const keyPath = process.env.SIDEWORK_ARCHIL_KEY_FILE;
+    const apiKey = process.env.ARCHIL_API_KEY || (keyPath ? (await readFile(keyPath, 'utf8')).trim() : '');
+    assert.ok(apiKey && ARCHIL_REGION && ARCHIL_DISK_ID);
+    const sdk = resolve(process.env.SIDEWORK_ARCHIL_MODULES || process.env.SNAKE_ARCHIL_MODULES ||
+      fileURLToPath(new URL('./node_modules/', import.meta.url)));
+    const {Archil} = await import(pathToFileURL(join(sdk, 'disk/dist/index.mjs')));
+    const {forwardPort} = await import(pathToFileURL(join(sdk, 'disk/dist/tunnel.mjs')));
+    archil = new Archil({apiKey, region: ARCHIL_REGION});
+    stage = 'find the registered sandbox';
+    if (state.diskId && (state.diskId !== ARCHIL_DISK_ID || state.region !== ARCHIL_REGION)) {
+      throw new Error('Use the original Disk and region for this app');
+    }
+    sandbox = await findSandbox();
+    if (action === 'stop') {
+      assert.ok(sandbox, 'Could not confirm the recorded sandbox');
+      return;
+    }
+    state.diskId = ARCHIL_DISK_ID;
+    state.region = ARCHIL_REGION;
+    state.sandboxName = name;
+    await publish(statePath, state);
+    if (stopRequested()) return;
+    if (sandbox) {
+      stage = 'restart the saved sandbox';
+      await stopSandbox();
+      await sandbox.start();
+      await record('Sandbox restarted', 'Same sandbox and app data directory');
+    } else {
+      stage = 'prepare the app data directory';
+      const disk = await archil.disks.get(ARCHIL_DISK_ID);
+      const made = await disk.exec('mkdir -p -- ' + quote('/mnt/archil/' + subdirectory));
+      assert.equal(made.exitCode, 0, 'Could not prepare the Disk directory');
+      if (stopRequested()) return;
+      stage = 'create the private sandbox';
+      sandbox = await archil.sandboxes.create({
+        name, labels: {sidework: state.owner}, baseImage: app.image, vcpuCount: 1, memSizeMib: 1024,
+        maxTtlSeconds: 480, idleTtlSeconds: 180, maxConcurrentExecs: 3,
+        mounts: [{disk, path: remoteSave, subdirectory, conditional: true}],
+      });
+      await record('Sandbox launched', 'Private app preview with a project-scoped Disk mount');
+    }
+    if (stopRequested()) return;
+    stage = 'stage the selected app files';
+    const cwd = '/opt/sidework/' + app.version;
+    assert.match(app.version, /^[a-f0-9]{64}$/);
+    for (const file of app.files) {
+      const bytes = await readFile(join(app.sourceDir, file));
+      await sandbox.files.uploadFile(bytes, cwd + '/' + file);
+    }
+    stage = 'check the save on the mounted Disk';
+    await observeSave(true);
+    stage = 'start the app and reach its declared port';
+    await sandbox.run(app.command, {
+      cwd, timeoutSeconds: 420,
+      env: {HOST: '0.0.0.0', PORT: String(app.port), [app.saveEnv]: remoteSave},
+    });
+    tunnel = await forwardPort(sandbox, app.port, {localPort: 0});
+    assert.equal(new URL(tunnel.url).hostname, '127.0.0.1');
+    assert.deepEqual(await sandbox.listPorts(), []);
+    let ready = false;
+    for (let attempt = 0; attempt < 35; attempt++) {
+      if (stopRequested()) return;
+      ready = await healthy(tunnel.url);
+      if (ready) break;
+      await delay(400);
+    }
+    assert.ok(ready, 'App did not respond through the private tunnel');
+    state.url = tunnel.url;
+    await record('Private preview opened', 'Ready for play through the local tunnel', 'running');
+    notifyUI({type: 'preview-ready', url: state.url});
+    stage = 'inspect saved progress';
+    const deadline = Date.now() + 300_000;
+    let nextCheck = Date.now() + 3000;
+    while (Date.now() < deadline && !stopRequested()) {
+      if (Date.now() >= nextCheck) {
+        await observeSave();
+        nextCheck = Date.now() + 3000;
+      }
+      await delay(300);
+    }
+    await observeSave();
+  } catch (error) {
+    errored = true;
+    state.url = null;
+    let message = 'Could not ' + stage + '.';
+    if (error.message === 'Use the original Disk and region for this app' ||
+        error.message === 'Previously verified save is missing') message = error.message + '.';
+    else if (Number.isInteger(error.status)) message += ' Archil returned HTTP ' + error.status + '.';
+    else if (error.code === 'ENOENT' || error.code === 'ERR_MODULE_NOT_FOUND') message += ' A required local file is missing.';
+    await record('Preview unavailable', message, 'error');
+    notifyUI({type: 'preview-error', message});
+    process.exitCode = 1;
+  } finally {
+    state.url = null;
+    await tunnel?.close().catch(() => {});
+    try {
+      if (!sandbox && stage === 'create the private sandbox') sandbox = await findSandbox();
+      if (sandbox) {
+        await stopSandbox();
+        await record('Sandbox stopped', 'Archil confirmed stopped', errored ? 'error' : 'stopped');
+      } else if (!errored) {
+        await record('Open cancelled', 'No sandbox started', 'stopped');
+      }
+    } catch {
+      await record('Stop unconfirmed', 'Archil could not confirm the stop. Retry Stop app.', 'error');
+      process.exitCode = 1;
+    }
+    process.off('SIGINT', cancel);
+    process.off('SIGTERM', cancel);
+  }
+}

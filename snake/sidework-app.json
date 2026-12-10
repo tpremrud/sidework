@@ -1,0 +1,9 @@
+{
+  "name": "Snake",
+  "image": "node:24-bookworm",
+  "command": "node server.mjs",
+  "port": 3000,
+  "files": ["server.mjs", "index.html"],
+  "saveEnv": "SIDEWORK_SAVE_DIR",
+  "saveFile": "game.json"
+}

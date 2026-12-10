@@ -4,7 +4,8 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 const size = 18;
-const destination = resolve(process.env.SNAKE_SAVE || './snake-save.json');
+const defaultSave = process.env.SIDEWORK_SAVE_DIR ? resolve(process.env.SIDEWORK_SAVE_DIR, 'game.json') : './snake-save.json';
+const destination = resolve(process.env.SNAKE_SAVE || defaultSave);
 const html = await readFile(new URL('./index.html', import.meta.url));
 const vectors = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const fresh = () => ({

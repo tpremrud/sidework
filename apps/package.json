@@ -1,0 +1,7 @@
+{
+  "name": "sidework-private-app-runtime",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "dependencies": { "disk": "1.19.1" }
+}
