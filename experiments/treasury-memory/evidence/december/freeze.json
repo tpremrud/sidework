@@ -1,0 +1,50 @@
+{
+  "cases": [
+    "case-01",
+    "case-02",
+    "case-03",
+    "case-04",
+    "case-05",
+    "case-06",
+    "case-07",
+    "case-08",
+    "case-09",
+    "case-10"
+  ],
+  "driver_sha256": "70549afe10400675cd03c603f15ba6423c81dc9eca9714e2b19e3e70828eb707",
+  "max_actions": 2,
+  "max_output_tokens_per_action": 24,
+  "model": "Qwen2.5-0.5B-Instruct-Q4_K_M (Mozilla llamafile)",
+  "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+  "month": "2024-12",
+  "pool_size": 4,
+  "primary": "matched date, absolute error <= 1 USD million against separate published source",
+  "secondary": "exact score, action count, elapsed time, sample steps, failures, costs",
+  "seed": 190,
+  "selector": "first 10 SHA256(sidework-treasury-190-v1/ + date), minus four pre-exposed December dates",
+  "sha256": {
+    "gold.json": "c056e1060972023f568fdbb59c2eaa92b036c6550e5d25c9567f38105b5f14bc",
+    "inputs/case-01.json": "0e4a8c891882e282c57f337b51275b88938a802e64d162b97fa751c75d6bebcc",
+    "inputs/case-02.json": "87dfdad3235efcd95b164e2994ad39dee068c0c1a60fe6a27d22ee7087c4ccc0",
+    "inputs/case-03.json": "9c1d118a86fe415e2351ca61f201d58c51bf0ef53eaeef3f6205741c5894b0e1",
+    "inputs/case-04.json": "58326e2911801b97fa81c8cb911ea223bbd11f31c4192f2143af5cf7150840a8",
+    "inputs/case-05.json": "cde4d38b8cd610f11b439c2307b19f6a120e62edff77c5899cced0807959bfb0",
+    "inputs/case-06.json": "f8f431c7e4c3251a32cf0089c41183110ce71d5112d7cf1e331e4394a7a7b6a1",
+    "inputs/case-07.json": "227a1991a0f2edf51bbee8c0407df013cc8b83f492bdc64ab4032a0e9bb25ef1",
+    "inputs/case-08.json": "3d6254d275268b26cc07803eaf163143b457833afe3c663e61ee06fabd5804da",
+    "inputs/case-09.json": "2076f2069c65dfc45031204a3bec5ce92c6c897a8c5db5bac42fb97347e07070",
+    "inputs/case-10.json": "3bf11ecc12213af3366eda4af75487d6ddf726632bade66a26c585ff9175a490",
+    "question.md": "35ef020d70397e927e559e7914b08b00fb298ac3220ccaa9c1092844c0e352f0",
+    "runbook.md": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "verifier.py": "cf0d3102cb45c86074d638905c59d7b106483389ad0567bbff6448f1b0882cc8",
+    "worker.py": "73f3fef39cc8081c56dfb4a1018b2680d64b317f07f18c64c0fbd0f4b3b8359d"
+  },
+  "source_revision": "ae13108d0e13583774fa54b9478cd58f800501a2",
+  "temperature": 0,
+  "threads": 2,
+  "tools": [
+    "INSPECT",
+    "RUN"
+  ],
+  "vm_timeout_seconds": 270
+}

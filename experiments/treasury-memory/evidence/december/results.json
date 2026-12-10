@@ -1,0 +1,462 @@
+{
+  "base/case-01": {
+    "actions": [
+      {
+        "action": "INSPECT",
+        "observed": "{\"Treasury General Account (TGA) | Deposits\": {\"count\": 79, \"examples\": [11, 33]}, \"Treasury General Account (TGA) | Withdrawals\": {\"count\": 102, \"examples\": [0, 80]}, \"Treasury General Account Total Deposits | Deposits\": {\"count\": 1, \"examples\": [20665]}, \"Treasury General Account Total Withdrawals | Withdrawals\": {\"count\": 1, \"examples\": [57620]}}",
+        "prompt_sha256": "4a504f05128f55af25fd2c0227adddc49d07deafeb857ce69cbafea374a520c3",
+        "prompt_tokens": 224,
+        "sample_steps": 3,
+        "seconds": 0.7941144379999994
+      },
+      {
+        "action": "RUN details month out-in excluded",
+        "prompt_sha256": "84043ddbd5f1a41fe3e266a2ec351dc1a88513d72899fa4069fd3ff95c1bd7e8",
+        "prompt_tokens": 351,
+        "sample_steps": 22,
+        "seconds": 1.2974270579999994
+      }
+    ],
+    "answer_millions": 845261,
+    "book_sha256": null,
+    "boot_id": "7b309b86-3ad3-4d9d-86d4-a41d48c8472a",
+    "ended_ns": 1796891488417996516,
+    "failure": null,
+    "input_sha256": "0e4a8c891882e282c57f337b51275b88938a802e64d162b97fa751c75d6bebcc",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891484321263186
+  },
+  "book/case-01": {
+    "actions": [
+      {
+        "action": "RUN headings day in-out included",
+        "prompt_sha256": "aaa39b8f3ea943f1139126073fe9f7d2d9c4d959f777db377738804a1e5d63af",
+        "prompt_tokens": 510,
+        "sample_steps": 8,
+        "seconds": 1.621261649
+      }
+    ],
+    "answer_millions": 711354,
+    "book_sha256": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "boot_id": "103cec8a-b408-4b1b-845b-a8e7b75fcd04",
+    "ended_ns": 1796891487980754825,
+    "failure": null,
+    "input_sha256": "0e4a8c891882e282c57f337b51275b88938a802e64d162b97fa751c75d6bebcc",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891484383444372
+  },
+  "book/case-02": {
+    "actions": [
+      {
+        "action": "RUN headings day in-out included",
+        "prompt_sha256": "0d6ffcfcc34824259175f4c4d2c681977bd0ed3691ef59eb73c45d6bd173f1b3",
+        "prompt_tokens": 510,
+        "sample_steps": 8,
+        "seconds": 1.6320675569999992
+      }
+    ],
+    "answer_millions": 735040,
+    "book_sha256": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "boot_id": "76edf33a-3ab5-4e68-84e6-ab00a0b7a3ba",
+    "ended_ns": 1796891487943100734,
+    "failure": null,
+    "input_sha256": "87dfdad3235efcd95b164e2994ad39dee068c0c1a60fe6a27d22ee7087c4ccc0",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891484327544448
+  },
+  "base/case-02": {
+    "actions": [
+      {
+        "action": "INSPECT",
+        "observed": "{\"Treasury General Account (TGA) | Deposits\": {\"count\": 79, \"examples\": [7, 27]}, \"Treasury General Account (TGA) | Withdrawals\": {\"count\": 102, \"examples\": [0, 330]}, \"Treasury General Account Total Deposits | Deposits\": {\"count\": 1, \"examples\": [236416]}, \"Treasury General Account Total Withdrawals | Withdrawals\": {\"count\": 1, \"examples\": [294240]}}",
+        "prompt_sha256": "64d93283ae6865cdc5fbe4bd656971ac1f310c622ab1d0a156d8e181defcb813",
+        "prompt_tokens": 224,
+        "sample_steps": 3,
+        "seconds": 0.8419283320000002
+      },
+      {
+        "action": "RUN details month out-in excluded",
+        "prompt_sha256": "3641fb31ee95f29713306e657703935f4e77831813c423725460d8fb911bfe21",
+        "prompt_tokens": 353,
+        "sample_steps": 22,
+        "seconds": 1.3801436769999995
+      }
+    ],
+    "answer_millions": 852787,
+    "book_sha256": null,
+    "boot_id": "ac05ac64-657f-4bde-9edf-2c123d5e44d8",
+    "ended_ns": 1796891488588936430,
+    "failure": null,
+    "input_sha256": "87dfdad3235efcd95b164e2994ad39dee068c0c1a60fe6a27d22ee7087c4ccc0",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891484323754329
+  },
+  "base/case-03": {
+    "actions": [
+      {
+        "action": "INSPECT",
+        "observed": "{\"Treasury General Account (TGA) | Deposits\": {\"count\": 79, \"examples\": [5, 32]}, \"Treasury General Account (TGA) | Withdrawals\": {\"count\": 102, \"examples\": [0, 100]}, \"Treasury General Account Total Deposits | Deposits\": {\"count\": 1, \"examples\": [14784]}, \"Treasury General Account Total Withdrawals | Withdrawals\": {\"count\": 1, \"examples\": [24683]}}",
+        "prompt_sha256": "f5407cc89f8aabe7721405ab25d8d5fb559ea90bd9652258350066ddf4124fb7",
+        "prompt_tokens": 224,
+        "sample_steps": 3,
+        "seconds": 0.8444475539999985
+      },
+      {
+        "action": "RUN details month out-in included",
+        "prompt_sha256": "ab06728ace77b3327fb913f56aad7613a82e7d83881aabc57a958cfa7ca3e0c3",
+        "prompt_tokens": 351,
+        "sample_steps": 25,
+        "seconds": 1.3969608190000002
+      }
+    ],
+    "answer_millions": 766779,
+    "book_sha256": null,
+    "boot_id": "a355fc9f-dfd0-479f-b594-2ce813903b8e",
+    "ended_ns": 1796891492638325920,
+    "failure": null,
+    "input_sha256": "9c1d118a86fe415e2351ca61f201d58c51bf0ef53eaeef3f6205741c5894b0e1",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891488362880532
+  },
+  "book/case-03": {
+    "actions": [
+      {
+        "action": "RUN headings day in-out included",
+        "prompt_sha256": "a7d005e9a02c0f36dcf37f4eda37ce721bfc6e7c2c84180917703eb4cc3caf51",
+        "prompt_tokens": 510,
+        "sample_steps": 8,
+        "seconds": 1.5788905600000014
+      }
+    ],
+    "answer_millions": 788755,
+    "book_sha256": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "boot_id": "a0e4eb58-e9b6-4299-a59f-7f1daef73f48",
+    "ended_ns": 1796891492013739053,
+    "failure": null,
+    "input_sha256": "9c1d118a86fe415e2351ca61f201d58c51bf0ef53eaeef3f6205741c5894b0e1",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891488374688950
+  },
+  "book/case-04": {
+    "actions": [
+      {
+        "action": "RUN headings day in-out included",
+        "prompt_sha256": "cbd42622c509e1493b92d24859103632c38617072bf96e3e4e4aa1d8567084d4",
+        "prompt_tokens": 510,
+        "sample_steps": 8,
+        "seconds": 1.5692125920000004
+      }
+    ],
+    "answer_millions": 815482,
+    "book_sha256": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "boot_id": "fa6d1828-90c5-4fd1-9361-7b0b00e21fa8",
+    "ended_ns": 1796891492282493424,
+    "failure": null,
+    "input_sha256": "58326e2911801b97fa81c8cb911ea223bbd11f31c4192f2143af5cf7150840a8",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891488844891906
+  },
+  "base/case-04": {
+    "actions": [
+      {
+        "action": "INSPECT",
+        "observed": "{\"Treasury General Account (TGA) | Deposits\": {\"count\": 79, \"examples\": [26, 25]}, \"Treasury General Account (TGA) | Withdrawals\": {\"count\": 102, \"examples\": [0, 71]}, \"Treasury General Account Total Deposits | Deposits\": {\"count\": 1, \"examples\": [264694]}, \"Treasury General Account Total Withdrawals | Withdrawals\": {\"count\": 1, \"examples\": [291993]}}",
+        "prompt_sha256": "3308852378212ee2ec2109cb636783ebccdb8298e5c8cef89bb2cb09f03e0f1a",
+        "prompt_tokens": 224,
+        "sample_steps": 3,
+        "seconds": 0.786011371999999
+      },
+      {
+        "action": "RUN details month out-in excluded",
+        "prompt_sha256": "e239464782f8be61cc3a744c1a61aa77152124801e43dbd9251e007fbbec717e",
+        "prompt_tokens": 353,
+        "sample_steps": 22,
+        "seconds": 1.2985401989999996
+      }
+    ],
+    "answer_millions": 873159,
+    "book_sha256": null,
+    "boot_id": "aac78ea2-bbe5-4e95-a723-9431b76a1c27",
+    "ended_ns": 1796891492940664539,
+    "failure": null,
+    "input_sha256": "58326e2911801b97fa81c8cb911ea223bbd11f31c4192f2143af5cf7150840a8",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891488981339377
+  },
+  "base/case-05": {
+    "actions": [
+      {
+        "action": "INSPECT",
+        "observed": "{\"Treasury General Account (TGA) | Deposits\": {\"count\": 79, \"examples\": [13, 36]}, \"Treasury General Account (TGA) | Withdrawals\": {\"count\": 102, \"examples\": [0, 64]}, \"Treasury General Account Total Deposits | Deposits\": {\"count\": 1, \"examples\": [44060]}, \"Treasury General Account Total Withdrawals | Withdrawals\": {\"count\": 1, \"examples\": [19033]}}",
+        "prompt_sha256": "e763499ea648bdde87be792455b3096244ccf2b87bc83d5ab054b459a33d12f2",
+        "prompt_tokens": 224,
+        "sample_steps": 3,
+        "seconds": 0.8480589370000011
+      },
+      {
+        "action": "RUN details month out-in excluded",
+        "prompt_sha256": "5430d082a1c2a3d86be75be78eaac041db3604d6c645fb0614dfdf34bbc89ea0",
+        "prompt_tokens": 351,
+        "sample_steps": 22,
+        "seconds": 1.3807640479999996
+      }
+    ],
+    "answer_millions": 746654,
+    "book_sha256": null,
+    "boot_id": "8020f118-f287-439a-a5f1-ebe3191a0d89",
+    "ended_ns": 1796891496812296610,
+    "failure": null,
+    "input_sha256": "cde4d38b8cd610f11b439c2307b19f6a120e62edff77c5899cced0807959bfb0",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891492493400901
+  },
+  "book/case-05": {
+    "actions": [
+      {
+        "action": "RUN headings day in-out included",
+        "prompt_sha256": "a70381a42fca03229ef022f2c6be7a44eead4545642a01feb4013bff1d3bd073",
+        "prompt_tokens": 510,
+        "sample_steps": 8,
+        "seconds": 1.6642438410000011
+      }
+    ],
+    "answer_millions": 745428,
+    "book_sha256": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "boot_id": "28f29be1-bdc8-41c8-9933-111dc269bc84",
+    "ended_ns": 1796891496338799217,
+    "failure": null,
+    "input_sha256": "cde4d38b8cd610f11b439c2307b19f6a120e62edff77c5899cced0807959bfb0",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891492661900317
+  },
+  "book/case-06": {
+    "actions": [
+      {
+        "action": "RUN headings day in-out included",
+        "prompt_sha256": "9666c09e5a5b8b6cb7e7068391150f8d3846300eb04cf37fce6107e761f37139",
+        "prompt_tokens": 510,
+        "sample_steps": 8,
+        "seconds": 1.5841770130000006
+      }
+    ],
+    "answer_millions": 800890,
+    "book_sha256": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "boot_id": "9c79b94d-2adc-44e0-9a0b-fbabc15f7fb2",
+    "ended_ns": 1796891496604896272,
+    "failure": null,
+    "input_sha256": "f8f431c7e4c3251a32cf0089c41183110ce71d5112d7cf1e331e4394a7a7b6a1",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891493032506207
+  },
+  "base/case-06": {
+    "actions": [
+      {
+        "action": "INSPECT",
+        "observed": "{\"Treasury General Account (TGA) | Deposits\": {\"count\": 79, \"examples\": [8, 20]}, \"Treasury General Account (TGA) | Withdrawals\": {\"count\": 102, \"examples\": [0, 182]}, \"Treasury General Account Total Deposits | Deposits\": {\"count\": 1, \"examples\": [31082]}, \"Treasury General Account Total Withdrawals | Withdrawals\": {\"count\": 1, \"examples\": [18946]}}",
+        "prompt_sha256": "4dccde49aa9ef65d273a350a6e2815953b216183d3f0cf82c4efdb0b605b8459",
+        "prompt_tokens": 224,
+        "sample_steps": 3,
+        "seconds": 0.7923224470000001
+      },
+      {
+        "action": "RUN details month out-in excluded",
+        "prompt_sha256": "8ecbae4eb744a478119ae78f498c6dac41a7b033f1e3c163bd366920bafc7d8b",
+        "prompt_tokens": 351,
+        "sample_steps": 22,
+        "seconds": 1.3109662779999995
+      }
+    ],
+    "answer_millions": 821591,
+    "book_sha256": null,
+    "boot_id": "69986cc0-bb57-41af-b371-86ee22769179",
+    "ended_ns": 1796891497238203707,
+    "failure": null,
+    "input_sha256": "f8f431c7e4c3251a32cf0089c41183110ce71d5112d7cf1e331e4394a7a7b6a1",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891493344255202
+  },
+  "base/case-07": {
+    "actions": [
+      {
+        "action": "INSPECT",
+        "observed": "{\"Treasury General Account (TGA) | Deposits\": {\"count\": 79, \"examples\": [5, 32]}, \"Treasury General Account (TGA) | Withdrawals\": {\"count\": 102, \"examples\": [0, 127]}, \"Treasury General Account Total Deposits | Deposits\": {\"count\": 1, \"examples\": [241716]}, \"Treasury General Account Total Withdrawals | Withdrawals\": {\"count\": 1, \"examples\": [249394]}}",
+        "prompt_sha256": "3f29185cf68f8cd8f6561859d2da20b6d07dfde8c62a6da4587d5c299b5e8983",
+        "prompt_tokens": 224,
+        "sample_steps": 3,
+        "seconds": 0.7990489609999996
+      },
+      {
+        "action": "RUN details month out-in excluded",
+        "prompt_sha256": "48921ca4b8d827c8afeb94cee7126ac1f4e4054cb37e9658396f5a86ce7271a4",
+        "prompt_tokens": 353,
+        "sample_steps": 22,
+        "seconds": 1.3264062779999994
+      }
+    ],
+    "answer_millions": 810176,
+    "book_sha256": null,
+    "boot_id": "f6b737ca-8fb4-4110-a38a-e22870c94ca8",
+    "ended_ns": 1796891500827334340,
+    "failure": null,
+    "input_sha256": "227a1991a0f2edf51bbee8c0407df013cc8b83f492bdc64ab4032a0e9bb25ef1",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891496812830649
+  },
+  "book/case-07": {
+    "actions": [
+      {
+        "action": "RUN headings day in-out included",
+        "prompt_sha256": "18be5708422b4558fc8e1abb61fec459b8d113956dd5e5ea2f935220de8a5c41",
+        "prompt_tokens": 510,
+        "sample_steps": 8,
+        "seconds": 1.660562488
+      }
+    ],
+    "answer_millions": 703676,
+    "book_sha256": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "boot_id": "611e0cdb-df25-422b-86bc-9796ccf1ee9d",
+    "ended_ns": 1796891500728307122,
+    "failure": null,
+    "input_sha256": "227a1991a0f2edf51bbee8c0407df013cc8b83f492bdc64ab4032a0e9bb25ef1",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891497059919028
+  },
+  "book/case-08": {
+    "actions": [
+      {
+        "action": "RUN headings day in-out included",
+        "prompt_sha256": "369c95971a42e28e17899b541bd29302c0f23b659f750638d88ecb0002348a64",
+        "prompt_tokens": 510,
+        "sample_steps": 8,
+        "seconds": 1.568734772
+      }
+    ],
+    "answer_millions": 803975,
+    "book_sha256": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "boot_id": "ab7dc6e0-14bc-4019-a9d3-7013f36f6dc0",
+    "ended_ns": 1796891500638393729,
+    "failure": null,
+    "input_sha256": "3d6254d275268b26cc07803eaf163143b457833afe3c663e61ee06fabd5804da",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891497200843560
+  },
+  "base/case-08": {
+    "actions": [
+      {
+        "action": "INSPECT",
+        "observed": "{\"Treasury General Account (TGA) | Deposits\": {\"count\": 79, \"examples\": [10, 38]}, \"Treasury General Account (TGA) | Withdrawals\": {\"count\": 102, \"examples\": [0, 106]}, \"Treasury General Account Total Deposits | Deposits\": {\"count\": 1, \"examples\": [21687]}, \"Treasury General Account Total Withdrawals | Withdrawals\": {\"count\": 1, \"examples\": [48393]}}",
+        "prompt_sha256": "e4da3eeaedf4dfcc4cbfaa55ba906051c1837f773841ea18bc57245ac434e3d4",
+        "prompt_tokens": 224,
+        "sample_steps": 3,
+        "seconds": 0.8013404739999999
+      },
+      {
+        "action": "RUN details month out-in included",
+        "prompt_sha256": "6130ab519ce068ef40aca9bc356322e9e67bea3f861190e7174e44c93b7e3320",
+        "prompt_tokens": 352,
+        "sample_steps": 23,
+        "seconds": 1.333096553999999
+      }
+    ],
+    "answer_millions": 783587,
+    "book_sha256": null,
+    "boot_id": "c1e7d5d6-2682-438c-a6a7-15c1d2b12fa2",
+    "ended_ns": 1796891501764510716,
+    "failure": null,
+    "input_sha256": "3d6254d275268b26cc07803eaf163143b457833afe3c663e61ee06fabd5804da",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891497648459242
+  },
+  "base/case-09": {
+    "actions": [
+      {
+        "action": "INSPECT",
+        "observed": "{\"Treasury General Account (TGA) | Deposits\": {\"count\": 79, \"examples\": [4, 47]}, \"Treasury General Account (TGA) | Withdrawals\": {\"count\": 102, \"examples\": [0, 117]}, \"Treasury General Account Total Deposits | Deposits\": {\"count\": 1, \"examples\": [40872]}, \"Treasury General Account Total Withdrawals | Withdrawals\": {\"count\": 1, \"examples\": [19224]}}",
+        "prompt_sha256": "5118f51fec5b229bcacbcc71c556ab16b35d86a83086ae00765b12fd4443ce92",
+        "prompt_tokens": 224,
+        "sample_steps": 3,
+        "seconds": 0.804806866000007
+      },
+      {
+        "action": "RUN details month out-in excluded",
+        "prompt_sha256": "12fa7303a9f4cb636ef86ea7927ee438a345b24a97182ae90b535d6533963ea9",
+        "prompt_tokens": 351,
+        "sample_steps": 22,
+        "seconds": 1.3301107720000118
+      }
+    ],
+    "answer_millions": 780866,
+    "book_sha256": null,
+    "boot_id": "c6fc4590-c107-48f7-ac0a-30bce8984eb2",
+    "ended_ns": 1796891505098467329,
+    "failure": null,
+    "input_sha256": "2076f2069c65dfc45031204a3bec5ce92c6c897a8c5db5bac42fb97347e07070",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891501069534347
+  },
+  "book/case-09": {
+    "actions": [
+      {
+        "action": "RUN headings day in-out included",
+        "prompt_sha256": "09215590ec5046d2d768a0a130b21aaa49534bd47c907707c34b713697569a79",
+        "prompt_tokens": 510,
+        "sample_steps": 8,
+        "seconds": 1.6368458110000006
+      }
+    ],
+    "answer_millions": 725324,
+    "book_sha256": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "boot_id": "453807f5-b9e5-4405-9e39-b2bec9f084b8",
+    "ended_ns": 1796891504718988437,
+    "failure": null,
+    "input_sha256": "2076f2069c65dfc45031204a3bec5ce92c6c897a8c5db5bac42fb97347e07070",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891501149428064
+  },
+  "book/case-10": {
+    "actions": [
+      {
+        "action": "RUN headings day in-out included",
+        "prompt_sha256": "8acf290070cd7747cb55a78132440fd338520467771b48746a99ff78f2cc30e7",
+        "prompt_tokens": 510,
+        "sample_steps": 8,
+        "seconds": 1.664356111000001
+      }
+    ],
+    "answer_millions": 787983,
+    "book_sha256": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "boot_id": "4097b98a-e84a-4bd1-aa30-71a4c03520e6",
+    "ended_ns": 1796891504960030098,
+    "failure": null,
+    "input_sha256": "3bf11ecc12213af3366eda4af75487d6ddf726632bade66a26c585ff9175a490",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891501277425304
+  },
+  "base/case-10": {
+    "actions": [
+      {
+        "action": "INSPECT",
+        "observed": "{\"Treasury General Account (TGA) | Deposits\": {\"count\": 79, \"examples\": [9, 33]}, \"Treasury General Account (TGA) | Withdrawals\": {\"count\": 102, \"examples\": [0, 93]}, \"Treasury General Account Total Deposits | Deposits\": {\"count\": 1, \"examples\": [230718]}, \"Treasury General Account Total Withdrawals | Withdrawals\": {\"count\": 1, \"examples\": [246710]}}",
+        "prompt_sha256": "bcbe33db3c611ee6b743ee48628486894a6dce34b5fce3d1ca367f5af08d0d8b",
+        "prompt_tokens": 224,
+        "sample_steps": 3,
+        "seconds": 0.8458831649999183
+      },
+      {
+        "action": "RUN details month out-in excluded",
+        "prompt_sha256": "f1cae5ff7f12e880d495487f2500e20a57169a8943c4928a6f33f9559ba8e87a",
+        "prompt_tokens": 352,
+        "sample_steps": 22,
+        "seconds": 1.3793043360000183
+      }
+    ],
+    "answer_millions": 842799,
+    "book_sha256": null,
+    "boot_id": "cd9d8c9a-f18a-49c0-9489-d50f84bc89d5",
+    "ended_ns": 1796891506379771176,
+    "failure": null,
+    "input_sha256": "3bf11ecc12213af3366eda4af75487d6ddf726632bade66a26c585ff9175a490",
+    "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+    "started_ns": 1796891502170997706
+  }
+}

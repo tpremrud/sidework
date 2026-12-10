@@ -1,0 +1,1 @@
+Reconstruct the ending Treasury General Account cash balance for this statement day from the opening balance and the operating cash transactions. What amount, in millions of dollars, should the cash desk expect at close?
