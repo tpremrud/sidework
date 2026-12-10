@@ -138,7 +138,7 @@ def view(home, row, include_text=True):
     config = json.loads(row["config"])
     result = {k: row[k] for k in ("id", "project", "snapshot", "status", "attempt", "source", "artifact",
                                     "error", "submitted_at", "started_at", "finished_at", "kind")}
-    result.update(sequence=row["seq"], task=config["task"], files=config["files"], backend=config["backend"], result=None)
+    result.update(sequence=row["seq"], task=config["task"], files=config["files"], root=config.get("root"), backend=config["backend"], result=None)
     if include_text and row["status"] == "ready" and row["kind"] == "check":
         try:
             data = (home / "results" / row["id"] / str(row["attempt"])).read_bytes()

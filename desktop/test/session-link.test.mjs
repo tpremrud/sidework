@@ -58,3 +58,31 @@ test('a local binding survives restart and Rex receives literal arguments in the
   await run(process.execPath, [cli, 'unbind', project], {env});
   assert.equal((await run(process.execPath, ['--input-type=module', '-e', read, project], {env})).stdout.trim(), 'null');
 });
+
+test('local chat discovery asks for the folder and discards other results', async t => {
+  const base = await mkdtemp(join(tmpdir(), 'sidework-chat-list-'));
+  t.after(() => rm(base, {recursive: true, force: true}));
+  const bin = join(base, 'bin');
+  await mkdir(bin);
+  const program = join(bin, 'codex');
+  const mock = `#!${process.execPath}
+const lines = require('node:readline').createInterface({input:process.stdin});
+lines.on('line', line => {
+  const request = JSON.parse(line);
+  if (request.method === 'initialize') console.log(JSON.stringify({id:request.id,result:{}}));
+  if (request.method === 'thread/list') {
+    require('node:assert/strict').equal(request.params.cwd, process.cwd());
+    const id = ${JSON.stringify(id)};
+    const data = [{id,cwd:process.cwd(),name:'Snake design'},
+      {id,cwd:'/other/workspace',name:'Other project'}];
+    console.log(JSON.stringify({id:request.id,result:{data}}));
+  }
+});
+`;
+  await writeFile(program, mock, {mode: 0o700});
+  const script = `import {listProjectChats} from ${JSON.stringify(moduleURL.href)};
+    console.log(JSON.stringify(await listProjectChats(process.argv[1])));`;
+  const {stdout} = await run(process.execPath, ['--input-type=module', '-e', script, base],
+    {env:{...process.env,PATH:bin}});
+  assert.deepEqual(JSON.parse(stdout), [{id,label:'Snake design'}]);
+});

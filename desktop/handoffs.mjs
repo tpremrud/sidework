@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Text, Box, useInput} from 'ink';
+import {Text, Box, useInput, usePaste} from 'ink';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
@@ -46,8 +46,11 @@ export function Handoffs({close, height}) {
     }
     try { setDetail(call('show', item.id)); }
     catch (e) { setDetail(null); setMessage(e.message); }
-  }, [item]);
+  }, [item?.id, item?.attempt, item?.status]);
   const row = item && item.status === 'ready' && detail?.id === item.id && detail.attempt === item.attempt ? detail : item;
+  usePaste(text => {
+    if (answers) setInput(value => value + text);
+  });
   useInput((ch, key) => {
     if (key.eventType === 'release') return;
     try {

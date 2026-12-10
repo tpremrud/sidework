@@ -1,9 +1,10 @@
-import {execFile} from 'node:child_process';
+import {execFile, spawn} from 'node:child_process';
 import {createHash, randomUUID} from 'node:crypto';
 import {constants} from 'node:fs';
 import {access, mkdir, readFile, realpath, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {delimiter, dirname, isAbsolute, join} from 'node:path';
+import {createInterface} from 'node:readline';
 import {pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
 
@@ -78,14 +79,57 @@ export async function openSessionLink(ref, {cwd}) {
   await exec(rex, ['split', '-b', block, '-c', project, '--shell=none', '--label', `${ref.provider} chat`, '--', program, action, ref.sessionId], {timeout: 12000});
 }
 
-async function cli([action, project, flag, cwd, link, ...extra]) {
-  if (action === 'unbind' && project && flag === undefined) {
-    await rm(projectFile(project), {force: true});
-    return;
-  }
-  if (action !== 'bind' || flag !== '--cwd' || extra.length || !parseSessionLink(link)) {
-    throw new Error("Use bind PROJECT --cwd /absolute/project 'codex UUID' (or 'claude UUID'), or unbind PROJECT.");
-  }
+export async function listProjectChats(cwd) {
+  const folder = await checkCwd(cwd);
+  const codex = await executable('codex');
+  const threads = await new Promise((resolve, reject) => {
+    const child = spawn(codex, ['app-server', '--listen', 'stdio://'], {
+      cwd: folder,
+      stdio: ['pipe', 'pipe', 'ignore'],
+    });
+    const lines = createInterface({input: child.stdout});
+    let finished = false;
+    function finish(error, data) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      lines.close();
+      child.stdin.end();
+      child.kill();
+      if (error) reject(error);
+      else resolve(data);
+    }
+    const unavailable = () => finish(new Error('Could not list local Codex chats.'));
+    const timer = setTimeout(unavailable, 8000);
+    const send = request => child.stdin.write(JSON.stringify(request)+'\n');
+    child.once('error', unavailable);
+    child.once('exit', unavailable);
+    child.stdin.on('error', unavailable);
+    lines.on('line', line => {
+      let reply;
+      try {
+        reply = JSON.parse(line);
+      } catch {
+        return;
+      }
+      if (reply.id === 1 && reply.result) {
+        send({method:'initialized'});
+        send({id:2, method:'thread/list', params:{cwd:folder, limit:30, sortKey:'updated_at', useStateDbOnly:true}});
+      } else if (reply.id === 2 && Array.isArray(reply.result?.data)) {
+        finish(null, reply.result.data);
+      } else if (reply.error && (reply.id === 1 || reply.id === 2)) {
+        unavailable();
+      }
+    });
+    send({id:1, method:'initialize', params:{clientInfo:{name:'sidework',version:'0.1.0'}}});
+  });
+  return threads.filter(thread => thread.cwd === folder && uuid.test(thread.id))
+    .map(thread => ({id:thread.id, label:thread.name || thread.preview || 'Untitled Codex chat'}));
+}
+
+export async function bindProjectSession(project, cwd, link) {
+  const ref = parseSessionLink(link);
+  if (!ref) throw new Error('Choose an existing chat.');
   const record = {project, cwd: await checkCwd(cwd), link};
   const dest = projectFile(project);
   await mkdir(dirname(dest), {recursive: true, mode: 0o700});
@@ -96,6 +140,17 @@ async function cli([action, project, flag, cwd, link, ...extra]) {
   } finally {
     await rm(temp, {force: true});
   }
+}
+
+async function cli([action, project, flag, cwd, link, ...extra]) {
+  if (action === 'unbind' && project && flag === undefined) {
+    await rm(projectFile(project), {force: true});
+    return;
+  }
+  if (action !== 'bind' || flag !== '--cwd' || extra.length || !parseSessionLink(link)) {
+    throw new Error("Use bind PROJECT --cwd /absolute/project 'codex UUID' (or 'claude UUID'), or unbind PROJECT.");
+  }
+  await bindProjectSession(project, cwd, link);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
