@@ -16,3 +16,14 @@ The cash case specifies the printed Table II pre-debt deposit and withdrawal sub
 For debt cash, the requested issue and redemption cash figures use the signed III-B adjustment terms. Net cash uses those *reconstructed* values. An explicitly cited control may legitimately differ in rounded millions. Report the correct signed adjustment in its own side's bridge, regardless of whether it belongs to issues or redemptions. The check requires the dated raw row value and the side. The refund case requires both representations of the EFT amounts and both check values. For exposure, the closing arithmetic headroom uses the reported subject-to-limit balance while the separate bridge uses the individual components. The relevant footnote applies to the closing column; a footnote attached to fiscal-year opening can describe a different historical regime. For the customs question, the supported gross claim and unsupported net claim share the same requested basis for gross numeric fields.
 
 `validate_grader.py PACKETS --output FILE` checks October 8 reference values and 25 fixed or adversarial fixtures. These include examples of correct source-based prose, a defensible paraphrase, correct arithmetic attached to an invented cause, incorrect-period operands, a historical ceiling response to a flipped packet, and numeric shortcuts. Semantic fixture labels are authored regression expectations. Actual model explanations require a separately obtained treatment-blind review. Report partial credit by field/group and pass counts per case separately. Ten real cases across two development dates are ten matched cases and two date clusters.
+
+## Independent readers
+
+The verification controller supplies a JSON list of records containing `id`, `packet`, `gross_claim` (Boolean), and `answer` (a parsed object, or null for missing output). Optional `technical_failure` records an observed execution error; an absent value means the transport status is unavailable. A wrong substantive answer is not an infrastructure failure. Export writes an evaluator-only mapping and a shuffled reader packet. Give each independent reader only `reader-packet.json`. Keep their judgments independent. A meaning dispute requires a third blinded adjudication covering only contested output IDs. Both original reasons remain in the scored evidence. The `apply` command reports per-field and per-group counts, phase-qualified input IDs and the total agreement before adjudication. Results with unresolved disputes explicitly mark full pass pending.
+
+```sh
+python3 -B blind_review.py export raw-verifier-input.json private-review
+python3 -B blind_review.py apply raw-verifier-input.json private-review reader-one.json reader-two.json --output disagreements.json
+python3 -B blind_review.py apply raw-verifier-input.json private-review reader-one.json reader-two.json --adjudication adjudicated.json --output scores.json
+python3 -B check_blinding.py PACKETS/2024-10-08/task-1.json
+```
