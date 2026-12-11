@@ -193,7 +193,7 @@ async function run() {
         maxTtlSeconds: 480, idleTtlSeconds: 180, maxConcurrentExecs: 3,
         mounts: [{disk, path: remoteSave, subdirectory, conditional: true}],
       });
-      await record('Sandbox launched', 'Private app preview with a project-scoped Disk mount');
+      await record('Sandbox launched', 'Private sandbox ' + name + ' with a project-scoped Disk mount');
     }
     if (stopRequested()) return;
     stage = 'stage the selected app files';
@@ -258,7 +258,7 @@ async function run() {
         await record('Open cancelled', 'No sandbox started', 'stopped');
       }
     } catch {
-      await record('Stop unconfirmed', 'Archil could not confirm the stop. Retry Stop app.', 'error');
+      await record('Stop unconfirmed', 'Archil could not confirm the stop of ' + name + '. Retry Stop app.', 'error');
       process.exitCode = 1;
     }
     process.off('SIGINT', cancel);
