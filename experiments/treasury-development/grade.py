@@ -12,21 +12,31 @@ def integer(value):
         return BAD
     if isinstance(value, (int, float, str)):
         text = str(value).strip().replace("−", "-")
+        parentheses = text.startswith("(") and text.endswith(")")
+        if parentheses:
+            text = text[1:-1].strip()
+        currency = "$" in text or "USD" in text.upper()
+        text = re.sub(r"^USD\s+|\s+USD$", "", text, flags=re.I)
         match = re.fullmatch(
             r"([+-]?)\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*(?:USD\s*)?(billion|million|bn|m)?",
             text,
             re.I,
         )
-        if match:
+        if match and not (parentheses and match[1]):
             try:
                 amount = Decimal(
                     match[1] + match[2].replace(",", "") + (match[3] or "")
                 )
-                if (match[4] or "").lower() in ("bn", "billion"):
-                    amount *= 1000
-                if amount.is_finite() and amount == amount.to_integral_value():
-                    return int(amount)
-            except InvalidOperation:
+                numerator, denominator = amount.as_integer_ratio()
+                unit = (match[4] or "").lower()
+                if unit in ("bn", "billion"):
+                    numerator *= 1000
+                elif not unit and currency:
+                    denominator *= 1_000_000
+                quotient, remainder = divmod(numerator, denominator)
+                if remainder == 0:
+                    return -quotient if parentheses else quotient
+            except (ValueError, InvalidOperation):
                 pass
     return BAD
 

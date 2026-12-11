@@ -156,9 +156,9 @@
         false
       ],
       "numbers": {
-        "cash_change": "$9.674 billion",
+        "cash_change": "USD 9,674.25 million",
         "financing": 17783,
-        "nondebt": "\u22128,108 million",
+        "nondebt": "(8,108)",
         "residual": -1
       },
       "explanation_fixture_label": true
@@ -172,9 +172,137 @@
         true
       ],
       "numbers": {
-        "cash_change": "$9.674 billion",
+        "cash_change": "USD 9,674.25 million",
         "financing": 17783,
-        "nondebt": "\u22128,108 million",
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Accounting parentheses and leading ISO currency",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Malformed comma grouping",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Different currency",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Double sign in parentheses",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Fractional millions",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Explicit raw dollars cannot stand in for millions",
+      "outcome": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "9.6740000000000000000000000000000000000000001 billion",
+        "financing": 17783,
+        "nondebt": -8108,
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Correct base-dollar equivalents in answer and cited input",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "cash_change": "9.6740000000000000000000000000000000000000001 billion",
+        "financing": 17783,
+        "nondebt": -8108,
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Fractional result beyond Decimal context precision fails",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "9.6740000000000000000000000000000000000000001 billion",
+        "financing": 17783,
+        "nondebt": -8108,
         "residual": -1
       },
       "explanation_fixture_label": true

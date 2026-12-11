@@ -124,6 +124,42 @@ def check(packets):
         p,
         [True] * 4,
     )
+    p["numbers"].update(nondebt="(8,108)", cash_change="USD 9,674 million")
+    run("Accounting parentheses and leading ISO currency", refs[1], p, [True] * 4)
+    for name, invalid in [
+        ("Malformed comma grouping", "USD 96,74 million"),
+        ("Different currency", "CAD 9,674 million"),
+        ("Double sign in parentheses", "(-9,674)"),
+        ("Fractional millions", "USD 9,674.25 million"),
+    ]:
+        p["numbers"]["cash_change"] = invalid
+        run(name, refs[1], p, [False, True, True, False])
+    p = fixed_response(refs[1])
+    p["numbers"]["cash_change"] = "9,674 USD"
+    next(c for c in p["evidence"] if c["row"] == "II_ISS")["value"] = "256,269 USD"
+    run(
+        "Explicit raw dollars cannot stand in for millions",
+        refs[1],
+        p,
+        [False, False, True, False],
+    )
+    p["numbers"]["cash_change"] = "9,674,000,000 USD"
+    next(c for c in p["evidence"] if c["row"] == "II_ISS")["value"] = "$256,269,000,000"
+    run(
+        "Correct base-dollar equivalents in answer and cited input",
+        refs[1],
+        p,
+        [True] * 4,
+    )
+    p["numbers"]["cash_change"] = (
+        "9.6740000000000000000000000000000000000000001 billion"
+    )
+    run(
+        "Fractional result beyond Decimal context precision fails",
+        refs[1],
+        p,
+        [False, True, True, False],
+    )
     p = fixed_response(refs[2])
     p["numbers"]["largest_adjustment"] = 669365
     run(
