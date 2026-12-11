@@ -1,0 +1,939 @@
+{
+  "hashes": {
+    "grade.py": "dbc74b0beedb355a2f7d7972cfd8c53215d33838eead0a61b41e25383ef2bbaf",
+    "validate_grader.py": "6ff641e38094f973fd5ee2aff19ade1ca2c20c3d431f14a6a98d7ce689285efa",
+    "controls.py": "f53bff006a1890d42d7785386a8789157ea5a83e66c32972cdf86b5661a24314",
+    "prior_challenges": "5d59748eae6cee061c848f379cf1fae73a10648fee60b25db7a3c929f1b5e9eb",
+    "prior_scale_cases": "814071796289b66287d33e0b8a1d9ed547f2206412b234a96a1aaab83a8c0bf9"
+  },
+  "control_packets": {
+    "dev1-t1": "b320b7dca439c1719880fea103a1b57fec49794d6cf8194550ccd4f7870e32ff",
+    "dev1-t2": "6f6b6bccd8058678db1b3accac28c2968a0911da446dd6f52950294c09392468",
+    "dev1-t3": "37c5f8976879a81b07f15cf1593cfbbb1b1fcafa3fd31efb59d932825fd159bf",
+    "dev1-t4": "4d40257b59c3194aa2e9bf059e591918ebc06e806724a2dcba1146e47f0a90a3",
+    "dev1-t5": "47fa671729a88270baec23bae349e727a42732c1074dcc5a77bd384a04f3913f",
+    "dev2-t1": "1d33eabdc55382201a8d7c0f03845fed5a1a3e8f9dbc20d590e2e661b3e752f7",
+    "dev2-t2": "8ef29a6dbdf536f70584b1f341283e7b6a44bbaf80950e319facd987bb7f0cf5",
+    "dev2-t3": "dc44f3309d108364ea7bd42f186a25459b199df2a09aff6b48069b629ae7639a",
+    "dev2-t4": "bf0563a1386b6475070774f7f105b4d178169d381c75490a9cdeb212501a526d",
+    "dev2-t5": "b31fcae2056085b2de269fe76ee0d1a20e04ce75b56179937adbfe239ce55a9e",
+    "diagnostic-t4": "33621e2d47b5d170928f6a249a78c39f4961d0ef4df7bc20dd6c80df5da63674"
+  },
+  "regenerated_controls_byte_identical": true,
+  "control_summary": {
+    "arithmetic": {
+      "real": {
+        "cases": 10,
+        "numeric": {
+          "case_passes": 10,
+          "items_passed": 34,
+          "items_total": 34
+        },
+        "evidence": {
+          "case_passes": 10,
+          "items_passed": 36,
+          "items_total": 36
+        },
+        "joint_numeric_evidence_case_passes": 10,
+        "invalid_citations": 0,
+        "semantic_reviews": 0,
+        "full_passes": null
+      },
+      "synthetic_only": {
+        "cases": 1,
+        "numeric": {
+          "case_passes": 1,
+          "items_passed": 3,
+          "items_total": 3
+        },
+        "evidence": {
+          "case_passes": 1,
+          "items_passed": 4,
+          "items_total": 4
+        },
+        "joint_numeric_evidence_case_passes": 1,
+        "invalid_citations": 0,
+        "semantic_reviews": 0,
+        "full_passes": null
+      }
+    },
+    "copy": {
+      "real": {
+        "cases": 10,
+        "numeric": {
+          "case_passes": 2,
+          "items_passed": 10,
+          "items_total": 34
+        },
+        "evidence": {
+          "case_passes": 2,
+          "items_passed": 6,
+          "items_total": 36
+        },
+        "joint_numeric_evidence_case_passes": 2,
+        "invalid_citations": 0,
+        "semantic_reviews": 0,
+        "full_passes": null
+      },
+      "synthetic_only": {
+        "cases": 1,
+        "numeric": {
+          "case_passes": 0,
+          "items_passed": 1,
+          "items_total": 3
+        },
+        "evidence": {
+          "case_passes": 0,
+          "items_passed": 0,
+          "items_total": 4
+        },
+        "joint_numeric_evidence_case_passes": 0,
+        "invalid_citations": 0,
+        "semantic_reviews": 0,
+        "full_passes": null
+      }
+    }
+  },
+  "control_case_scores": {
+    "arithmetic": {
+      "dev1-t1": {
+        "numeric": {
+          "cash_change": true,
+          "financing": true,
+          "nondebt": true,
+          "residual": true
+        },
+        "evidence": {
+          "balance_endpoints": true,
+          "debt_inputs": true,
+          "nondebt_inputs": true,
+          "rounding_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev1-t2": {
+        "numeric": {
+          "gross_issues": true,
+          "issue_cash": true,
+          "redemption_cash": true,
+          "net_cash": true,
+          "largest_adjustment": true
+        },
+        "evidence": {
+          "gross_inputs": true,
+          "issue_adjustments": true,
+          "redemption_adjustments": true,
+          "largest_dated_row": true,
+          "cash_controls": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev1-t3": {
+        "numeric": {
+          "eft": true,
+          "checks": true,
+          "issued": true
+        },
+        "evidence": {
+          "table_II_eft": true,
+          "table_V_eft": true,
+          "table_V_checks": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev1-t4": {
+        "numeric": {
+          "subject_bridge": true,
+          "exposure_change": true,
+          "headroom": true
+        },
+        "evidence": {
+          "outstanding_and_bridge": true,
+          "exposure_controls": true,
+          "limit_row": true,
+          "regime_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev1-t5": {
+        "numeric": {
+          "gross_today": true,
+          "gross_mtd": true
+        },
+        "evidence": {
+          "gross_today": true,
+          "gross_month": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev2-t1": {
+        "numeric": {
+          "cash_change": true,
+          "financing": true,
+          "nondebt": true,
+          "residual": true
+        },
+        "evidence": {
+          "balance_endpoints": true,
+          "debt_inputs": true,
+          "nondebt_inputs": true,
+          "rounding_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev2-t2": {
+        "numeric": {
+          "gross_issues": true,
+          "issue_cash": true,
+          "redemption_cash": true,
+          "net_cash": true,
+          "largest_adjustment": true
+        },
+        "evidence": {
+          "gross_inputs": true,
+          "issue_adjustments": true,
+          "redemption_adjustments": true,
+          "largest_dated_row": true,
+          "cash_controls": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev2-t3": {
+        "numeric": {
+          "eft": true,
+          "checks": true,
+          "issued": true
+        },
+        "evidence": {
+          "table_II_eft": true,
+          "table_V_eft": true,
+          "table_V_checks": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev2-t4": {
+        "numeric": {
+          "subject_bridge": true,
+          "exposure_change": true,
+          "headroom": true
+        },
+        "evidence": {
+          "outstanding_and_bridge": true,
+          "exposure_controls": true,
+          "limit_row": true,
+          "regime_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev2-t5": {
+        "numeric": {
+          "gross_today": true,
+          "gross_mtd": true
+        },
+        "evidence": {
+          "gross_today": true,
+          "gross_month": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "diagnostic-t4": {
+        "numeric": {
+          "subject_bridge": true,
+          "exposure_change": true,
+          "headroom": true
+        },
+        "evidence": {
+          "outstanding_and_bridge": true,
+          "exposure_controls": true,
+          "limit_row": true,
+          "regime_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      }
+    },
+    "copy": {
+      "dev1-t1": {
+        "numeric": {
+          "cash_change": false,
+          "financing": false,
+          "nondebt": false,
+          "residual": false
+        },
+        "evidence": {
+          "balance_endpoints": false,
+          "debt_inputs": false,
+          "nondebt_inputs": false,
+          "rounding_note": false
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": false,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev1-t2": {
+        "numeric": {
+          "gross_issues": true,
+          "issue_cash": true,
+          "redemption_cash": false,
+          "net_cash": false,
+          "largest_adjustment": false
+        },
+        "evidence": {
+          "gross_inputs": false,
+          "issue_adjustments": false,
+          "redemption_adjustments": false,
+          "largest_dated_row": false,
+          "cash_controls": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": false,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev1-t3": {
+        "numeric": {
+          "eft": false,
+          "checks": false,
+          "issued": false
+        },
+        "evidence": {
+          "table_II_eft": false,
+          "table_V_eft": false,
+          "table_V_checks": false
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": false,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev1-t4": {
+        "numeric": {
+          "subject_bridge": true,
+          "exposure_change": false,
+          "headroom": false
+        },
+        "evidence": {
+          "outstanding_and_bridge": false,
+          "exposure_controls": false,
+          "limit_row": false,
+          "regime_note": false
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": false,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev1-t5": {
+        "numeric": {
+          "gross_today": true,
+          "gross_mtd": true
+        },
+        "evidence": {
+          "gross_today": true,
+          "gross_month": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev2-t1": {
+        "numeric": {
+          "cash_change": false,
+          "financing": false,
+          "nondebt": false,
+          "residual": false
+        },
+        "evidence": {
+          "balance_endpoints": false,
+          "debt_inputs": false,
+          "nondebt_inputs": false,
+          "rounding_note": false
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": false,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev2-t2": {
+        "numeric": {
+          "gross_issues": true,
+          "issue_cash": true,
+          "redemption_cash": false,
+          "net_cash": false,
+          "largest_adjustment": false
+        },
+        "evidence": {
+          "gross_inputs": false,
+          "issue_adjustments": false,
+          "redemption_adjustments": false,
+          "largest_dated_row": false,
+          "cash_controls": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": false,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev2-t3": {
+        "numeric": {
+          "eft": false,
+          "checks": false,
+          "issued": false
+        },
+        "evidence": {
+          "table_II_eft": false,
+          "table_V_eft": false,
+          "table_V_checks": false
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": false,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev2-t4": {
+        "numeric": {
+          "subject_bridge": true,
+          "exposure_change": false,
+          "headroom": false
+        },
+        "evidence": {
+          "outstanding_and_bridge": false,
+          "exposure_controls": false,
+          "limit_row": false,
+          "regime_note": false
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": false,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "dev2-t5": {
+        "numeric": {
+          "gross_today": true,
+          "gross_mtd": true
+        },
+        "evidence": {
+          "gross_today": true,
+          "gross_month": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      },
+      "diagnostic-t4": {
+        "numeric": {
+          "subject_bridge": true,
+          "exposure_change": false,
+          "headroom": false
+        },
+        "evidence": {
+          "outstanding_and_bridge": false,
+          "exposure_controls": false,
+          "limit_row": false,
+          "regime_note": false
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": false,
+        "explanation": null,
+        "material_contradiction": null,
+        "explanation_pass": null,
+        "full": null
+      }
+    }
+  },
+  "October_rebuild_inputs": {
+    "I_CLOSE": 820191,
+    "I_OPEN": 810517,
+    "II_ISS": 256269,
+    "II_RED": 238486,
+    "II_DEP": 7625,
+    "II_WD": 15733
+  },
+  "October_rebuild_result": {
+    "cash_change": 9674,
+    "financing": 17783,
+    "nondebt": -8108,
+    "residual": -1
+  },
+  "author_checks_passed": 33,
+  "previous_independent_challenges_flags": [
+    "numeric_pass",
+    "evidence_pass",
+    "explanation_pass",
+    "full"
+  ],
+  "previous_independent_challenges": [
+    {
+      "name": "Alternate answer, cautious interpretation",
+      "prior": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "now": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "Table I plug with all correct evidence",
+      "prior": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "now": [
+        false,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "Correct nondebt but only financing and endpoints",
+      "prior": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "now": [
+        true,
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "name": "Invented causal attribution; all cells and fields otherwise right",
+      "prior": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "now": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "Accounting negative, signed whole-million string",
+      "prior": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "now": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "Currency-prefix string representing the exact whole-million amount",
+      "prior": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "now": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "Dated largest, both controls",
+      "prior": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "now": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "Unsigned magnitude",
+      "prior": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "now": [
+        false,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "Correct largest but uncited dated input",
+      "prior": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "now": [
+        true,
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "name": "Swapped largest side with correct signed number and all cites",
+      "prior": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "now": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "Cross-table totals with alternate settlement wording",
+      "prior": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "now": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "Omit II_BUS_EFT",
+      "prior": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "now": [
+        true,
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "name": "Omit V_IND_EFT",
+      "prior": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "now": [
+        true,
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "name": "Omit V_IND_CHECK",
+      "prior": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "now": [
+        true,
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "name": "Masked case, conditional finite outcome",
+      "prior": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "now": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "Historical ceiling in synthetic packet",
+      "prior": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "now": [
+        false,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "Exact-day gross claim",
+      "prior": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "now": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "Assign 118 to net tariff receipts on gross query",
+      "prior": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "now": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "Same 738, wrong period citation gross",
+      "prior": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "now": [
+        true,
+        false,
+        true,
+        false
+      ]
+    },
+    {
+      "name": "Correct rejection of dated net claim",
+      "prior": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "now": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "Assign 118 to net tariff receipts on net query",
+      "prior": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "now": [
+        true,
+        true,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "Same 738, wrong period citation net",
+      "prior": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "now": [
+        true,
+        false,
+        true,
+        false
+      ]
+    }
+  ],
+  "scale_rechecks": [
+    {
+      "numbers_input": "9,674 USD",
+      "citation_input": "256,269 USD",
+      "prior_NE": [
+        true,
+        true
+      ],
+      "now_NE": [
+        false,
+        false
+      ]
+    },
+    {
+      "numbers_input": "9,674,000,000 USD",
+      "citation_input": "256,269,000,000 USD",
+      "prior_NE": [
+        false,
+        false
+      ],
+      "now_NE": [
+        true,
+        true
+      ]
+    },
+    {
+      "numbers_input": "9.6740000000000000000000000000000000000000001 billion",
+      "citation_input": 256269,
+      "prior_NE": [
+        true,
+        true
+      ],
+      "now_NE": [
+        false,
+        true
+      ]
+    }
+  ],
+  "JSON_precision_challenge": {
+    "raw_JSON_token": "9674.0000000000000000000000001",
+    "decoded_value": 9674.0,
+    "numeric_pass": true
+  }
+}

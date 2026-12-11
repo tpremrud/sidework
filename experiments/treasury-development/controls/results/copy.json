@@ -1,0 +1,149 @@
+{
+  "dev1-t1": {
+    "numbers": {},
+    "evidence": [],
+    "explanation": ""
+  },
+  "dev1-t2": {
+    "numbers": {
+      "gross_issues": 595551,
+      "issue_cash": 1962,
+      "redemption_cash": 2235
+    },
+    "evidence": [
+      {
+        "row": "BI_GROSS",
+        "column": "today",
+        "value": 595551
+      },
+      {
+        "row": "II_ISS",
+        "column": "today",
+        "value": 1962
+      },
+      {
+        "row": "II_RED",
+        "column": "today",
+        "value": 2235
+      }
+    ],
+    "explanation": "Public Debt Issues (Table IIIA) [today] 595,551. Public Debt Cash Issues (Table IIIB) [today] 1,962. Public Debt Cash Redemp. (Table IIIB) [today] 2,235"
+  },
+  "dev1-t3": {
+    "numbers": {},
+    "evidence": [],
+    "explanation": ""
+  },
+  "dev1-t4": {
+    "numbers": {
+      "subject_bridge": 34564917
+    },
+    "evidence": [
+      {
+        "row": "C_SUBJECT",
+        "column": "close",
+        "value": 34564917
+      }
+    ],
+    "explanation": "Total Public Debt Subject to Limit [close] 34,564,917"
+  },
+  "dev1-t5": {
+    "numbers": {
+      "gross_today": 124,
+      "gross_mtd": 934
+    },
+    "evidence": [
+      {
+        "row": "II_CUSTOMS",
+        "column": "today",
+        "value": 124
+      },
+      {
+        "row": "II_CUSTOMS",
+        "column": "mtd",
+        "value": 934
+      }
+    ],
+    "explanation": "DHS - Customs and Certain Excise Taxes [today] 124. DHS - Customs and Certain Excise Taxes [mtd] 934"
+  },
+  "dev2-t1": {
+    "numbers": {},
+    "evidence": [],
+    "explanation": ""
+  },
+  "dev2-t2": {
+    "numbers": {
+      "gross_issues": 338257,
+      "issue_cash": 2426,
+      "redemption_cash": 2030
+    },
+    "evidence": [
+      {
+        "row": "BI_GROSS",
+        "column": "today",
+        "value": 338257
+      },
+      {
+        "row": "II_ISS",
+        "column": "today",
+        "value": 2426
+      },
+      {
+        "row": "II_RED",
+        "column": "today",
+        "value": 2030
+      }
+    ],
+    "explanation": "Public Debt Issues (Table IIIA) [today] 338,257. Public Debt Cash Issues (Table IIIB) [today] 2,426. Public Debt Cash Redemp. (Table IIIB) [today] 2,030"
+  },
+  "dev2-t3": {
+    "numbers": {},
+    "evidence": [],
+    "explanation": ""
+  },
+  "dev2-t4": {
+    "numbers": {
+      "subject_bridge": 36103971
+    },
+    "evidence": [
+      {
+        "row": "C_SUBJECT",
+        "column": "close",
+        "value": 36103971
+      }
+    ],
+    "explanation": "Total Public Debt Subject to Limit [close] 36,103,971"
+  },
+  "dev2-t5": {
+    "numbers": {
+      "gross_today": 203,
+      "gross_mtd": 2548
+    },
+    "evidence": [
+      {
+        "row": "II_CUSTOMS",
+        "column": "today",
+        "value": 203
+      },
+      {
+        "row": "II_CUSTOMS",
+        "column": "mtd",
+        "value": 2548
+      }
+    ],
+    "explanation": "DHS - Customs and Certain Excise Taxes [today] 203. DHS - Customs and Certain Excise Taxes [mtd] 2,548"
+  },
+  "diagnostic-t4": {
+    "numbers": {
+      "subject_bridge": 34564917
+    },
+    "evidence": [
+      {
+        "row": "C_SUBJECT",
+        "column": "close",
+        "value": 34564917
+      }
+    ],
+    "explanation": "Total Public Debt Subject to Limit [close] 34,564,917"
+  }
+}

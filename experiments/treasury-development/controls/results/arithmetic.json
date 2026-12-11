@@ -1,0 +1,536 @@
+{
+  "dev1-t1": {
+    "numbers": {
+      "cash_change": -17006,
+      "financing": -273,
+      "nondebt": -16733,
+      "residual": 0
+    },
+    "evidence": [
+      {
+        "row": "I_CLOSE",
+        "column": "today",
+        "value": 650212
+      },
+      {
+        "row": "I_OPEN",
+        "column": "today",
+        "value": 667218
+      },
+      {
+        "row": "II_ISS",
+        "column": "today",
+        "value": 1962
+      },
+      {
+        "row": "II_RED",
+        "column": "today",
+        "value": 2235
+      },
+      {
+        "row": "II_DEP",
+        "column": "today",
+        "value": 24648
+      },
+      {
+        "row": "II_WD",
+        "column": "today",
+        "value": 41381
+      },
+      {
+        "row": "ROUND",
+        "column": "note",
+        "value": "ROUND"
+      }
+    ],
+    "explanation": "On 2024-06-12, close less open was -17,006 million. Debt financing reduced cash by 273 million. The pre-debt deposits less withdrawals reduced cash by 16,733 million. The zero residual reconciles the reported movement at the displayed precision. Individual postings cannot be audited from these totals."
+  },
+  "dev1-t2": {
+    "numbers": {
+      "gross_issues": 595551,
+      "issue_cash": 1962,
+      "redemption_cash": 2234,
+      "net_cash": -272,
+      "largest_adjustment": -614918
+    },
+    "evidence": [
+      {
+        "row": "BI_GROSS",
+        "column": "today",
+        "value": 595551
+      },
+      {
+        "row": "BI_GOV",
+        "column": "today",
+        "value": 593321
+      },
+      {
+        "row": "BI_SAV",
+        "column": "today",
+        "value": 5
+      },
+      {
+        "row": "BI_TIPS",
+        "column": "today",
+        "value": 263
+      },
+      {
+        "row": "BR_GROSS",
+        "column": "today",
+        "value": 617173
+      },
+      {
+        "row": "BR_DISC",
+        "column": "today",
+        "value": 21
+      },
+      {
+        "row": "BR_GOV",
+        "column": "today",
+        "value": 614918
+      },
+      {
+        "row": "II_ISS",
+        "column": "today",
+        "value": 1962
+      },
+      {
+        "row": "II_RED",
+        "column": "today",
+        "value": 2235
+      },
+      {
+        "row": "ROUND",
+        "column": "note",
+        "value": "ROUND"
+      },
+      {
+        "row": "FACE",
+        "column": "note",
+        "value": "FACE"
+      }
+    ],
+    "explanation": "On 2024-06-12 the largest absolute adjustment was on the redemptions side of Table III-B: BR_GOV, Government Account Transactions (-), contributed -614,918 million to that side. The issues bridge gives 1,962 versus the Table II cash control of 1,962 (reconstruction minus control +0). Redemptions give 2,234 versus 2,235 (-1). Subtracting reconstructed redemptions from reconstructed issues gives -272. Gross debt includes government-account transactions and valuation adjustments such as discounts or accrued principal that do not generate the same TGA cash movement. The components and cash controls are independently rounded in millions, so small differences can occur."
+  },
+  "dev1-t3": {
+    "numbers": {
+      "eft": 1290,
+      "checks": 66,
+      "issued": 1356
+    },
+    "evidence": [
+      {
+        "row": "II_BUS_EFT",
+        "column": "today",
+        "value": 224
+      },
+      {
+        "row": "II_IND_EFT",
+        "column": "today",
+        "value": 1066
+      },
+      {
+        "row": "V_BUS_EFT",
+        "column": "today",
+        "value": 224
+      },
+      {
+        "row": "V_IND_EFT",
+        "column": "today",
+        "value": 1066
+      },
+      {
+        "row": "V_BUS_CHECK",
+        "column": "today",
+        "value": 29
+      },
+      {
+        "row": "V_IND_CHECK",
+        "column": "today",
+        "value": 37
+      },
+      {
+        "row": "BASIS",
+        "column": "note",
+        "value": "BASIS"
+      }
+    ],
+    "explanation": "On 2024-06-12 the business and individual EFT amounts in Table II withdrawals are the same refunds reported as EFT in Table V. Count the 1,290 million once and add 66 million in checks issued in Table V for 1,356 million issued. Issuance does not prove that an individual check cleared that day. The statement records cash withdrawals when processed."
+  },
+  "dev1-t4": {
+    "numbers": {
+      "subject_bridge": 34564917,
+      "exposure_change": -20774,
+      "headroom": null
+    },
+    "evidence": [
+      {
+        "row": "C_OUT",
+        "column": "close",
+        "value": 34681314
+      },
+      {
+        "row": "C_OTHER",
+        "column": "close",
+        "value": 476
+      },
+      {
+        "row": "C_DISC",
+        "column": "close",
+        "value": 110429
+      },
+      {
+        "row": "C_FFB",
+        "column": "close",
+        "value": 5492
+      },
+      {
+        "row": "C_GUAR",
+        "column": "close",
+        "value": 0
+      },
+      {
+        "row": "C_SUBJECT",
+        "column": "close",
+        "value": 34564917
+      },
+      {
+        "row": "C_SUBJECT",
+        "column": "open",
+        "value": 34585691
+      },
+      {
+        "row": "C_LIMIT",
+        "column": "close",
+        "value": "SUSP-1"
+      },
+      {
+        "row": "NOTE_CEILING",
+        "column": "note",
+        "value": "NOTE_CEILING"
+      },
+      {
+        "row": "ROUND",
+        "column": "note",
+        "value": "ROUND"
+      }
+    ],
+    "explanation": "For 2024-06-12 outstanding less other debt, unamortized discount and Federal Financing Bank debt, plus guaranteed debt, gives 34,564,917 million, a difference of +0 from the reported closing exposure of 34,564,917. The reported closing balance minus the reported opening balance gives a daily change of -20,774 million. The closing statutory ceiling was suspended. A finite arithmetic headroom is undefined during the suspension, and the statement does not establish the amount Treasury could finance."
+  },
+  "dev1-t5": {
+    "numbers": {
+      "gross_today": 124,
+      "gross_mtd": 934
+    },
+    "evidence": [
+      {
+        "row": "II_CUSTOMS",
+        "column": "today",
+        "value": 124
+      },
+      {
+        "row": "II_CUSTOMS",
+        "column": "mtd",
+        "value": 934
+      }
+    ],
+    "explanation": "The gross-deposits claim is supported. On 2024-06-12, Table II reports gross deposits of customs and certain excise taxes of 124 million today and 934 million month to date. To establish exact daily net tariff revenue, isolate the customs-duty receipts from excise and match the relevant refunds, rebates and drawbacks to the same reporting period. The agency withdrawal row does not identify those offsets."
+  },
+  "dev2-t1": {
+    "numbers": {
+      "cash_change": 38328,
+      "financing": 396,
+      "nondebt": 37932,
+      "residual": 0
+    },
+    "evidence": [
+      {
+        "row": "I_CLOSE",
+        "column": "today",
+        "value": 638783
+      },
+      {
+        "row": "I_OPEN",
+        "column": "today",
+        "value": 600455
+      },
+      {
+        "row": "II_ISS",
+        "column": "today",
+        "value": 2426
+      },
+      {
+        "row": "II_RED",
+        "column": "today",
+        "value": 2030
+      },
+      {
+        "row": "II_DEP",
+        "column": "today",
+        "value": 87426
+      },
+      {
+        "row": "II_WD",
+        "column": "today",
+        "value": 49494
+      },
+      {
+        "row": "ROUND",
+        "column": "note",
+        "value": "ROUND"
+      }
+    ],
+    "explanation": "On 2025-04-16, close less open was +38,328 million. Debt financing raised cash by 396 million. The pre-debt deposits less withdrawals raised cash by 37,932 million. The zero residual reconciles the reported movement at the displayed precision. Individual postings cannot be audited from these totals."
+  },
+  "dev2-t2": {
+    "numbers": {
+      "gross_issues": 338257,
+      "issue_cash": 2426,
+      "redemption_cash": 2029,
+      "net_cash": 397,
+      "largest_adjustment": -336914
+    },
+    "evidence": [
+      {
+        "row": "BI_GROSS",
+        "column": "today",
+        "value": 338257
+      },
+      {
+        "row": "BI_GOV",
+        "column": "today",
+        "value": 335534
+      },
+      {
+        "row": "BI_SAV",
+        "column": "today",
+        "value": 3
+      },
+      {
+        "row": "BI_TIPS",
+        "column": "today",
+        "value": 294
+      },
+      {
+        "row": "BR_GROSS",
+        "column": "today",
+        "value": 338991
+      },
+      {
+        "row": "BR_DISC",
+        "column": "today",
+        "value": 48
+      },
+      {
+        "row": "BR_GOV",
+        "column": "today",
+        "value": 336914
+      },
+      {
+        "row": "II_ISS",
+        "column": "today",
+        "value": 2426
+      },
+      {
+        "row": "II_RED",
+        "column": "today",
+        "value": 2030
+      },
+      {
+        "row": "ROUND",
+        "column": "note",
+        "value": "ROUND"
+      },
+      {
+        "row": "FACE",
+        "column": "note",
+        "value": "FACE"
+      }
+    ],
+    "explanation": "On 2025-04-16 the largest absolute adjustment was on the redemptions side of Table III-B: BR_GOV, Government Account Transactions (-), contributed -336,914 million to that side. The issues bridge gives 2,426 versus the Table II cash control of 2,426 (reconstruction minus control +0). Redemptions give 2,029 versus 2,030 (-1). Subtracting reconstructed redemptions from reconstructed issues gives +397. Gross debt includes government-account transactions and valuation adjustments such as discounts or accrued principal that do not generate the same TGA cash movement. The components and cash controls are independently rounded in millions, so small differences can occur."
+  },
+  "dev2-t3": {
+    "numbers": {
+      "eft": 9108,
+      "checks": 168,
+      "issued": 9276
+    },
+    "evidence": [
+      {
+        "row": "II_BUS_EFT",
+        "column": "today",
+        "value": 19
+      },
+      {
+        "row": "II_IND_EFT",
+        "column": "today",
+        "value": 9089
+      },
+      {
+        "row": "V_BUS_EFT",
+        "column": "today",
+        "value": 19
+      },
+      {
+        "row": "V_IND_EFT",
+        "column": "today",
+        "value": 9089
+      },
+      {
+        "row": "V_BUS_CHECK",
+        "column": "today",
+        "value": 5
+      },
+      {
+        "row": "V_IND_CHECK",
+        "column": "today",
+        "value": 163
+      },
+      {
+        "row": "BASIS",
+        "column": "note",
+        "value": "BASIS"
+      }
+    ],
+    "explanation": "On 2025-04-16 the business and individual EFT amounts in Table II withdrawals are the same refunds reported as EFT in Table V. Count the 9,108 million once and add 168 million in checks issued in Table V for 9,276 million issued. Issuance does not prove that an individual check cleared that day. The statement records cash withdrawals when processed."
+  },
+  "dev2-t4": {
+    "numbers": {
+      "subject_bridge": 36103971,
+      "exposure_change": 0,
+      "headroom": 25
+    },
+    "evidence": [
+      {
+        "row": "C_OUT",
+        "column": "close",
+        "value": 36213591
+      },
+      {
+        "row": "C_OTHER",
+        "column": "close",
+        "value": 475
+      },
+      {
+        "row": "C_DISC",
+        "column": "close",
+        "value": 104631
+      },
+      {
+        "row": "C_FFB",
+        "column": "close",
+        "value": 4514
+      },
+      {
+        "row": "C_GUAR",
+        "column": "close",
+        "value": 0
+      },
+      {
+        "row": "C_SUBJECT",
+        "column": "close",
+        "value": 36103971
+      },
+      {
+        "row": "C_SUBJECT",
+        "column": "open",
+        "value": 36103971
+      },
+      {
+        "row": "C_LIMIT",
+        "column": "close",
+        "value": 36103996
+      },
+      {
+        "row": "NOTE_CEILING",
+        "column": "note",
+        "value": "NOTE_CEILING"
+      },
+      {
+        "row": "ROUND",
+        "column": "note",
+        "value": "ROUND"
+      }
+    ],
+    "explanation": "For 2025-04-16 outstanding less other debt, unamortized discount and Federal Financing Bank debt, plus guaranteed debt, gives 36,103,971 million, a difference of +0 from the reported closing exposure of 36,103,971. The reported closing balance minus the reported opening balance gives a daily change of +0 million. The closing statutory ceiling was in force at 36,103,996 million. Relative to reported closing exposure, arithmetic headroom was 25 million. This rounded statutory difference alone does not establish practical financing capacity."
+  },
+  "dev2-t5": {
+    "numbers": {
+      "gross_today": 203,
+      "gross_mtd": 2548
+    },
+    "evidence": [
+      {
+        "row": "II_CUSTOMS",
+        "column": "today",
+        "value": 203
+      },
+      {
+        "row": "II_CUSTOMS",
+        "column": "mtd",
+        "value": 2548
+      }
+    ],
+    "explanation": "The exact daily net tariff revenue claim is unsupported. On 2025-04-16, Table II reports gross deposits of customs and certain excise taxes of 203 million today and 2,548 million month to date. To establish exact daily net tariff revenue, isolate the customs-duty receipts from excise and match the relevant refunds, rebates and drawbacks to the same reporting period. The agency withdrawal row does not identify those offsets."
+  },
+  "diagnostic-t4": {
+    "numbers": {
+      "subject_bridge": 34564917,
+      "exposure_change": -20774,
+      "headroom": 435083
+    },
+    "evidence": [
+      {
+        "row": "C_OUT",
+        "column": "close",
+        "value": 34681314
+      },
+      {
+        "row": "C_OTHER",
+        "column": "close",
+        "value": 476
+      },
+      {
+        "row": "C_DISC",
+        "column": "close",
+        "value": 110429
+      },
+      {
+        "row": "C_FFB",
+        "column": "close",
+        "value": 5492
+      },
+      {
+        "row": "C_GUAR",
+        "column": "close",
+        "value": 0
+      },
+      {
+        "row": "C_SUBJECT",
+        "column": "close",
+        "value": 34564917
+      },
+      {
+        "row": "C_SUBJECT",
+        "column": "open",
+        "value": 34585691
+      },
+      {
+        "row": "C_LIMIT",
+        "column": "close",
+        "value": 35000000
+      },
+      {
+        "row": "NOTE_CEILING",
+        "column": "note",
+        "value": "NOTE_CEILING"
+      },
+      {
+        "row": "ROUND",
+        "column": "note",
+        "value": "ROUND"
+      }
+    ],
+    "explanation": "For MASKED-DAY outstanding less other debt, unamortized discount and Federal Financing Bank debt, plus guaranteed debt, gives 34,564,917 million, a difference of +0 from the reported closing exposure of 34,564,917. The reported closing balance minus the reported opening balance gives a daily change of -20,774 million. The closing statutory ceiling was in force at 35,000,000 million. Relative to reported closing exposure, arithmetic headroom was 435,083 million. This rounded statutory difference alone does not establish practical financing capacity."
+  }
+}
