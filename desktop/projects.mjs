@@ -10,6 +10,7 @@ import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,r
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
+import {recordedResults} from './recorded-results.mjs';
 import {wrapParagraph, rowText} from './text.mjs';
 
 const h = React.createElement;
@@ -251,7 +252,9 @@ export function Projects(props) {
   const appRows = apps.map(app => ({
     id: 'app-' + app.id, appId: app.id, kind: 'app', headline: app.name + ' · ' + appAction(app.status),
   }));
-  const rows=[...appRows,...previews,...live,researchRow,{id:'example',kind:'example',headline:'Recorded Django walkthrough'}];
+  const rows = [...appRows, ...previews, ...live, researchRow,
+    {id: 'example', kind: 'example', headline: 'Recorded Django walkthrough'},
+    ...recordedResults];
   const selected=rows.find(r=>r.id===chosen) || rows[0];
   const openDetail=detail ? pinnedDetail : null;
   const current=openDetail?.entry || selected;
@@ -486,6 +489,10 @@ export function Projects(props) {
       lines.push({text:rowText((i===chatIndex?'› ':'  ')+visibleText(chat.label),width),
         kind:i===chatIndex?'selected':undefined});
     }
+  }else if(detail && current.kind === 'recorded'){
+    add(current.outcome, 'title');
+    add('RECORDED ARCHIL RESULT', 'label');
+    for (const line of current.evidence) add(line);
   }else if(detail && isApp){
     add(app?.name || 'App unavailable', 'title');
     if (panel === 'history') {
