@@ -1,0 +1,200 @@
+{
+  "adjudicated_outputs": 9,
+  "boot_id": "c90ad530-8521-4239-9ff5-9ff3260f069d",
+  "core_score_sha256": "ad6b5722f633576abfdecc7bb5884d5d38482b68745f0fdbe7b623f60a168ad0",
+  "counts": {
+    "diagnostic_exports": 4,
+    "diagnostic_snapshot_files": 5,
+    "diagnostic_unique_scores_verified": 4,
+    "pilot_exports": 40,
+    "pilot_snapshot_files": 14,
+    "pilot_unique_scores_verified": 40
+  },
+  "dispositions_and_full_pass": {
+    "dev1-t1-A": [
+      "saved",
+      false
+    ],
+    "dev1-t1-B": [
+      "saved",
+      false
+    ],
+    "dev1-t1-C": [
+      "saved",
+      false
+    ],
+    "dev1-t1-D": [
+      "saved",
+      false
+    ],
+    "dev1-t2-A": [
+      "saved",
+      false
+    ],
+    "dev1-t2-B": [
+      "saved",
+      false
+    ],
+    "dev1-t2-C": [
+      "saved",
+      false
+    ],
+    "dev1-t2-D": [
+      "saved",
+      false
+    ],
+    "dev1-t3-A": [
+      "saved",
+      false
+    ],
+    "dev1-t3-B": [
+      "saved",
+      false
+    ],
+    "dev1-t3-C": [
+      "saved",
+      false
+    ],
+    "dev1-t3-D": [
+      "saved",
+      false
+    ],
+    "dev1-t4-A": [
+      "saved",
+      false
+    ],
+    "dev1-t4-B": [
+      "saved_model_error",
+      false
+    ],
+    "dev1-t4-C": [
+      "saved",
+      false
+    ],
+    "dev1-t4-D": [
+      "saved",
+      false
+    ],
+    "dev1-t5-A": [
+      "saved",
+      false
+    ],
+    "dev1-t5-B": [
+      "saved",
+      false
+    ],
+    "dev1-t5-C": [
+      "saved",
+      false
+    ],
+    "dev1-t5-D": [
+      "saved",
+      false
+    ],
+    "dev2-t1-A": [
+      "saved",
+      false
+    ],
+    "dev2-t1-B": [
+      "saved",
+      false
+    ],
+    "dev2-t1-C": [
+      "saved",
+      false
+    ],
+    "dev2-t1-D": [
+      "saved",
+      false
+    ],
+    "dev2-t2-A": [
+      "saved",
+      false
+    ],
+    "dev2-t2-B": [
+      "saved",
+      false
+    ],
+    "dev2-t2-C": [
+      "saved",
+      false
+    ],
+    "dev2-t2-D": [
+      "saved",
+      false
+    ],
+    "dev2-t3-A": [
+      "saved",
+      false
+    ],
+    "dev2-t3-B": [
+      "saved",
+      false
+    ],
+    "dev2-t3-C": [
+      "saved",
+      false
+    ],
+    "dev2-t3-D": [
+      "saved",
+      false
+    ],
+    "dev2-t4-A": [
+      "saved",
+      false
+    ],
+    "dev2-t4-B": [
+      "saved",
+      false
+    ],
+    "dev2-t4-C": [
+      "saved",
+      false
+    ],
+    "dev2-t4-D": [
+      "saved",
+      false
+    ],
+    "dev2-t5-A": [
+      "saved",
+      false
+    ],
+    "dev2-t5-B": [
+      "saved",
+      false
+    ],
+    "dev2-t5-C": [
+      "saved",
+      false
+    ],
+    "dev2-t5-D": [
+      "saved",
+      false
+    ],
+    "diag-t4-A": [
+      "saved",
+      false
+    ],
+    "diag-t4-B": [
+      "saved_model_error",
+      false
+    ],
+    "diag-t4-C": [
+      "saved",
+      false
+    ],
+    "diag-t4-D": [
+      "saved",
+      false
+    ]
+  },
+  "grader_sha256": "dbc74b0beedb355a2f7d7972cfd8c53215d33838eead0a61b41e25383ef2bbaf",
+  "reader_agreement": {
+    "component_agreements": 123,
+    "component_decisions": 132,
+    "whole_output_agreements": 35,
+    "whole_output_total": 44
+  },
+  "unique_observed_producer_boots": 44,
+  "verified": true
+}

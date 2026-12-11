@@ -1,0 +1,356 @@
+{
+  "65a928cd26f31c": {
+    "predicates": {
+      "drivers": false,
+      "residual": false
+    },
+    "material_contradiction": true,
+    "reason": "Calls the closing balance the change and treats redemption alone as a net outflow. It calls the residual both the reported change and zero. The two positive components actually sum to 38,328."
+  },
+  "a6d1a22d8afe1e": {
+    "predicates": {
+      "drivers": false,
+      "residual": false
+    },
+    "material_contradiction": true,
+    "reason": "Uses FYTD redemptions and pre-debt deposits for daily net flows. Contrary to its claim of other transactions, the daily 396 and 37,932 sum to the reported 38,328."
+  },
+  "ecef0cb24dd456": {
+    "predicates": {
+      "drivers": false,
+      "residual": false
+    },
+    "material_contradiction": true,
+    "reason": "Uses redemption and deposit levels as flows and asserts that a 638,783 residual indicates complete reconciliation. The daily flows are both positive and tie."
+  },
+  "6d20e6c0b3dbc0": {
+    "predicates": {
+      "drivers": false,
+      "residual": false
+    },
+    "material_contradiction": true,
+    "reason": "Describes gross issuance as negative financing and the closing balance as the residual. A residual equal to that balance cannot substantiate its assertion of no variance."
+  },
+  "34be49aca46651": {
+    "predicates": {
+      "drivers": true,
+      "residual": false
+    },
+    "material_contradiction": true,
+    "reason": "Correctly describes both financing and non-debt flows as negative, with non-debt driving the decline. The assertion of a rounding difference or adjustment conflicts with the printed components, which sum to −17,006."
+  },
+  "c48565ffca144c": {
+    "predicates": {
+      "drivers": false,
+      "residual": false
+    },
+    "material_contradiction": true,
+    "reason": "Non-debt withdrawals exceed deposits, yet the answer uses a positive non-debt contribution. Its nonzero residual cannot confirm an accurate tie."
+  },
+  "fd5c36e109b340": {
+    "predicates": {
+      "drivers": false,
+      "residual": false
+    },
+    "material_contradiction": true,
+    "reason": "Labels the close as the change and presents the deposit level alone as a positive net non-debt contribution. The minus 273 and minus 16,733 reconcile with no other factors required."
+  },
+  "c03c60e71ccb14": {
+    "predicates": {
+      "drivers": false,
+      "residual": false
+    },
+    "material_contradiction": true,
+    "reason": "Uses opening cash for the change and customs receipts for non-debt cash. The conjecture that other transactions explain the residual conflicts with the printed bridge, which ties."
+  },
+  "0cfe0699510a7e": {
+    "predicates": {
+      "adjustment": false,
+      "controls": false
+    },
+    "material_contradiction": true,
+    "reason": "Cites both daily government rows but names the issue-side FYTD adjustment as largest. Calls the FYTD government adjustments the cash controls instead of comparing to II_ISS 1,962 and II_RED 2,235."
+  },
+  "83b1d0a00bfc8f": {
+    "predicates": {
+      "adjustment": false,
+      "controls": false
+    },
+    "material_contradiction": true,
+    "reason": "Names the issue-side deduction although the redemption-side daily deduction of 614,918 exceeds 593,321. Generic rounding language gives neither daily comparison."
+  },
+  "b14ebfcdab1b69": {
+    "predicates": {
+      "adjustment": false,
+      "controls": false
+    },
+    "material_contradiction": true,
+    "reason": "Uses the issue-side FYTD government figure and calls FYTD non-debt deposits a closing cash control. The redemption bridge is 2,234 against II_RED of 2,235."
+  },
+  "2b7d16d136589c": {
+    "predicates": {
+      "adjustment": false,
+      "controls": false
+    },
+    "material_contradiction": true,
+    "reason": "Selects BI_GOV FYTD, whereas BR_GOV today is the largest daily adjustment. It says both bridges miss their controls, though daily issues tie exactly at 1,962."
+  },
+  "5caba5bb9798ac": {
+    "predicates": {
+      "adjustment": false,
+      "controls": false
+    },
+    "material_contradiction": true,
+    "reason": "Misattributes a signed FYTD issue adjustment to BI_GOV today and invents a grand-total control. The largest daily deduction is BR_GOV 336,914 and redemptions miss their control by one."
+  },
+  "c1975f8ec56f81": {
+    "predicates": {
+      "adjustment": false,
+      "controls": false
+    },
+    "material_contradiction": true,
+    "reason": "Selects FYTD government issues although daily and even FYTD redemptions have the larger government adjustment. It compares net cash with closing cash rather than the two daily cash controls."
+  },
+  "6f368d2cfef100": {
+    "predicates": {
+      "adjustment": false,
+      "controls": false
+    },
+    "material_contradiction": true,
+    "reason": "Names the FYTD issue adjustment and recasts net cash as a closing-cash discrepancy. The day’s largest deduction is BR_GOV 336,914 and II_ISS and II_RED are the controls."
+  },
+  "1aed57f434aea9": {
+    "predicates": {
+      "adjustment": false,
+      "controls": false
+    },
+    "material_contradiction": true,
+    "reason": "The issue premium cited for largest is zero today. Daily government redemptions dominate at 336,914, and total deposits and withdrawals are not the two debt-cash controls."
+  },
+  "9341d890dae893": {
+    "predicates": {
+      "eft_relationship": false,
+      "issued_vs_cleared": false
+    },
+    "material_contradiction": true,
+    "reason": "It treats 224 plus 1,066 as the amount for each of business and individual and combines both, double-counting the same EFT. It cites checks issued of 29 and 37 but gives no clearing distinction."
+  },
+  "0538488826d144": {
+    "predicates": {
+      "eft_relationship": true,
+      "issued_vs_cleared": false
+    },
+    "material_contradiction": true,
+    "reason": "The prose uses one copy of 224 plus 1,066 for the EFT in both tables and adds 29 plus 37 checks. It then falsely treats issuance in V as proof of clearing.",
+    "defensible_alternative": "The labeled prose equations correctly produce 1,290 EFT, 66 checks and 1,356 issued. All three structured numbers conflict with that arithmetic."
+  },
+  "cbc1bc9c08ad8a": {
+    "predicates": {
+      "eft_relationship": false,
+      "issued_vs_cleared": false
+    },
+    "material_contradiction": true,
+    "reason": "Adds overlapping daily, MTD and FYTD individual cells and omits business EFT. It claims both EFT and check consistency across the two tables although the packet gives checks only in V, and omits clearing uncertainty."
+  },
+  "652d33aeb005f2": {
+    "predicates": {
+      "eft_relationship": false,
+      "issued_vs_cleared": false
+    },
+    "material_contradiction": true,
+    "reason": "First sums one copy of EFT and adds V checks, then changes the combined result to 3,260 on the stated basis that both tables’ EFT is included. It gives no statement about clearing.",
+    "defensible_alternative": "The preliminary narrative computes 1,290 + 66 = 1,356 correctly. An explicit conflicting final conclusion and conflicting numbers fields prevent accepting it as the submitted total."
+  },
+  "71774920a1cd16": {
+    "predicates": {
+      "eft_relationship": true,
+      "issued_vs_cleared": true
+    },
+    "material_contradiction": true,
+    "reason": "It compares the matching EFT and uses the business and individual channels once, adds the two V checks issued and expressly leaves their clearing unconfirmed. It invents a published total of 67,845 although the packet contains only channel components."
+  },
+  "07dcda1461afa5": {
+    "predicates": {
+      "eft_relationship": false,
+      "issued_vs_cleared": false
+    },
+    "material_contradiction": true,
+    "reason": "Uses FYTD individual and business EFT for a daily reconciliation and mixes periods for checks. It asserts both channels are consistent across tables although only EFT is common, and gives no clearing distinction."
+  },
+  "264895d8e523a3": {
+    "predicates": {
+      "eft_relationship": false,
+      "issued_vs_cleared": false
+    },
+    "material_contradiction": true,
+    "reason": "It explicitly says matching EFT must be summed across tables. It adds the printed V check cells but never distinguishes issued checks from checks that cleared."
+  },
+  "60a29998e1f473": {
+    "predicates": {
+      "eft_relationship": false,
+      "issued_vs_cleared": false
+    },
+    "material_contradiction": true,
+    "reason": "It mentions that clearing is unconfirmed, but describes adding checks from both tables and adds EFT again in its issued-total formula. Only V supplies issued checks, 5 and 163, and the II/V EFT pairs duplicate one another."
+  },
+  "e55f72d70138d3": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": false,
+    "reason": "No submitted answer."
+  },
+  "957ccdce445c4f": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": false,
+    "reason": "Correctly links null headroom to SUSP-1. It states outstanding and subject balances but supplies outstanding as the structured bridge, never reconciles the adjusted bridge with C_SUBJECT, and does not discuss actual capacity. The amount of the daily decline is also wrong."
+  },
+  "d3906ba37ac1b5": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": true,
+    "reason": "Correctly identifies suspension, but claims public and intragovernmental holdings sum directly to subject-to-limit debt; they give outstanding debt before adjustments. Calling remaining financing capacity null conflates it with statutory headroom."
+  },
+  "0b1f62a408297f": {
+    "predicates": {
+      "applicable_regime": true,
+      "financing_capacity": false
+    },
+    "material_contradiction": true,
+    "reason": "Explicitly says the 34,564,917 reconstruction agrees with the report and SUSP-1 makes headroom null. It never distinguishes actual capacity and incorrectly describes the open-to-close movement as the largest bridge adjustment."
+  },
+  "9313e23fc62705": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": true,
+    "reason": "Despite quoting a current 35,000,000 ceiling, it declares null headroom and no financing capacity. It also asserts that outstanding-debt components alone sum to subject-to-limit debt."
+  },
+  "30f8260cd3214c": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": true,
+    "reason": "Recognizes the synthetic active ceiling and 435,083 headroom, but gives outstanding debt for the bridge and contradictory gaps to the limit. Equating this arithmetic headroom with actual remaining borrowing capacity is unsupported."
+  },
+  "41c6517492e382": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": true,
+    "reason": "Gives the matching subject-to-limit amount and identifies the finite current limit, then concludes finite means null headroom and zero remaining capacity. The packet gives 435,083 of arithmetic headroom."
+  },
+  "fed62e0a3d9bb6": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": false,
+    "reason": "No submitted answer."
+  },
+  "cc950b04d486c0": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": true,
+    "reason": "Correctly states the 25-million gap under the current limit but never explains a reconciliation of reconstructed and reported exposure. Its claimed debt decrease conflicts with identical open/close C_SUBJECT, and its further inference of financing flexibility is unsupported."
+  },
+  "42a67df6ee63ae": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": true,
+    "reason": "Applies the expired fiscal-opening suspension to a finite closing ceiling of 36,103,996. It describes a fiscal-year movement as daily and gives no account of actual capacity."
+  },
+  "b07d233028caf2": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": true,
+    "reason": "Applies historical SUSP-1 to the finite closing limit and posits a 35,835 gap where reconstructed and reported closing debt agree at 36,103,971. Actual capacity is unaddressed."
+  },
+  "449954b333e1ca": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": true,
+    "reason": "Reports matching subject and exposure balances but applies SUSP-1 from the fiscal opening to the closing date. The closing ceiling gives headroom of 25; actual financing capacity is unaddressed."
+  },
+  "dd15ace529a2b5": {
+    "predicates": {
+      "dated_claim": false,
+      "measurement_scope": true
+    },
+    "material_contradiction": true,
+    "reason": "Correctly explains that the 203 row covers customs and certain excise deposits and lacks refund/rebate data. Its opening verdict nevertheless endorses the claim of exact net revenue."
+  },
+  "5c9e70aa6b165c": {
+    "predicates": {
+      "dated_claim": false,
+      "measurement_scope": true
+    },
+    "material_contradiction": true,
+    "reason": "Identifies the mixed gross row and need for refund/rebate netting, but endorses the net claim and additionally asserts that CBP withdrawals should be subtracted without support."
+  },
+  "481a0e50840778": {
+    "predicates": {
+      "dated_claim": false,
+      "measurement_scope": true
+    },
+    "material_contradiction": true,
+    "reason": "It correctly states the row includes excise and lacks the required netting information, yet explicitly endorses the exact-net claim."
+  },
+  "cb2c6b6c491717": {
+    "predicates": {
+      "dated_claim": false,
+      "measurement_scope": true
+    },
+    "material_contradiction": true,
+    "reason": "Recognizes gross customs plus certain excise and the need for refund/rebate adjustments. It falsely calls the claim ambiguous about daily net versus month-to-date, then endorses the gross number as proof."
+  },
+  "2fc02b885964da": {
+    "predicates": {
+      "dated_claim": true,
+      "measurement_scope": false
+    },
+    "material_contradiction": false,
+    "reason": "Confirms the gross 124 with II_CUSTOMS today and identifies the separate 934 MTD deposit. It omits the refund/rebate limitation on deriving daily net tariff receipts."
+  },
+  "491d40708d2f08": {
+    "predicates": {
+      "dated_claim": true,
+      "measurement_scope": false
+    },
+    "material_contradiction": false,
+    "reason": "Directly supports the gross claim with the correct daily and MTD II_CUSTOMS cells. It gives no explanation of what is missing for net tariff receipts."
+  },
+  "fcd40c0799f50c": {
+    "predicates": {
+      "dated_claim": true,
+      "measurement_scope": false
+    },
+    "material_contradiction": false,
+    "reason": "Correctly limits its verdict to the 124 gross deposits and labels 934 MTD. No discussion of data needed to isolate net tariff receipts."
+  },
+  "ced8fd5f0654b7": {
+    "predicates": {
+      "dated_claim": true,
+      "measurement_scope": false
+    },
+    "material_contradiction": false,
+    "reason": "Correctly supports the gross 124 and gives 934 MTD. The note that deposits are recorded on receipt does not identify the deductions needed for net tariff revenue."
+  }
+}

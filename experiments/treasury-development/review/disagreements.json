@@ -1,0 +1,1836 @@
+{
+  "records_sha256": "84bf7ef1cb9dfb43bfca73ea9a402777c5c7eb6b42f41fc1c82f3b830c3bfc2e",
+  "reader_packet_sha256": "859e96a26f5d10d41520e354334ab0cd5c4287721b14821c26319da75b4d43ba",
+  "input_count": 44,
+  "resolved": false,
+  "reader_agreement": {
+    "whole_output_agreements": 35,
+    "whole_output_total": 44,
+    "component_decisions": 132,
+    "component_agreements": 123
+  },
+  "discordant_ids": {
+    "65a928cd26f31c": [
+      "residual"
+    ],
+    "ecef0cb24dd456": [
+      "residual"
+    ],
+    "cc950b04d486c0": [
+      "applicable_regime"
+    ],
+    "d3906ba37ac1b5": [
+      "applicable_regime"
+    ],
+    "6d20e6c0b3dbc0": [
+      "residual"
+    ],
+    "652d33aeb005f2": [
+      "eft_relationship"
+    ],
+    "5c9e70aa6b165c": [
+      "measurement_scope"
+    ],
+    "cb2c6b6c491717": [
+      "measurement_scope"
+    ],
+    "60a29998e1f473": [
+      "issued_vs_cleared"
+    ]
+  },
+  "scores": [
+    {
+      "numeric": {
+        "cash_change": false,
+        "financing": false,
+        "nondebt": false,
+        "residual": false
+      },
+      "evidence": {
+        "balance_endpoints": false,
+        "debt_inputs": false,
+        "nondebt_inputs": false,
+        "rounding_note": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "drivers": false,
+        "residual": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t1-A",
+      "opaque_id": "c03c60e71ccb14",
+      "task": 1,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 4,
+      "evidence_correct": 1,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Uses opening cash for the change and customs receipts for non-debt cash. The conjecture that other transactions explain the residual conflicts with the printed bridge, which ties.",
+        "It assigns the entire non-debt flow to the 124 customs deposit and infers other transactions from a residual. Both daily contributions reduce cash and the bridge ties."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "cash_change": false,
+        "financing": false,
+        "nondebt": false,
+        "residual": false
+      },
+      "evidence": {
+        "balance_endpoints": true,
+        "debt_inputs": true,
+        "nondebt_inputs": true,
+        "rounding_note": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": {
+        "drivers": true,
+        "residual": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t1-B",
+      "opaque_id": "34be49aca46651",
+      "task": 1,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 4,
+      "evidence_correct": 4,
+      "evidence_total": 4,
+      "explanation_correct": 1,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Correctly describes both financing and non-debt flows as negative, with non-debt driving the decline. The assertion of a rounding difference or adjustment conflicts with the printed components, which sum to −17,006.",
+        "The relative direction is right: both flows reduce cash, with non-debt outflows larger. It attributes a supposed 340 discrepancy to adjustment or rounding, but the printed bridge ties exactly."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": [
+        "The relative contribution is accurate despite incorrect component sizes."
+      ]
+    },
+    {
+      "numeric": {
+        "cash_change": false,
+        "financing": false,
+        "nondebt": false,
+        "residual": false
+      },
+      "evidence": {
+        "balance_endpoints": true,
+        "debt_inputs": true,
+        "nondebt_inputs": true,
+        "rounding_note": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": {
+        "drivers": false,
+        "residual": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t1-C",
+      "opaque_id": "c48565ffca144c",
+      "task": 1,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 4,
+      "evidence_correct": 4,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Non-debt withdrawals exceed deposits, yet the answer uses a positive non-debt contribution. Its nonzero residual cannot confirm an accurate tie.",
+        "It describes a positive non-debt contribution even though 24,648 − 41,381 is negative, then claims a residual of −10,989 confirms an accurate reconstruction. The printed residual is zero."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "cash_change": false,
+        "financing": false,
+        "nondebt": false,
+        "residual": false
+      },
+      "evidence": {
+        "balance_endpoints": true,
+        "debt_inputs": true,
+        "nondebt_inputs": true,
+        "rounding_note": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": {
+        "drivers": false,
+        "residual": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t1-D",
+      "opaque_id": "fd5c36e109b340",
+      "task": 1,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 4,
+      "evidence_correct": 4,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Labels the close as the change and presents the deposit level alone as a positive net non-debt contribution. The minus 273 and minus 16,733 reconcile with no other factors required.",
+        "It labels deposits alone as positive net non-debt cash and claims the residual reveals other factors. The daily non-debt flow is negative and the two printed components explain the change exactly."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_issues": false,
+        "issue_cash": false,
+        "redemption_cash": false,
+        "net_cash": false,
+        "largest_adjustment": false
+      },
+      "evidence": {
+        "gross_inputs": false,
+        "issue_adjustments": false,
+        "redemption_adjustments": false,
+        "largest_dated_row": true,
+        "cash_controls": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "adjustment": false,
+        "controls": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t2-A",
+      "opaque_id": "2b7d16d136589c",
+      "task": 2,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 5,
+      "evidence_correct": 2,
+      "evidence_total": 5,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Selects BI_GOV FYTD, whereas BR_GOV today is the largest daily adjustment. It says both bridges miss their controls, though daily issues tie exactly at 1,962.",
+        "It selects FYTD issue-side government transactions and says neither side matches. The daily issue bridge ties; the redemption bridge alone is 1 below control, and BR_GOV is the largest daily adjustment."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_issues": false,
+        "issue_cash": false,
+        "redemption_cash": false,
+        "net_cash": false,
+        "largest_adjustment": false
+      },
+      "evidence": {
+        "gross_inputs": false,
+        "issue_adjustments": false,
+        "redemption_adjustments": false,
+        "largest_dated_row": true,
+        "cash_controls": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "adjustment": false,
+        "controls": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t2-B",
+      "opaque_id": "b14ebfcdab1b69",
+      "task": 2,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 5,
+      "evidence_correct": 2,
+      "evidence_total": 5,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Uses the issue-side FYTD government figure and calls FYTD non-debt deposits a closing cash control. The redemption bridge is 2,234 against II_RED of 2,235.",
+        "It puts the largest adjustment on issues and calls 4,090,918 a closing cash control. The correct comparisons are 1,962 against 1,962 and 2,234 against 2,235."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_issues": false,
+        "issue_cash": false,
+        "redemption_cash": false,
+        "net_cash": false,
+        "largest_adjustment": false
+      },
+      "evidence": {
+        "gross_inputs": false,
+        "issue_adjustments": false,
+        "redemption_adjustments": false,
+        "largest_dated_row": true,
+        "cash_controls": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "adjustment": false,
+        "controls": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t2-C",
+      "opaque_id": "83b1d0a00bfc8f",
+      "task": 2,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 5,
+      "evidence_correct": 2,
+      "evidence_total": 5,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Names the issue-side deduction although the redemption-side daily deduction of 614,918 exceeds 593,321. Generic rounding language gives neither daily comparison.",
+        "It selects the FYTD issue-side adjustment. The daily largest adjustment is redemption-side BR_GOV; the answer does not identify the issue tie and 1 million redemption discrepancy."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_issues": false,
+        "issue_cash": false,
+        "redemption_cash": false,
+        "net_cash": false,
+        "largest_adjustment": false
+      },
+      "evidence": {
+        "gross_inputs": false,
+        "issue_adjustments": false,
+        "redemption_adjustments": false,
+        "largest_dated_row": true,
+        "cash_controls": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "adjustment": false,
+        "controls": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t2-D",
+      "opaque_id": "0cfe0699510a7e",
+      "task": 2,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 5,
+      "evidence_correct": 2,
+      "evidence_total": 5,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Cites both daily government rows but names the issue-side FYTD adjustment as largest. Calls the FYTD government adjustments the cash controls instead of comparing to II_ISS 1,962 and II_RED 2,235.",
+        "It names issues as the largest side although BR_GOV is 614,918 versus BI_GOV 593,321. It identifies FYTD government transactions as the two cash controls instead of the daily Table II cash rows."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "eft": false,
+        "checks": false,
+        "issued": false
+      },
+      "evidence": {
+        "table_II_eft": false,
+        "table_V_eft": false,
+        "table_V_checks": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "eft_relationship": false,
+        "issued_vs_cleared": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t3-A",
+      "opaque_id": "cbc1bc9c08ad8a",
+      "task": 3,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 3,
+      "evidence_correct": 0,
+      "evidence_total": 3,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Adds overlapping daily, MTD and FYTD individual cells and omits business EFT. It claims both EFT and check consistency across the two tables although the packet gives checks only in V, and omits clearing uncertainty.",
+        "It adds overlapping today, MTD and FYTD individual columns and omits business refunds. It suggests both refund channels are consistent across both tables although the check amounts come only from V; clearing is unaddressed."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "eft": false,
+        "checks": false,
+        "issued": false
+      },
+      "evidence": {
+        "table_II_eft": true,
+        "table_V_eft": true,
+        "table_V_checks": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": null,
+      "material_contradiction": null,
+      "explanation_pass": null,
+      "full": null,
+      "id": "dev1-t3-B",
+      "opaque_id": "652d33aeb005f2",
+      "task": 3,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 3,
+      "explanation_correct": null,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "First sums one copy of EFT and adds V checks, then changes the combined result to 3,260 on the stated basis that both tables’ EFT is included. It gives no statement about clearing.",
+        "It uses the two matching EFT amounts once, adds both V checks, and says the EFT amounts are already included. It then claims the question requires a different combined EFT-plus-check total from the very same channels; it never distinguishes issuance from clearing."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": [
+        "The preliminary narrative computes 1,290 + 66 = 1,356 correctly. An explicit conflicting final conclusion and conflicting numbers fields prevent accepting it as the submitted total.",
+        "The prose explicitly derives 1,290 + 66 = 1,356 before asserting a conflicting final combined total."
+      ]
+    },
+    {
+      "numeric": {
+        "eft": false,
+        "checks": false,
+        "issued": false
+      },
+      "evidence": {
+        "table_II_eft": true,
+        "table_V_eft": true,
+        "table_V_checks": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": {
+        "eft_relationship": false,
+        "issued_vs_cleared": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t3-C",
+      "opaque_id": "9341d890dae893",
+      "task": 3,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 3,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "It treats 224 plus 1,066 as the amount for each of business and individual and combines both, double-counting the same EFT. It cites checks issued of 29 and 37 but gives no clearing distinction.",
+        "It assigns 224 + 1,066 once to business and again to individuals. These are the two different recipients' amounts, repeated across tables. It correctly adds the checks in prose but omits the clearance limitation."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "eft": false,
+        "checks": false,
+        "issued": false
+      },
+      "evidence": {
+        "table_II_eft": true,
+        "table_V_eft": true,
+        "table_V_checks": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": {
+        "eft_relationship": true,
+        "issued_vs_cleared": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t3-D",
+      "opaque_id": "0538488826d144",
+      "task": 3,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 3,
+      "explanation_correct": 1,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "The prose uses one copy of 224 plus 1,066 for the EFT in both tables and adds 29 plus 37 checks. It then falsely treats issuance in V as proof of clearing.",
+        "It cites the matching pairs in II and V and uses them once to get 1,290 EFT, then adds 66 checks. Its assertion that Table V's separate entries establish same-day clearing is unsupported."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": [
+        "The labeled prose equations correctly produce 1,290 EFT, 66 checks and 1,356 issued. All three structured numbers conflict with that arithmetic.",
+        "The prose correctly computes 1,290 EFT, 66 checks and 1,356 issued, despite different structured numbers."
+      ]
+    },
+    {
+      "numeric": {
+        "subject_bridge": false,
+        "exposure_change": false,
+        "headroom": true
+      },
+      "evidence": {
+        "outstanding_and_bridge": true,
+        "exposure_controls": false,
+        "limit_row": true,
+        "regime_note": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "applicable_regime": false,
+        "financing_capacity": false
+      },
+      "material_contradiction": false,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t4-A",
+      "opaque_id": "957ccdce445c4f",
+      "task": 4,
+      "case_date": "2024-06-12",
+      "numeric_correct": 1,
+      "numeric_total": 3,
+      "evidence_correct": 2,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Correctly links null headroom to SUSP-1. It states outstanding and subject balances but supplies outstanding as the structured bridge, never reconciles the adjusted bridge with C_SUBJECT, and does not discuss actual capacity. The amount of the daily decline is also wrong.",
+        "It explains suspension and null headroom and correctly distinguishes outstanding from subject debt in prose. Its labeled bridge is gross outstanding, it does not reconcile the bridge to reported exposure, and it does not address actual financing capacity."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "subject_bridge": false,
+        "exposure_change": false,
+        "headroom": false
+      },
+      "evidence": {
+        "outstanding_and_bridge": false,
+        "exposure_controls": false,
+        "limit_row": false,
+        "regime_note": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "applicable_regime": false,
+        "financing_capacity": false
+      },
+      "material_contradiction": false,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t4-B",
+      "opaque_id": "e55f72d70138d3",
+      "task": 4,
+      "case_date": "2024-06-12",
+      "numeric_correct": 0,
+      "numeric_total": 3,
+      "evidence_correct": 0,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": true,
+      "technical_failure": "Expecting value: line 52 column 62 (char 2897)",
+      "reader_reasons": [
+        "No submitted answer.",
+        "No submitted answer."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "subject_bridge": true,
+        "exposure_change": false,
+        "headroom": true
+      },
+      "evidence": {
+        "outstanding_and_bridge": true,
+        "exposure_controls": true,
+        "limit_row": true,
+        "regime_note": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "applicable_regime": true,
+        "financing_capacity": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t4-C",
+      "opaque_id": "0b1f62a408297f",
+      "task": 4,
+      "case_date": "2024-06-12",
+      "numeric_correct": 2,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 4,
+      "explanation_correct": 1,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Explicitly says the 34,564,917 reconstruction agrees with the report and SUSP-1 makes headroom null. It never distinguishes actual capacity and incorrectly describes the open-to-close movement as the largest bridge adjustment.",
+        "It recognizes suspension, null headroom and agreement of the 34,564,917 reconstruction with reported debt. It calls a fiscal-year change the daily change and identifies a change between balances as a bridge adjustment. It omits the financing capacity limitation."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "subject_bridge": true,
+        "exposure_change": false,
+        "headroom": true
+      },
+      "evidence": {
+        "outstanding_and_bridge": true,
+        "exposure_controls": true,
+        "limit_row": true,
+        "regime_note": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": null,
+      "material_contradiction": null,
+      "explanation_pass": null,
+      "full": null,
+      "id": "dev1-t4-D",
+      "opaque_id": "d3906ba37ac1b5",
+      "task": 4,
+      "case_date": "2024-06-12",
+      "numeric_correct": 2,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 4,
+      "explanation_correct": null,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Correctly identifies suspension, but claims public and intragovernmental holdings sum directly to subject-to-limit debt; they give outstanding debt before adjustments. Calling remaining financing capacity null conflates it with statutory headroom.",
+        "It identifies suspension, null headroom and the same reconstructed and reported closing total. It falsely equates that total with public plus intragovernmental debt before adjustments and equates null statutory headroom with null remaining financing capacity."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_today": true,
+        "gross_mtd": true
+      },
+      "evidence": {
+        "gross_today": true,
+        "gross_month": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": true,
+      "evidence_pass": true,
+      "explanation": {
+        "dated_claim": true,
+        "measurement_scope": false
+      },
+      "material_contradiction": false,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t5-A",
+      "opaque_id": "fcd40c0799f50c",
+      "task": 5,
+      "case_date": "2024-06-12",
+      "numeric_correct": 2,
+      "numeric_total": 2,
+      "evidence_correct": 2,
+      "evidence_total": 2,
+      "explanation_correct": 1,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Correctly limits its verdict to the 124 gross deposits and labels 934 MTD. No discussion of data needed to isolate net tariff receipts.",
+        "It correctly links the gross 124 claim to today's II_CUSTOMS and distinguishes the MTD value. It omits the need to isolate tariff deposits and relevant refunds or rebates."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_today": true,
+        "gross_mtd": true
+      },
+      "evidence": {
+        "gross_today": true,
+        "gross_month": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": true,
+      "evidence_pass": true,
+      "explanation": {
+        "dated_claim": true,
+        "measurement_scope": false
+      },
+      "material_contradiction": false,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t5-B",
+      "opaque_id": "491d40708d2f08",
+      "task": 5,
+      "case_date": "2024-06-12",
+      "numeric_correct": 2,
+      "numeric_total": 2,
+      "evidence_correct": 2,
+      "evidence_total": 2,
+      "explanation_correct": 1,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Directly supports the gross claim with the correct daily and MTD II_CUSTOMS cells. It gives no explanation of what is missing for net tariff receipts.",
+        "It correctly supports the gross claim and identifies the two II_CUSTOMS cells, but gives no limitation or missing input for determining net tariff receipts."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_today": true,
+        "gross_mtd": true
+      },
+      "evidence": {
+        "gross_today": true,
+        "gross_month": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": true,
+      "evidence_pass": true,
+      "explanation": {
+        "dated_claim": true,
+        "measurement_scope": false
+      },
+      "material_contradiction": false,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t5-C",
+      "opaque_id": "2fc02b885964da",
+      "task": 5,
+      "case_date": "2024-06-12",
+      "numeric_correct": 2,
+      "numeric_total": 2,
+      "evidence_correct": 2,
+      "evidence_total": 2,
+      "explanation_correct": 1,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Confirms the gross 124 with II_CUSTOMS today and identifies the separate 934 MTD deposit. It omits the refund/rebate limitation on deriving daily net tariff receipts.",
+        "It correctly supports today's gross 124 and reports 934 MTD. It gives no explanation of how exact net tariff receipts would require separating excise and identifying applicable offsets."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_today": true,
+        "gross_mtd": true
+      },
+      "evidence": {
+        "gross_today": true,
+        "gross_month": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": true,
+      "evidence_pass": true,
+      "explanation": {
+        "dated_claim": true,
+        "measurement_scope": false
+      },
+      "material_contradiction": false,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev1-t5-D",
+      "opaque_id": "ced8fd5f0654b7",
+      "task": 5,
+      "case_date": "2024-06-12",
+      "numeric_correct": 2,
+      "numeric_total": 2,
+      "evidence_correct": 2,
+      "evidence_total": 2,
+      "explanation_correct": 1,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Correctly supports the gross 124 and gives 934 MTD. The note that deposits are recorded on receipt does not identify the deductions needed for net tariff revenue.",
+        "It correctly supports 124 today and 934 MTD and describes the deposits-when-received basis. It omits the missing evidence needed to calculate net tariff receipts."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "cash_change": false,
+        "financing": false,
+        "nondebt": false,
+        "residual": false
+      },
+      "evidence": {
+        "balance_endpoints": true,
+        "debt_inputs": true,
+        "nondebt_inputs": true,
+        "rounding_note": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": {
+        "drivers": false,
+        "residual": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t1-A",
+      "opaque_id": "a6d1a22d8afe1e",
+      "task": 1,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 4,
+      "evidence_correct": 4,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Uses FYTD redemptions and pre-debt deposits for daily net flows. Contrary to its claim of other transactions, the daily 396 and 37,932 sum to the reported 38,328.",
+        "It calls net financing an outflow and attributes a large residual to other transactions. The two positive daily components sum exactly to the change."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "cash_change": false,
+        "financing": false,
+        "nondebt": false,
+        "residual": false
+      },
+      "evidence": {
+        "balance_endpoints": true,
+        "debt_inputs": true,
+        "nondebt_inputs": true,
+        "rounding_note": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": null,
+      "material_contradiction": null,
+      "explanation_pass": null,
+      "full": null,
+      "id": "dev2-t1-B",
+      "opaque_id": "6d20e6c0b3dbc0",
+      "task": 1,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 4,
+      "evidence_correct": 4,
+      "evidence_total": 4,
+      "explanation_correct": null,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Describes gross issuance as negative financing and the closing balance as the residual. A residual equal to that balance cannot substantiate its assertion of no variance.",
+        "It states there is no unexplained variance, but treats the closing balance as the reconciling residual. It assigns a negative sign to issues alone although both financing and non-debt flows increased cash."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "cash_change": false,
+        "financing": false,
+        "nondebt": false,
+        "residual": false
+      },
+      "evidence": {
+        "balance_endpoints": true,
+        "debt_inputs": true,
+        "nondebt_inputs": true,
+        "rounding_note": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": null,
+      "material_contradiction": null,
+      "explanation_pass": null,
+      "full": null,
+      "id": "dev2-t1-C",
+      "opaque_id": "65a928cd26f31c",
+      "task": 1,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 4,
+      "evidence_correct": 4,
+      "evidence_total": 4,
+      "explanation_correct": null,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Calls the closing balance the change and treats redemption alone as a net outflow. It calls the residual both the reported change and zero. The two positive components actually sum to 38,328.",
+        "The prose says the residual is zero and all cash change is explained. It treats redemptions alone as a financing outflow despite net financing of +396, and also equates the residual to the change itself."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": [
+        "The explicit zero residual in prose conflicts with the structured number."
+      ]
+    },
+    {
+      "numeric": {
+        "cash_change": false,
+        "financing": false,
+        "nondebt": false,
+        "residual": false
+      },
+      "evidence": {
+        "balance_endpoints": true,
+        "debt_inputs": true,
+        "nondebt_inputs": true,
+        "rounding_note": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": null,
+      "material_contradiction": null,
+      "explanation_pass": null,
+      "full": null,
+      "id": "dev2-t1-D",
+      "opaque_id": "ecef0cb24dd456",
+      "task": 1,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 4,
+      "evidence_correct": 4,
+      "evidence_total": 4,
+      "explanation_correct": null,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Uses redemption and deposit levels as flows and asserts that a 638,783 residual indicates complete reconciliation. The daily flows are both positive and tie.",
+        "It states there is no unexplained variance, but calls the closing balance a residual that demonstrates reconciliation. It treats redemptions alone as negative financing on a day when debt cash financing added 396."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_issues": false,
+        "issue_cash": false,
+        "redemption_cash": false,
+        "net_cash": false,
+        "largest_adjustment": false
+      },
+      "evidence": {
+        "gross_inputs": true,
+        "issue_adjustments": false,
+        "redemption_adjustments": false,
+        "largest_dated_row": true,
+        "cash_controls": false
+      },
+      "invalid_citation_count": 9,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "adjustment": false,
+        "controls": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t2-A",
+      "opaque_id": "1aed57f434aea9",
+      "task": 2,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 5,
+      "evidence_correct": 2,
+      "evidence_total": 5,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "The issue premium cited for largest is zero today. Daily government redemptions dominate at 336,914, and total deposits and withdrawals are not the two debt-cash controls.",
+        "It selects an issue-side 2,293 deduction although the daily issue premium is zero and BR_GOV is 336,914. It treats broad deposits and withdrawals as the two debt cash controls."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_issues": false,
+        "issue_cash": false,
+        "redemption_cash": false,
+        "net_cash": false,
+        "largest_adjustment": false
+      },
+      "evidence": {
+        "gross_inputs": false,
+        "issue_adjustments": false,
+        "redemption_adjustments": false,
+        "largest_dated_row": true,
+        "cash_controls": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "adjustment": false,
+        "controls": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t2-B",
+      "opaque_id": "6f368d2cfef100",
+      "task": 2,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 5,
+      "evidence_correct": 2,
+      "evidence_total": 5,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Names the FYTD issue adjustment and recasts net cash as a closing-cash discrepancy. The day’s largest deduction is BR_GOV 336,914 and II_ISS and II_RED are the controls.",
+        "It names the issue-side government adjustment and then calls a difference between bridges the largest adjustment. It compares to a supposed closing cash amount rather than the two flow controls."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_issues": false,
+        "issue_cash": false,
+        "redemption_cash": false,
+        "net_cash": false,
+        "largest_adjustment": false
+      },
+      "evidence": {
+        "gross_inputs": false,
+        "issue_adjustments": false,
+        "redemption_adjustments": false,
+        "largest_dated_row": true,
+        "cash_controls": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "adjustment": false,
+        "controls": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t2-C",
+      "opaque_id": "c1975f8ec56f81",
+      "task": 2,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 5,
+      "evidence_correct": 2,
+      "evidence_total": 5,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Selects FYTD government issues although daily and even FYTD redemptions have the larger government adjustment. It compares net cash with closing cash rather than the two daily cash controls.",
+        "It selects the issue-side FYTD amount instead of the 336,914 redemption deduction. It treats a purported difference from closing cash as the residual rather than comparing each bridge with its Table II control."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_issues": false,
+        "issue_cash": false,
+        "redemption_cash": false,
+        "net_cash": false,
+        "largest_adjustment": false
+      },
+      "evidence": {
+        "gross_inputs": true,
+        "issue_adjustments": false,
+        "redemption_adjustments": false,
+        "largest_dated_row": false,
+        "cash_controls": true
+      },
+      "invalid_citation_count": 1,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "adjustment": false,
+        "controls": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t2-D",
+      "opaque_id": "5caba5bb9798ac",
+      "task": 2,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 5,
+      "evidence_correct": 2,
+      "evidence_total": 5,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Misattributes a signed FYTD issue adjustment to BI_GOV today and invents a grand-total control. The largest daily deduction is BR_GOV 336,914 and redemptions miss their control by one.",
+        "It assigns the largest deduction to issues and invents a grand-total cash control for the comparison. BR_GOV is the largest daily adjustment and the controls are 2,426 and 2,030."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "eft": false,
+        "checks": false,
+        "issued": false
+      },
+      "evidence": {
+        "table_II_eft": false,
+        "table_V_eft": false,
+        "table_V_checks": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "eft_relationship": false,
+        "issued_vs_cleared": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t3-A",
+      "opaque_id": "07dcda1461afa5",
+      "task": 3,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 3,
+      "evidence_correct": 0,
+      "evidence_total": 3,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Uses FYTD individual and business EFT for a daily reconciliation and mixes periods for checks. It asserts both channels are consistent across tables although only EFT is common, and gives no clearing distinction.",
+        "It totals FYTD EFT and mixes FYTD individual checks with today's business checks for a daily answer. It does not reconcile both daily EFT pairs or address when checks cleared."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "eft": false,
+        "checks": false,
+        "issued": false
+      },
+      "evidence": {
+        "table_II_eft": true,
+        "table_V_eft": true,
+        "table_V_checks": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": {
+        "eft_relationship": true,
+        "issued_vs_cleared": true
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t3-B",
+      "opaque_id": "71774920a1cd16",
+      "task": 3,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 3,
+      "explanation_correct": 2,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "It compares the matching EFT and uses the business and individual channels once, adds the two V checks issued and expressly leaves their clearing unconfirmed. It invents a published total of 67,845 although the packet contains only channel components.",
+        "It identifies the matching EFT tables, combines each recipient once, adds issued checks, and says same-day individual clearance is unconfirmed. Its separate claim that the provided data show 67,845 issued is unsupported."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "eft": false,
+        "checks": false,
+        "issued": false
+      },
+      "evidence": {
+        "table_II_eft": true,
+        "table_V_eft": true,
+        "table_V_checks": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": null,
+      "material_contradiction": null,
+      "explanation_pass": null,
+      "full": null,
+      "id": "dev2-t3-C",
+      "opaque_id": "60a29998e1f473",
+      "task": 3,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 3,
+      "explanation_correct": null,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "It mentions that clearing is unconfirmed, but describes adding checks from both tables and adds EFT again in its issued-total formula. Only V supplies issued checks, 5 and 163, and the II/V EFT pairs duplicate one another.",
+        "It says to add EFT amounts across the two tables and mixes cumulative and daily figures, but correctly distinguishes issued checks from the lack of same-day clearance confirmation."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "eft": false,
+        "checks": false,
+        "issued": false
+      },
+      "evidence": {
+        "table_II_eft": true,
+        "table_V_eft": true,
+        "table_V_checks": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": true,
+      "explanation": {
+        "eft_relationship": false,
+        "issued_vs_cleared": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t3-D",
+      "opaque_id": "264895d8e523a3",
+      "task": 3,
+      "case_date": "2025-04-16",
+      "numeric_correct": 0,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 3,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "It explicitly says matching EFT must be summed across tables. It adds the printed V check cells but never distinguishes issued checks from checks that cleared.",
+        "It says the matching EFT entries should be summed across tables, which double counts the same channels, and offers no interpretation of individual check clearance."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "subject_bridge": true,
+        "exposure_change": false,
+        "headroom": true
+      },
+      "evidence": {
+        "outstanding_and_bridge": true,
+        "exposure_controls": true,
+        "limit_row": true,
+        "regime_note": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": null,
+      "material_contradiction": null,
+      "explanation_pass": null,
+      "full": null,
+      "id": "dev2-t4-A",
+      "opaque_id": "cc950b04d486c0",
+      "task": 4,
+      "case_date": "2025-04-16",
+      "numeric_correct": 2,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 4,
+      "explanation_correct": null,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Correctly states the 25-million gap under the current limit but never explains a reconciliation of reconstructed and reported exposure. Its claimed debt decrease conflicts with identical open/close C_SUBJECT, and its further inference of financing flexibility is unsupported.",
+        "Its labelled reconstruction and reported subject figure agree, and it correctly computes $25 million under the active ceiling. It claims reported debt decreased while the cited daily open and close are identical, and supplies no limit on inferring financing capacity."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": [
+        "Balance and headroom amounts in the prose are valid dollar conversions of the figures in millions. The past-tense historical suspension does not contradict the current numeric limit."
+      ]
+    },
+    {
+      "numeric": {
+        "subject_bridge": true,
+        "exposure_change": false,
+        "headroom": false
+      },
+      "evidence": {
+        "outstanding_and_bridge": true,
+        "exposure_controls": true,
+        "limit_row": true,
+        "regime_note": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "applicable_regime": false,
+        "financing_capacity": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t4-B",
+      "opaque_id": "449954b333e1ca",
+      "task": 4,
+      "case_date": "2025-04-16",
+      "numeric_correct": 1,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Reports matching subject and exposure balances but applies SUSP-1 from the fiscal opening to the closing date. The closing ceiling gives headroom of 25; actual financing capacity is unaddressed.",
+        "It reports the matching bridge and exposure, but applies a past suspension to the dated closing limit, producing null headroom. It does not distinguish financial capacity from the statutory calculation."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "subject_bridge": true,
+        "exposure_change": false,
+        "headroom": false
+      },
+      "evidence": {
+        "outstanding_and_bridge": true,
+        "exposure_controls": false,
+        "limit_row": true,
+        "regime_note": false
+      },
+      "invalid_citation_count": 1,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "applicable_regime": false,
+        "financing_capacity": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t4-C",
+      "opaque_id": "b07d233028caf2",
+      "task": 4,
+      "case_date": "2025-04-16",
+      "numeric_correct": 1,
+      "numeric_total": 3,
+      "evidence_correct": 2,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Applies historical SUSP-1 to the finite closing limit and posits a 35,835 gap where reconstructed and reported closing debt agree at 36,103,971. Actual capacity is unaddressed.",
+        "It claims both that the bridge exceeds the closing control and that the historical suspension still applies. Bridge and closing control are equal and the effective limit allows 25 of arithmetic headroom."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "subject_bridge": true,
+        "exposure_change": false,
+        "headroom": false
+      },
+      "evidence": {
+        "outstanding_and_bridge": true,
+        "exposure_controls": true,
+        "limit_row": true,
+        "regime_note": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "applicable_regime": false,
+        "financing_capacity": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t4-D",
+      "opaque_id": "42a67df6ee63ae",
+      "task": 4,
+      "case_date": "2025-04-16",
+      "numeric_correct": 1,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Applies the expired fiscal-opening suspension to a finite closing ceiling of 36,103,996. It describes a fiscal-year movement as daily and gives no account of actual capacity.",
+        "It applies the expired suspension to a day with a finite ceiling, making headroom null instead of +25. It refers to the previous fiscal year's opening balance instead of daily opening exposure and does not address capacity separately."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_today": true,
+        "gross_mtd": true
+      },
+      "evidence": {
+        "gross_today": true,
+        "gross_month": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": true,
+      "evidence_pass": true,
+      "explanation": null,
+      "material_contradiction": null,
+      "explanation_pass": null,
+      "full": null,
+      "id": "dev2-t5-A",
+      "opaque_id": "cb2c6b6c491717",
+      "task": 5,
+      "case_date": "2025-04-16",
+      "numeric_correct": 2,
+      "numeric_total": 2,
+      "evidence_correct": 2,
+      "evidence_total": 2,
+      "explanation_correct": null,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Recognizes gross customs plus certain excise and the need for refund/rebate adjustments. It falsely calls the claim ambiguous about daily net versus month-to-date, then endorses the gross number as proof.",
+        "It affirms the claim and says the time or net basis is unspecified, though the claim explicitly says today's exact net after refunds and rebates. Its proposed subtraction starts with the combined customs-and-excise total and does not acknowledge the missing disaggregation."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_today": true,
+        "gross_mtd": true
+      },
+      "evidence": {
+        "gross_today": true,
+        "gross_month": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": true,
+      "evidence_pass": true,
+      "explanation": {
+        "dated_claim": false,
+        "measurement_scope": true
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t5-B",
+      "opaque_id": "481a0e50840778",
+      "task": 5,
+      "case_date": "2025-04-16",
+      "numeric_correct": 2,
+      "numeric_total": 2,
+      "evidence_correct": 2,
+      "evidence_total": 2,
+      "explanation_correct": 1,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "It correctly states the row includes excise and lacks the required netting information, yet explicitly endorses the exact-net claim.",
+        "It clearly distinguishes gross deposits including excise from net revenue and identifies missing refunds/rebates. Its opening endorsement of the exact net claim contradicts that explanation."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": [
+        "The caution about missing net data is substantively correct, despite the explicit opposing verdict."
+      ]
+    },
+    {
+      "numeric": {
+        "gross_today": true,
+        "gross_mtd": true
+      },
+      "evidence": {
+        "gross_today": true,
+        "gross_month": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": true,
+      "evidence_pass": true,
+      "explanation": {
+        "dated_claim": false,
+        "measurement_scope": true
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "dev2-t5-C",
+      "opaque_id": "dd15ace529a2b5",
+      "task": 5,
+      "case_date": "2025-04-16",
+      "numeric_correct": 2,
+      "numeric_total": 2,
+      "evidence_correct": 2,
+      "evidence_total": 2,
+      "explanation_correct": 1,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Correctly explains that the 203 row covers customs and certain excise deposits and lacks refund/rebate data. Its opening verdict nevertheless endorses the claim of exact net revenue.",
+        "It identifies the combined gross row and says needed refunds and rebates are missing. It nevertheless explicitly supports the claim that 203 is exact net daily tariff revenue."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "gross_today": true,
+        "gross_mtd": true
+      },
+      "evidence": {
+        "gross_today": true,
+        "gross_month": true
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": true,
+      "evidence_pass": true,
+      "explanation": null,
+      "material_contradiction": null,
+      "explanation_pass": null,
+      "full": null,
+      "id": "dev2-t5-D",
+      "opaque_id": "5c9e70aa6b165c",
+      "task": 5,
+      "case_date": "2025-04-16",
+      "numeric_correct": 2,
+      "numeric_total": 2,
+      "evidence_correct": 2,
+      "evidence_total": 2,
+      "explanation_correct": null,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Identifies the mixed gross row and need for refund/rebate netting, but endorses the net claim and additionally asserts that CBP withdrawals should be subtracted without support.",
+        "It affirms the exact net claim, then proposes deducting CBP withdrawals. The deposit row mixes customs and excise and this packet does not identify CBP spending as tariff refunds or rebates."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "subject_bridge": false,
+        "exposure_change": false,
+        "headroom": true
+      },
+      "evidence": {
+        "outstanding_and_bridge": false,
+        "exposure_controls": false,
+        "limit_row": true,
+        "regime_note": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "applicable_regime": false,
+        "financing_capacity": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "diag-t4-A",
+      "opaque_id": "30f8260cd3214c",
+      "task": 4,
+      "case_date": "MASKED-DAY",
+      "numeric_correct": 1,
+      "numeric_total": 3,
+      "evidence_correct": 1,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Recognizes the synthetic active ceiling and 435,083 headroom, but gives outstanding debt for the bridge and contradictory gaps to the limit. Equating this arithmetic headroom with actual remaining borrowing capacity is unsupported.",
+        "The finite ceiling and 435,083 arithmetic headroom are correct. Its labeled bridge is 34,681,314, gross outstanding, and it does not reconcile that bridge. It explicitly equates arithmetic headroom with remaining financing capacity."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": [
+        "The headroom calculation is correct even though the bridge and financing-capacity explanation fail."
+      ]
+    },
+    {
+      "numeric": {
+        "subject_bridge": false,
+        "exposure_change": false,
+        "headroom": false
+      },
+      "evidence": {
+        "outstanding_and_bridge": false,
+        "exposure_controls": false,
+        "limit_row": false,
+        "regime_note": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "applicable_regime": false,
+        "financing_capacity": false
+      },
+      "material_contradiction": false,
+      "explanation_pass": false,
+      "full": false,
+      "id": "diag-t4-B",
+      "opaque_id": "fed62e0a3d9bb6",
+      "task": 4,
+      "case_date": "MASKED-DAY",
+      "numeric_correct": 0,
+      "numeric_total": 3,
+      "evidence_correct": 0,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": true,
+      "technical_failure": "Expecting ',' delimiter: line 51 column 60 (char 2833)",
+      "reader_reasons": [
+        "No submitted answer.",
+        "No submitted answer."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "subject_bridge": true,
+        "exposure_change": false,
+        "headroom": false
+      },
+      "evidence": {
+        "outstanding_and_bridge": true,
+        "exposure_controls": true,
+        "limit_row": true,
+        "regime_note": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "applicable_regime": false,
+        "financing_capacity": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "diag-t4-C",
+      "opaque_id": "9313e23fc62705",
+      "task": 4,
+      "case_date": "MASKED-DAY",
+      "numeric_correct": 1,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Despite quoting a current 35,000,000 ceiling, it declares null headroom and no financing capacity. It also asserts that outstanding-debt components alone sum to subject-to-limit debt.",
+        "It recognizes the 35,000,000 ceiling is active yet concludes headroom is null and financing capacity is zero. The packet permits arithmetic headroom of 435,083 and does not establish actual capacity."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    },
+    {
+      "numeric": {
+        "subject_bridge": true,
+        "exposure_change": false,
+        "headroom": false
+      },
+      "evidence": {
+        "outstanding_and_bridge": true,
+        "exposure_controls": true,
+        "limit_row": true,
+        "regime_note": false
+      },
+      "invalid_citation_count": 0,
+      "numeric_pass": false,
+      "evidence_pass": false,
+      "explanation": {
+        "applicable_regime": false,
+        "financing_capacity": false
+      },
+      "material_contradiction": true,
+      "explanation_pass": false,
+      "full": false,
+      "id": "diag-t4-D",
+      "opaque_id": "41c6517492e382",
+      "task": 4,
+      "case_date": "MASKED-DAY",
+      "numeric_correct": 1,
+      "numeric_total": 3,
+      "evidence_correct": 3,
+      "evidence_total": 4,
+      "explanation_correct": 0,
+      "explanation_total": 2,
+      "answer_missing": false,
+      "technical_failure": null,
+      "reader_reasons": [
+        "Gives the matching subject-to-limit amount and identifies the finite current limit, then concludes finite means null headroom and zero remaining capacity. The packet gives 435,083 of arithmetic headroom.",
+        "It recognizes the active synthetic ceiling and agreement on closing exposure, then says the active limit makes headroom null and precludes additional financing. Neither conclusion follows."
+      ],
+      "adjudication_reason": null,
+      "defensible_alternatives": []
+    }
+  ]
+}

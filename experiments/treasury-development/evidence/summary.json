@@ -1,0 +1,663 @@
+{
+  "real": {
+    "outputs": 40,
+    "numeric_pass": 8,
+    "evidence_pass": 21,
+    "explanation_pass": 0,
+    "full": 0,
+    "numeric": [
+      26,
+      136
+    ],
+    "evidence": [
+      98,
+      144
+    ],
+    "explanation": [
+      13,
+      80
+    ],
+    "material_contradictions": 34,
+    "invalid_citations": 11
+  },
+  "by_arm": {
+    "A": {
+      "outputs": 10,
+      "numeric_pass": 2,
+      "evidence_pass": 3,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        7,
+        34
+      ],
+      "evidence": [
+        18,
+        36
+      ],
+      "explanation": [
+        1,
+        20
+      ],
+      "material_contradictions": 8,
+      "invalid_citations": 9
+    },
+    "B": {
+      "outputs": 10,
+      "numeric_pass": 2,
+      "evidence_pass": 6,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        5,
+        34
+      ],
+      "evidence": [
+        25,
+        36
+      ],
+      "explanation": [
+        5,
+        20
+      ],
+      "material_contradictions": 8,
+      "invalid_citations": 0
+    },
+    "C": {
+      "outputs": 10,
+      "numeric_pass": 2,
+      "evidence_pass": 6,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        7,
+        34
+      ],
+      "evidence": [
+        27,
+        36
+      ],
+      "explanation": [
+        4,
+        20
+      ],
+      "material_contradictions": 9,
+      "invalid_citations": 1
+    },
+    "D": {
+      "outputs": 10,
+      "numeric_pass": 2,
+      "evidence_pass": 6,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        7,
+        34
+      ],
+      "evidence": [
+        28,
+        36
+      ],
+      "explanation": [
+        3,
+        20
+      ],
+      "material_contradictions": 9,
+      "invalid_citations": 1
+    }
+  },
+  "by_task": {
+    "t1": {
+      "outputs": 8,
+      "numeric_pass": 0,
+      "evidence_pass": 7,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        0,
+        32
+      ],
+      "evidence": [
+        29,
+        32
+      ],
+      "explanation": [
+        2,
+        16
+      ],
+      "material_contradictions": 8,
+      "invalid_citations": 0
+    },
+    "t2": {
+      "outputs": 8,
+      "numeric_pass": 0,
+      "evidence_pass": 0,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        0,
+        40
+      ],
+      "evidence": [
+        16,
+        40
+      ],
+      "explanation": [
+        0,
+        16
+      ],
+      "material_contradictions": 8,
+      "invalid_citations": 10
+    },
+    "t3": {
+      "outputs": 8,
+      "numeric_pass": 0,
+      "evidence_pass": 6,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        0,
+        24
+      ],
+      "evidence": [
+        18,
+        24
+      ],
+      "explanation": [
+        3,
+        16
+      ],
+      "material_contradictions": 8,
+      "invalid_citations": 0
+    },
+    "t4": {
+      "outputs": 8,
+      "numeric_pass": 0,
+      "evidence_pass": 0,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        10,
+        24
+      ],
+      "evidence": [
+        19,
+        32
+      ],
+      "explanation": [
+        1,
+        16
+      ],
+      "material_contradictions": 6,
+      "invalid_citations": 1
+    },
+    "t5": {
+      "outputs": 8,
+      "numeric_pass": 8,
+      "evidence_pass": 8,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        16,
+        16
+      ],
+      "evidence": [
+        16,
+        16
+      ],
+      "explanation": [
+        7,
+        16
+      ],
+      "material_contradictions": 4,
+      "invalid_citations": 0
+    }
+  },
+  "by_date": {
+    "dev1": {
+      "outputs": 20,
+      "numeric_pass": 4,
+      "evidence_pass": 10,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        13,
+        68
+      ],
+      "evidence": [
+        46,
+        72
+      ],
+      "explanation": [
+        7,
+        40
+      ],
+      "material_contradictions": 14,
+      "invalid_citations": 0
+    },
+    "dev2": {
+      "outputs": 20,
+      "numeric_pass": 4,
+      "evidence_pass": 11,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        13,
+        68
+      ],
+      "evidence": [
+        52,
+        72
+      ],
+      "explanation": [
+        6,
+        40
+      ],
+      "material_contradictions": 20,
+      "invalid_citations": 11
+    }
+  },
+  "by_case": {
+    "dev1-t1": {
+      "outputs": 4,
+      "numeric_pass": 0,
+      "evidence_pass": 3,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        0,
+        16
+      ],
+      "evidence": [
+        13,
+        16
+      ],
+      "explanation": [
+        1,
+        8
+      ],
+      "material_contradictions": 4,
+      "invalid_citations": 0
+    },
+    "dev1-t2": {
+      "outputs": 4,
+      "numeric_pass": 0,
+      "evidence_pass": 0,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        0,
+        20
+      ],
+      "evidence": [
+        8,
+        20
+      ],
+      "explanation": [
+        0,
+        8
+      ],
+      "material_contradictions": 4,
+      "invalid_citations": 0
+    },
+    "dev1-t3": {
+      "outputs": 4,
+      "numeric_pass": 0,
+      "evidence_pass": 3,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        0,
+        12
+      ],
+      "evidence": [
+        9,
+        12
+      ],
+      "explanation": [
+        1,
+        8
+      ],
+      "material_contradictions": 4,
+      "invalid_citations": 0
+    },
+    "dev1-t4": {
+      "outputs": 4,
+      "numeric_pass": 0,
+      "evidence_pass": 0,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        5,
+        12
+      ],
+      "evidence": [
+        8,
+        16
+      ],
+      "explanation": [
+        1,
+        8
+      ],
+      "material_contradictions": 2,
+      "invalid_citations": 0
+    },
+    "dev1-t5": {
+      "outputs": 4,
+      "numeric_pass": 4,
+      "evidence_pass": 4,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        8,
+        8
+      ],
+      "evidence": [
+        8,
+        8
+      ],
+      "explanation": [
+        4,
+        8
+      ],
+      "material_contradictions": 0,
+      "invalid_citations": 0
+    },
+    "dev2-t1": {
+      "outputs": 4,
+      "numeric_pass": 0,
+      "evidence_pass": 4,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        0,
+        16
+      ],
+      "evidence": [
+        16,
+        16
+      ],
+      "explanation": [
+        1,
+        8
+      ],
+      "material_contradictions": 4,
+      "invalid_citations": 0
+    },
+    "dev2-t2": {
+      "outputs": 4,
+      "numeric_pass": 0,
+      "evidence_pass": 0,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        0,
+        20
+      ],
+      "evidence": [
+        8,
+        20
+      ],
+      "explanation": [
+        0,
+        8
+      ],
+      "material_contradictions": 4,
+      "invalid_citations": 10
+    },
+    "dev2-t3": {
+      "outputs": 4,
+      "numeric_pass": 0,
+      "evidence_pass": 3,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        0,
+        12
+      ],
+      "evidence": [
+        9,
+        12
+      ],
+      "explanation": [
+        2,
+        8
+      ],
+      "material_contradictions": 4,
+      "invalid_citations": 0
+    },
+    "dev2-t4": {
+      "outputs": 4,
+      "numeric_pass": 0,
+      "evidence_pass": 0,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        5,
+        12
+      ],
+      "evidence": [
+        11,
+        16
+      ],
+      "explanation": [
+        0,
+        8
+      ],
+      "material_contradictions": 4,
+      "invalid_citations": 1
+    },
+    "dev2-t5": {
+      "outputs": 4,
+      "numeric_pass": 4,
+      "evidence_pass": 4,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        8,
+        8
+      ],
+      "evidence": [
+        8,
+        8
+      ],
+      "explanation": [
+        3,
+        8
+      ],
+      "material_contradictions": 4,
+      "invalid_citations": 0
+    }
+  },
+  "B_vs_A": {
+    "numeric_pass": {
+      "B_only": 0,
+      "A_only": 0,
+      "both_pass": 2,
+      "neither": 8
+    },
+    "evidence_pass": {
+      "B_only": 3,
+      "A_only": 0,
+      "both_pass": 3,
+      "neither": 4
+    },
+    "explanation_pass": {
+      "B_only": 0,
+      "A_only": 0,
+      "both_pass": 0,
+      "neither": 10
+    },
+    "full": {
+      "B_only": 0,
+      "A_only": 0,
+      "both_pass": 0,
+      "neither": 10
+    }
+  },
+  "synthetic": {
+    "outputs": 4,
+    "numeric_pass": 0,
+    "evidence_pass": 0,
+    "explanation_pass": 0,
+    "full": 0,
+    "numeric": [
+      3,
+      12
+    ],
+    "evidence": [
+      7,
+      16
+    ],
+    "explanation": [
+      0,
+      8
+    ],
+    "material_contradictions": 3,
+    "invalid_citations": 0
+  },
+  "synthetic_by_arm": {
+    "A": {
+      "outputs": 1,
+      "numeric_pass": 0,
+      "evidence_pass": 0,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        1,
+        3
+      ],
+      "evidence": [
+        1,
+        4
+      ],
+      "explanation": [
+        0,
+        2
+      ],
+      "material_contradictions": 1,
+      "invalid_citations": 0
+    },
+    "B": {
+      "outputs": 1,
+      "numeric_pass": 0,
+      "evidence_pass": 0,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        0,
+        3
+      ],
+      "evidence": [
+        0,
+        4
+      ],
+      "explanation": [
+        0,
+        2
+      ],
+      "material_contradictions": 0,
+      "invalid_citations": 0
+    },
+    "C": {
+      "outputs": 1,
+      "numeric_pass": 0,
+      "evidence_pass": 0,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        1,
+        3
+      ],
+      "evidence": [
+        3,
+        4
+      ],
+      "explanation": [
+        0,
+        2
+      ],
+      "material_contradictions": 1,
+      "invalid_citations": 0
+    },
+    "D": {
+      "outputs": 1,
+      "numeric_pass": 0,
+      "evidence_pass": 0,
+      "explanation_pass": 0,
+      "full": 0,
+      "numeric": [
+        1,
+        3
+      ],
+      "evidence": [
+        3,
+        4
+      ],
+      "explanation": [
+        0,
+        2
+      ],
+      "material_contradictions": 1,
+      "invalid_citations": 0
+    }
+  },
+  "reader_agreement": {
+    "whole_output_agreements": 35,
+    "whole_output_total": 44,
+    "component_decisions": 132,
+    "component_agreements": 123
+  },
+  "telemetry": {
+    "pilot": {
+      "provider_receipts": 40,
+      "exports": 40,
+      "receipt_states": {
+        "completed": 40
+      },
+      "worker_errors": 1,
+      "distinct_boot_ids": 40,
+      "recorded_model_calls": 40,
+      "arithmetic_attempts": 0,
+      "arithmetic_evaluated": 0,
+      "arithmetic_rejected": 0,
+      "prompt_tokens": {
+        "sum": 51958,
+        "traces": 40
+      },
+      "sampling_steps": {
+        "sum": 19376,
+        "traces": 40
+      },
+      "wall_seconds": 559.694,
+      "median_worker_seconds": 51.913,
+      "peak_outstanding": 4,
+      "peak_worker_overlap": 4
+    },
+    "diagnostic": {
+      "provider_receipts": 4,
+      "exports": 4,
+      "receipt_states": {
+        "completed": 4
+      },
+      "worker_errors": 1,
+      "distinct_boot_ids": 4,
+      "recorded_model_calls": 4,
+      "arithmetic_attempts": 0,
+      "arithmetic_evaluated": 0,
+      "arithmetic_rejected": 0,
+      "prompt_tokens": {
+        "sum": 5113,
+        "traces": 4
+      },
+      "sampling_steps": {
+        "sum": 3340,
+        "traces": 4
+      },
+      "wall_seconds": 106.107,
+      "median_worker_seconds": 85.478,
+      "peak_outstanding": 4,
+      "peak_worker_overlap": 4
+    }
+  }
+}

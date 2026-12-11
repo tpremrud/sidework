@@ -1,0 +1,33 @@
+{
+  "utc": "2026-12-11T09:36:40.634399+00:00",
+  "removed_bytes": 4990749587,
+  "removed": {
+    "sidework-five-task-development-20261211/model/llamafile": 307675955,
+    "sidework-five-task-development-20261211/model/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf": 3993201344,
+    "sidework-five-task-development-20261211/model/qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf": 689872288
+  },
+  "retained_object_count": 123,
+  "retained_bytes": 971912,
+  "pre_cleanup_meter": {
+    "utc": "2026-12-11T09:36:40.514597+00:00",
+    "gross": 0.08,
+    "billed": 0.0,
+    "credits": 109.92,
+    "account_serverless_units": 202,
+    "sandbox_states": {
+      "stopped": 7
+    },
+    "sidework_disk_exists": true
+  },
+  "post_cleanup_meter": {
+    "utc": "2026-12-11T09:36:41.750732+00:00",
+    "gross": 0.08,
+    "billed": 0.0,
+    "credits": 109.92,
+    "account_serverless_units": 202,
+    "sandbox_states": {
+      "stopped": 7
+    },
+    "sidework_disk_exists": true
+  }
+}

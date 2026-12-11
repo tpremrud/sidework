@@ -1,0 +1,11 @@
+{
+  "utc": "2026-12-11T09:36:21.147494+00:00",
+  "gross": 0.08,
+  "billed": 0.0,
+  "credits": 109.92,
+  "account_serverless_units": 202,
+  "sandbox_states": {
+    "stopped": 7
+  },
+  "sidework_disk_exists": true
+}
