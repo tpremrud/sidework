@@ -1,0 +1,198 @@
+{
+  "group": "pilot",
+  "schedule": [
+    [
+      "dev2-t1",
+      "D"
+    ],
+    [
+      "dev1-t3",
+      "C"
+    ],
+    [
+      "dev1-t2",
+      "C"
+    ],
+    [
+      "dev1-t3",
+      "A"
+    ],
+    [
+      "dev2-t1",
+      "B"
+    ],
+    [
+      "dev2-t4",
+      "C"
+    ],
+    [
+      "dev1-t5",
+      "D"
+    ],
+    [
+      "dev2-t1",
+      "C"
+    ],
+    [
+      "dev1-t5",
+      "B"
+    ],
+    [
+      "dev2-t5",
+      "D"
+    ],
+    [
+      "dev2-t2",
+      "D"
+    ],
+    [
+      "dev2-t5",
+      "A"
+    ],
+    [
+      "dev1-t2",
+      "B"
+    ],
+    [
+      "dev1-t4",
+      "C"
+    ],
+    [
+      "dev1-t2",
+      "A"
+    ],
+    [
+      "dev1-t5",
+      "C"
+    ],
+    [
+      "dev2-t2",
+      "A"
+    ],
+    [
+      "dev1-t5",
+      "A"
+    ],
+    [
+      "dev1-t1",
+      "A"
+    ],
+    [
+      "dev2-t5",
+      "C"
+    ],
+    [
+      "dev2-t3",
+      "D"
+    ],
+    [
+      "dev2-t1",
+      "A"
+    ],
+    [
+      "dev1-t1",
+      "C"
+    ],
+    [
+      "dev2-t3",
+      "B"
+    ],
+    [
+      "dev2-t2",
+      "C"
+    ],
+    [
+      "dev1-t4",
+      "B"
+    ],
+    [
+      "dev1-t3",
+      "D"
+    ],
+    [
+      "dev1-t4",
+      "D"
+    ],
+    [
+      "dev1-t4",
+      "A"
+    ],
+    [
+      "dev1-t1",
+      "B"
+    ],
+    [
+      "dev2-t3",
+      "A"
+    ],
+    [
+      "dev1-t2",
+      "D"
+    ],
+    [
+      "dev1-t1",
+      "D"
+    ],
+    [
+      "dev2-t3",
+      "C"
+    ],
+    [
+      "dev2-t2",
+      "B"
+    ],
+    [
+      "dev1-t3",
+      "B"
+    ],
+    [
+      "dev2-t5",
+      "B"
+    ],
+    [
+      "dev2-t4",
+      "A"
+    ],
+    [
+      "dev2-t4",
+      "D"
+    ],
+    [
+      "dev2-t4",
+      "B"
+    ]
+  ],
+  "sha256": {
+    "cases/dev1-t1/request.json": "ef95326ad0f5e29b4b678a01db2cdb2e02cbc7200bd4bda313ef88247f425f9e",
+    "cases/dev1-t2/request.json": "96be9171efc80ad487fdf958740742b6963fc6d55c2d51cce925684f5a2bf2ce",
+    "cases/dev1-t3/request.json": "162a7fd8e1c379a176269b2acff07f67e9571d765c3e6d822d1706de59dc89f2",
+    "cases/dev1-t4/request.json": "ea90c549fdf3ebaf45c69be5c1f3058343a8d6258e4235782dcc919bc0916c7e",
+    "cases/dev1-t5/request.json": "658436bb8a541e28dadd8c79f0d95c95ead9d6ab2d2db0fb0bf085befc27abd9",
+    "cases/dev2-t1/request.json": "d36028a16db2b3f70ab844ef1205797dae90ea5deeb8c1b1b453a2eb00c0b818",
+    "cases/dev2-t2/request.json": "023a0a29780228fc2a0350504b74c147db0e3cd2cd009816378dda865126c062",
+    "cases/dev2-t3/request.json": "2391ff438e1e6cc07338f7b7faf08e567cfdb7e0671107c01accef0bfea07eeb",
+    "cases/dev2-t4/request.json": "6a01a8076a38e0c2953538ec420c57fb8d818141e7545a01d96417787e5d6ddd",
+    "cases/dev2-t5/request.json": "d4d7fef347d76ad9320157086c655cabed6473ed348d616b8aa6d8bfc49a7a31",
+    "common/model_worker.py": "877ad62f0b0d245c9de2595dc99828491a5ecd58f74c8fe01593e8f59777d8a8",
+    "notes/B/note.md": "1422f52e1a6e1128be3126f5ceaae68280b02b0391e473cbe6e744ab4bcbf57d",
+    "notes/C/note.md": "9030ae03fc394e460ab11cb8e608182ea905dd2108c31997682185b4329c6c74",
+    "notes/D/note.md": "607e0fd8a4ed8d22b72b00aa9e8075c8e153c64059375ba92b583538a71389b2"
+  },
+  "weights": {
+    "llamafile": "5f75c5bb5b4b120e27a8f964d95fab3ccb994099909d6ee512a06b7c33bcdea2",
+    "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf": "dfce12e3862a5283ccfb88221b48480e58745165de856439950d0f22590580db",
+    "qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf": "539cf93f78e887edea1c04e2d7d8cdaca9d01dae9c9025bcb8accbe29df3d72a"
+  },
+  "cpu": 4,
+  "memory_mib": 8192,
+  "max_new_tokens": 1200,
+  "model_context": 8192,
+  "temp": 0,
+  "seed": 191,
+  "concurrency": 4,
+  "gold_mount": false,
+  "tool": "Optional neutral signed-integer arithmetic; every packet row is shown, no row retrieval tool.",
+  "sampling": "Two prespecified development dates only; none drawn for holdout.",
+  "primary": "B versus A, 10 matched cases, two date clusters",
+  "dispatch_sha256": "2c601955875de291eb70f24c176fc980e6b7e9410c5d215ab5d17a1ef2967686"
+}

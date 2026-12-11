@@ -1,0 +1,19 @@
+{
+  "submitted_ns": 1796980464503926000,
+  "mounts": {
+    "weights": [
+      "sidework-five-task-development-20261211/model",
+      false
+    ]
+  },
+  "vcpu": 4,
+  "mib": 8192,
+  "timeout_s": 285,
+  "egress": "deny",
+  "state": "completed",
+  "command": "echo '5f75c5bb5b4b120e27a8f964d95fab3ccb994099909d6ee512a06b7c33bcdea2  /mnt/archil/weights/llamafile' | sha256sum -c - && echo 'dfce12e3862a5283ccfb88221b48480e58745165de856439950d0f22590580db  /mnt/archil/weights/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf' | sha256sum -c - && echo '539cf93f78e887edea1c04e2d7d8cdaca9d01dae9c9025bcb8accbe29df3d72a  /mnt/archil/weights/qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf' | sha256sum -c - && cp /mnt/archil/weights/llamafile /tmp/q && chmod 755 /tmp/q && HOME=/tmp /bin/sh /tmp/q --cli --gpu disable -ngl 0 -m /mnt/archil/weights/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf -t 4 -c 2048 -b 128 --temp 0 --seed 191 -n 4 --no-display-prompt --grammar 'root ::= \"ok\"' -p 'Return ok.'",
+  "exit": 0,
+  "stdout": "/mnt/archil/weights/llamafile: OK\n/mnt/archil/weights/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf: OK\n/mnt/archil/weights/qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf: OK\nok\n",
+  "stderr": "t_meta: PAD token        = 151643 '<|endoftext|>'\nllm_load_print_meta: LF token         = 148848 'ÄĬ'\nllm_load_print_meta: EOT token        = 151645 '<|im_end|>'\nllm_load_print_meta: max token length = 256\nllm_load_tensors: ggml ctx size =    0.17 MiB\nllm_load_tensors:        CPU buffer size =  3802.54 MiB\nllm_load_tensors:        CPU buffer size =   657.91 MiB\n...................................................................................\nllama_new_context_with_model: n_ctx      = 2048\nllama_new_context_with_model: n_batch    = 128\nllama_new_context_with_model: n_ubatch   = 128\nllama_new_context_with_model: flash_attn = 0\nllama_new_context_with_model: freq_base  = 1000000.0\nllama_new_context_with_model: freq_scale = 1\nllama_kv_cache_init:        CPU KV buffer size =   112.00 MiB\nllama_new_context_with_model: KV self size  =  112.00 MiB, K (f16):   56.00 MiB, V (f16):   56.00 MiB\nllama_new_context_with_model:        CPU  output buffer size =     0.58 MiB\nllama_new_context_with_model:        CPU compute buffer size =    76.00 MiB\nllama_new_context_with_model: graph nodes  = 986\nllama_new_context_with_model: graph splits = 1\n\nsystem_info: n_threads = 4 (n_threads_batch = 4) / 4 | AVX = 1 | AVX_VNNI = 1 | AVX2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | AVX512_BF16 = 1 | FMA = 1 | NEON = 0 | SVE = 0 | ARM_FMA = 0 | F16C = 1 | FP16_VA = 0 | WASM_SIMD = 0 | BLAS = 0 | SSE3 = 1 | SSSE3 = 1 | VSX = 0 | MATMUL_INT8 = 0 | LLAMAFILE = 1 | \nsampling: \n\trepeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000\n\ttop_k = 40, tfs_z = 1.000, top_p = 0.950, min_p = 0.050, typical_p = 1.000, temp = 0.000\n\tmirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000\nsampling order: \nCFG -> Penalties -> top_k -> tfs_z -> typical_p -> top_p -> min_p -> temperature \ngenerate: n_ctx = 2048, n_batch = 128, n_predict = 4, n_keep = 0\n\n\n [end of text]\n\nllama_print_timings:        load time =     191.53 ms\nllama_print_timings:      sample time =      19.58 ms /     4 runs   (    4.90 ms per token,   204.29 tokens per second)\nllama_print_timings: prompt eval time =      87.42 ms /     3 tokens (   29.14 ms per token,    34.32 tokens per second)\nllama_print_timings:        eval time =      70.39 ms /     1 runs   (   70.39 ms per token,    14.21 tokens per second)\nllama_print_timings:       total time =     184.28 ms /     4 tokens\nLog end\n",
+  "returned_ns": 1796980477368099000
+}

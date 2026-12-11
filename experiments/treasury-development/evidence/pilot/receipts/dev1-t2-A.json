@@ -1,0 +1,31 @@
+{
+  "submitted_ns": 1796980991361209000,
+  "mounts": {
+    "common": [
+      "sidework-five-task-development-20261211/freeze/655bdd04ac64e6745c88bc522b08b622c291786279f8a471278a7903fdbd1e8a/common",
+      false
+    ],
+    "input": [
+      "sidework-five-task-development-20261211/freeze/655bdd04ac64e6745c88bc522b08b622c291786279f8a471278a7903fdbd1e8a/cases/dev1-t2",
+      false
+    ],
+    "weights": [
+      "sidework-five-task-development-20261211/model",
+      false
+    ],
+    "output": [
+      "sidework-five-task-development-20261211/outputs/pilot-1796980831724992000/dev1-t2-A",
+      true
+    ]
+  },
+  "vcpu": 4,
+  "mib": 8192,
+  "timeout_s": 285,
+  "egress": "deny",
+  "state": "completed",
+  "command": "python3 -B /mnt/archil/common/model_worker.py",
+  "exit": 0,
+  "stdout": "{\"boot_id\": \"02d6cbe1-59d5-4384-b746-243448448478\", \"start_ns\": 1796980991842048343, \"end_ns\": 1796981043579290298, \"error\": null, \"sha256\": \"06b5fe5301f7a559782d2927b2476400ccd8816021a9cc0503c471756a0f286b\"}\n",
+  "stderr": "",
+  "returned_ns": 1796981043550376000
+}
