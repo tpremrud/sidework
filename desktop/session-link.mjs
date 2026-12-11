@@ -7,6 +7,7 @@ import {delimiter, dirname, isAbsolute, join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
+import {getApp} from '../apps/registry.mjs';
 
 const exec = promisify(execFile);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -143,6 +144,17 @@ export async function bindProjectSession(project, cwd, link) {
 }
 
 async function cli([action, project, flag, cwd, link, ...extra]) {
+  if (['bind-app', 'unbind-app'].includes(action)) {
+    const binding = action === 'bind-app';
+    if (!project || cwd !== undefined || (binding ? !parseSessionLink(flag) : flag !== undefined)) {
+      throw new Error("Use bind-app /absolute/app 'codex UUID' (or 'claude UUID'), or unbind-app /absolute/app.");
+    }
+    const app = await getApp(await checkCwd(project));
+    const appProject = 'app-' + app.id;
+    if (binding) await bindProjectSession(appProject, app.root, flag);
+    else await rm(projectFile(appProject), {force: true});
+    return;
+  }
   if (action === 'unbind' && project && flag === undefined) {
     await rm(projectFile(project), {force: true});
     return;
