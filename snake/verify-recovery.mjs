@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {basename, join} from 'node:path';
+import {basename, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
 // Pin all eight inputs per recording, including metadata outside the board and save checks.
-// Each digest covers the eight fixed-width SHA-256 strings in verifyRecovery's file order.
+// Each digest covers the eight fixed-width SHA-256 strings in readTrial's file order.
 const recordings = [
   'd7c2aa9f8a003f874294931dcbbce9575a1b5c2dc0b6b2456b6dd1528e26debf',
   '2bc2965fa03de2df726510912c67e638512ada0732166978422617580cd75612',
@@ -181,7 +181,8 @@ function checkRejection(trace, saved, copy, rejection) {
   ordered([trace.times.cleaned, utc]);
 }
 
-export async function verifyRecovery(folder) {
+async function readTrial(folder) {
+  folder = resolve(folder);
   const files = ['trace.json', 'saved.json', 'restored.json', 'next.json', 'operations.ndjson',
     'history.json', 'rejected-copy.json', 'rejection.json'];
   const inputs = await Promise.all(files.map(name => readFile(join(folder, name))));
@@ -212,8 +213,23 @@ export async function verifyRecovery(folder) {
   assert.ok(Number.isSafeInteger(elapsedMs) && elapsedMs > 0 && Math.abs(wallMs - elapsedMs) <= 2);
   assert.equal(trace.cleanup, 'Both sandboxes and save directory removed');
   assert.equal(hash(inputs.map(hash).join('')), recordings[trace.trial - 1], 'Recording changed');
-  return 'Recorded · Archil · Same paused board and save in a new sandbox · Move 2 → 3 · ' +
-    elapsedMs + ' ms · Altered copy rejected';
+  return {number: trace.trial, elapsedMs};
+}
+
+async function verifyBatch(folders) {
+  const times = new Map();
+  for (const folder of folders) {
+    const {number, elapsedMs} = await readTrial(folder);
+    assert.ok(!times.has(number), 'Duplicate trial');
+    times.set(number, elapsedMs);
+  }
+  return [...times.values()].map(ms =>
+    'Recorded · Archil · Same paused board and save in a new sandbox · Move 2 → 3 · ' +
+    ms + ' ms · Altered copy rejected').join('\n');
+}
+
+export function verifyRecovery(folder) {
+  return verifyBatch([folder]);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -222,9 +238,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!folders.length) {
       for (const n of [1, 2, 3]) folders.push(fileURLToPath(new URL('./recovery/trial-' + n, import.meta.url)));
     }
-    const results = [];
-    for (const folder of folders) results.push(await verifyRecovery(folder));
-    console.log(results.join('\n'));
+    console.log(await verifyBatch(folders));
   } catch {
     console.error('Recovery not verified. Check the trace, board and saved bytes.');
     process.exitCode = 1;

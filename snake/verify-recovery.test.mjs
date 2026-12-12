@@ -99,9 +99,9 @@ test('a damaged batch or a swapped trial never prints a successful replay', asyn
   const dir = join(root, 'trial-2');
   await cp(folder(2), dir, {recursive: true});
   const cli = fileURLToPath(new URL('./verify-recovery.mjs', import.meta.url));
-  const replay = () => spawnSync(process.execPath, [cli, folder(1), dir], {encoding: 'utf8'});
-  const checkFailure = () => {
-    const result = replay();
+  const replay = (last = dir) => spawnSync(process.execPath, [cli, folder(1), last], {encoding: 'utf8'});
+  const checkFailure = last => {
+    const result = replay(last);
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
     assert.match(result.stderr, /Recovery not verified/);
@@ -110,6 +110,14 @@ test('a damaged batch or a swapped trial never prints a successful replay', asyn
   checkFailure();
   await cp(folder(1), dir, {recursive: true});
   checkFailure();
+  checkFailure(dir + '/.');
+  await assert.rejects(verifyRecovery(dir + '/.'));
+  const copy = join(root, 'another-copy');
+  await cp(folder(1), copy, {recursive: true});
+  assert.match(await verifyRecovery(copy), /9634 ms/);
+  checkFailure(copy);
   await cp(folder(2), dir, {recursive: true});
-  assert.equal(replay().stdout.trim().split('\n').length, 2);
+  const intact = replay(dir + '/.');
+  assert.equal(intact.status, 0);
+  assert.equal(intact.stdout.trim().split('\n').length, 2);
 });

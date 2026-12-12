@@ -27,7 +27,7 @@ node snake/verify-recovery.mjs
 node --test snake/verify-recovery.test.mjs
 ```
 
-The first command checks all three recordings. Pass a single folder such as `snake/recovery/trial-3` to inspect one. The verifier checks the eight original input files per trial against pinned SHA-256 digests, then reports results only when the full batch passes. A failed check exits with code 1. A copy of an original trial works in a temporary folder. A new run needs its own review and pins.
+The first command checks all three recordings. Pass a single folder such as `snake/recovery/trial-3` to inspect one. The verifier checks the eight original input files per trial against pinned SHA-256 digests, then reports results only when the full batch passes. A failed check or a repeated trial exits with code 1. A copy of an original trial works in a temporary folder. A new run needs its own review and pins.
 
 The tests use disposable copies. They cover a different board at the same score, a missing save check, a reused browser, a missing Stop confirmation, an edited stop time or source revision and a recording filed under the wrong trial.
 
