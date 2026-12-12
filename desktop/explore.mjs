@@ -67,7 +67,9 @@ function previewLayout(reading, {width, space, following, png, graphics}) {
   const spare = room - credits.length - Math.min(3, parts.length);
   const photo = png && graphics && width >= 52 && spare >= 4;
   const imageHeight = photo ? Math.min(7, spare) : 0;
-  const short = reading === earthrise ? 'Earthrise · NASA/Bill Anders' : 'NASA JSC · ISS069-E-71135';
+  const short = reading === earthrise
+    ? (width < 28 ? 'NASA/Bill Anders' : 'Earthrise · NASA/Bill Anders')
+    : 'NASA JSC · ISS069-E-71135';
   const caption = photo ? credits : room >= 2 ? [png ? short : 'Still unavailable.'] : [];
   const visible = Math.min(width < 52 ? 2 : 6, room - caption.length - imageHeight);
   const summary = parts.slice(0, visible);
@@ -238,6 +240,7 @@ function snapshot(data) {
 
 export function exploreHelp({width, detail, editing}) {
   if (editing) return 'Enter confirm · Esc cancel';
+  if (detail && width < 28) return '↑↓ · o original · Esc';
   if (detail) return width < 36 ? '↑↓ scroll · o original · Esc' : '↑↓ scroll · o original · Esc back';
   return width < 55 ? 'Tab switch · q quit' : '';
 }
@@ -533,18 +536,19 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     const shown = rows.slice(-available);
     return h(Box, {width, height, flexDirection:'column'},
       line(editing === 'topic' ? 'Follow a topic' : 'Save reading links', 'title'),
-      line(editing === 'topic' ? 'Edit, then press Enter.' : 'One URL per line · Tab + title', 'quiet'),
+      line(editing === 'topic' ? 'Edit, then press Enter.' : 'Paste one URL per line.', 'quiet'),
       shown.map((part, index) => line((index ? '  ' : hidden ? '… ' : '› ') + part, 'selected', index)),
       line(busy ? 'Saving…' : notice, 'quiet'));
   }
   const msg = busy ? 'Saving…' : openFeedback || listError || (eligible && fetchNote) || notice || state.warning || legacy.warning;
   const hints = [];
   if (screen === 'articles') {
-    hints.push('a paste · x views · t topics');
+    hints.push(width < 28 ? 'a paste  x lists  t topics' : 'a paste · x views · t topics');
     if (selected) {
-      const actions = (reading ? '↵ read' : '↵ view') + (filter==='Dismissed' ? ' · d restore' : ' · s save');
-      const original = reading && width >= 52 ? ' · o original' : '';
-      hints.unshift(actions + (filter!=='Dismissed' && selected.url!==article.url ? ' · d dismiss' : '') + original);
+      const actions = [reading ? '↵ read' : '↵ view', filter === 'Dismissed' ? 'd restore' : 's save'];
+      if (filter !== 'Dismissed' && selected.url !== article.url) actions.push('d dismiss');
+      if (reading && width >= 52) actions.push('o original');
+      hints.unshift(actions.join(width < 28 ? '  ' : ' · '));
     }
   }
   const count=Math.max(1,height-hints.length-(msg?1:0));
@@ -590,11 +594,14 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       const wrapTitle = nextLine && count - pinned >= 4;
       pick(firstLine + (nextLine && !wrapTitle ? '…' : ''), true);
       if (wrapTitle) add('  ' + nextLine + (more.length ? '…' : ''), 'selected');
-      const availability = reading === earthrise ? 'Included · Readable' : reading ? 'Contents saved' : 'Link only';
+      const included = width < 28 ? 'Readable' : 'Included · Readable';
+      const availability = reading === earthrise ? included : reading ? 'Contents saved' : 'Link only';
       const stage = item.is_read ? 'Read' : 'Unread';
       add(item.url === article.url ? 'Included sample · Readable' : availability+' · '+stage,'label');
-      if (!reading) add(eligible && canRequest
-        ? 'o original · f text via Exa' : 'o original', 'quiet');
+      if (!reading) {
+        const request = width < 28 ? 'o original · f via Exa' : 'o original · f text via Exa';
+        add(eligible && canRequest ? request : 'o original', 'quiet');
+      }
       if (reading?.bodyHash && !reading.summary) {
         if (summaryState === 'pending') add('Summary pending · Local', 'quiet');
         else if (filter === 'Dismissed') add('No summary', 'quiet');
@@ -602,7 +609,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       }
       if (reading?.summary) {
         const availability = reading.origin ? ' · ' + reading.origin : width < 52 ? ' · o original' : '';
-        add('Summary available' + availability, 'quiet');
+        const status = width < 30 && !reading.origin ? 'Summary' : 'Summary available';
+        add(status + availability, 'quiet');
         const {summary, caption, imageHeight} = previewLayout(reading, {
           width, space: count - lines.length + articleIndex, following: entries.length - articleIndex - 1,
           png: previewPng, graphics,

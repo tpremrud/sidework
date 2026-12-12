@@ -35,6 +35,18 @@ def explore(folder, w, h, hook=reader['HOOK']):
         yield press
 
 
+def compact(folder, w, h):
+    with explore(folder, w, h) as press:
+        press(b'j', 'Included sample')
+        listing = press(b'k', '› Apollo')
+        for word in ['Unread', 'o original', 'd dismiss', 't topics']:
+            assert word in listing, listing
+        opened = press(b'\r', 'o original')
+        assert 'Esc' in opened.splitlines()[-1], opened
+        press(b'\x1b', 'Reading list')
+    print(f'PASS {w}×{h} · full reading controls')
+
+
 def bundled(folder, w, h):
     source = ROOT / 'desktop/articles/star-trails.html'
     paragraphs = re.findall(r'<p>(.*?)</p>', source.read_text())
@@ -128,6 +140,8 @@ def wide_characters(folder, w, h):
 if __name__ == '__main__':
     errors = []
     with TemporaryDirectory() as tmp:
+        for w in (31, 32, 33, 34):
+            compact(Path(tmp) / f'compact-{w}', w, 12)
         for w, h in [(34, 18), (95, 28)]:
             for check in [bundled, reviewed, focus, filters, long_link, wide_characters]:
                 try:
