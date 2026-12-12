@@ -197,6 +197,22 @@ class Workflow(Approved):
             self.assertEqual(self.advance()["status"], "canceled")
         self.assertCountEqual(self.log, ["producer-0", "producer-1"])
 
+    def test_changed_verification_during_pending_save_never_releases_grades(self):
+        self.advance()
+        with patch("experiment_executor.save", side_effect=OSError("disk full")):
+            waiting = self.advance()
+        self.assertEqual((waiting["status"], waiting["graded"]), ("publishing", 0))
+        path = self.saved / "archil-receipt.json"
+        original = path.read_bytes()
+        path.write_bytes(original + b" ")
+        bad = read_runs(self.home, self.run_id)
+        self.assertEqual((bad["status"], bad["graded"], bad["passed"]), ("damaged", 0, 0))
+        path.write_bytes(original)
+        calls = self.log[:]
+        with patch("experiment_remote.connection", side_effect=AssertionError):
+            self.assertEqual(self.advance()["passed"], 1)
+        self.assertEqual(self.log, calls)
+
     def test_crash_after_acceptance_rechecks_the_receipt_against_local_grades(self):
         from experiment_store import database
         self.advance()

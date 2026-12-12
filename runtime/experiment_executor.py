@@ -9,8 +9,8 @@ import subprocess
 import sys
 
 from experiment_plan import require
-from experiment_store import (checked_read, database, event, frozen, get_run, jobs, move, output_name,
-                              pending_publication, save, snapshot)
+from experiment_store import (checked_bytes, checked_read, database, event, frozen, get_run, jobs, move, output_name,
+                              pending_publication, result_dir, save, saved_answer, snapshot)
 from store import now
 from worker import digest, encoded
 
@@ -53,8 +53,9 @@ def run_local(home, manifest, cases, job):
         try:
             run = job["run"]
             case = cases[job["case_index"]]
-            answer = case["saved_answers"][job["variant"]]
-            data = encoded({"case_id": case["case_id"], "variant": job["variant"], "answer": answer})
+            output = saved_answer(case, job["variant"])
+            answer = output["answer"]
+            data = encoded(output)
             published = False
             if job["state"] == "queued":
                 move(db, job, "starting")
@@ -83,6 +84,9 @@ def run_local(home, manifest, cases, job):
 
 
 def finish(db, run, manifest):
+    # Verify the destination before recording intent, including runs where all jobs failed.
+    with result_dir(manifest, run, create=True):
+        pass
     with db:
         db.execute("BEGIN IMMEDIATE")
         entries = jobs(db, run)
@@ -103,7 +107,10 @@ def publish(db, run, manifest):
     row = get_run(db, run)
     data = encoded(snapshot(db, row, publishing=True))
     require(digest(data) == row["receipt"], "Pending receipt changed")
-    save(manifest, run, "receipt.json", data)
+    try:
+        checked_bytes(manifest, run, "receipt.json", row["receipt"])
+    except FileNotFoundError:
+        save(manifest, run, "receipt.json", data)
     with db:
         db.execute("DELETE FROM experiment_publications WHERE run=?", (run,))
 
@@ -116,7 +123,7 @@ def work(home, run):
             manifest, cases, entries = frozen(db, row)
             if pending_publication(db, run):
                 return publish(db, run, manifest)
-            if row["finished_at"]:
+            if row["finished_at"] or snapshot(db, row)["status"] == "damaged":
                 return
             with db:
                 db.execute("""UPDATE experiments SET started_at=coalesce(started_at,?),status='running'
@@ -142,7 +149,8 @@ def work(home, run):
                         future.result()
                 finish(db, run, manifest)
             except (OSError, ValueError):
+                if pending_publication(db, run):
+                    return  # Resume only publication, retaining the committed digest and timestamp.
                 with db:
-                    db.execute("DELETE FROM experiment_publications WHERE run=?", (run,))
-                    db.execute("UPDATE experiments SET status='failed',receipt=NULL,finished_at=? WHERE id=?", (now(), run))
+                    db.execute("UPDATE experiments SET status='failed',finished_at=? WHERE id=?", (now(), run))
                     event(db, run, "failed", detail="Could not publish the verified receipt")

@@ -250,6 +250,70 @@ class ExperimentTest(unittest.TestCase):
             self.assertEqual(self.command("show", run)["status"], "damaged")
             self.assertFalse((self.folder / "results" / run).exists())
 
+    def interrupt_publication(self, before_intent=False, filename=None):
+        from experiment_executor import work
+        from experiment_store import save
+        from unittest.mock import patch
+        if filename:
+            self.path = self.folder / filename
+        run = self.confirm(None, None, "--queue-only")["id"]
+
+        def no_receipt(manifest, ident, name, data):
+            if name == "receipt.json":
+                raise OSError("disk full")
+            return save(manifest, ident, name, data)
+
+        if before_intent:
+            with patch("experiment_executor.finish", side_effect=SystemExit), self.assertRaises(SystemExit):
+                work(self.library / "runtime", run)
+        else:
+            with patch("experiment_executor.save", no_receipt):
+                work(self.library / "runtime", run)
+        self.assertFalse((self.folder / "results" / run / "receipt.json").exists())
+        return run
+
+    def test_missing_receipt_write_withholds_all_verdicts_and_resumes_once(self):
+        run = self.interrupt_publication(filename="customs.yml")
+        folder = self.folder / "results" / run
+        files = {p: (p.stat().st_ino, p.read_bytes()) for p in folder.glob("job-*")}
+        self.assertEqual(len(files), 4)
+        for info in (self.command("show", run), self.command("list")[0]):
+            self.assertEqual((info["status"], info["graded"], info["passed"]), ("publishing", 0, 0))
+            self.assertIsNone(info["finished_at"])
+        for job in self.command("show", run)["jobs"]:
+            self.assertEqual(job["state"], "saved")
+            self.assertTrue({"grade", "passed", "reference", "answer"}.isdisjoint(job))
+        self.command("work", run)
+        result = self.command("show", run)
+        self.assertEqual(result, json.loads((folder / "receipt.json").read_bytes()))
+        self.assertEqual((result["status"], result["passed"]), ("complete", 4))
+        self.assertEqual(sum(e["state"] == "started" for e in result["events"]), 1)
+        self.assertEqual(files, {p: (p.stat().st_ino, p.read_bytes()) for p in files})
+
+    def test_pending_save_detects_changed_job_and_peak(self):
+        run = self.interrupt_publication()
+        job = self.folder / "results" / run / "job-1-attempt-1.json"
+        saved = job.read_bytes()
+        job.unlink()
+        self.assertEqual(self.command("show", run)["status"], "damaged")
+        job.write_bytes(saved)
+        self.assertEqual(self.command("show", run)["status"], "publishing")
+        self.corrupt("UPDATE experiments SET peak=peak+1 WHERE id=?", run)
+        self.assertEqual(self.command("list")[0]["status"], "damaged")
+        self.command("work", run, error="Pending receipt changed")
+        self.assertFalse((job.parent / "receipt.json").exists())
+
+    def test_grade_drift_before_publication_cannot_be_self_signed(self):
+        run = self.interrupt_publication(before_intent=True)
+        folder = self.folder / "results" / run
+        self.corrupt("UPDATE experiment_jobs SET grade=replace(grade,'false','true') WHERE run=? AND slot=0", run)
+        self.command("work", run)
+        self.assertFalse((folder / "receipt.json").exists())
+        self.assertEqual(self.command("show", run)["status"], "damaged")
+        self.corrupt("UPDATE experiment_jobs SET grade=replace(grade,'true','false') WHERE run=? AND slot=0", run)
+        self.command("work", run)
+        self.assertEqual(self.command("show", run)["status"], "complete")
+
     def test_restart_after_receipt_rename_recovers_the_exact_saved_receipt(self):
         run = self.confirm(None, None, "--queue-only")["id"]
         interrupt = """
@@ -267,8 +331,19 @@ work(home_path(), sys.argv[2])
         p = subprocess.run([sys.executable, "-B", "-c", interrupt, str(ROOT / "runtime"), run],
                            env=self.env, timeout=15)
         self.assertEqual(p.returncode, 77)
-        receipt = (self.folder / "results" / run / "receipt.json").read_bytes()
-        self.command("work", run)
+        path = self.folder / "results" / run / "receipt.json"
+        receipt = path.read_bytes()
+        inode = path.stat().st_ino
+        waiting = self.command("show", run)
+        self.assertEqual((waiting["status"], waiting["graded"]), ("publishing", 0))
+        path.write_bytes(receipt + b" ")
+        self.assertEqual(self.command("show", run)["status"], "damaged")
+        path.write_bytes(receipt)
+        from experiment_executor import work
+        from unittest.mock import patch
+        with patch("experiment_executor.save", side_effect=AssertionError("Cannot write again")):
+            work(self.library / "runtime", run)
+        self.assertEqual(path.stat().st_ino, inode)
         reopened = self.command("show", run)
         self.assertEqual(reopened["status"], "complete")
         self.assertEqual(reopened, json.loads(receipt))

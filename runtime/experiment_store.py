@@ -9,6 +9,7 @@ import re
 import sqlite3
 from uuid import uuid4
 
+from experiment_grader import evaluate
 from experiment_plan import directory, read_at, require
 from store import connect, now
 from worker import digest, encoded
@@ -178,6 +179,31 @@ def frozen(db, row):
         raise ValueError("Experiment snapshot damaged") from None
 
 
+def saved_answer(case, variant):
+    return {"case_id": case["case_id"], "variant": variant, "answer": case["saved_answers"][variant]}
+
+
+def check_publication(db, row, report):
+    """Pending bytes must match the original commit even when the file already exists."""
+    if report["status"] == "damaged":
+        return
+    run = row["id"]
+    pending = pending_publication(db, run)
+    if not pending and not row["receipt"] and row["status"] not in ("complete", "incomplete", "canceled"):
+        return
+    try:
+        require(digest(encoded(report)) == row["receipt"], "Stored result changed")
+        try:
+            checked_bytes(report["manifest"], run, "receipt.json", row["receipt"])
+        except FileNotFoundError:
+            if not pending:
+                raise
+        if pending:
+            report.update(status="publishing", finished_at=None)
+    except (OSError, ValueError):
+        report.update(status="damaged", error="Receipt missing or changed")
+
+
 def snapshot(db, row, publishing=False):
     run = row["id"]
     manifest, cases, entries = frozen(db, row)
@@ -206,9 +232,14 @@ def snapshot(db, row, publishing=False):
                 intervals.extend([(payload["start_ns"], 1), (payload["end_ns"], -1)])
                 if job["state"] != "complete":
                     continue
-            else:
+            grade = json.loads(job.pop("grade"))
+            if not live:
+                case = cases[job["case_index"]]
+                require(raw == encoded(saved_answer(case, job["variant"])), "Saved answer changed")
                 job["answer"] = payload["answer"]
-            job.update(json.loads(job.pop("grade")))
+                expected = evaluate(spec["grader"], case, job["answer"])
+                require(encoded(grade) == encoded(expected), "Saved grade changed")
+            job.update(grade)
             report["graded"] += 1
             report["passed"] += int(job["passed"])
         except (ValueError, OSError, KeyError):
@@ -237,18 +268,12 @@ def snapshot(db, row, publishing=False):
     require(report["events"], "Missing experiment history")
     report["cursor"] = report["events"][-1]["cursor"]
     if not publishing:
-        if pending_publication(db, run):
-            report.update(status="publishing", finished_at=None)
-        elif row["receipt"] or row["status"] in ("complete", "incomplete", "canceled"):
-            try:
-                require(digest(encoded(report)) == row["receipt"], "Stored result changed")
-                checked_read(manifest, run, "receipt.json", row["receipt"])
-            except (OSError, ValueError):
-                report.update(status="damaged", error="Receipt missing or changed")
-    if report["status"] == "damaged":
+        check_publication(db, row, report)
+    if report["status"] in ("damaged", "publishing", "failed"):
         report.update(graded=0, passed=0)
-        for job in entries:
-            job.pop("passed", None)
+        # Retain attempt identity, never expose an unconfirmed verdict as a completed card.
+        report["jobs"] = [{**{k: j[k] for k in ("slot", "case_index", "variant", "attempt", "error", "output_hash")},
+                           "state": "saved" if j["state"] == "complete" else j["state"]} for j in entries]
     return report
 
 
