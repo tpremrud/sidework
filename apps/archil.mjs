@@ -144,11 +144,11 @@ async function run() {
     }
     assert.match(digest, /^[a-f0-9]{64}$/);
     const prior = state.saveDigest;
-    state.saveDigest = digest;
+    if (restoring && prior && prior !== digest) throw new Error('Saved file changed while stopped');
     if (prior === digest && !restoring) return;
+    state.saveDigest = digest;
     let phase = 'Save observed on Disk';
     if (restoring && prior === digest) phase = 'Saved file restored';
-    else if (restoring && prior) phase = 'Save changed while away';
     else if (prior) phase = 'Saved progress changed';
     await record(phase, app.saveFile + ' · SHA-256 ' + digest);
   }
@@ -205,6 +205,7 @@ async function run() {
     }
     stage = 'check the save on the mounted Disk';
     await observeSave(true);
+    if (stopRequested()) return;
     stage = 'start the app and reach its declared port';
     await sandbox.run(app.command, {
       cwd, timeoutSeconds: 420,
@@ -240,6 +241,7 @@ async function run() {
     state.url = null;
     let message = 'Could not ' + stage + '.';
     if (error.message === 'Use the original Disk and region for this app' ||
+        error.message === 'Saved file changed while stopped' ||
         error.message === 'Previously verified save is missing') message = error.message + '.';
     else if (Number.isInteger(error.status)) message += ' Archil returned HTTP ' + error.status + '.';
     else if (error.code === 'ENOENT' || error.code === 'ERR_MODULE_NOT_FOUND') message += ' A required local file is missing.';

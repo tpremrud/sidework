@@ -7,7 +7,7 @@ import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {registerApp} from '../registry.mjs';
 
-test('reuse a running preview, stop it, and resume the saved app in another process', {timeout: 30_000}, async t => {
+async function counter(t) {
   const tmp = await realpath(await mkdtemp(join(tmpdir(), 'sidework-preview-')));
   const launched = new Set();
   t.after(async () => {
@@ -52,6 +52,11 @@ test('reuse a running preview, stop it, and resume the saved app in another proc
     return message.url;
   }
 
+  return {root, tmp, invoke, address, state};
+}
+
+test('reuse a running preview, stop it, and resume the saved app in another process', {timeout: 30_000}, async t => {
+  const {invoke, address, state} = await counter(t);
   const first = invoke('open');
   const url = await address(first);
   const duplicate = invoke('open');
@@ -78,4 +83,32 @@ test('reuse a running preview, stop it, and resume the saved app in another proc
   assert.equal(phases.filter(phase => phase === 'Sandbox restarted').length, 1);
   assert.equal(phases.filter(phase => phase === 'Sandbox stopped').length, 2);
   assert.ok(phases.includes('Saved file restored'));
+});
+
+test('changing one byte cannot reset the trusted save, even on a second open', {timeout: 30_000}, async t => {
+  const {invoke, address, state, tmp} = await counter(t);
+  const first = invoke('open');
+  const url = await address(first);
+  assert.equal(await (await fetch(url, {method: 'POST'})).text(), '1');
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 0);
+  const {saveDigest} = await state();
+  const save = join(tmp, 'save.txt');
+  await writeFile(save, '0');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const rejected = invoke('open');
+    assert.equal((await rejected.ready).type, 'preview-error');
+    assert.equal(await rejected.ended, 1);
+    const failure = await state();
+    assert.equal(failure.saveDigest, saveDigest);
+    assert.equal(failure.status, 'error');
+    assert.ok(!failure.events.some(event => event.phase === 'Saved file restored'));
+    assert.equal(await readFile(save, 'utf8'), '0');
+  }
+  await writeFile(save, '1');
+  const retry = invoke('open');
+  assert.equal(await (await fetch(await address(retry))).text(), '1');
+  await invoke('stop').ended;
+  assert.equal(await retry.ended, 0);
+  assert.ok((await state()).events.some(event => event.phase === 'Saved file restored'));
 });
