@@ -105,13 +105,19 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
   const [view, setView] = useState('review');
   const [scroll, setScroll] = useState(0);
   const pending = useRef(null);
+  const displayed = useRef(null);
 
   function load(read) {
     const controller = new AbortController();
     pending.current = controller;
     setReview(null);
     read(controller.signal).then(
-      value => { if (!controller.signal.aborted) setReview(value); },
+      value => {
+        if (controller.signal.aborted) return;
+        // A different process may have changed the selection while this view was hidden.
+        if (displayed.current && displayed.current.checksum !== value.selection.checksum) show('review');
+        setReview(value);
+      },
       error => { if (!controller.signal.aborted) setReview(error); });
   }
   useLayoutEffect(() => {
@@ -119,6 +125,9 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
     else setReview(null);
     return () => pending.current?.abort();
   }, [active, attempt]);
+  useLayoutEffect(() => {
+    if (review?.selection) displayed.current = review.selection;
+  }, [review]);
   const result = review?.result;
   const focus = review?.selection?.focus;
   const pin = review?.selection?.pin;

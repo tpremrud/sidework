@@ -132,22 +132,31 @@ def damage(app, library, width, height):
     print(f"PASS {width}×{height} · damaged packet, original summary and saved pin, then restore")
 
 
+def stage(app):
+    first["copy_app"](app)
+    shutil.copyfile(ROOT / "desktop/search-review-save.py", app / "desktop/search-review-save.py")
+    # Never damage real files through first-minute's runtime symlink.
+    (app / "runtime").unlink()
+    shutil.copytree(ROOT / "runtime", app / "runtime", ignore=shutil.ignore_patterns(
+        "__pycache__", ".venv", "node_modules", "search_review.py"))
+
+
+def install_evidence(app):
+    shutil.copyfile(ROOT / "runtime/search_review.py", app / "runtime/search_review.py")
+    for path in (PACKET, SUMMARY):
+        (app / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / path, app / path)
+
+
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp:
         app = Path(tmp) / "app"
-        first["copy_app"](app)
-        # Never damage real files through first-minute's runtime symlink.
-        (app / "runtime").unlink()
-        shutil.copytree(ROOT / "runtime", app / "runtime", ignore=shutil.ignore_patterns(
-            "__pycache__", ".venv", "node_modules", "search_review.py"))
+        stage(app)
         (app / "runtime/search_review.py").write_text("raise SystemExit('PRIVATE')\n")
         for width, height in SIZES:
             missing(app, app / f"profile-{width}", width, height)
         if (ROOT / "runtime/search_review.py").exists():
-            shutil.copyfile(ROOT / "runtime/search_review.py", app / "runtime/search_review.py")
-            for path in (PACKET, SUMMARY):
-                (app / path).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(ROOT / path, app / path)
+            install_evidence(app)
             for width, height in SIZES:
                 inspect(app, app / f"profile-{width}", width, height)
                 decision(app, app / f"decision-{width}", width, height)

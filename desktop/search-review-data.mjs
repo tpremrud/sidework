@@ -1,7 +1,6 @@
-import {execFile} from 'node:child_process';
+import {execFile, spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, renameSync,
-  unlinkSync, writeFileSync} from 'node:fs';
+import {closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync} from 'node:fs';
 import {join} from 'node:path';
 import {promisify} from 'node:util';
 import {dataRoot, root} from './job-client.mjs';
@@ -12,6 +11,13 @@ const summary = join(root, 'experiments/search/evidence/scale-1000/summary.json'
 // The two pins are independent of the files being checked. Both describe the Dec 8 US run.
 const packetHash = '678fd9a96dc98fbe9fc7b1af3bd262787eefc9837adab168b683f436139c4fa0';
 const summaryHash = '9e84e5dc6a0de1e7d03c0d6b91c40982fcaccaed3ba4ab392301442794b5d183';
+// Pin both outputs for this exact ordered pair. A same-version scorer change requires fresh review.
+const grades = {
+  priority:'519e7d9b0c3ee3f9a156f4ba56a4e5151abfd0c0be30070a54367ee709a75e2e',
+  irrelevant:'9c0368df41a8761d4bb7527f648554944883b7a99bf9d73c4cf0c0718041b779',
+};
+const python = process.env.SIDEWORK_PYTHON || 'python3';
+const workerEnv = {PATH:process.env.PATH, LANG:'en_US.UTF-8'};
 export const lossId = 'us:80253';
 export const winId = 'us:91984';
 export const installed = existsSync(scorer) || existsSync(packet);
@@ -43,9 +49,9 @@ function evidence() {
 }
 
 async function score(command, args, signal) {
-  const {stdout} = await run(process.env.SIDEWORK_PYTHON || 'python3',
+  const {stdout} = await run(python,
     ['-IB', scorer, command, packet, '--sha256', packetHash, ...args],
-    {signal, timeout:5000, killSignal:'SIGKILL', maxBuffer:65536, env:{PATH:process.env.PATH, LANG:'en_US.UTF-8'}});
+    {signal, timeout:5000, killSignal:'SIGKILL', maxBuffer:65536, env:workerEnv});
   const result = JSON.parse(stdout);
   const {output_sha256, ...body} = result;
   // The verifier emits canonical UTF-8 JSON with sorted keys and one trailing newline.
@@ -62,6 +68,7 @@ async function verifySearch(rule, signal) {
     && result.run_id === original.run_id && result.input_sha256 === packetHash
     && result.source_rows_sha256 === original.rows_sha256 && result.queries === original.queries_scored
     && result.judged_pairs === original.candidates_scored && result.rule === rule
+    && result.output_sha256 === grades[rule]
     && result.inspection?.id === lossId && result.pin?.id === winId);
   return {...result, mean:original.mean_ndcg_at_10};
 }
@@ -88,7 +95,9 @@ function readSelection() {
       && checksum === sha(JSON.stringify(fields)) && record.schema === 'sidework.search-selection.v1'
       && record.input_sha256 === packetHash && record.loss === lossId
       && [lossId, winId].includes(record.focus) && [null, winId].includes(record.pin)
-      && ['priority', 'irrelevant'].includes(record.rule));
+      && ['priority', 'irrelevant'].includes(record.rule)
+      && record.grades.priority === grades.priority && record.grades[record.rule] === grades[record.rule]
+      && Object.entries(record.grades).every(([rule, digest]) => digest === grades[rule]));
     return record;
   } catch {
     throw new ReviewUnavailable();
@@ -123,20 +132,13 @@ export function saveChoice(review, choice, result = review.result) {
   const {checksum, ...before} = review.selection;
   const fields = {...before, ...choice, rule:result.rule, grades:{...before.grades, [result.rule]:result.output_sha256}};
   const selection = {...fields, checksum:sha(JSON.stringify(fields))};
-  const pending = join(directory, 'review.next');
+  checkReview(review);
   try {
     privateFolder(true);
-    const fd = openSync(pending, 'wx', 0o600);
-    try {
-      writeFileSync(fd, JSON.stringify(selection) + '\n');
-      checkReview(review);
-      renameSync(pending, reviewFile);
-    } catch (error) {
-      unlinkSync(pending);
-      throw error;
-    } finally {
-      closeSync(fd);
-    }
+    const expected = checksum ? sha(JSON.stringify(review.selection) + '\n') : '-';
+    const saved = spawnSync(python, ['-IB', join(root, 'desktop/search-review-save.py'), directory, expected],
+      {input:JSON.stringify(selection) + '\n', env:workerEnv, timeout:1500, killSignal:'SIGKILL'});
+    requireMatch(saved.status === 0);
   } catch {
     throw new ReviewUnavailable();
   }
