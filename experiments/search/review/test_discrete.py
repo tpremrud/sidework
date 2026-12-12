@@ -3,6 +3,7 @@
 import json
 import unittest
 
+from boundary_study import compare
 from prepare_discrete import coverage_terms, request
 from prepare_study import json_line, sha
 from score_discrete import score
@@ -34,6 +35,32 @@ class DiscreteTest(unittest.TestCase):
         self.assertEqual((counts["model_label_correct"], counts["python_label_correct"]), (4, 2))
         self.assertEqual(counts["model"]["priority_found"], 1)
         self.assertEqual(counts["agreed_products"], 2)
+
+    def test_boundary_variant_keeps_exact_predictions_and_rejects_partial_arms(self):
+        manifest, _, _ = fixture()
+        case = manifest["cases"][0]
+        original = case.pop("views")
+        case["arms"] = {
+            "original": original,
+            "boundary": [{**row, "id": row["id"] + "-boundary"} for row in original],
+        }
+        requests, responses = [], []
+        for arm, views in case["arms"].items():
+            for view in views:
+                requests.append({"id": view["id"]})
+                assigned = {"before": "E", "after": "C" if arm == "original" else "I"}
+                text = {slot: {"label": assigned[view[slot]], "reason": "Fixture."} for slot in ("a", "b")}
+                responses.append({"id": view["id"], "status": "completed", "text": json.dumps(text)})
+        request_bytes = b"".join(map(json_line, requests))
+        manifest["requests_sha256"] = sha(request_bytes)
+        result = compare(json_line(manifest), request_bytes, b"".join(map(json_line, responses)))
+        self.assertEqual(result["status"], "descriptive")
+        self.assertTrue(result["worth_independent_followup"])
+        self.assertEqual(result["arms"]["original"]["model_confusion"]["IC"], 2)
+        self.assertEqual(result["arms"]["boundary"]["model_confusion"].get("IC", 0), 0)
+        incomplete = compare(json_line(manifest), request_bytes, b"".join(map(json_line, responses[1:])))
+        self.assertEqual(incomplete["status"], "withheld")
+        self.assertNotIn("arms", incomplete)
 
     def test_invalid_label_withholds_the_comparison(self):
         manifest, requests, responses = fixture()
