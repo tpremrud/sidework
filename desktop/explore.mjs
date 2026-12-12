@@ -223,6 +223,10 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const [busy,setBusy] = useState(false);
   const changing = useRef(false);
   const marking = useRef(new Map());
+  const imports = useRef(Promise.resolve());
+  const [waitingForSave, setWaitingForSave] = useState(false);
+  const editor = useRef(0);
+  useLayoutEffect(() => { if (!editing) editor.current++; }, [editing]);
   const request = useRef(0);
   const visible = useRef(active);
   const [listReady, setListReady] = useState(false);
@@ -243,6 +247,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       setState(snapshot(data));
       setContents(storedContents(mutnovsky.url));
       setListError('');
+      setWaitingForSave(false);
+      return true;
     } catch {
       if (request.current !== id) return;
       setListError('Could not refresh list.');
@@ -270,8 +276,9 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     setBusy(true);
     try {
       const done = await fn();
-      await refresh();
-      done?.();
+      let refreshed = await refresh();
+      if (done && !refreshed && visible.current) refreshed = await refresh();
+      done?.(refreshed);
     } catch (error) {
       setNotice(visibleText(error.message));
     } finally {
@@ -287,12 +294,13 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   });
   const featured = [...state.articles, ...legacyRows].find(row => readingFor(row.url) === earthrise)
     || {url:earthrise.url, title:earthrise.title, included:true};
-  const all=new Map([[featured.url, featured], ...legacyRows.map(a=>[a.url,a])]);
+  const all = new Map([[featured.url, legacyRows.find(row => row.url === featured.url) || featured]]);
+  for (const saved of legacyRows) if (!all.has(saved.url)) all.set(saved.url, saved);
   if (!all.has(article.url)) all.set(article.url,{url:article.url,title:article.title,sample:true});
   for (const row of state.articles) {
     const older = all.get(row.url);
-    const inherited = older?.old && !row.saved && !row.dismissed;
-    const fragment = inherited ? older.fragment || row.fragment : row.fragment || older?.fragment;
+    const inherited = older?.old && !row.saved && !row.dismissed && row.topics?.length > 0;
+    const fragment = row.fragment || (inherited ? older.fragment : '');
     all.set(row.url, {...row, ...(inherited ? {saved: 1, old: true} : {}), fragment});
   }
   const entries=[...all.values()].filter(a=>filter==='Dismissed'?a.dismissed:
@@ -335,6 +343,11 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const topic=names.find(n=>n===chosenTopic) || names[0];
   const storedTopic = state.topics.find(t => t.name === topic);
   const subscription = storedTopic?.enabled ? storedTopic : null;
+  function importInOrder(input) {
+    const next = imports.current.then(() => feed(['import'], input));
+    imports.current = next.catch(() => {});
+    return next;
+  }
   async function feedback(action) {
     if(!selected)return;
     if (action !== 'read') await marking.current.get(selected.url)?.catch(() => {});
@@ -342,7 +355,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       if(action==='save') {saveLink(article.url);setLegacy(readShelf());setNotice('Saved on this Mac.');}
       return;
     }
-    if(selected.old) await feed(['import'],originalLink(selected));
+    if(selected.old) await importInOrder(originalLink(selected));
     await feed(['mark',selected.url,action,...(selected.included ? ['--title', earthrise.title] : [])]);
     if(action!=='read')setNotice(action==='dismiss'?'Dismissed. Press x to see dismissed stories.':'Reading state saved.');
   }
@@ -369,20 +382,33 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   function beginEdit(mode,text='') {setDraft(text);setNotice('');setEditing(mode);}
   usePaneInput(active && !detail, (input,key,endBatch)=>{
     if(busy || !listReady)return;
+    if (waitingForSave) {
+      endBatch();
+      if (input === 'r') void refresh();
+      if (input === 'x') {
+        setWaitingForSave(false);
+        setFilter('Inbox');
+        setChosen(earthrise.url);
+      }
+      return;
+    }
     if(editing) {
       if(key.return) {
         if (key.eventType === 'repeat') return;
         endBatch();
         const action=editing;
+        const session = editor.current;
         change(async()=>{
           let imported;
           if(action==='topic')await subscribe(draft.trim());
           else if(draft.trim()===article.url) {saveLink(article.url);setLegacy(readShelf());setNotice('Saved on this Mac.');}
           else {
-            imported = await feed(['import'],draft.trim());
+            imported = await importInOrder(draft.trim());
           }
-          return () => {
+          return refreshed => {
+            if (editor.current !== session) return;
             if (imported) {
+              setWaitingForSave(!refreshed);
               setFilter('Saved');setChosen(imported.url);
               setNotice(imported.count === 1 && !all.has(imported.url) ? 'Just added · Saved' : imported.count+' saved · t for topics');
             }
@@ -433,13 +459,16 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     else if(input==='s')change(()=>feedback('save'));
     else if(input==='d')change(()=>feedback(filter==='Dismissed'?'restore':'dismiss'));
   }, text=>{
-    if (busy || (!editing && screen !== 'articles')) return;
+    if (busy || waitingForSave || (!editing && screen !== 'articles')) return;
     if(editing==='topic')setDraft(old=>(old+text).slice(0,120));
     else {if(!editing)setEditing('links'); setDraft(old=>((editing?old:'')+text).slice(0,340000));}
   });
   if(detail&&opened)return h(Reader,{key:opened.url,active,articleRow:opened,delivery,width,height,top,left});
   if(!active)return null;
   if(!listReady)return line('Loading reading list…','quiet');
+  if(waitingForSave)return h(Box, {flexDirection:'column'},
+    line('Saved. List unavailable.', 'quiet'),
+    line('r retry · x inbox', 'label'));
   if(editing)return h(Box,{width,height,flexDirection:'column'},
     line(editing==='topic'?'Follow a topic':'Save reading links','title'),
     line(editing==='topic'?'Edit the topic, then press Enter.':'One URL per line. Optionally add a tab and title.','quiet'),
