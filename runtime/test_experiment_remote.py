@@ -182,3 +182,63 @@ class Workflow(Approved):
         report = self.advance()
         self.assertEqual((report["status"], report["graded"], report["model_calls"]), ("canceled", 0, 2))
         self.assertEqual(len(self.log), 2)
+
+    def test_cancel_during_upload_stops_the_next_verifier(self):
+        from experiment_disk import Vault
+        original = Vault.put
+        self.advance()
+
+        def stop(vault, name, data):
+            original(vault, name, data)
+            if name.endswith("checks.json"):
+                cancel(self.home, self.run_id)
+
+        with patch.object(Vault, "put", stop):
+            self.assertEqual(self.advance()["status"], "canceled")
+        self.assertCountEqual(self.log, ["producer-0", "producer-1"])
+
+    def test_crash_after_acceptance_rechecks_the_receipt_against_local_grades(self):
+        from experiment_store import database
+        self.advance()
+        with patch("experiment_release.Release.transition", side_effect=OSError("crash")):
+            self.assertEqual(self.advance()["status"], "interrupted")
+        with database(self.home, create=True) as db, db:
+            saved = db.execute("SELECT grade FROM experiment_jobs WHERE slot=1").fetchone()[0]
+            for difference in ({"passed": True}, {"correct_cells": 2}, {"answer": {"issued": 1356}}):
+                with db:
+                    db.execute("UPDATE experiment_jobs SET grade=? WHERE slot=1",
+                               (json.dumps({**json.loads(saved), **difference}),))
+                report = self.advance()
+                self.assertEqual((report["status"], report["graded"]), ("damaged", 0))
+                self.assertFalse((self.saved / "receipt.json").exists())
+            db.execute("UPDATE experiment_jobs SET grade=? WHERE slot=1", (saved,))
+        self.assertEqual(self.advance()["passed"], 1)
+        self.assertEqual(len(self.log), 4)
+
+    def test_resume_missed_put_does_not_duplicate_an_execution(self):
+        self.advance()
+        put = self.disk.put_object
+        for suffix in ("checks.json", "verified.json"):
+            def interrupt(key, data):
+                if key.endswith(suffix):
+                    raise OSError("not uploaded")
+                put(key, data)
+            with patch.object(self.disk, "put_object", interrupt):
+                self.assertEqual(self.advance()["status"], "interrupted")
+        self.assertEqual(self.advance()["status"], "complete")
+        self.assertCountEqual(self.log, ["producer-0", "producer-1", "verify-0", "confirm-receipt"])
+
+    def test_old_ledger_copy_cannot_resubmit_or_clean_a_started_run(self):
+        from experiment_disk import Vault
+        before = self.approval.ledger.read_bytes()
+        self.fault = "lost"
+        self.advance()
+        self.approval.ledger.write_bytes(before)
+        self.fault = None
+        for _ in range(2):
+            self.assertEqual(self.advance()["status"], "interrupted")
+        self.assertCountEqual(self.log, ["producer-0", "producer-1"])
+        with self.assertRaises(ValueError):
+            self.approval.ensure_stopped()
+        with self.assertRaises(ValueError):
+            Vault(self.disk, self.approval).clean()

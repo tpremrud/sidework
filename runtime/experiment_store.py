@@ -146,11 +146,15 @@ def save(manifest, run, name, data):
     return digest(data)
 
 
-def checked_read(manifest, run, name, checksum):
+def checked_bytes(manifest, run, name, checksum):
     with result_dir(manifest, run) as fd:
         raw = read_at(fd, name, 4 * 1024 * 1024)
     require(digest(raw) == checksum, "Saved bytes changed")
-    return json.loads(raw)
+    return raw
+
+
+def checked_read(manifest, run, name, checksum):
+    return json.loads(checked_bytes(manifest, run, name, checksum))
 
 
 def pending_publication(db, run):
@@ -185,14 +189,17 @@ def snapshot(db, row, publishing=False):
         start = datetime.fromisoformat(row["started_at"])
         end = datetime.fromisoformat(row["finished_at"] or now())
         report["elapsed_seconds"] = max(0, (end - start).total_seconds())
-    intervals = []
+    intervals, outputs = [], {}
+    live = report["backend"] == "archil-exec"
+    original = [dict(job) for job in entries] if live else []
     for job in entries:
-        live = report["backend"] == "archil-exec"
         if job["state"] != "complete" and not (live and job["output_hash"]):
             continue
         try:
-            payload = checked_read(manifest, run, output_name(job), job["output_hash"])
+            raw = checked_bytes(manifest, run, output_name(job), job["output_hash"])
+            payload = json.loads(raw)
             if live:
+                outputs[str(job["slot"])] = raw
                 job.update({k: payload[k] for k in ("worker", "start_ns", "end_ns", "note_sha", "prompt_sha")})
                 report["model_calls"] += payload["model_calls"]
                 intervals.extend([(payload["start_ns"], 1), (payload["end_ns"], -1)])
@@ -217,12 +224,13 @@ def snapshot(db, row, publishing=False):
             report["peak"] = max(live_count, report["peak"])
         proofs = [e["detail"] for e in report["events"] if e["state"] == "archil_receipt"]
         try:
-            require(len(proofs) == int(bool(proofs) or bool(report["graded"])), "Missing verification receipt")
+            require(len(proofs) <= 1 and (proofs or not report["graded"]), "Missing verification receipt")
             if proofs:
+                from experiment_results import validate_receipt
                 remote = checked_read(manifest, run, "archil-receipt.json", proofs[0])
-                require(remote["run"] == run and remote["plan"] == manifest["digest"], "Wrong verification receipt")
+                validate_receipt(manifest, run, cases, original, outputs, remote)
                 report.update(archil_sha=proofs[0], execs=remote["execs"], units=remote["units"])
-        except (ValueError, OSError, KeyError):
+        except (ValueError, OSError, KeyError, TypeError, IndexError, RecursionError):
             report.update(status="damaged", error="Archil receipt missing or changed")
     require(report["events"], "Missing experiment history")
     report["cursor"] = report["events"][-1]["cursor"]

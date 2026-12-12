@@ -138,6 +138,8 @@ def review(db, client, vault, run, case, index, pair):
     vault.put(inputs + "/checks.json", instructions)
     hashes["input/checks.json"] = digest(instructions)
     command = checks(hashes, "exec python3 -I -B /mnt/archil/verify/verifier.py")
+    if stopped(db, run):
+        return None
     response = cached_or_send(client, vault, f"verify-{index}", command, paths)
     return compare(doc, outputs, response)
 
@@ -179,7 +181,10 @@ def verify_saved(db, client, vault, run, cases, entries):
             continue
         if stopped(db, run):
             return
-        report, grades = review(db, client, vault, run, case, index, pair)
+        reviewed = review(db, client, vault, run, case, index, pair)
+        if reviewed is None:
+            return
+        report, grades = reviewed
         ids = {report["verifier"], *(entry["worker"] for entry in report["entries"].values())}
         require(not workers.intersection(ids), "Verification machine was reused")
         workers.update(ids)
@@ -204,7 +209,12 @@ def execute(home, db, run, manifest, cases):
     release = Release(manifest)
     release.bound(home, run)
     require(controller_hash() == manifest["hashes"]["controller"], "Restore the approved controller")
-    if db.execute("SELECT 1 FROM experiment_events WHERE run=? AND state='archil_receipt'", (run,)).fetchone():
+    release.queue = (home, run)
+    with release.update() as state:
+        release.consistent(state)
+    proof = db.execute("SELECT detail FROM experiment_events WHERE run=? AND state='archil_receipt'", (run,)).fetchone()
+    if proof:
+        require(proof["detail"] == release.read()["calls"]["confirm-receipt"]["output"], "Receipt changed")
         if release.read()["phase"] == "claimed":
             release.transition("claimed", "verified")
         return True

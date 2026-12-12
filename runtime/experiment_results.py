@@ -59,3 +59,41 @@ def receipt(manifest, run, reports, results, calls):
         "operations": sorted(names), "execs": len(names), "units": 2 * len(names),
     }
     return encoded(data)
+
+
+def validate_receipt(manifest, run, cases, jobs, outputs, remote):
+    """Recompute accepted grades before publication and on reopen, without rereading the input folder."""
+    from experiment_catalog import request_for
+    from worker import digest
+    require(remote["run"] == run and remote["plan"] == manifest["digest"], "Wrong verification receipt")
+    accepted, workers = {}, set()
+    for report in remote["checks"]:
+        members = report["entries"]
+        slots = list(members)
+        require(slots and not set(slots).intersection(accepted) and set(slots) <= set(outputs),
+                "Verification coverage changed")
+        index = int(slots[0]) // 2
+        expected = {}
+        for key, result in members.items():
+            slot = int(key)
+            require(slot // 2 == index and result["sha256"] == jobs[slot]["output_hash"], "Wrong assigned job")
+            request = request_for(manifest, cases[index], run, slot)
+            expected[key] = {"request_sha": digest(encoded(request)), "prompt_sha": result["prompt"],
+                             "note_sha": manifest["hashes"]["note"] if slot % 2 else None}
+        doc = {"case": cases[index], "expected": expected}
+        _, grades = compare(doc, {s: outputs[s] for s in slots}, encoded(report))
+        ids = {report["verifier"], *(entry["worker"] for entry in members.values())}
+        require(not ids.intersection(workers), "Worker reused across cases")
+        workers.update(ids)
+        accepted.update(grades)
+    require(set(accepted) == set(outputs), "A saved answer has no verifier")
+    for job in jobs:
+        grade = accepted.get(str(job["slot"]))
+        if grade and "error" not in grade:
+            require(job["state"] == "complete" and encoded(json.loads(job["grade"])) == encoded(grade),
+                    "Saved grade changed")
+        else:
+            require(job["state"] in ("failed", "canceled") and job["grade"] is None
+                    and (not grade or job["error"] == grade["error"]), "Incomplete result changed")
+    require(encoded(remote) == receipt(manifest, run, remote["checks"], accepted, remote["operations"]),
+            "Verification manifest changed")

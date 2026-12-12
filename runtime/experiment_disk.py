@@ -82,8 +82,11 @@ class Vault:
 
     def put(self, name, data):
         require(len(data) <= CAP["keep_bytes"], "Oversized experiment file")
-        if self.reserve(name, len(data), digest(data)):
-            self.disk.put_object(self.key(name), data)
+        new = self.reserve(name, len(data), digest(data))
+        if new or "etag" not in self.release.read()["objects"][name]:
+            # A crash can separate a durable reservation from an idempotent small-object write.
+            if new or self.disk.head_object(self.key(name)) is None:
+                self.disk.put_object(self.key(name), data)
             self.mark(name)
         require(self.read(name) == data, "Staged file changed")
 

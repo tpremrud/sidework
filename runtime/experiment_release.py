@@ -71,6 +71,7 @@ class Release:
         self.until = expires(doc["expires_at"])
         self.binding = digest(encoded(doc))
         self.cleanup = cleanup
+        self.queue = None
         if not cleanup:
             self.fresh()
 
@@ -142,9 +143,27 @@ class Release:
         require(state.get("run") == run and state.get("library") == digest(str(home.resolve()).encode())
                 and state["phase"] in ("claimed", "verified"), "Check the reservation and the selected run")
 
+    @contextmanager
+    def scheduling(self):
+        # Serialize a paid intent with cancellation in the controller database.
+        if self.queue is None:
+            yield
+            return
+        from experiment_store import database, get_run
+        home, run = self.queue
+        with database(home, create=True) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            require(not get_run(db, run)["canceled"], "Experiment canceled")
+            yield
+
+    def consistent(self, state):
+        marks = {p.name.removeprefix("sent-") for p in self.root.glob("sent-*")}
+        require(marks == set(state["calls"]), "Check the original dispatch records")
+
     def intent(self, operation):
         self.fresh()
-        with self.update() as state:
+        with self.scheduling(), self.update() as state:
+            self.consistent(state)
             allowed = {"producer-" + str(i) for i in range(self.manifest["jobs"])}
             allowed.update("verify-" + str(i) for i in range(len(self.manifest["case_ids"])))
             allowed.add("confirm-receipt")
@@ -154,6 +173,12 @@ class Release:
             calls = state["calls"]
             require(operation not in calls and len(calls) < CAP["max_exec"]
                     and 2 * (len(calls) + 1) <= CAP["max_units"], "Call reserved already or limit reached")
+            # This exclusive file survives rollback of the replaceable ledger. A lost write fails closed.
+            path = self.root / ("sent-" + operation)
+            with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as marker:
+                marker.write(self.binding.encode())
+                marker.flush()
+                os.fsync(marker.fileno())
             calls[operation] = {"status": "sending", "submitted": now()}
 
     def record(self, operation, status, **data):
@@ -165,8 +190,10 @@ class Release:
             call.update(status=status, **{stamp: now()}, **data)
 
     def ensure_stopped(self):
-        require(all(c["status"] in ("completed", "failed") for c in self.read()["calls"].values()),
-                "Check the prior call before continuing")
+        with self.update() as state:
+            self.consistent(state)
+            require(all(c["status"] in ("completed", "failed") for c in state["calls"].values()),
+                    "Check the prior call before continuing")
 
     def export(self, size):
         with self.update() as state:
