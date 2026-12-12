@@ -2,11 +2,11 @@
 
 Two saved answers disagree about how much Treasury issued in refunds on June 12, 2024. Check both against the statement on your Mac. This example costs $0 and works offline once the desktop dependencies are installed.
 
-From the repository root, install the desktop dependencies with `npm ci --prefix desktop` and start SideWork with `node desktop/main.mjs`. Use Node 22 or later and Python 3.10 or later. The Projects menu needs the matching desktop navigation changes. On the experiment branch alone, use the [controller commands](#use-the-controller-directly).
+From the repository root, install the desktop dependencies with `npm ci --prefix desktop` and start SideWork with `node desktop/main.mjs`. Use Node 22 or later and Python 3.10 or later.
 
 1. Keep [sidework-experiment.yaml.example](sidework-experiment.yaml.example) beside [refunds.jsonl](refunds.jsonl). Leave the filename as it is. A writable folder with spaces in its name works.
 2. In **Projects → Run experiment**, press **Enter** on **Choose YAML**, paste the file path and press **Enter** for a preview. Press **e** on Choose YAML to open the bundled example directly.
-3. Look for **Local · Recorded answers**, **2 jobs**, **0 model calls** and **$0.00**. Press **d** to see the exact input files and destination. **Esc** goes back. Cancel the preview with **Esc** to leave the folder untouched.
+3. Look for **Local · Numeric replay**, **2 jobs**, **0 model calls** and **$0.00**. Press **d** to see the exact input files and destination. **Esc** goes back. Cancel the preview with **Esc** to leave the folder untouched.
 4. At the preview, press **Enter** on **Run locally**. You can switch to Explore with **Tab** or quit with **q**. Keep the Mac awake. A separate process runs this check and writes a receipt under `results/<run ID>/`.
 5. Look for **2 of 2 graded · 0 matched**. Both jobs finished. Both submitted answers missed. **Enter** compares the pair, **s** shows the source and **a** shows each attempt. **Esc** returns to the same pair. Open **d** on the result for the run ID, local times and file hashes.
 6. Reopen SideWork with the same data library. Choose **Run experiment**, move down to the saved run and press **Enter**. This checks the receipt and outputs again. **r** opens a new preview of the current files. Only a fresh confirmation creates another run.
@@ -17,11 +17,11 @@ In the [Daily Treasury Statement](https://fiscaldata.treasury.gov/static-data/pu
 
 | USD millions | Recalculated | Documents | With the analyst note |
 | --- | ---: | ---: | ---: |
-| Electronic transfers | 224 + 1,066 = 1,290 | 32,062 | 3,206 |
-| Checks | 29 + 37 = 66 | 54,253 | 54 |
-| Issued | **1,356** | 82,265 | 3,260 |
+| Electronic transfers | 224 + 1,066 = 1,290 | 1,330 | 1,300 |
+| Checks | 29 + 37 = 66 | 66 | 66 |
+| Issued | **1,356** | 1,396 | 1,366 |
 
-The inputs are [saved submissions from an earlier development run](https://github.com/tpremrud/sidework/blob/f1b6e00619327d9a7f6a36ea2777e1895652da14/experiments/treasury-development/case.md). This local grade checks all three submitted integers. It makes no claim about the quality of the explanations, the citations or when checks cleared.
+These are the three numbers each worker submitted in [the saved Archil comparison](checked-pair.md). The local replay checks the amounts only. It does not score citations or rerun either worker. For the earlier 82,265 and 3,260 submissions, open [the earlier YAML](earlier/sidework-experiment.yaml.example) with its own adjacent dataset.
 
 ## Try another task
 
@@ -29,7 +29,7 @@ Open [customs.yml](customs.yml) beside [customs.jsonl](customs.jsonl) to compare
 
 ## Use the controller directly
 
-From the repository root, use Node 22 or later, Python 3.10 or later and the dependencies from `npm ci --prefix desktop`. During standalone development this CLI also works before the Projects navigation change is installed.
+From the repository root, use Node 22 or later, Python 3.10 or later and the dependencies from `npm ci --prefix desktop`.
 
 ```sh
 file=examples/experiments/sidework-experiment.yaml.example

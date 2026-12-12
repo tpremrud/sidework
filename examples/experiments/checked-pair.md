@@ -1,6 +1,6 @@
 # Both jobs finished. Both answers missed.
 
-One run of [the Archil example](refunds-archil.yaml) compared two Qwen 2.5 7B workers on the same public June 12, 2024 statement. One worker received [an analyst note](treasury/analyst-v1.md). The other received only the question and source rows. The historical [offline example](sidework-experiment.yaml.example) uses two earlier answers. Its totals differ from this run.
+One run of [the Archil example](refunds-archil.yaml) compared two Qwen 2.5 7B workers on the same public June 12, 2024 statement. One worker received [an analyst note](treasury/analyst-v1.md). The other received only the question and source rows. Press **e** in Run experiment to [recheck these numbers offline](sidework-experiment.yaml.example). The numeric replay uses the three submitted amounts per worker. The citation check below is separate. The [earlier pair](earlier/sidework-experiment.yaml.example) remains available.
 
 ## What the verifier found
 

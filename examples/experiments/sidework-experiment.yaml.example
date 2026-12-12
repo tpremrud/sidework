@@ -1,8 +1,7 @@
-# Proposed SideWork example. Load this filename directly from Projects.
-# Local scoring of two recorded answers. No cloud or model credential needed.
-# Paths are relative to this file. Keep refunds.jsonl beside it.
+# Replay only the numeric fields of two saved submissions from run 070e39.
+# Keep the adjacent refunds.jsonl. No new model or provider calls.
 version: 1
-name: Check two saved refund answers
+name: Recheck the two June answers
 task: daily-refunds-v1
 dataset:
   path: ./refunds.jsonl

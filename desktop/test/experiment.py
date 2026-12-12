@@ -77,6 +77,8 @@ exec python3 "$@"
     delayed.chmod(0o700)
     with patch.object(H["sys"], "executable", str(delayed)), H["terminal"](ROOT, library, width, height) as fd:
         open_launcher()
+        key(b"e", "example", "Local · Numeric replay", "0 model calls", "$0.00")
+        key(b"\x1b", None, "Choose YAML")
         key(b"\r", "edit", "Paste")
         key(b"q", None, "q▏")
         key(b"h", None, "qh▏")
@@ -105,11 +107,11 @@ exec python3 "$@"
         os.write(fd, b"\t")
         wait_for_badge()
         key(b"\t", "complete", "Reference · Issued 1,356", "2 of 2", "Inspect")
-        pair = key(b"\r", "pair", "82,265", "3,260", "1,356")
+        pair = key(b"\r", "pair", "1,396", "1,366", "1,356")
         assert "Grading rule" in pair and "counts once" in pair
         assert "↑↓ More" not in pair
         key(b"s", "source", "224", "1,066", "29", "37", "Daily Treasury Statement", "Tables II and V")
-        key(b"\x1b", None, "82,265")
+        key(b"\x1b", None, "1,396")
         key(b"\x1b", None, "Inspect")
         key(b"d", "details", "Started", "Finished")
         key(b"\x1b", None, "Inspect")
@@ -120,7 +122,7 @@ exec python3 "$@"
     assert saved_runs() == 1
     receipt = json.loads(files[0].read_bytes())
     assert receipt["model_calls"] == 0 and receipt["graded"] == 2 and receipt["passed"] == 0
-    assert [j["answer"]["issued"] for j in receipt["jobs"]] == [82265, 3260]
+    assert [j["answer"]["issued"] for j in receipt["jobs"]] == [1396, 1366]
     assert all(j["reference"] == {"eft": 1290, "checks": 66, "issued": 1356} for j in receipt["jobs"])
     original = files[0].read_bytes()
     with H["terminal"](ROOT, library, width, height) as fd:
@@ -139,10 +141,10 @@ exec python3 "$@"
         assert "View result" not in problem
         key(b"r", None, "Refresh preview", "JSONL")
         answers.write_bytes(before)
-        key(b"r", None, "Run locally", "Recorded answers")
+        key(b"r", None, "Run locally", "Numeric replay")
         assert saved_runs() == 1
         yaml = path.read_text()
-        changed = yaml.replace("Check two saved refund answers", "Changed check").replace("max_parallel: 2", "max_parallel: 1")
+        changed = yaml.replace("Recheck the two June answers", "Changed check").replace("max_parallel: 2", "max_parallel: 1")
         path.write_text(changed)
         stale = key(b"\r", "changed", "Inputs changed", "r Refresh preview")
         assert "Run locally" not in stale

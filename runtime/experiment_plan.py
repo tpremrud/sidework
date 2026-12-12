@@ -15,6 +15,7 @@ MAX_YAML = 16384
 MAX_DATA = 524288
 MAX_CASES = 10
 KNOWN_DATA = {
+    "b7ba65d212a1cf3e05ccc9ec5db8d5d2f1e9f238c1f69927d46840ca0f477fc3": "Numeric replay",
     "7b69ab74426c4e9ec5d3c8e8da04b001e8df3cbb50eac42a19b040f5aa571fb9": "Recorded answers",
     "1c5bd2a6031cf76e8b8f6335d91c5c3b69cc9d259e83dfbc3ff744218c4b871a": "Recorded answers",
     "a25faefa9e1b0dca52bff92f552074720314268323c5795e6f65435285769443": "Synthetic control",
@@ -224,6 +225,6 @@ def plan(path):
                    "grader": digest(Path(__file__).with_name("experiment_grader.py").read_bytes())},
         "case_ids": [c["case_id"] for c in cases], "jobs": jobs, "model_calls": 0, "cost_usd": "0.00",
     }
-    if manifest["provenance"] == "Recorded answers":
+    if manifest["provenance"] in ("Recorded answers", "Numeric replay"):
         manifest["sources"] = [treasury_source(c["case_id"], spec["task"]) for c in cases]
     return {**manifest, "digest": digest(encoded(manifest))}, cases

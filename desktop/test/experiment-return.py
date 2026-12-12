@@ -298,16 +298,16 @@ else:
         path = self.parent / "input/results" / self.run / "receipt.json"
         raw = path.read_bytes()
         self.open_run(self.width, self.height)
-        changed = raw.replace(b"82265", b"82266", 1)
+        changed = raw.replace(b"1396", b"1397", 1)
         self.assertNotEqual(changed, raw)
         path.write_bytes(changed)
         os.write(self.fd, b"\r")
         frame = H["read_frame"](self.fd, self.width, self.height,
-                                lambda screen: "Evidence unavailable" in screen or "82,265" in screen)
+                                lambda screen: "Evidence unavailable" in screen or "1,396" in screen)
         self.assertIn("Evidence unavailable", frame)
-        self.assertNotIn("82,265", frame)
+        self.assertNotIn("1,396", frame)
         path.write_bytes(raw)
-        self.show(b"\r", "82,265", "1,356", "a Attempts")
+        self.show(b"\r", "1,396", "1,356", "a Attempts")
         self.assertEqual(read_runs(self.home, self.run), json.loads(raw))
 
     def test_open_source_loses_a_changed_grade_without_leaving(self):
