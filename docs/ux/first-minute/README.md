@@ -9,7 +9,7 @@ A fresh library used to select the Django collector. Getting to the saved game t
 
 ## Check the two answers
 
-From the game, press **Enter** to compare the two recorded workers. Decide which answer to trust. Press **Enter** again to check both using the local daily totals. The difference is $133.907 billion. An earlier Archil worker replayed the supplied operation. The calculation you run now happens on your Mac.
+From the game, press **Enter** to compare the two recorded workers. Decide which answer to trust. Press **Enter** again to check both using the local daily totals. The difference is $133.907 billion. An earlier Archil worker checked the instruction and independently calculated the close. The calculation you run now happens on your Mac.
 
 | Recorded submissions | Local calculation | Changed input on retry |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ In a disposable checkout, change one total, retry, put back the original and ret
 | View | Before | After |
 | --- | --- | --- |
 | Projects | [95 × 28](before-95-brief.png) | [95 × 28](after-95-brief.png) |
-| Snake | [95 × 28](before-95-snake.png) | [95 × 28](after-95-snake.png) · [Original trace](trace.png) |
+| Snake | [95 × 28](before-95-snake.png) | [95 × 28](after-95-snake.png) · [Trace excerpt](trace.png) |
 | Treasury | [34 × 18](before-34-treasury.png) · [95 × 28](before-95-treasury.png) | [95 × 28](after-95-treasury.png) · [Local result](after-95-checked.png) |
 | Set up Archil | — | [Local checks only](local-setup.png) |
 | Explore | [34 × 18](before-34-explore.png) | [34 × 18](after-34-explore.png) · [Long list](long-list.png) |

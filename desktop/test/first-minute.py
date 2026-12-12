@@ -41,7 +41,7 @@ def check(app, library, width, height):
         game = press(b'\r', 'Enter Compare Treasury answers', '3 rounds matched')
         assert 'Sandbox stopped and restarted' in game
         assert game.count('Move 2 · Score 1') == 2 and 'move 3' in game, game
-        press(b'l', 'Original Snake trace', 'Game saved to Archil Disk')
+        press(b'l', 'Snake trace excerpt', 'Game saved to Archil Disk')
         press(b'\x1b', 'Enter Compare Treasury answers')
         press(b'\x1b', '› Snake', 'Enter View restore result')
         trace = app / 'desktop/receipts/snake-restore.txt'

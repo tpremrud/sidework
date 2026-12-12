@@ -31,7 +31,7 @@ function restoreTrace(add, {events, error}, history) {
     return;
   }
   if (history) {
-    add('Original Snake trace', 'title');
+    add('Snake trace excerpt', 'title');
     add('Recorded · Dec 9, 2026', 'muted');
     add('');
     for (const event of events) {
@@ -90,7 +90,7 @@ function cashCheck(add, {error, receipt, result}) {
     add(amount('− Withdrawals', result.withdrawals));
     add(amount('Closing', result.close), 'label');
     add('');
-    add('Statement & replay agree.');
+    add('Statement & verifier agree.');
     add('');
   }
   add(result ? 'Recorded worker answers' : 'Treasury · Two answers', 'title');
@@ -104,17 +104,18 @@ function cashCheck(add, {error, receipt, result}) {
   add('With guide       ' + billion(receipt.withRunbook));
   add('');
   add('The guide on Archil Disk', 'label');
-  add('A fresh worker replayed its exact command without a model.');
+  add('A fresh worker read the guide and recomputed the close without a model.');
   if (result) {
     add('');
     add('How they differed', 'label');
-    add('The first worker used monthly details with the signs reversed. The guide specified daily totals, deposits minus withdrawals.');
+    add('The first worker used month-to-date detail, reversed the signs and left out debt. The guide specified daily totals including debt, deposits minus withdrawals.');
     add('Published close  ' + billion(receipt.publishedClose));
-    add('Read-only replay ' + billion(receipt.verification.close));
-    add('Saved operation', 'label');
+    add('Read-only check  ' + billion(receipt.verification.close));
+    add('The verifier checked the saved instruction and independently summed the daily totals from read-only files.');
+    add('Saved instruction', 'label');
     add(receipt.verification.operation);
     add('Your check compares saved values. It cannot authenticate an earlier cloud run.', 'muted');
-    add('Original replay SHA-256', 'muted');
+    add('Verifier record SHA-256', 'muted');
     add(receipt.verification.originalSha256, 'muted');
     add('Trial revision 040ec0e', 'muted');
   }

@@ -19,9 +19,9 @@ For the full comparison, use at least 34 columns and 18 rows. Wait for **Enter V
 
 | In Rex | Press | What to look for |
 | --- | --- | --- |
-| Projects | **Enter** | Compare move 2 before and after the sandbox restart. The board and score matched, then play reached move 3. To inspect the original three rounds, press lowercase **l** and return with **Esc**. |
+| Projects | **Enter** | Compare move 2 before and after the sandbox restart. The verifier reported a board and score match, then play reached move 3. To inspect the original three rounds, press lowercase **l** and return with **Esc**. |
 | Snake result | **Enter** | Two workers reported different closing balances for the same Treasury statement. Which one was right? |
-| Treasury answers | **Enter** | This Mac reads the saved daily rows, calculates the close and compares both answers. Scroll for the procedure that a fresh Archil worker repeated after the first worker exited. |
+| Treasury answers | **Enter** | This Mac reads the saved daily rows, calculates the close and compares both answers. Scroll to see the saved instruction and how a fresh Archil worker independently checked the total. |
 
 **Esc** returns to the selected row. **Tab** switches to Explore. Press **Enter** to read an included article, **Esc** to leave it, then **Tab** to return. Press **q** to quit.
 

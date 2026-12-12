@@ -771,7 +771,7 @@ export function Projects(props) {
     if (detail && current.kind === 'setup') feedback.push('Enter Recheck local files');
     if (detail && current.kind === 'recorded' && !panel) {
       feedback.push('Enter ' + recordedAction(current, recording));
-      if (current !== treasury && !recording.error) feedback.push('l Original run trace');
+      if (current !== treasury && !recording.error) feedback.push('l View the run trace');
     }
     if(detail && canLink && !panel) {
       if (isApp && app && request?.id !== app.id) {
