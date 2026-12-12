@@ -1,5 +1,5 @@
 import {existsSync} from 'node:fs';
-import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from 'ink';
 import {article, earthrise, readingFor} from './article.mjs';
 import {ArticleImage, supportsGraphics} from './graphics.mjs';
@@ -58,7 +58,8 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   const {stdout} = useStdout();
   const screenReader = useIsScreenReaderEnabled();
   const reading = readingFor(url);
-  const bookmark = useMemo(() => positionFor(url, reading), [url, reading]);
+  const positionUrl = reading === earthrise ? earthrise.url : url;
+  const bookmark = useMemo(() => positionFor(positionUrl, reading), [positionUrl, reading]);
   const [position, setPosition] = useState(() => bookmark.load());
   const cursor = useRef(position);
   const [openNote, setOpenNote] = useState(position?.warning || '');
@@ -173,22 +174,35 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const [draft,setDraft] = useState('');
   const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
-  const refresh = () => feed(['list']).then(setState);
+  const marking = useRef(new Set());
+  const request = useRef(0);
+  const [listError, setListError] = useState('');
+  const refresh = useCallback(async () => {
+    const id = ++request.current;
+    try {
+      const data = await feed(['list']);
+      if (request.current !== id) return;
+      setState(data);
+      setListError('');
+    } catch {
+      if (request.current !== id) return;
+      setListError('Could not refresh list.');
+    }
+  }, []);
   useEffect(() => {
     if (!active) return;
-    let alive=true, pending=false;
+    let pending=false;
     setLegacy(readShelf());
     async function update() {
       if (pending) return;
       pending=true;
-      try { const data=await feed(['list']); if(alive)setState(data); }
-      catch { if(alive) {setNotice('Reading list unavailable.');setState(value => value === empty ? {...empty} : value);} }
-      finally { pending=false; }
+      await refresh();
+      pending=false;
     }
     update();
     const timer=setInterval(update,3500);
-    return () => {alive=false; clearInterval(timer);};
-  },[active]);
+    return () => {request.current++; clearInterval(timer);};
+  },[active, refresh]);
   async function change(fn) {
     if(busy)return;
     setBusy(true);
@@ -206,8 +220,10 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const all=new Map([[featured.url, featured], ...legacyRows.map(a=>[a.url,a])]);
   if (!all.has(article.url)) all.set(article.url,{url:article.url,title:article.title,sample:true});
   for (const row of state.articles) {
-    const fragment = row.fragment || all.get(row.url)?.fragment;
-    all.set(row.url,{...row,fragment});
+    const older = all.get(row.url);
+    const inherited = older?.old && !row.saved && !row.dismissed;
+    const fragment = inherited ? older.fragment || row.fragment : row.fragment || older?.fragment;
+    all.set(row.url, {...row, ...(inherited ? {saved: 1, old: true} : {}), fragment});
   }
   const entries=[...all.values()].filter(a=>filter==='Dismissed'?a.dismissed:
     !a.dismissed && (filter==='Inbox'||(filter==='Saved'?a.saved:a.is_read)));
@@ -234,7 +250,19 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     }
     if(selected.old) await feed(['import'],selected.fragment ? selected.url+'#'+selected.fragment : selected.url);
     await feed(['mark',selected.url,action,...(selected.included ? ['--title', earthrise.title] : [])]);
-    setNotice(action==='dismiss'?'Dismissed. Press x to see dismissed stories.':'Reading state saved.');
+    if(action!=='read')setNotice(action==='dismiss'?'Dismissed. Press x to see dismissed stories.':'Reading state saved.');
+  }
+  async function markRead() {
+    if (selected.url === article.url || selected.is_read || marking.current.has(selected.url)) return;
+    marking.current.add(selected.url);
+    try {
+      await feedback('read');
+      await refresh();
+    } catch {
+      setNotice('Could not mark as read.');
+    } finally {
+      marking.current.delete(selected.url);
+    }
   }
   async function subscribe(name) {
     const value=await feed(['follow',name,'--cadence',cadence]);
@@ -249,7 +277,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     else {if(!editing)setEditing('links'); setDraft(old=>((editing?old:'')+text).slice(0,340000));}
   },{isActive:active&&!detail});
   usePaneInput(active && !detail, !editing, (input,key)=>{
-    if(busy||state===empty)return;
+    if(busy || (state===empty && !listError))return;
     if(editing) {
       if(key.return) {
         const action=editing;
@@ -289,14 +317,14 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       setChosen(selected.url);
       setOpened(selected);
       setDetail(true);
-      if(selected.url!==article.url && !selected.is_read) change(()=>feedback('read'));
+      void markRead();
     }
     else if(input==='s')change(()=>feedback('save'));
     else if(input==='d')change(()=>feedback(filter==='Dismissed'?'restore':'dismiss'));
   });
   if(detail&&opened)return h(Reader,{key:opened.url,active,articleRow:opened,delivery,width,height,top,left});
   if(!active)return null;
-  if(state===empty)return line('Loading reading list…','quiet');
+  if(state===empty && !listError)return line('Loading reading list…','quiet');
   if(editing)return h(Box,{width,height,flexDirection:'column'},
     line(editing==='topic'?'Follow a topic':'Save reading links','title'),
     line(editing==='topic'?'Edit the topic, then press Enter.':'One URL per line. Optionally add a tab and title.','quiet'),
@@ -347,7 +375,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       marker=lines.length-1;
     }
   }
-  const msg=notice || legacy.warning;
+  const msg=listError || notice || legacy.warning;
   const hints = [];
   if (screen === 'articles') {
     hints.push('a paste · x views · t topics');

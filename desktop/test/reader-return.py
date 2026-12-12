@@ -39,7 +39,7 @@ def check_return(library, width, height):
         return frame.splitlines()[2:-3]
 
     with PTY['terminal'](ROOT, library, width, height) as fd:
-        press(b'', 'Projects')
+        press(b'', 'Daily project brief')
         press(b'\t', 'Earthrise')
         opening = page(press(b'\r', 'SIDEWORK SUMMARY'))
         press(b'\t\x1b[B', 'Daily project brief')
@@ -59,7 +59,7 @@ def check_return(library, width, height):
         assert 'Cloud cover' in inbox, inbox
         assert page(press(b'\r', 'o original')) == at_end
     with PTY['terminal'](ROOT, library, width, height) as fd:
-        press(b'', 'Projects')
+        press(b'', 'Daily project brief')
         press(b'\t', 'Earthrise')
         reopened = page(press(b'\r', 'o original'))
         assert reopened == at_end, (at_end, reopened)
