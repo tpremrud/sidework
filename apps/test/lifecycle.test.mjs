@@ -405,3 +405,49 @@ test('retry after a lost release reply does not stop a newer writer or adopt lat
   assert.equal((await operations()).filter(op => op === 'stop').length, 1);
   await writeFile(join(foreign, 'intact'), 'untouched');
 });
+
+test('a failed final Disk read keeps the reservation until Stop can check the save', {timeout: 15_000}, async t => {
+  const {invoke, toggle, state, rejectOpen, address, operations} = await counter(t);
+  await toggle('fail-final-read');
+  const first = invoke('open');
+  await fetch(await address(first), {method: 'POST'});
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 1);
+  const held = await state();
+  assert.match(held.events.at(-1).detail, /Retry Stop/);
+  assert.ok(held.writer?.token);
+  assert.equal(held.saveDigest, undefined);
+  await rejectOpen();
+  assert.equal(await invoke('stop').ended, 1);
+  assert.equal((await state()).writer.token, held.writer.token);
+  await toggle('fail-final-read', false);
+  assert.equal(await invoke('stop').ended, 0);
+  assert.equal((await state()).saveDigest, createHash('sha256').update('1').digest('hex'));
+  assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop']);
+  const retry = invoke('open');
+  assert.equal(await (await fetch(await address(retry))).text(), '1');
+  await invoke('stop').ended;
+  assert.equal(await retry.ended, 0);
+});
+
+test('removing the save setting cannot sign a previous save or silently trust a later one', {timeout: 15_000}, async t => {
+  const {root, invoke, address, state, rejectOpen} = await counter(t);
+  const manifest = join(root, 'sidework-app.json');
+  const original = JSON.parse(await readFile(manifest));
+  const first = invoke('open');
+  await fetch(await address(first), {method: 'POST'});
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 0);
+  const digest = (await state()).saveDigest;
+  await writeFile(manifest, JSON.stringify({...original, saveFile: null}));
+  await registerApp(root);
+  const untracked = invoke('open');
+  assert.equal(await (await fetch(await address(untracked), {method: 'POST'})).text(), '2');
+  await invoke('stop').ended;
+  assert.equal(await untracked.ended, 0);
+  assert.equal((await state()).events.at(-1).sha256, undefined);
+  await writeFile(manifest, JSON.stringify(original));
+  await registerApp(root);
+  await rejectOpen();
+  assert.equal((await state()).saveDigest, digest);
+});

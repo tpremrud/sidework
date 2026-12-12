@@ -88,3 +88,10 @@ test('a later stop keeps the earlier match separate from new progress', () => {
   events[4].sandboxId = [newId];
   assert.match(render(events, false, 'stopped'), /Invalid event/);
 });
+
+test('an untracked app cannot present a prior stop as a current save', () => {
+  const events = trace().slice(0, 2);
+  const lines = [];
+  appDetail(line => lines.push(line), {name: 'Counter', status: 'stopped', events}, false);
+  assert.doesNotMatch(lines.join('\n'), /Save found/);
+});

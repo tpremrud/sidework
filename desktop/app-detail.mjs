@@ -70,7 +70,8 @@ export function appDetail(add, app, historyOpen) {
       if (error?.phase === 'Stop unconfirmed') add('Stop unconfirmed. Retry Stop app.');
       else if (error?.phase === 'Save lock held') add('Sandbox stopped. Retry Stop app to release the save.');
       else if (error?.phase === 'Preview unavailable' && error.detail) add(error.detail);
-    } else if (app.status === 'stopped' && !result && !incomplete && events.at(-1)?.sha256) {
+    } else if (app.saveFile && app.status === 'stopped' && !result && !incomplete &&
+        events.at(-1)?.phase === 'Sandbox stopped' && events.at(-1).sha256) {
       add('Save found on Archil Disk.');
     }
     return;

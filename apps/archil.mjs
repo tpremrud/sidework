@@ -379,9 +379,13 @@ async function run() {
             assert.equal(state.writer.saveFile, app.saveFile);
             await observeSave('stopped');
           } catch {
-            errored = true;
+            // Another Open must not race a later retry of this final read.
             process.exitCode = 1;
-            await record('Preview unavailable', 'Could not verify the final save on Disk.', 'error');
+            const reason = state.writer.saveFile === app.saveFile
+              ? 'Sandbox stopped. Retry Stop app to verify the save.'
+              : 'Restore the original save setting and retry Stop app.';
+            await record('Preview unavailable', reason, 'error');
+            return;
           }
         }
         if (state.writer?.token) {
@@ -396,7 +400,7 @@ async function run() {
           }
         }
         await record('Sandbox stopped', 'Archil confirmed stopped', errored ? 'error' : 'stopped',
-          wasRunning && !errored ? state.saveDigest : undefined);
+          wasRunning && app.saveFile && !errored ? state.saveDigest : undefined);
       } else if (!errored && state.status === 'starting') {
         await record('Open cancelled', 'No sandbox started', 'stopped');
       }

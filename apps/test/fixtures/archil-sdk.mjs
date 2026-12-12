@@ -100,6 +100,7 @@ export class Archil {
     if (command.includes('sha256sum')) {
       assert.match(command, /\/mnt\/archil\/sidework\/apps\/[a-f0-9]{24}\/save.txt/);
       assert.equal(JSON.parse(await readFile(resource)).status, 'stopped');
+      if (await flag('fail-final-read')) throw new Error('Disk timeout');
       return checksum();
     }
     await log('mkdir');
