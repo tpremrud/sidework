@@ -1,4 +1,5 @@
 """Exercise the offline search decision through real terminal input and saved files."""
+import json
 import os
 from pathlib import Path
 import runpy
@@ -61,6 +62,67 @@ def inspect(app, library, width, height):
     print(f"PASS {width}×{height} · historical US comparison, both first results and source")
 
 
+
+def decision(app, library, width, height):
+    state = library / "search-review/review.json"
+    with terminal(app, library, width, height) as fd:
+        see, press = controls(fd, width, height)
+        choose_review(see, press)
+        press(b"\r", "107 losses", "p Pin win", "r Irrelevant only")
+        press(b"j", "› Win")
+        press(b"p", "› Win", "Pinned", "107 losses", "p Unpin")
+        original = json.loads(state.read_bytes())
+        assert original["pin"] == original["focus"] == "us:91984"
+        assert original["rule"] == "priority" and original["loss"] == "us:80253"
+        assert state.stat().st_mode & 0o077 == 0
+    with terminal(app, library, width, height) as fd:
+        see, press = controls(fd, width, height)
+        choose_review(see, press)
+        press(b"\r", "› Win", "Pinned", "107 losses")
+        smaller = press(b"r", "› Win", "80 losses", "75 gains", "Pinned", "Outside filter",
+                        "pink lights", "r Original rule")
+        save(width, "narrow", smaller)
+        newer = json.loads(state.read_bytes())
+        assert newer["rule"] == "irrelevant" and newer["pin"] == original["pin"]
+        assert newer["grades"]["priority"] == original["grades"]["priority"]
+        assert newer["grades"]["irrelevant"] != original["grades"]["priority"]
+        press(b"\r", "Jade 20", "Outside filter")
+        press(b"\t", "Reading list")
+        press(b"\t", "Jade 20", "Outside filter")
+        press(b"\x1b", "80 losses", "› Win")
+        press(b"k", "› Loss", "Pinned")
+        press(b"\r", "Irrelevant", "Curtains")
+    with terminal(app, library, width, height) as fd:
+        see, press = controls(fd, width, height)
+        choose_review(see, press)
+        reopened = press(b"\r", "› Loss", "80 losses", "Pinned", "Outside filter")
+        save(width, "return", reopened)
+        press(b"r", "› Loss", "107 losses", "114 gains", "Pinned")
+        assert json.loads(state.read_bytes())["grades"] == newer["grades"]
+        press(b"p", "p Pin win")
+        assert json.loads(state.read_bytes())["pin"] is None
+    print(f"PASS {width}×{height} · saved pin, both grades, focus, fresh processes and explicit unpin")
+
+
+def damage(app, library, width, height):
+    with terminal(app, library, width, height) as fd:
+        see, press = controls(fd, width, height)
+        choose_review(see, press)
+        press(b"\r", "107 losses")
+        press(b"p", "Pinned")
+        for path in (app / PACKET, app / SUMMARY, library / "search-review/review.json"):
+            good = path.read_bytes()
+            path.write_bytes(good[:-2] + b"!")
+            error = see("unavailable", "Enter retry")
+            assert not any(s in error for s in ("107 losses", "114 gains", "Pinned", "0.6986")), error
+            assert path.read_bytes() == good[:-2] + b"!"
+            if path == app / PACKET:
+                save(width, "damaged", error)
+            path.write_bytes(good)
+            press(b"\r", "107 losses", "Pinned")
+    print(f"PASS {width}×{height} · damaged packet, original summary and saved pin, then restore")
+
+
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp:
         app = Path(tmp) / "app"
@@ -79,5 +141,7 @@ if __name__ == "__main__":
                 shutil.copyfile(ROOT / path, app / path)
             for width, height in SIZES:
                 inspect(app, app / f"profile-{width}", width, height)
+                decision(app, app / f"decision-{width}", width, height)
+                damage(app, app / f"damage-{width}", width, height)
         else:
             print("SKIP historical comparisons · install the offline search verifier and packet")

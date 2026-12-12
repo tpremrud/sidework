@@ -1,9 +1,10 @@
 import {execFile} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {closeSync, constants, existsSync, fstatSync, openSync, readSync} from 'node:fs';
+import {closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, renameSync,
+  unlinkSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {promisify} from 'node:util';
-import {root} from './job-client.mjs';
+import {dataRoot, root} from './job-client.mjs';
 
 const scorer = join(root, 'runtime/search_review.py');
 const packet = join(root, 'experiments/search/review/fixtures/historical-us-v1.json');
@@ -52,7 +53,7 @@ async function score(command, args, signal) {
   return result;
 }
 
-export async function verifySearch(rule, signal) {
+async function verifySearch(rule, signal) {
   const original = evidence();
   const result = await score('verify', ['--rule', rule, '--case', lossId, '--pin', winId], signal);
   evidence();
@@ -63,4 +64,88 @@ export async function verifySearch(rule, signal) {
     && result.judged_pairs === original.candidates_scored && result.rule === rule
     && result.inspection?.id === lossId && result.pin?.id === winId);
   return {...result, mean:original.mean_ndcg_at_10};
+}
+
+const directory = join(dataRoot(), 'search-review');
+const reviewFile = join(directory, 'review.json');
+
+export class ReviewUnavailable extends Error {}
+
+function privateFolder(create = false) {
+  if (create) mkdirSync(directory, {mode:0o700, recursive:true});
+  const folder = lstatSync(directory, {throwIfNoEntry:false});
+  if (folder && !folder.isDirectory()) throw new ReviewUnavailable();
+}
+
+function readSelection() {
+  try {
+    privateFolder();
+    if (!lstatSync(reviewFile, {throwIfNoEntry:false})) return null;
+    const bytes = readSmall(reviewFile);
+    const record = JSON.parse(bytes);
+    const {checksum, ...fields} = record;
+    requireMatch(bytes.equals(Buffer.from(JSON.stringify(record) + '\n'))
+      && checksum === sha(JSON.stringify(fields)) && record.schema === 'sidework.search-selection.v1'
+      && record.input_sha256 === packetHash && record.loss === lossId
+      && [lossId, winId].includes(record.focus) && [null, winId].includes(record.pin)
+      && ['priority', 'irrelevant'].includes(record.rule));
+    return record;
+  } catch {
+    throw new ReviewUnavailable();
+  }
+}
+
+export function checkReview(review) {
+  evidence();
+  if (!existsSync(scorer)) throw new Error('Search verifier unavailable.');
+  if (readSelection()?.checksum !== review.selection.checksum) throw new ReviewUnavailable();
+}
+
+export async function openReview(signal) {
+  const saved = readSelection();
+  const result = await verifySearch(saved?.rule ?? 'priority', signal);
+  const selection = saved ?? {
+    schema:'sidework.search-selection.v1', run_id:result.run_id, input_sha256:result.input_sha256,
+    scorer_version:result.scorer_version, loss:lossId, pin:null, focus:lossId, rule:result.rule,
+    grades:{priority:result.output_sha256},
+  };
+  const original = result.rule === 'priority' ? result : await verifySearch('priority', signal);
+  if (selection.run_id !== result.run_id || selection.scorer_version !== result.scorer_version
+    || selection.grades?.priority !== original.output_sha256
+    || selection.grades[result.rule] !== result.output_sha256) throw new ReviewUnavailable();
+  const review = {selection, result};
+  checkReview(review);
+  return review;
+}
+
+// Commit just the local choice and linked grade digests. Original search evidence stays read-only.
+export function saveChoice(review, choice, result = review.result) {
+  const {checksum, ...before} = review.selection;
+  const fields = {...before, ...choice, rule:result.rule, grades:{...before.grades, [result.rule]:result.output_sha256}};
+  const selection = {...fields, checksum:sha(JSON.stringify(fields))};
+  const pending = join(directory, 'review.next');
+  try {
+    privateFolder(true);
+    const fd = openSync(pending, 'wx', 0o600);
+    try {
+      writeFileSync(fd, JSON.stringify(selection) + '\n');
+      checkReview(review);
+      renameSync(pending, reviewFile);
+    } catch (error) {
+      unlinkSync(pending);
+      throw error;
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    throw new ReviewUnavailable();
+  }
+  return {selection, result};
+}
+
+export async function changeRule(review, signal) {
+  const next = review.result.rule === 'priority' ? 'irrelevant' : 'priority';
+  const result = await verifySearch(next, signal);
+  signal.throwIfAborted();
+  return saveChoice(review, {}, result);
 }

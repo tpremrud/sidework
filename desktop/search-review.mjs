@@ -1,8 +1,8 @@
-import React, {useLayoutEffect, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
 import {visibleText} from './job-client.mjs';
 import {wrapParagraph} from './text.mjs';
-import {installed, lossId, verifySearch, winId} from './search-review-data.mjs';
+import {changeRule, checkReview, installed, lossId, openReview, ReviewUnavailable, saveChoice, winId} from './search-review-data.mjs';
 
 const h = React.createElement;
 const accent = '#89c7b6';
@@ -20,13 +20,14 @@ export const searchEntry = installed
   ? {id:'search-review', kind:'search-review', headline:'Review search changes', action:'Check saved US results'}
   : null;
 
-function overview(add, result, focus, wide) {
+function overview(add, {result, selection}, wide) {
+  const {focus, pin} = selection;
   add('Ship the new search ranking?', 'title');
   add('Historical US · Amazon ESCI', 'muted');
   add(mean(result));
   add(count(result.changed_first) + ' of ' + count(result.queries) + ' #1s changed');
   add(result.urgent_losses + ' losses · ' + result.reverse_gains + ' gains', 'label');
-  add('Exact ↔ complement/irrelevant', 'muted');
+  add(result.rule === 'priority' ? 'Exact ↔ complement/irrelevant' : 'Exact ↔ irrelevant only', 'muted');
   if (wide) add('');
   function row(id, text, change) {
     const selected = focus === id;
@@ -35,6 +36,8 @@ function overview(add, result, focus, wide) {
   }
   row(lossId, 'Loss · pink lights', 'LED strips → curtains');
   row(winId, 'Win · sewing machine', 'Book → Viking Jade 20');
+  if (!result.pin.in_filter) add((pin ? 'Pinned' : 'Example') + ' · Outside filter', 'label', 2);
+  else if (pin) add('Pinned · Keep this win', 'label', 2);
   if (wide) {
     add('');
     add('Keeping the new order loses the lights. Rolling it back loses the machine.');
@@ -42,8 +45,9 @@ function overview(add, result, focus, wide) {
   }
 }
 
-function caseDetail(add, item) {
+function caseDetail(add, item, pin) {
   add(item.query, 'title');
+  if (item.id === winId) add((pin ? 'Pinned · ' : '') + (item.in_filter ? 'In filter' : 'Outside filter'), 'muted');
   for (const [rank, product] of [['Old', item.before], ['New', item.after]]) {
     add(rank + ' #1 · ' + labels[product.label], 'label');
     add(product.title);
@@ -57,7 +61,7 @@ function caseDetail(add, item) {
   add('Labels describe the judged products. No purchase or catalog search was measured.');
 }
 
-function receipt(add, result) {
+function receipt(add, {result, selection}) {
   add('Saved US search · Dec 8, 2026', 'title');
   add('Amazon ESCI · US test split');
   add(count(result.queries) + ' searches');
@@ -70,32 +74,55 @@ function receipt(add, result) {
   add('Only previously judged products competed.');
   add('Historical replay · Local');
   add('0 model calls · No uploads');
-  add('Exact to complement or irrelevant counts as a loss. Gains are the reverse.');
+  add(result.rule === 'priority' ? 'Loss · Exact to complement or irrelevant.' : 'Loss · Exact to irrelevant only.');
+  add('Gains are the reverse. The average score stays fixed.');
+  add(count(result.urgent_losses) + ' losses · ' + count(result.reverse_gains) + ' gains');
+  add(selection.pin ? 'Pinned win · ' + selection.pin : 'No pinned win');
   add('Verifier v' + result.scorer_version + ' · ' + result.rule);
   add(result.run_id);
   add('Original rows · SHA-256', 'label');
   add(result.source_rows_sha256);
   add('Review packet · SHA-256', 'label');
   add(result.input_sha256);
+  if (result.rule !== 'priority') {
+    add('Original grade · SHA-256', 'label');
+    add(selection.grades.priority);
+  }
   add('Result · SHA-256', 'label');
   add(result.output_sha256);
 }
 
 export function SearchReview({active, width, height, canHandleInput, deferInput, onClose}) {
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState(null);
-  const [focus, setFocus] = useState(lossId);
+  const [review, setReview] = useState(null);
   const [view, setView] = useState('review');
   const [scroll, setScroll] = useState(0);
-  useLayoutEffect(() => {
-    setResult(null);
-    if (!active) return;
+  const pending = useRef(null);
+
+  function load(read) {
     const controller = new AbortController();
-    verifySearch('priority', controller.signal).then(
-      value => { if (!controller.signal.aborted) setResult(value); },
-      () => { if (!controller.signal.aborted) setResult(false); });
-    return () => controller.abort();
+    pending.current = controller;
+    setReview(null);
+    read(controller.signal).then(
+      value => { if (!controller.signal.aborted) setReview(value); },
+      error => { if (!controller.signal.aborted) setReview(error); });
+  }
+  useLayoutEffect(() => {
+    if (active) load(openReview);
+    else setReview(null);
+    return () => pending.current?.abort();
   }, [active, attempt]);
+  const result = review?.result;
+  const focus = review?.selection?.focus;
+  const pin = review?.selection?.pin;
+  // The same evidence can change while someone is reading it or while Explore has focus.
+  useEffect(() => {
+    if (!active || !result) return;
+    const timer = setInterval(() => {
+      try { checkReview(review); } catch (error) { setReview(error); }
+    }, 500);
+    return () => clearInterval(timer);
+  }, [active, review]);
 
   const short = width < 30 || height < 14;
   const rows = [];
@@ -106,18 +133,24 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
   if (short) {
     add('Review search changes', 'title');
     add('Enlarge pane to 34×18');
-  } else if (result === false) {
-    add('Search evidence unavailable', 'title');
-    add('Restore the original packet, summary and local verifier, then recheck.');
+  } else if (review instanceof Error) {
+    if (review instanceof ReviewUnavailable) {
+      add('Saved review unavailable', 'title');
+      add('Check for another open review. Restore review.json if damaged, then try again.');
+    } else {
+      add('Search evidence unavailable', 'title');
+      add('Restore the original packet, summary and local verifier, then recheck.');
+    }
     actions.push('Enter retry');
   } else if (!result) {
     add('Checking saved US results…', 'title');
   } else if (view === 'review') {
-    overview(add, result, focus, height >= 20 && width >= 78);
-    actions.push('↑↓ case · Enter inspect', 'i receipt');
+    overview(add, review, height >= 20 && width >= 78);
+    actions.push('↑↓ Enter inspect · i receipt',
+      (pin ? 'p Unpin' : 'p Pin win') + (result.rule === 'priority' ? ' · r Irrelevant only' : ' · r Original rule'));
   } else {
-    if (view === 'case') caseDetail(add, focus === lossId ? result.inspection : result.pin);
-    else receipt(add, result);
+    if (view === 'case') caseDetail(add, focus === lossId ? result.inspection : result.pin, pin);
+    else receipt(add, review);
     actions.push('↑↓ scroll · Home/End');
   }
   if (!short && view === 'review') actions.push('Offline · $0 · 0 model calls');
@@ -141,12 +174,27 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
       else show('review');
       return;
     }
-    if (short || result === null) return;
+    if (short || !review) return;
     deferInput();
     if (!result) {
       if (key.return) setAttempt(attempt + 1);
-    } else if (view === 'review') {
-      if (up || down) setFocus(up ? lossId : winId);
+      return;
+    }
+    try {
+      checkReview(review);
+      if (view === 'review') {
+        if (up || down) {
+          const next = up ? lossId : winId;
+          if (next !== focus) setReview(saveChoice(review, {focus:next}));
+        }
+        if (input === 'p') setReview(saveChoice(review, {pin:pin ? null : winId}));
+        if (input === 'r') load(signal => changeRule(review, signal));
+      }
+    } catch (error) {
+      setReview(error);
+      return;
+    }
+    if (view === 'review') {
       if (key.return) show('case');
       if (input === 'i') show('receipt');
     } else {
