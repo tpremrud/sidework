@@ -10,7 +10,7 @@ test('both actual answers are scored against the daily headings, in whole millio
   const {receipt, result} = checkTreasury();
   assert.deepEqual(result, {
     opening: 748309, deposits: 20665, withdrawals: 57620, close: 711354,
-    baselineDifference: 133907, runbookDifference: 0, agrees: true,
+    baselineDifference: 133907, runbookDifference: 0, referenceMatches: true,
   });
   assert.equal(receipt.verification.close, result.close);
   assert.equal(receipt.publishedClose, result.close);
@@ -25,13 +25,13 @@ test('the calculation follows daily rows and each independent answer, even when 
   const result = reconcile(day, receipt);
   assert.equal(result.close, 711355);
   assert.equal(result.runbookDifference, -1);
-  assert.equal(result.agrees, false);
+  assert.equal(result.referenceMatches, false);
   receipt.withoutRunbook = result.close;
   assert.equal(reconcile(day, receipt).baselineDifference, 0);
   receipt.publishedClose = result.close;
-  assert.equal(reconcile(day, receipt).agrees, false, 'independent replay still differs');
+  assert.equal(reconcile(day, receipt).referenceMatches, false, 'independent replay still differs');
   receipt.verification.close = result.close;
-  assert.equal(reconcile(day, receipt).agrees, true);
+  assert.equal(reconcile(day, receipt).referenceMatches, true);
   deposits.transaction_today_amt = '20666';
   assert.throws(() => reconcile(day, receipt));
   day.flow.push(deposits);
@@ -58,7 +58,7 @@ test('every check rereads both files and rejects offsetting edits, missing or ma
   restore(inputs);
   failure(/receipt missing/);
   restore(receipt);
-  assert.ok(checkTreasury(dir).result.agrees);
+  assert.ok(checkTreasury(dir).result.referenceMatches);
   const original = readFileSync(inputs, 'utf8');
   writeFileSync(inputs, original.replace('20665', '20666').replace('57620', '57621'));
   failure(/inputs changed/);

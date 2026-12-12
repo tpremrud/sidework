@@ -44,7 +44,7 @@ export function reconcile(day, receipt) {
     opening, deposits, withdrawals, close,
     baselineDifference: delta(withoutRunbook),
     runbookDifference: delta(withRunbook),
-    agrees: close === publishedClose && close === verification.close,
+    referenceMatches: close === publishedClose && close === verification.close,
   };
 }
 
@@ -67,7 +67,7 @@ export function checkTreasury(directory = receipts) {
   if (saved.error) return saved;
   try {
     const result = reconcile(saved.day, saved.receipt);
-    if (!result.agrees) return {error: 'Published or replay total differs'};
+    if (!result.referenceMatches) return {error: 'Published or replay total differs'};
     return {receipt: saved.receipt, result};
   } catch {
     return {error: 'Invalid statement or receipt'};
