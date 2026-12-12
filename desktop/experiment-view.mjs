@@ -248,6 +248,11 @@ function savedPause(run) {
   return run.status === 'interrupted' && run.events?.at(-1)?.state === 'paused_after_save';
 }
 
+export function reviewLiveResume(run) {
+  return run?.backend === 'archil-exec' && !run.finished_at && !run.cancel_requested && !savedPause(run)
+    && ['queued', 'interrupted'].includes(run.status);
+}
+
 function grid(add, run, index, width, available) {
   const {display, spec} = run.manifest;
   const reference = run.jobs.find(j => j.case_index === index && j.reference)?.reference;
@@ -468,6 +473,7 @@ export function experimentView({page, history, selected, path, plan, run, index,
     if (run.finished_at) hint('r Review before rerun');
     else if (run.status === 'publishing') hint('u Save receipt');
     else if (savedPause(run)) hint('u Verify saved · x Cancel');
+    else if (reviewLiveResume(run)) hint('u Review live · x Cancel');
     else hint('x Cancel queued · u Resume');
   } else if (page === 'pair') {
     compare(add, run, index, width);
@@ -481,6 +487,13 @@ export function experimentView({page, history, selected, path, plan, run, index,
   } else if (page === 'details') {
     runDetails(add, run);
     hint('↑↓ Scroll · Esc Result');
+  } else if (page === 'restart') {
+    add('Continue on Archil?', 'title');
+    add('Run ' + short(run.id) + ' · ' + label(run.status));
+    add(run.name, 'title', true);
+    add('Limit $' + run.manifest.cost_usd + ' including setup', 'warning');
+    add('This can start paid work in the original run. Each worker has one attempt.');
+    hint(run.status === 'queued' ? 'y Start queued · Esc Back' : 'y Continue · Esc Back');
   } else if (page === 'cancel') {
     add('Cancel queued jobs?', 'title');
     add('Keep saved answers. Active jobs can finish.');

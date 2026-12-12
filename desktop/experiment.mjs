@@ -3,7 +3,7 @@ import {join} from 'node:path';
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
 import {root, runtime, visibleText} from './job-client.mjs';
-import {experimentView} from './experiment-view.mjs';
+import {experimentView, reviewLiveResume} from './experiment-view.mjs';
 
 export {experimentResult} from './experiment-view.mjs';
 
@@ -50,7 +50,9 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const visibleRun = run?.id;
   // A background check can invalidate the open prompt. Route keys to the visible screen.
   const canCancel = run && !run.finished_at && !['damaged', 'publishing'].includes(run.status);
-  const page = run?.status === 'damaged' || (requestedPage === 'cancel' && !canCancel) ? 'grid' : requestedPage;
+  const stalePrompt = (requestedPage === 'cancel' && !canCancel)
+    || (requestedPage === 'restart' && !reviewLiveResume(run));
+  const page = run?.status === 'damaged' || stalePrompt ? 'grid' : requestedPage;
 
   function ignoreRestOfBatch() {
     leaving.current = true;
@@ -69,7 +71,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     leaving.current = !active;
     activeNow.current = active;
     if (active) onBadge(false);
-    else setPage(page => page === 'authorize' ? 'preview' : page);
+    else setPage(page => page === 'authorize' ? 'preview' : page === 'restart' ? 'grid' : page);
   }, [active, onBadge]);
 
   useEffect(() => {
@@ -179,6 +181,14 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     }, {canLeave: false});
   }
 
+  function resume() {
+    ignoreRestOfBatch();
+    perform('Checking saved work…', () => command('resume', run.id), () => go('grid'), reason => {
+      go('grid');
+      setNotice(reason);
+    }, {canLeave: false});
+  }
+
   function back() {
     if (pending.current?.canLeave === false) return;
     pending.current = null;
@@ -188,7 +198,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       setRun(null);
       setHistory(null);
     }
-    const destination = {authorize: 'preview', files: 'preview', details: 'grid', cancel: 'grid', pair: 'grid', attempts: 'pair', source: 'pair'};
+    const destination = {authorize: 'preview', files: 'preview', details: 'grid', cancel: 'grid', restart: 'grid', pair: 'grid', attempts: 'pair', source: 'pair'};
     go(destination[page] || 'home');
   }
 
@@ -265,6 +275,8 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
         ignoreRestOfBatch();
         confirm();
       }
+    } else if (page === 'restart') {
+      if (input === 'y' && !key.shift && reviewLiveResume(run)) resume();
     } else if (page === 'grid') {
       if (run.status === 'damaged') {
         if (key.return) perform('Checking saved files…', () => command('show', run.id), open);
@@ -274,7 +286,10 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       else if (input === 'd') go('details');
       else if (run.finished_at && input === 'r') preview(run.manifest.reads[0]);
       else if (canCancel && input === 'x') go('cancel');
-      else if (!run.finished_at && input === 'u') perform('Checking saved work…', () => command('resume', run.id), () => go('grid'));
+      else if (!run.finished_at && input === 'u') {
+        if (reviewLiveResume(run)) go('restart');
+        else resume();
+      }
       else if (delta) {
         ignoreRestOfBatch();
         setIndex(i => Math.max(0, Math.min(run.cases.length - 1, i + delta)));

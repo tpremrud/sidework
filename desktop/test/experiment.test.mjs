@@ -231,3 +231,22 @@ for (const width of [30, 91]) {
     assert.match(bottom, /Live · Archil/);
   });
 }
+
+test('queued or interrupted live work is reviewed before starting a worker', () => {
+  const run = fixture(1);
+  run.backend = 'archil-exec';
+  run.manifest.cost_usd = '1.20';
+  for (const width of [30, 91]) {
+    for (const status of ['queued', 'interrupted']) {
+      run.status = status;
+      assert.match(screen(run, width), /u Review live/);
+      const review = screen(run, width, {page: 'restart'});
+      assert.match(review, /Limit \$1.20/);
+      assert.match(review, /paid work/);
+      assert.match(review, status === 'queued' ? /y Start queued/ : /y Continue/);
+    }
+    run.status = 'publishing';
+    assert.match(screen(run, width), /u Save receipt/);
+    assert.doesNotMatch(screen(run, width), /Review live|Cancel/);
+  }
+});

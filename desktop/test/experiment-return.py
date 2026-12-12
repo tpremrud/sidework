@@ -84,6 +84,41 @@ class Recovery(unittest.TestCase):
         if original:
             self.assertEqual(original, (path.stat().st_ino, path.read_bytes()))
 
+    def test_starting_queued_live_work_requires_fresh_review(self):
+        manifest, cases = plan(self.parent / "input/refunds-archil.yaml")
+        self.manifest = manifest
+        self.run, _ = submit(self.home, manifest, cases, "b" * 32, approved_id="c" * 32)
+        attempts = self.parent / "attempts"
+        shim = self.parent / "intercept"
+        shim.write_text("""#!/usr/bin/env python3
+from pathlib import Path
+import json, os, sys
+args = sys.argv[1:]
+if args[2:4] == ["experiment", "resume"]:
+    with (Path.home() / "attempts").open("a") as stream:
+        print(args[4], file=stream)
+    print(json.dumps({"id": args[4]}))
+else:
+    os.execv(sys.executable, [sys.executable, *args])
+""")
+        shim.chmod(0o700)
+        with patch.object(sys, "executable", str(shim)):
+            frame = self.open_run(self.width, self.height)
+        self.assertIn("u Review live", frame)
+        self.show(b"\x1b[117u\x1b[121u", "Start queued", "$1.20", "cccccc")
+        os.write(self.fd, b"\x1b[200~y\x1b[201~")
+        time.sleep(0.18)
+        self.assertFalse(attempts.exists())
+        self.show(b"\t\x1b[121u", "Reading list")
+        self.show(b"\t", "u Review live")
+        self.show(b"u", "Start queued")
+        self.show(b"\x1b[27u\x1b[121u", "u Review live")
+        self.assertFalse(attempts.exists())
+        self.show(b"u", "Start queued")
+        self.show(b"\x1b[121u\x1b[121u", "u Review live")
+        self.assertEqual(attempts.read_text().splitlines(), [self.run])
+        self.assertEqual(read_runs(self.home, self.run)["status"], "queued")
+
     def test_hidden_cancel_cannot_act_after_evidence_damage(self):
         with database(self.home) as db:
             first = jobs(db, self.run)[0]
@@ -106,7 +141,8 @@ if __name__ == "__main__":
     suite = unittest.TestSuite()
     for w, h in [(34, 18), (95, 28)]:
         for name, saved in [("test_full_disk_or_lost_reply", True), ("test_full_disk_or_lost_reply", False),
-                            ("test_hidden_cancel_cannot_act_after_evidence_damage", False)]:
+                            ("test_hidden_cancel_cannot_act_after_evidence_damage", False),
+                            ("test_starting_queued_live_work_requires_fresh_review", False)]:
             check = Recovery(name)
             check.width, check.height, check.saved = w, h, saved
             suite.addTest(check)

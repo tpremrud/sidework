@@ -62,7 +62,7 @@ Look for `ready` and a completed staging check. Reopen the preview. A normal one
 
 ### Recover, inspect and clean up
 
-After a lost confirmation reply, reopen saved runs in the original library. The controller stores the queue before claiming the grant. The same run can recover the original claim only with the same library, confirmation and reservation. If the run is still queued, continuing can start billable work. Cancel the queued run to prevent that. Never issue a new submission to recover an old one.
+After a lost confirmation reply, reopen saved runs in the original library. The controller stores the queue before claiming the grant. The same run can recover the original claim only with the same library, confirmation and reservation. If the run is still queued, **u Review live** shows the original run and cost ceiling. Press **y** only if you intend to start the remaining billable work. **Esc** backs out. Cancel the queued run to prevent dispatch. Never issue a new submission to recover an old one.
 
 When a verification command or the final receipt check returns an error or disagrees with the saved evidence, the run ends **Incomplete**. Inspect the failed pair for the reason. Both saved outputs remain available. Resume cannot repeat the failed check. A missing reply has its own recovery rules below.
 
