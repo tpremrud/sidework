@@ -40,7 +40,7 @@ def parsed_rating(text):
     return ratings
 
 
-def read_responses(response_bytes, expected):
+def read_responses(response_bytes, expected, parse_text=parsed_rating):
     ratings = {}
     failures = {}
     unexpected = 0
@@ -70,7 +70,7 @@ def read_responses(response_bytes, expected):
             failures[identity] = status if status in {"refused", "incomplete", "failed", "cancelled", "expired"} else "other_failure"
             continue
         try:
-            ratings[identity] = parsed_rating(row["text"])
+            ratings[identity] = parse_text(row["text"])
         except (ValueError, TypeError, KeyError):
             failures[identity] = "malformed"
     failures.update({identity: "missing" for identity in expected - seen})

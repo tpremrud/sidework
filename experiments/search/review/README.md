@@ -79,3 +79,7 @@ Pin the packet digest from the first command in the caller's saved run. The seco
 A separate diagnostic can preserve a failed run's inspection value. The recorded US study was withheld when a complete response contained a distribution that added to 102. Before looking up that case's relevance labels, the diagnostic charged the whole pair as a human review and used the original risk order for the next 19. It also bounded the intended top 20 over the unknown orientation. The candidate stays withheld. No call repeats and no response is adjusted.
 
 Use `score_failure.py` with pinned original response and manifest digests to rebuild that diagnostic. `runtime/search_review.py study-verify` accepts its separate compact packet and returns `status: "withheld"` with `diagnostic_status: "verified"` only after an independent local recount. The original historical review and its counts continue to open from the historical packet.
+
+## Discrete-label multilingual stress test
+
+`prepare_discrete.py` draws balanced Spanish and Japanese development cases using the local classified data. Prompts carry only public query and product metadata. The separate manifest records strata and expected labels. `score_discrete.py` compares both product orientations and the label-blind token-coverage rule from the saved receipts. Results describe the selected cases. They provide no prevalence or release estimate.

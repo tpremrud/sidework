@@ -50,7 +50,7 @@ def head_rows(directory, expected_id):
     return heads, result["per_case_sha256"]
 
 
-def load_pairs(train, first, second):
+def load_pairs(train, first, second, families=FAMILIES):
     if digest(train) != TRAIN_SHA or first.keys() != second.keys():
         raise ValueError("training digest or reference coverage changed")
     available = {locale: [] for locale in LOCALES}
@@ -72,7 +72,7 @@ def load_pairs(train, first, second):
             before, after = products[a[0]], products[b[0]]
             public = (row["query"], before["title"], after["title"])
             fields = (*public, before["brand"], after["brand"], before["color"], after["color"])
-            if not all(FAMILIES[locale].search(text) for text in public):
+            if not all(families[locale].search(text) for text in public):
                 continue
             if any(EXCLUSIONS.search(text) for text in fields):
                 continue
