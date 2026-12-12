@@ -116,3 +116,18 @@ test('an incomplete check reports coverage without presenting an unverified rest
   assert.match(render(mismatched), /Restore not verified/);
   assert.doesNotMatch(render(mismatched), /Incomplete|Same save/);
 });
+
+test('a launched preview after a verified stop still needs both save checks', () => {
+  for (const restart of [true, false]) {
+    const missing = trace(restart);
+    missing.splice(4, 2);
+    assert.match(render(missing, true), /Incomplete · 4 of 6 events/);
+    const stopped = {...missing[1], sandboxId: missing[3].sandboxId, time: '2026-12-12T07:00:08.000Z'};
+    const details = render([...missing, stopped], false, 'stopped');
+    assert.match(details, /Incomplete · 5 of 7 events/);
+    assert.doesNotMatch(details, /Same save|Save found/);
+    const firstOpen = [...missing.slice(2), {...missing[0], sandboxId: stopped.sandboxId, time: '2026-12-12T07:00:07.000Z'}, stopped];
+    assert.match(render(firstOpen, false, 'stopped'), /Save found on Archil Disk/);
+    assert.doesNotMatch(render(firstOpen, true, 'stopped'), /Incomplete|Same save/);
+  }
+});

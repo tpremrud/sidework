@@ -24,17 +24,15 @@ function failedCheck(events, start, status) {
   const current = events.slice(Math.max(0, start));
   const checked = current.find(event => event.phase === 'Save checked before launch');
   const matched = current.find(event => event.phase === 'Saved file restored');
-  if (!checked && !matched) return;
-  if (status === 'starting') return 'Checking the save…';
+  const launch = current.find(event => ['Sandbox launched', 'Sandbox restarted'].includes(event.phase));
   const previous = events.slice(0, Math.max(0, start));
-  const hashes = [
-    previous.findLast(observedSave),
-    previous.findLast(event => event.phase === 'Sandbox stopped'),
-    checked, matched,
-  ];
+  const stop = previous.findLast(event => event.phase === 'Sandbox stopped');
+  if (!checked && !matched && !(launch && stop?.sha256)) return;
+  if (status === 'starting') return 'Checking the save…';
+  const hashes = [previous.findLast(observedSave), stop, checked, matched];
   const required = [
     ...hashes.map(event => event?.sandboxId && event.sha256),
-    current.find(event => ['Sandbox launched', 'Sandbox restarted'].includes(event.phase))?.sandboxId,
+    launch?.sandboxId,
     current.find(event => event.phase === 'Private preview opened')?.sandboxId,
   ];
   if (status === 'stopped') {
