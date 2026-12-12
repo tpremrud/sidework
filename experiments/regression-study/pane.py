@@ -98,12 +98,21 @@ def observation(frame):
             "warning": "Could not read saved runs." in frame, "frame": frame}
 
 
+def at_edge(frame, key):
+    if key not in (KEYS["up"], KEYS["down"]):
+        return False
+    previous = observation(frame)
+    choices = ["yaml", *previous["rows"]]
+    return previous["focus"] == choices[0 if key == KEYS["up"] else -1]
+
+
 class Pane:
     def __init__(self, folder, home, width):
         self.width = width
         self.height = SIZES[width]
         self.home = home
         self.raw = bytearray()
+        self.frame = ""
         self.fd, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", self.height, width, 0, 0))
         env = {"HOME": str(home), "PATH": str(home), "SIDEWORK_PYTHON": str(home / "read"),
@@ -150,7 +159,8 @@ class Pane:
             if (len(rows) == self.height and rows[1].strip() == "─" * (self.width - 4)
                     and rows[-2].strip() == rows[1].strip() and ready(last)):
                 return last
-        if key in (KEYS["up"], KEYS["down"]) and len(self.raw) == start and self.child.poll() is None:
+        # Ink can flush only cursor control bytes when a key cannot move the highlight.
+        if not last.strip() and self.child.poll() is None and at_edge(self.frame, key):
             return self.frame
         raise RuntimeError(f"Incomplete viewport after {key!r}: {last[-1600:]}")
 
@@ -172,7 +182,7 @@ class Pane:
         elif event == "arrive":
             (self.home / "arrival").touch()
         else:
-            limit = 0.75 if event in ("up", "down") else 6
+            limit = 0.75 if at_edge(self.frame, KEYS[event]) else 6
             self.frame = self.screen(KEYS[event], settled, limit)
         return {**observation(self.frame), "event": event, "reads": self.calls()[before:],
                 "ms": round((time.monotonic() - start) * 1000)}

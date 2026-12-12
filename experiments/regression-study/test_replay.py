@@ -1,6 +1,6 @@
 import unittest
 
-from pane import replay, SIZES
+from pane import at_edge, replay, SIZES
 
 
 class TerminalChecks(unittest.TestCase):
@@ -41,6 +41,13 @@ class TerminalChecks(unittest.TestCase):
         self.assertFalse(recovered["warning"])
         self.assertEqual(trace["blocked"], [])
         self.assertFalse(trace["leak"])
+
+    def test_only_keys_at_a_list_edge_can_leave_the_view_unchanged(self):
+        frame = "Saved runs\n› Choose YAML\nAlpha sample\n  aaaaaa  date\nEnter Choose YAML"
+        self.assertTrue(at_edge(frame, b"k"))
+        self.assertFalse(at_edge(frame, b"j"))
+        self.assertFalse(at_edge(frame, b"\r"))
+        self.assertFalse(at_edge(frame.replace("› ", ""), b"k"))
 
     def test_newer_arrival_cannot_move_the_selected_target(self):
         events = ["up", "down", "tab", "arrive", "tab", "down", "enter", "back", "up", "enter"]
