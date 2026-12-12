@@ -120,14 +120,24 @@ def follow(db, name, cadence, now):
     return {"topic": name, "cadence": cadence}
 
 
+def record_update(db, ident, new_urls=None):
+    # A fresh sequence orders overlapping checks, including two finishes in one second.
+    db.execute(
+        "INSERT OR REPLACE INTO brief_updates(brief,new_urls) VALUES(?,?)",
+        (ident, json.dumps(new_urls) if new_urls is not None else None),
+    )
+
+
 def claim(db, now, requested=None):
     with db:
         db.execute("BEGIN IMMEDIATE")
-        db.execute(
+        expired = db.execute(
             """UPDATE briefs SET status='interrupted', finished=?, note='Collection ended before publication'
-                   WHERE status='collecting' AND started<?""",
+                   WHERE status='collecting' AND started<? RETURNING id""",
             (now, now - 300),
-        )
+        ).fetchall()
+        for row in expired:
+            record_update(db, row["id"])
         topic = db.execute(
             """SELECT * FROM topics t WHERE enabled=1 AND due<=? AND (? IS NULL OR t.id=?)
                            AND NOT EXISTS (SELECT 1 FROM briefs b WHERE b.topic=t.id AND b.status='collecting')
@@ -144,7 +154,10 @@ def claim(db, now, requested=None):
             "INSERT OR IGNORE INTO briefs(id,topic,slot,started,status) VALUES(?,?,?,?,'collecting')",
             (ident, topic["id"], slot, now),
         )
-        return (ident, topic["name"]) if inserted.rowcount else None
+        if not inserted.rowcount:
+            return None
+        record_update(db, ident)
+        return ident, topic["name"]
 
 
 def archil_brief(topic, ident):
@@ -245,10 +258,7 @@ def tick(db, now, collector=None, requested=None):
                     if fragment:
                         db.execute("INSERT INTO article_anchors VALUES(?,?)", (url, fragment))
                 db.execute("INSERT INTO mentions VALUES(?,?)", (ident, url))
-            db.execute(
-                "INSERT INTO brief_updates(brief,new_urls) VALUES(?,?)",
-                (ident, json.dumps(new_urls)),
-            )
+            record_update(db, ident, new_urls)
         return {
             "id": ident,
             "status": "ready",
@@ -261,10 +271,12 @@ def tick(db, now, collector=None, requested=None):
     except Exception as exc:
         note = clean(str(exc)) if isinstance(exc, ValueError) else type(exc).__name__
         with db:
-            db.execute(
+            changed = db.execute(
                 "UPDATE briefs SET finished=?,status='failed',note=? WHERE id=? AND status='collecting'",
                 (int(time.time()), note, ident),
             )
+            if changed.rowcount:
+                record_update(db, ident)
         return {"id": ident, "status": "failed", "topic": topic, "error": note}
 
 
@@ -337,7 +349,7 @@ def show(db):
         for row in db.execute("""SELECT b.*,t.name,u.sequence,u.new_urls
                   FROM briefs b JOIN topics t ON t.id=b.topic
                   LEFT JOIN brief_updates u ON u.brief=b.id
-                  ORDER BY started DESC, b.rowid DESC LIMIT 30""")
+                  ORDER BY u.sequence DESC, b.started DESC, b.rowid DESC LIMIT 30""")
     ]
     for brief in briefs:
         added = brief["new_urls"]

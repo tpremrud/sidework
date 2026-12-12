@@ -99,3 +99,34 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(state["briefs"][-1]["new_count"], 0)
         self.assertEqual(state["briefs"][0]["new_count"], 1)
         self.assertEqual(len(state["articles"]), 1)
+
+    def test_last_completion_wins_even_when_claimed_first_in_the_same_second(self):
+        feed.follow(self.db, "Maps", "hourly", 101)
+        feed.imported(self.db, ATLAS)
+
+        def slow(topic):
+            with closing(feed.connect()) as other:
+                known = feed.tick(other, 101, source(ATLAS), "Maps")
+                self.assertEqual(known["new_count"], 0)
+            return source(STARS)(topic)
+
+        with patch("feed.time.time", return_value=102):
+            latest = feed.tick(self.db, 100, slow, "Astronomy")
+        with closing(feed.connect()) as reader:
+            state = feed.show(reader)
+        self.assertEqual(latest["status"], "ready")
+        self.assertEqual([b["topic"] for b in state["briefs"]], ["astronomy", "maps"])
+        self.assertEqual(state["briefs"][0]["new_urls"], [STARS])
+
+    def test_late_failure_is_visible_without_overwriting_another_topic(self):
+        feed.follow(self.db, "Maps", "hourly", 101)
+
+        def unavailable(topic):
+            with closing(feed.connect()) as other:
+                feed.tick(other, 101, source(ATLAS), "Maps")
+            raise RuntimeError("Provider unavailable")
+
+        feed.tick(self.db, 100, unavailable, "Astronomy")
+        state = feed.show(self.db)
+        self.assertEqual([b["status"] for b in state["briefs"]], ["failed", "ready"])
+        self.assertEqual(state["articles"][0]["topics"], ["maps"])
