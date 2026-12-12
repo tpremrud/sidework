@@ -1,0 +1,138 @@
+"""Use a case-sensitive in-memory Disk. No key, account or billable operations."""
+from types import SimpleNamespace
+from unittest.mock import patch
+from test_experiment_live import Approved
+from worker import digest
+
+
+class Disk:
+    def __init__(self):
+        self.files = {}
+        self.pending = {}
+        self.multipart = self
+        self.writes = []
+        self.id = "fixture"
+
+    def put_object(self, key, body):
+        assert key not in self.files
+        self.writes.append(key)
+        self.files[key] = body
+
+    def head_object(self, key):
+        if key in self.files:
+            return SimpleNamespace(key=key, size=len(self.files[key]), etag=digest(self.files[key]))
+
+    def list_objects(self, prefix, **kw):
+        assert kw.get("recursive") is True and prefix == "offline-test-only-1234/"
+        return SimpleNamespace(objects=[self.head_object(k) for k in self.files if k.startswith(prefix)],
+                               is_truncated=False, common_prefixes=[])
+
+    def create(self, key):
+        self.pending[key] = {}
+        return SimpleNamespace(key=key, upload_id="fixture-part")
+
+    def upload_part(self, key, upload_id, index, data):
+        self.pending[key][index] = data
+        return index
+
+    def complete(self, key, upload_id, parts):
+        assert parts == sorted(self.pending[key])
+        self.put_object(key, b"".join(self.pending[key][i] for i in parts))
+        self.pending.pop(key)
+
+    def abort(self, key, upload_id):
+        self.pending.pop(key)
+
+    def list_uploads(self, prefix, **kw):
+        return SimpleNamespace(uploads=[SimpleNamespace(key=k, upload_id="fixture-part")
+                                        for k in self.pending if k.startswith(prefix)], is_truncated=False, common_prefixes=[])
+
+    def delete_object(self, key):
+        del self.files[key]
+
+    def get_object(self, key):
+        return self.files[key]
+
+
+class Storage(Approved):
+    def setUp(self):
+        super().setUp()
+        from experiment_disk import Vault
+        self.r = self.reservation(self.manifest)
+        self.d = Disk()
+        self.v = Vault(self.d, self.r)
+        self.key = self.document["prefix"] + "/"
+        self.d.files["outside/example"] = b"keep"
+
+    def test_preexisting_data_and_nonempty_uploads_block_staging(self):
+        k = self.key + "model/old"
+        self.d.files[k] = b"someone else"
+        with self.assertRaises(ValueError):
+            self.v.start()
+        del self.d.files[k]
+        self.d.create(k)
+        with self.assertRaises(ValueError):
+            self.v.start()
+        self.assertFalse(self.d.writes)
+
+    def test_cleanup_only_owns_the_manifest_and_rejects_unknowns(self):
+        self.v.start()
+        self.v.put("runner/file", b"one")
+        self.v.put("runner/file", b"one")
+        self.assertEqual(len(self.d.writes), 1)
+        with self.assertRaises(ValueError):
+            self.v.put("runner/file", b"two")
+        self.v.put("receipt/verified.json", b"receipt")
+        for path in ("../x", "/outside", "a/./b", "a//b"):
+            with self.assertRaises(ValueError):
+                self.v.put(path, b"no")
+        self.d.files[self.key + "surprise"] = b"unexpected"
+        with self.assertRaises(ValueError):
+            self.v.clean()
+        self.assertEqual(len(self.d.files), 4)
+        del self.d.files[self.key + "surprise"]
+        self.d.files[self.key + "runner/file"] = b"two"
+        with self.assertRaises(ValueError):
+            self.v.clean()
+        self.d.files[self.key + "runner/file"] = b"one"
+        with self.assertRaises(ValueError):
+            self.v.clean(keep=True)
+        self.r.transition("staging", "verified")
+        self.assertEqual(self.v.clean(keep=True)["bytes"], 7)
+        self.assertEqual(self.d.files, {"outside/example": b"keep", self.key + "receipt/verified.json": b"receipt"})
+        self.assertEqual(self.v.clean()["bytes"], 0)
+        self.assertEqual(self.d.files, {"outside/example": b"keep"})
+
+    def test_cleanup_cannot_race_a_staging_or_running_session(self):
+        with self.v.session(), self.assertRaises(ValueError):
+            with self.v.session():
+                self.fail("The second session should not obtain the same prefix")
+
+    def test_size_limits_unknown_exec_and_corrupt_readback(self):
+        self.v.start()
+        with self.assertRaises(ValueError):
+            self.v.reserve("model/too-large", 5050000001)
+        self.v.reserve("out/job/answer.json", 65536)
+        self.d.files[self.key + "out/job/answer.json"] = b"a" * 65537
+        with self.assertRaises(ValueError):
+            self.v.read("out/job/answer.json")
+        self.r.intent("stage")
+        with self.assertRaises(ValueError):
+            self.v.clean()
+        self.assertEqual(len(self.d.files), 2)
+
+    def test_only_tracked_multipart_uploads_are_aborted(self):
+        self.v.start()
+        item = self.root / "part"
+        item.write_bytes(b"abcdefgh")
+        with patch("experiment_disk.BLOCK", 3):
+            self.v.upload("model/part", item, 8, digest(item.read_bytes()))
+        self.assertEqual(self.d.files[self.key + "model/part"], item.read_bytes())
+        with patch.object(self.d, "upload_part", side_effect=ValueError("stale")):
+            with self.assertRaises(ValueError):
+                self.v.upload("model/lost", item, 8, digest(item.read_bytes()))
+        self.assertFalse(self.d.pending)
+        self.d.create(self.key + "other")
+        with self.assertRaises(ValueError):
+            self.v.clean()
+        self.assertIn(self.key + "other", self.d.pending)

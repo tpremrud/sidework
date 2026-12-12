@@ -132,7 +132,7 @@ class ReferenceChecks(Offline):
                 check(changed, json.dumps(good))
 
 
-class ReleaseChecks(Offline):
+class Approved(Offline):
     def setUp(self):
         super().setUp()
         import experiment_release as authorization
@@ -162,6 +162,8 @@ class ReleaseChecks(Offline):
         self.grant.write_text(json.dumps({**self.document, **changes}))
         self.grant.chmod(0o600)
 
+
+class ReleaseChecks(Approved):
     def test_expiry_target_cost_and_tampering_fail_before_dispatch(self):
         for change in (dict(max_cost_usd="1.19"), dict(expires_at="2000-01-01T00:00:00Z"),
                        dict(plan="old"), dict(alias="other"), dict(target="other"),
