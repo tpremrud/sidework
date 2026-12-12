@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as state:
     with terminal(env, 96, 30) as (frame, resize, pid):
         assert b"Earthrise" in frame(b"\t")
         detail = frame(b"\r", 0.8)
-        for label in (b"SIDEWORK SUMMARY", b"NASA/Bill Anders", ORIGINAL.encode()):
+        for label in (b"SIDEWORK SUMMARY", b"NASA TEXT", b"NASA/Bill Anders", b"o original"):
             assert label in detail, label
         # Reassemble the first Kitty transfer to distinguish NASA's photo from the owned illustration.
         chunks = []
@@ -86,13 +86,16 @@ with tempfile.TemporaryDirectory() as state:
                 if b"m=0" in params:
                     break
         assert base64.b64decode(b"".join(chunks)) == (ROOT/"desktop/articles/earthrise.png").read_bytes()
-        assert b"under the clouds" in frame(b"\x1b[F")
+        end = frame(b"\x1b[F")
+        assert b"under the clouds" in end and ORIGINAL.encode() in end
         assert b"a=d,d=I" in detail + frame(b"\x1b[H") + frame(b"\x1b"), "Kitty cleanup"
         row = next(a for a in feed(env, "list")["articles"] if a["url"] == ORIGINAL)
         assert row["is_read"] and not row["saved"]
         frame(b"j")
         assert b"Why stars leave arcs" in frame(b"\r")
-        frame(b"\x1b")
+        sample_row = frame(b"\x1b")
+        assert "Included sample · Readable".encode() in sample_row
+        assert b"d dismiss" not in sample_row
         frame(b"j")
         citation = frame(b"\r")
         for label in (b"LINK ONLY", b"MQSim 2.0", CITATION.encode()):
@@ -104,6 +107,14 @@ with tempfile.TemporaryDirectory() as state:
         assert b"Saved" in frame(b"\r", 0.8)
         restored = frame(b"\r", 0.7)
         assert b"SIDEWORK SUMMARY" in restored, re.sub(rb"\x1b_G.*?\x1b\\", b"", restored)[-1200:]
+
+    with terminal(env, 34, 18) as (frame, _, _):
+        assert b"Earthrise" in frame(b"\t")
+        pages = bytearray(frame(b"\r"))
+        for _ in range(4):
+            pages.extend(frame(b"[6~"))
+        assert b"_Ga=t" in pages, "The photo should appear when its section scrolls into view"
+        assert b"NASA/Bill Anders" in pages
 
     env["SIDEWORK_GRAPHICS"] = "text"
     with terminal(env, 42, 18) as (frame, resize, pid):

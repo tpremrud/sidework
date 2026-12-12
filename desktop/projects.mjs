@@ -1,3 +1,4 @@
+import {basename} from 'node:path';
 import React, {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
 import {execFile} from 'node:child_process';
@@ -7,7 +8,7 @@ import {isAbsolute, join} from 'node:path';
 import {appAction, useAppPreviews} from './prepared-previews.mjs';
 import {dataRoot,hasRuntime,runtime,visibleText} from './job-client.mjs';
 import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds} from './brief-data.mjs';
-import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink} from './session-link.mjs';
+import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink,parseSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
 import {readRecordedResults, recordedAction, recordedDetail, readRestore, treasury} from './recorded-results.mjs';
@@ -175,7 +176,10 @@ function Recording({width, height, active, detail, setDetail}) {
   );
 }
 
-export function projectsHelp({width,detail}) {
+export function projectsHelp({width,detail,panel}) {
+  if(panel==='add-app')return 'Esc back';
+  if(panel==='manual-chat')return 'Enter link · Esc cancel';
+  if(panel==='chats')return 'Esc cancel';
   if(detail)return '↑↓ scroll · Esc back';
   return width<29?'↑↓ move · q':width<48?'↑↓ move · q quit':'↑↓ select · v Django walkthrough';
 }
@@ -238,6 +242,12 @@ export function Projects(props) {
   const [older,setOlder]=useState(false);
   const [bound,setBound]=useState(null);
   const [chats,setChats]=useState(null);
+  const [chatError,setChatError]=useState(false);
+  const [manualLink,setManualLink]=useState('');
+  const validManualLink=manualLink.trim().startsWith('codex://threads/') &&
+    parseSessionLink(manualLink)?.provider === 'codex';
+  const historyOpen=panel==='history' || panel==='list-history';
+  const chatOperation=useRef(null);
   const [chatIndex,setChatIndex]=useState(0);
   const [openedRun,setOpenedRun]=useState(null);
   const [sourceIndex,setSourceIndex]=useState(0);
@@ -291,7 +301,8 @@ export function Projects(props) {
       'Django · '+liveResearch.status+' · '+liveResearch.checked+' of '+liveResearch.total+' sources checked'):'Django · Collect sources'};
   const previews = snake ? [{id:'snake-preview',kind:'snake',headline:'Snake game · '+snake.status}] : [];
   const appRows = apps.map(app => ({
-    id: 'app-' + app.id, appId: app.id, kind: 'app', headline: app.name + ' · ' + appAction(app.status),
+    id: 'app-' + app.id, appId: app.id, kind: 'app', headline: app.name + ' · ' + ({stopped:'Stopped', starting:'Starting', running:'Running',
+      error:'Unavailable', ready:'Ready'}[app.status] || 'Checking'),
   }));
   const pending = !historyLoaded || !registryLoaded;
   const [showPartial, setShowPartial] = useState(false);
@@ -390,13 +401,13 @@ export function Projects(props) {
     if (!active || panel !== 'chats' || !projectRoot) return;
     let alive = true;
     setChats(null);
+    setChatError(false);
     setChatIndex(0);
     listProjectChats(projectRoot).then(found => {
       if (alive) setChats(found);
-    }, error => {
+    }, () => {
       if (!alive) return;
-      setChats([]);
-      setNotice(error.message);
+      setChatError(true);
     });
     return () => {alive = false;};
   },[active,panel,projectRoot]);
@@ -479,6 +490,37 @@ export function Projects(props) {
   }
 
   usePaste(appendFolder, {isActive: active && panel === 'add-app'});
+  usePaste(text => setManualLink(value => (value + text).slice(0,200)),
+    {isActive: active && panel === 'manual-chat'});
+  function openSelected(nextPanel = null) {
+    setPinnedDetail({entry:current,history:liveHistory,research:liveResearch});
+    setChosen(current.id);
+    setScroll(0);
+    setSourceIndex(0);
+    setOlder(false);
+    setOpenedRun(null);
+    setNotice('');
+    setPanel(nextPanel);
+    setDetail(true);
+  }
+  function linkChat(link, label) {
+    if (chatOperation.current) return;
+    const operation = {};
+    chatOperation.current=operation;
+    bindProjectSession(currentProject,projectRoot,link,label)
+      .then(() => getProjectSession(currentProject))
+      .then(binding => {
+        if (chatOperation.current !== operation) return;
+        setBound(binding);
+        setPanel(null);
+        setScroll(0);
+        setNotice(label ? 'Linked '+label+'.' : 'Codex chat linked.');
+      }, () => {
+        if (chatOperation.current === operation) setNotice('Could not save the link. Try again.');
+      }).finally(() => {
+        if (chatOperation.current === operation) chatOperation.current=null;
+      });
+  }
   useInput((input,key)=>{
     if (active && panel === 'add-app') {
       if (key.eventType === 'release' || key.tab || key.meta) return;
@@ -493,12 +535,26 @@ export function Projects(props) {
       else if (!key.ctrl && input) appendFolder(input);
       return;
     }
-    if(key.eventType==='release'||key.ctrl||key.meta||key.tab)return;
-    if (key.escape) {
-      if (sample && !props.detail) setSample(false);
-      setConfirm(null);
-      if (panel) setScroll(0);
-      else setOlder(false);
+    if(key.eventType==='release'||key.ctrl||key.meta)return;
+    if(key.escape || key.tab){
+      chatOperation.current=null;
+      if(key.escape) {
+        if (sample && !props.detail) setSample(false);
+        setConfirm(null);
+        if(panel)setScroll(0);else setOlder(false);
+        setNotice('');
+      }
+      return;
+    }
+    if (panel === 'manual-chat') {
+      if (key.return) {
+        if (validManualLink) linkChat(manualLink.trim());
+        else setNotice('Paste a Codex chat link.');
+      } else if (key.backspace || key.delete) {
+        setManualLink(value => value.slice(0,-1));
+      } else if (input) {
+        setManualLink(value => (value + input).slice(0,200));
+      }
       return;
     }
     if(sample){if(input==='v'&&!props.detail)setSample(false);return;}
@@ -513,12 +569,14 @@ export function Projects(props) {
         if (step && chats?.length) {
           setChatIndex(i => Math.max(0,Math.min(chats.length-1,i+step)));
         }
+        if (input==='m') {
+          setNotice('');
+          setManualLink('');
+          setPanel('manual-chat');
+        }
         if (key.return && chats?.[chatIndex]) {
           const chat = chats[chatIndex];
-          bindProjectSession(currentProject,projectRoot,'codex '+chat.id)
-            .then(() => getProjectSession(currentProject))
-            .then(link => {setBound(link);setPanel(null);setScroll(0);setNotice('Codex chat linked.');},
-              error => setNotice(error.message));
+          linkChat('codex '+chat.id,chat.label);
         }
         return;
       }
@@ -548,7 +606,9 @@ export function Projects(props) {
         return;
       }
       if(input==='l' && canLink) {
-        setPanel(panel==='history' ? null : 'history');
+        setNotice('');
+        if (panel==='list-history') setDetail(false);
+        setPanel(historyOpen ? null : 'history');
         setScroll(0);
       }
       if (!panel && isApp && app) {
@@ -580,15 +640,17 @@ export function Projects(props) {
       openRecording(current);
       return;
     }
-    if(step) {
+    if (step) {
       setNotice('');
       setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))].id);
-    }
-    else if(input==='v'||(key.return&&current.kind==='example')){setSample(true);setNotice('');}
-    else if(key.return){
+    } else if (input==='v'||(key.return&&current.kind==='example')) {
+      setSample(true);
+      setNotice('');
+    } else if (input==='l' && canLink) {
+      openSelected('list-history');
+    } else if(key.return){
       if (current.kind === 'setup') setSetup(localSetup());
-      setPinnedDetail({entry:current,history:liveHistory,research:liveResearch});
-      setChosen(current.id);setScroll(0);setSourceIndex(0);setOlder(false);setOpenedRun(null);setNotice('');setDetail(true);
+      openSelected();
       if (isApp && app) runApp('open', app);
     }
     else if(!busy&&(input==='c'||input==='r'))prepare(input==='c'?'collect':'replay');
@@ -604,10 +666,18 @@ export function Projects(props) {
     add('Folder', 'label');
     add(folder || '/path/to/project');
     selectedLine = lines.length - 1;
+  }else if(detail && panel==='manual-chat'){
+    add('Link a Codex chat','title');
+    add('Paste its Codex chat link.');
+    add(validManualLink ? 'Codex link ready.' : manualLink ? 'Check the Codex link.' : 'Waiting for a link…','muted');
   }else if(detail && panel==='chats'){
     add('Link an existing Codex chat','title');
-    if (!chats) add('Looking for chats in this folder…');
+    add('Folder · '+basename(projectRoot || ''),'muted');
+    if (chatError) add('Could not list local Codex chats.');
+    else if (!chats) add('Looking for chats in this folder…');
     else if (!chats.length) add('No Codex chats found in this folder.');
+    else if (chats.length === 1) add('One matching chat','label');
+    else add(chats.length+' matching chats','label');
     for (const [i,chat] of (chats || []).entries()) {
       if (i === chatIndex) selectedLine=lines.length;
       lines.push({text:rowText((i===chatIndex?'› ':'  ')+visibleText(chat.label),width),
@@ -619,7 +689,7 @@ export function Projects(props) {
     recordedDetail(add, current, recording, panel === 'history');
   }else if(detail && isApp){
     add(app?.name || 'App unavailable', 'title');
-    if (panel === 'history') {
+    if (historyOpen) {
       add('Run history', 'label');
       if (!app?.events.length) add('No sandbox events recorded yet.');
       for (const event of app?.events || []) {
@@ -630,12 +700,15 @@ export function Projects(props) {
       const status = {ready: 'Ready to open', starting: 'Starting sandbox…', running: 'Private preview running',
         stopped: 'Sandbox stopped', error: 'Preview unavailable'};
       add(status[app.status] || 'Checking sandbox…', 'label');
-      if (app.events.at(-1)?.detail) add(app.events.at(-1).detail);
+      const lastEvent = app.events.at(-1);
+      if (lastEvent && ['stopped','error'].includes(app.status)) {
+        add(lastEvent.detail || lastEvent.phase);
+      }
     }
   }else if(detail&&isSnake){
     add('Snake game','title');
     add(snake?.status || 'Preparing the preview','label');
-    if (panel === 'history') {
+    if (historyOpen) {
       add('Run history','title');
       for (const event of snake?.events || []) {
         add(event.phase+' · '+new Date(event.time).toLocaleTimeString(),'label');
@@ -651,7 +724,7 @@ export function Projects(props) {
     const outcome = completedSync ? 'Project snapshot saved.' : 'Awaiting a completed result.';
     add(report?(report.error||report.result||outcome):'Opening saved run…');
     add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
-    if (panel === 'history') {
+    if (historyOpen) {
       add('Run history','label');
       if (report && !report.events?.length) add('No attempt events recorded.','muted');
       let attempt;
@@ -668,9 +741,9 @@ export function Projects(props) {
         if (event.detail && event.phase !== 'worker-start') add(event.detail,'muted');
       }
       add('Run '+row.id,'muted');
-      add('Snapshot '+row.snapshot,'muted');
       if(row.source)add('Source '+row.source,'muted');
       if(row.artifact)add('Result '+row.artifact,'muted');
+      add('Snapshot '+row.snapshot,'muted');
     } else {
       const files = report?.files || row.files || [];
       if (files.length) {
@@ -730,7 +803,7 @@ export function Projects(props) {
           headline = task;
         }
       }
-      lines.push({text:rowText((selected?'› ':'  ')+headline,width),kind:selected?'selected':undefined,ackIds:entry.changed?entry.ackIds:[]});
+      lines.push({text:rowText((selected?'› ':'  ')+(entry.changed&&!selected?'• ':'')+headline,width),kind:selected?'selected':undefined,ackIds:entry.changed?entry.ackIds:[]});
       if (selected) {
         if (partial) {
           add(newestResearch.checked+' of '+newestResearch.total+' sources checked');
@@ -767,11 +840,12 @@ export function Projects(props) {
     }
     feedback.push('Enter run · n cancel');
   }else{
-    if (notice) feedback.push(notice);
+    if (notice && !historyOpen) feedback.push(notice);
     if (!loading && !detail && !sample) {
       const action = current.action || (isApp && app ? appAction(app.status) :
         current.kind === 'example' ? 'Open walkthrough' : 'View result');
       feedback.push('Enter ' + action);
+      if (canLink) feedback.push('l run history');
       feedback.push('a add app');
     }
     if (detail && current.kind === 'setup') feedback.push('Enter Recheck local files');
@@ -785,11 +859,18 @@ export function Projects(props) {
         if (['running','error'].includes(app.status)) feedback.push('s Stop app');
       }
       feedback.push('l run history');
-      if(bound) feedback.push('g open linked '+bound.ref.provider+' chat');
+      if(bound) {
+        feedback.push('g open linked '+bound.ref.provider+' chat');
+        if(bound.label) feedback.push(bound.label);
+      }
       else if (projectRoot) feedback.push('g link a Codex chat');
       if(isSnake) feedback.push('p play Snake');
     }
-    if(panel==='chats' && chats?.length) feedback.push('Enter link selected chat');
+    if(panel==='chats') {
+      if (chats?.length > 1) feedback.push('↑↓ select a chat');
+      if(chats?.length) feedback.push('Enter link selected chat');
+      feedback.push('m paste a chat link');
+    }
     if(current.kind==='research'&&!busy){
       const actions=[];
       if(!detail)actions.push(width<48?'c collect':'c collect sources');

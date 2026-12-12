@@ -18,13 +18,14 @@ function SideWork() {
   const [articleDetail, setArticleDetail] = useState(false);
   const [editing, setEditing] = useState(false);
   const inProjects = tab === 'Projects';
+  const projectInput = ['add-app','manual-chat'].includes(projectPanel);
   const width = Math.max(1, columns - 4);
   const height = Math.max(1, rows - 4);
   const small = columns < 30 || rows < 9;
 
   useInput((input, key) => {
     if (key.eventType === 'release' || handoffs) return;
-    if (inProjects && projectPanel === 'add-app') {
+    if (inProjects && projectInput) {
       if (key.escape) setProjectPanel(null);
       return;
     }
@@ -35,7 +36,10 @@ function SideWork() {
     }
     if (key.escape) {
       if (editing) setEditing(false);
-      else if (inProjects && projectPanel) setProjectPanel(null);
+      else if (inProjects && projectPanel) {
+        if (projectPanel === 'list-history') setProjectDetail(false);
+        setProjectPanel(null);
+      }
       else if (inProjects) setProjectDetail(false);
       else setArticleDetail(false);
       return;
@@ -45,8 +49,8 @@ function SideWork() {
     if (input === 'q' && !key.meta && !key.ctrl) exit();
   });
 
-  const help = handoffs || (inProjects && projectPanel === 'add-app') ? 'Esc back' : inProjects
-    ? (projectDetail ? '' : 'h handoffs · ') + projectsHelp({width, detail: projectDetail})
+  const help = handoffs ? 'Esc back' : inProjects
+    ? (projectDetail ? '' : 'h handoffs · ') + projectsHelp({width, detail: projectDetail, panel: projectPanel})
     : exploreHelp({width, detail: articleDetail, editing});
   const rule = () => h(Text, {dimColor: true, wrap: 'truncate-end'}, '─'.repeat(width));
   const compact = width < 32;
@@ -65,7 +69,7 @@ function SideWork() {
       h(Text, {bold: true}, compact ? 'SideWork' : 'SideWork '),
       ['Projects', 'Explore'].map(tabLabel),
       h(Box, {marginLeft: 'auto'}, h(Text, {dimColor: true},
-        handoffs || editing || projectPanel === 'add-app' ? '' : tabHint))),
+        handoffs || editing || projectInput ? '' : tabHint))),
     !small && rule(),
     h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},
       handoffs && h(Handoffs, {close: () => setHandoffs(false), height}),
