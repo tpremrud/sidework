@@ -11,6 +11,9 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 
+MAX_RESULTS = 3
+
+
 def clean(text, limit=300):
     return " ".join(
         "".join(c for c in str(text) if unicodedata.category(c)[0] != "C").split()
@@ -30,7 +33,7 @@ def parse(data):
     ]
     messages = [json.loads(frame, object_pairs_hook=unique_fields) for frame in (frames or [data])]
     replies = [m for m in messages if isinstance(m, dict) and m.get("id") == 3]
-    if len(replies) != 1 or "error" in replies[0]:
+    if len(replies) != 1 or "error" in replies[0] or replies[0].get("isError", False) is not False:
         raise ValueError("The discovery service returned an error")
     result = replies[0].get("result")
     if (
@@ -89,7 +92,9 @@ def parse(data):
             raise ValueError("Missing source attribution")
     if any(not row.get("url") or not row["title"] for row in rows):
         raise ValueError("Incomplete source attribution")
-    return rows[:3]
+    if len(rows) > MAX_RESULTS:
+        raise ValueError("More sources than requested")
+    return rows
 
 
 def collect(topic):
@@ -102,7 +107,7 @@ def collect(topic):
             "arguments": {
                 "query": f"Recent technical articles on {topic}",
                 "objective": "Find primary engineering publications. Return titles, source URLs and publication dates when known.",
-                "numResults": 3,
+                "numResults": MAX_RESULTS,
             },
         },
     }

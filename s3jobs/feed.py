@@ -18,7 +18,7 @@ from urllib.error import URLError
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 import uuid
 
-from discover import clean, collect
+from discover import MAX_RESULTS, clean, collect
 
 
 TOPICS = {
@@ -234,7 +234,7 @@ def source_links(brief, topic):
         or "error" in brief
         or brief.get("isError", False) is not False
         or not isinstance(brief.get("articles"), list)
-        or len(brief["articles"]) > 3
+        or len(brief["articles"]) > MAX_RESULTS
     ):
         raise ValueError("Invalid reading brief")
     by_url = {}

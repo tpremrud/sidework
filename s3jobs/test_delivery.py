@@ -643,3 +643,28 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         with closing(feed.connect()) as reader:
             dates = {row["url"]: row["published"] for row in feed.show(reader)["articles"]}
         self.assertEqual(dates, {ATLAS: "2026-12-07", STARS: None})
+
+    def test_error_envelopes_and_extra_results_cannot_displace_the_previous_brief(self):
+        prior = feed.tick(self.db, 100, source(ATLAS))
+        pages = [{"text": f"Title: Star {i}\nURL: {STARS}?id={i}"} for i in range(4)]
+        invalid = {"text": "Title: Bad port\nURL: https://example.org:99999/extra"}
+        cases = [
+            {"isError": True, "result": {"content": []}},
+            {"isError": True, "result": {"content": pages[:1], "isError": False}},
+            {"result": {"content": pages[:3] + [invalid]}},
+            {"result": {"content": [{"text": "\n".join(p["text"] for p in pages)}]}},
+        ]
+        for slot, payload in enumerate(cases, 1):
+            with self.subTest(slot=slot):
+                raw = json.dumps({"id": 3, **payload}).encode()
+                attempt = self.reply(100 + slot * 3600, raw)
+                self.assertEqual(attempt["status"], "failed")
+                with closing(feed.connect()) as reader:
+                    state = feed.show(reader)
+                self.assertEqual(state["briefs"][0]["last_good"]["id"], prior["id"])
+                self.assertEqual([a["url"] for a in state["articles"]], [ATLAS])
+
+        for slot, count in [(5, 3), (6, 0)]:
+            raw = json.dumps({"id": 3, "isError": False, "result": {"content": pages[:count]}}).encode()
+            attempt = self.reply(100 + slot * 3600, b"data: " + raw)
+            self.assertEqual((attempt["status"], attempt["new_count"]), ("ready", count))
