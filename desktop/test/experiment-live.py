@@ -18,6 +18,8 @@ import json, os, subprocess, sys
 from pathlib import Path
 args = sys.argv[1:]
 if args[2:4] == ["experiment", "preview"]:
+    with (Path.home() / "previews").open("a") as stream:
+        print(json.dumps(args[4:]), file=stream)
     result = json.loads(subprocess.check_output([sys.executable, *args]))
     assert not result["availability"]["ready"]
     if (Path.home() / "staged").exists():
@@ -37,6 +39,9 @@ def walk(home, width, height):
     src = home / "statements with spaces"
     shutil.copytree(ROOT / "examples/experiments", src)
     plan = src / "refunds-archil.yaml"
+    other = plan.with_name(plan.name + ".yaml")
+    other.write_text(plan.read_text().replace("Can an analyst note improve a refund check?", "Changed YAML"))
+    previews = home / "previews"
     shim = home / "intercept"
     shim.write_text(SHIM)
     shim.chmod(0o700)
@@ -66,6 +71,22 @@ def walk(home, width, height):
         send(b"j", "› Run experiment")
         send(b"\r", "Choose YAML")
         send(b"\r", "Paste")
+        paste()
+        # Same read, stale path. Both plan.yaml and plan.yaml.yaml are usable.
+        for edit, visible in [(b"x", ".yamlx▏"), (b"\x7f", ".yaml▏"),
+                              (b"\x7f", ".yam▏"), (b"l", ".yaml▏"), (b"\x15", "▏")]:
+            send(edit + b"\x1b[13u", "Paste", visible)
+            unused()
+            assert not previews.exists(), "Previewed stale text on a filename edit"
+        send(b"\x1b[200~" + str(plan).encode() + b"\x1b[201~\x1b[13u", ".yaml▏")
+        unused()
+        assert not previews.exists()
+        send(b".yaml\x1b[13u", ".yaml.yaml▏")
+        unused()
+        assert not previews.exists()
+        send(b"\r", "Needs reservation", "Changed YAML")
+        assert [json.loads(line)[0] for line in previews.read_text().splitlines()] == [str(other)]
+        send(b"\x1b", "Choose YAML")
         paste()
         send(b"\r", "Needs reservation", "$1.20", "2 jobs")
         os.write(fd, b"\x1b[13u\x1b[121u")

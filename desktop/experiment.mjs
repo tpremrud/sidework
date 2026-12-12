@@ -44,6 +44,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const [busy, setBusy] = useState('');
   const pending = useRef(null);
   const leaving = useRef(false);
+  const editedPath = useRef(false);
   const activeNow = useRef(active);
   const announced = useRef('');
   const visibleRun = run?.id;
@@ -201,7 +202,15 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     }
     if (pending.current) return;
     if (page === 'path') {
-      if (key.return) return preview(pathText(path));
+      if (key.return) {
+        if (!editedPath.current) preview(pathText(path));
+        return;
+      }
+      // Keep every typed character but require a fresh Enter after editing the path.
+      if (!editedPath.current) {
+        editedPath.current = true;
+        queueMicrotask(() => { editedPath.current = false; });
+      }
       if (key.backspace || key.delete) setPath(v => Array.from(v).slice(0, -1).join(''));
       else if (key.ctrl && input === 'u') setPath('');
       else if (!key.ctrl && !key.meta && input && !/[\p{Cc}\p{Cf}]/u.test(input)) {
