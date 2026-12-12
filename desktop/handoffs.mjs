@@ -75,8 +75,10 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
     typeof project?.config_digest === 'string' && /^[a-f0-9]{64}$/.test(project.config_digest);
   const backend = worker === 'archil' ? ' · Archil' : worker === 'local' ? ' · Local' : '';
   const identity = item && runIdentity(item);
+  // A metadata poll cannot detect changed saved bytes while the result is off screen.
+  const viewingRun = active && !answers && !preview;
   useEffect(() => {
-    if (item?.status !== 'ready' || item.kind === 'sync') {
+    if (!viewingRun || item?.status !== 'ready' || item.kind === 'sync') {
       setDetail(null);
       return;
     }
@@ -84,7 +86,7 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
     try { value = call('show', item.id); }
     catch { /* Use the same unavailable state as a mismatched reply. */ }
     setDetail(checkedReport(item, value));
-  }, [identity, item?.status]);
+  }, [viewingRun, identity, item?.status]);
   const report = detail?.identity === identity && detail?.listedStatus === item?.status ? detail : null;
   const card = item && resultCard(item, report);
   usePaste(text => {

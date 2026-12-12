@@ -33,7 +33,7 @@ else:
     row = next(item for item in rows if item["id"] == sys.argv[2])
     if row["id"] == "other":
         row.update(artifact="unrelated.txt", result="PRIVATE_OUTCOME")
-    elif row["id"] == "damaged":
+    elif row["id"] == "damaged" or (Path(os.environ["SIDEWORK_DATA_DIR"]) / "damaged").exists():
         row.update(status="invalid", error="Cannot verify accepted result: PRIVATE_PATH")
     else:
         row.update(result="All checks passed")
@@ -60,6 +60,18 @@ def evidence(home, width, height):
         good = press(b"\x1b[B", "Check good", "All checks passed")
         assert "PRIVATE" not in invalid + good
         assert not (library / "unexpected").exists()
+        # Metadata stays ready. Only reopening the saved bytes can change the verdict.
+        for damaged in (True, False):
+            press(b"i", "Import existing work")
+            marker = library / "damaged"
+            if damaged:
+                marker.touch()
+            else:
+                marker.unlink()
+            os.write(fd, b"\x1b")
+            screen = helpers["read_frame"](fd, width, height,
+                lambda f: "Check good" in f and ("All checks passed" in f or "verified" in f))
+            assert ("verified" in screen) == damaged and "PRIVATE" not in screen, screen
         press(b"\x1b", "› Garden")
         print(f"PASS {width}×{height} · handoffs withhold unrelated evidence and raw verification errors")
 
