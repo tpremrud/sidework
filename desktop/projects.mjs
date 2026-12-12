@@ -1,3 +1,4 @@
+import {existsSync} from 'node:fs';
 import {basename} from 'node:path';
 import React, {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
@@ -12,9 +13,16 @@ import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink,pa
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
 import {readRecordedResults, recordedAction, recordedDetail, readRestore, treasury} from './recorded-results.mjs';
-import {localSetup, setupDetail, setupEntry} from './archil-setup.mjs';
+import * as setupView from './archil-setup.mjs';
 import {checkTreasury, readTreasury} from './treasury.mjs';
 import {wrapParagraph, rowText} from './text.mjs';
+
+const {ArchilSetup, localSetup, setupDetail, setupEntry} = setupView;
+const experimentURL = new URL('./experiment.mjs', import.meta.url);
+const appURL = new URL('./app-detail.mjs', import.meta.url);
+const {Experiment, experimentHelp} = existsSync(experimentURL) ? await import(experimentURL) : {};
+const {appDetail} = existsSync(appURL) ? await import(appURL) : {};
+const experimentEntry = {id:'experiment', kind:'experiment', headline:'Run experiment', action:'Load YAML'};
 
 const h = React.createElement;
 const accent = '#89c7b6';
@@ -177,6 +185,8 @@ function Recording({width, height, active, detail, setDetail}) {
 }
 
 export function projectsHelp({width,detail,panel}) {
+  if (panel === 'setup') return '';
+  if (panel === 'experiment') return experimentHelp({width});
   if(panel==='add-app')return 'Esc back';
   if(panel==='manual-chat')return 'Enter link · Esc cancel';
   if(panel==='chats')return 'Esc cancel';
@@ -316,6 +326,7 @@ export function Projects(props) {
   if (liveResearch) work.push(researchRow);
   const rows = [...work, ...recordedResults,
     {id: 'example', kind: 'example', headline: 'Django · Release walkthrough'}, setupEntry];
+  if (Experiment) rows.push(experimentEntry);
   if (!liveResearch) rows.push(researchRow);
   // A refresh may reorder or remove rows. Never redirect a passive action to a paid launch.
   const selected = rows.find(r => r.id === chosen) ||
@@ -649,15 +660,19 @@ export function Projects(props) {
     } else if (input==='l' && canLink) {
       openSelected('list-history');
     } else if(key.return){
-      if (current.kind === 'setup') setSetup(localSetup());
+      if (current.kind === 'experiment') return openSelected('experiment');
+      if (current.kind === 'setup') {
+        if (ArchilSetup) return openSelected('setup');
+        setSetup(localSetup());
+      }
       openSelected();
       if (isApp && app) runApp('open', app);
     }
     else if(!busy&&(input==='c'||input==='r'))prepare(input==='c'?'collect':'replay');
-  },{isActive:active});
+  },{isActive:active && !props.delegated});
   const lines=[];let selectedLine=0;
   const add=(v,kind)=>{for(const text of wrapParagraph(visibleText(v),Math.max(1,width)))lines.push({text,kind});};
-  if (loading) {
+  if (loading || props.delegated) {
     add('Opening projects…', 'muted');
   }else if (panel === 'add-app') {
     add('Add a prepared app', 'title');
@@ -687,6 +702,8 @@ export function Projects(props) {
     setupDetail(add, setup);
   }else if(detail && current.kind === 'recorded'){
     recordedDetail(add, current, recording, panel === 'history');
+  }else if (detail && isApp && app && appDetail) {
+    appDetail(add, app, historyOpen);
   }else if(detail && isApp){
     add(app?.name || 'App unavailable', 'title');
     if (historyOpen) {
@@ -887,8 +904,13 @@ export function Projects(props) {
   useEffect(()=>{
     if(active&&!sample&&!detail&&shownIds)markPresented(shownIds.split('|')).catch(e=>setNotice(e.message));
   },[active,sample,detail,shownIds]);
+  if (panel === 'experiment') {
+    return h(Box, {width, height, display: active ? 'flex' : 'none'},
+      h(Experiment, {active, width, height, onClose:props.onClose, onEditingChange:props.onEditingChange, onBadge:props.onBadge}));
+  }
   if(sample)return h(Recording,{...props});
   if(!active)return null;
+  if (panel === 'setup') return h(ArchilSetup, {width, height, onClose:props.onClose, onSwitch:props.onSwitch});
   return h(Box,{width,height,flexDirection:'column',overflow:'hidden'},
     shown.map(({text,kind},i)=>h(Text,{key:i,...styles[kind],wrap:'truncate-end'},text||' ')),
     footer.length?h(Box,{marginTop:'auto',flexDirection:'column'},footer.map((text,i)=>

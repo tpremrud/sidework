@@ -17,7 +17,16 @@ function SideWork() {
   const [projectPanel, setProjectPanel] = useState(null);
   const [articleDetail, setArticleDetail] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [projectEditing, setProjectEditing] = useState(false);
+  const [badge, setBadge] = useState(false);
   const inProjects = tab === 'Projects';
+  const delegated = projectPanel === 'experiment' || projectPanel === 'setup';
+  function closeView() {
+    setProjectEditing(false);
+    setProjectPanel(null);
+    setProjectDetail(false);
+    setBadge(false);
+  }
   const projectInput = ['add-app','manual-chat'].includes(projectPanel);
   const width = Math.max(1, columns - 4);
   const height = Math.max(1, rows - 4);
@@ -25,11 +34,18 @@ function SideWork() {
 
   useInput((input, key) => {
     if (key.eventType === 'release' || handoffs) return;
+    if (inProjects && delegated && !small) {
+      if (projectPanel === 'experiment' && !projectEditing) {
+        if (key.tab) setTab('Explore');
+        if (input === 'q' && !key.meta && !key.ctrl) exit();
+      }
+      return;
+    }
     if (inProjects && projectInput) {
       if (key.escape) setProjectPanel(null);
       return;
     }
-    if (tab === 'Projects' && input === 'h' && !small) { setHandoffs(true); return; }
+    if (inProjects && !projectDetail && !key.ctrl && !key.meta && input === 'h' && !small) { setHandoffs(true); return; }
     if (small) {
       if (input === 'q') exit();
       return;
@@ -57,23 +73,27 @@ function SideWork() {
   const tabHint = width >= 49 ? 'Tab switch  ·  q quit'
     : width >= 35 ? 'Tab ⇄  q'
     : width >= 29 ? 'Tab' : '⇥';
-  const tabLabel = name => h(Text, {
-    key: name,
-    bold: tab === name,
-    color: tab === name ? 'black' : undefined,
-    backgroundColor: tab === name ? accent : undefined,
-  }, compact ? name : ' ' + name + ' ');
+  const tabLabel = name => {
+    const label = name === 'Projects' && badge ? 'Projects•' : name;
+    return h(Text, {
+      key: name,
+      bold: tab === name,
+      color: tab === name ? 'black' : undefined,
+      backgroundColor: tab === name ? accent : undefined,
+    }, compact ? label : ' ' + label + ' ');
+  };
 
   return h(Box, {width: columns, height: rows, flexDirection: 'column', paddingX: small ? 0 : 2},
     small ? h(Text, null, 'Enlarge pane to 30×9 · q quit') : h(Box, {height: 1, columnGap: compact ? 1 : 0},
       h(Text, {bold: true}, compact ? 'SideWork' : 'SideWork '),
       ['Projects', 'Explore'].map(tabLabel),
       h(Box, {marginLeft: 'auto'}, h(Text, {dimColor: true},
-        handoffs || editing || projectInput ? '' : tabHint))),
+        handoffs || editing || projectInput || (inProjects && (projectEditing || projectPanel === 'setup')) ? '' : tabHint))),
     !small && rule(),
     h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},
       handoffs && h(Handoffs, {close: () => setHandoffs(false), height}),
-      h(Projects, {active: !handoffs && !small && inProjects, width, height, detail: projectDetail, setDetail: setProjectDetail, panel: projectPanel, setPanel: setProjectPanel}),
+      h(Projects, {active: !handoffs && !small && inProjects, width, height, detail: projectDetail, setDetail: setProjectDetail, panel: projectPanel, setPanel: setProjectPanel,
+        delegated, onClose:closeView, onEditingChange:setProjectEditing, onBadge:setBadge, onSwitch:() => setTab('Explore')}),
       h(Explore, {active: !small && !inProjects, width, height, top: 3, left: 3, detail: articleDetail, setDetail: setArticleDetail, editing, setEditing})),
     !small && rule(),
     !small && h(Text, {wrap: 'truncate-end'}, help));

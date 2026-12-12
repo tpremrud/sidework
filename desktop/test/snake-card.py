@@ -44,7 +44,8 @@ def read_frame(master, width, height, ready):
             continue
         received.extend(os.read(master, 65536))
         clean = CSI.sub(b"", received).decode(errors="replace").replace("\r", "")
-        header = max(clean.rfind("  SideWork  Projects  Explore"), clean.rfind("  SideWork Projects Explore"))
+        header = max(clean.rfind(f"  SideWork{gap}Projects{badge}{gap}Explore")
+                     for gap in (" ", "  ") for badge in ("", "•"))
         if header < 0:
             continue
         frame = clean[header:].rstrip("\n")
