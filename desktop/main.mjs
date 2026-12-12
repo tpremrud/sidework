@@ -90,11 +90,14 @@ function SideWork() {
     : exploreHelp({width, detail: articleDetail, editing});
   const rule = () => h(Text, {dimColor: true, wrap: 'truncate-end'}, '─'.repeat(width));
   const compact = width < 32;
-  const tabHint = width >= 49 ? 'Tab switch  ·  q quit'
-    : width >= 35 ? 'Tab ⇄  q'
-    : width >= 29 ? 'Tab' : '⇥';
+  const tabs = ['Projects', 'Explore'];
+  const labelFor = name => name === 'Projects' && badge ? 'Projects•' : name;
+  // Reserve the full tab names and their gaps before fitting a complete shortcut hint.
+  const labels = ['SideWork', ...tabs.map(labelFor)].join(compact ? ' ' : '  ');
+  const room = width - labels.length - 1;
+  const tabHint = ['Tab switch  ·  q quit', 'Tab ⇄  q', 'Tab', '⇥'].find(hint => hint.length <= room);
   const tabLabel = name => {
-    const label = name === 'Projects' && badge ? 'Projects•' : name;
+    const label = labelFor(name);
     return h(Text, {
       key: name,
       bold: tab === name,
@@ -106,8 +109,8 @@ function SideWork() {
   return h(Box, {width: columns, height: rows, flexDirection: 'column', paddingX: small ? 0 : 2},
     small ? h(Text, null, textEntry || handoffs ? 'Enlarge pane to 30×9' : 'Enlarge pane to 30×9 · q quit') : h(Box, {height: 1, columnGap: compact ? 1 : 0},
       h(Text, {bold: true}, compact ? 'SideWork' : 'SideWork '),
-      ['Projects', 'Explore'].map(tabLabel),
-      h(Box, {marginLeft: 'auto'}, h(Text, {dimColor: true},
+      tabs.map(tabLabel),
+      tabHint && h(Box, {marginLeft: 'auto'}, h(Text, {dimColor: true},
         handoffs || editing || projectInput || (inProjects && (projectEditing || projectPanel === 'setup')) ? '' : tabHint))),
     !small && rule(),
     h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},

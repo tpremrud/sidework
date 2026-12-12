@@ -592,7 +592,37 @@ def delayed_open(home):
         assert "Opening private" not in see("s Stop app")
 
 
+def minimum_width(home):
+    app, library, _ = fixture(home, False)
+    calls = library / "calls"
+    calls.touch()
+    with terminal(app, library, 30, 12, with_resize=True) as (fd, resize):
+        def check(width, height):
+            frame = read_frame(fd, width, height, lambda f: "› Garden" in f)
+            assert frame.splitlines()[0].strip() == "SideWork Projects Explore", frame
+            assert "Tab" in frame.splitlines()[-1], frame
+
+        check(30, 12)
+        for width, height in [(29, 12), (30, 8)]:
+            resize(width, height)
+            output = bytearray()
+            deadline = time.monotonic() + 3
+            while b"Enlarge pane" not in output:
+                assert time.monotonic() < deadline
+                if select.select([fd], [], [], .05)[0]:
+                    output.extend(os.read(fd, 65536))
+            for key in [b"\r", b"g", b"s", b"h", b"\t"]:
+                os.write(fd, key)
+                time.sleep(.05)
+            resize(30, 9)
+            check(30, 9)
+            assert not calls.read_text()
+        print("PASS 30×12 and 30×9 · separated tab names and no actions below either minimum")
+
+
 if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as directory:
+        minimum_width(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         damaged_files(Path(directory))
     with tempfile.TemporaryDirectory() as directory:

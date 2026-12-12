@@ -13,7 +13,7 @@ read_frame = first["HELPERS"]["read_frame"]
 
 
 def check(app, library, width, height):
-    with terminal(app, library, width, height) as fd:
+    with terminal(app, library, width, height, with_resize=True) as (fd, resize):
         see, press = first["HELPERS"]["controls"](fd, width, height)
 
         see("› Snake", "Enter View restore")
@@ -29,6 +29,14 @@ def check(app, library, width, height):
         press(b"q", "Path input hq")
         press(b"\r", "Progress hq")
         press(b"\t", "Reading list", "Projects•")
+        if width == 34:
+            # Leave the background experiment badge on while the shortcut hint changes.
+            for cols in (30, 31, 32, 33, 39, 40, 41, 53, 54, width):
+                resize(cols, height)
+                frame = read_frame(fd, cols, height, lambda f: "Projects•" in f)
+                header = frame.splitlines()[0]
+                hint = header.split("Explore", 1)[1].strip()
+                assert hint in ("", "⇥", "Tab", "Tab ⇄  q", "Tab switch  ·  q quit"), header
         press(b"\t", "Progress hq")
         press(b"\x1b", "› Run experiment")
         print(f"PASS {width}×{height} · setup, editing, experiment badge and return")

@@ -213,7 +213,7 @@ export function projectsHelp({width,detail,panel}) {
     return width < 53 ? '↑↓ PgUp/Dn Home/End · Esc back'
       : '↑↓ scroll · PgUp/PgDn page · Home/End jump · Esc back';
   }
-  return width<29?'↑↓ move · q':width<48?'↑↓ move · q quit':'↑↓ select · v Django walkthrough';
+  return width<29?'↑↓ · Tab · q':width<48?'↑↓ move · q quit':'↑↓ select · v Django walkthrough';
 }
 function date(iso) {
   if(!iso)return '';
