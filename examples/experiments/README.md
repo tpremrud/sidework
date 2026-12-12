@@ -2,7 +2,13 @@
 
 Two saved answers disagree about how much Treasury issued in refunds on June 12, 2024. Check both against the statement on your Mac. This example costs $0 and works offline once the desktop dependencies are installed.
 
-From the repository root, install the desktop dependencies with `npm ci --prefix desktop` and start SideWork with `node desktop/main.mjs`. Use Node 22 or later and Python 3.10 or later.
+Use [the root setup](../../README.md#try-sidework-without-an-account) to install the desktop dependencies and create the private library. We recommend Node 24 and Python 3.11 or later. From the root of `sidework-try`, set the library in **every Bash or Zsh session** before starting SideWork or using the CLI. From Fish, start `bash` first.
+
+```bash
+export SIDEWORK_DATA_DIR="$PWD/../sidework-try-data"
+```
+
+Use the [launch command](../../README.md#start-sidework) in that folder. A setting scoped to `npm` alone does not carry over to a separate CLI.
 
 1. Keep [sidework-experiment.yaml.example](sidework-experiment.yaml.example) beside [refunds.jsonl](refunds.jsonl). Leave the filename as it is. A writable folder with spaces in its name works.
 2. In **Projects → Run experiment**, press **Enter** on **Choose YAML**, paste the file path and press **Enter** for a preview. Press **e** on Choose YAML to open the bundled example directly.
@@ -25,7 +31,7 @@ These are the three numbers each worker submitted in [the saved Archil compariso
 
 ## Bring your own agent
 
-[Export a task and import a result](exchange.md) with the same local scorer. The example calculator needs only Python. The task omits the recorded answers. An imported result is labeled user-supplied.
+Press **x** on the preview to [export a task](exchange.md), then **i** to review an agent’s answers. Press **g** on a completed result to try a different grading rule with no new model calls. The example calculator needs only Python. The task omits the recorded answers. An imported result is labeled user-supplied.
 
 ## Try another task
 
@@ -33,23 +39,26 @@ Open [customs.yml](customs.yml) beside [customs.jsonl](customs.jsonl) to compare
 
 ## Use the controller directly
 
-From the repository root, use Node 22 or later, Python 3.10 or later and the dependencies from `npm ci --prefix desktop`.
+Use the same **Bash or Zsh** session for the commands below. From Fish, start `bash` first.
 
-```sh
+From the root of `sidework-try`, use the same private library as Projects.
+
+```bash
+export SIDEWORK_DATA_DIR="$PWD/../sidework-try-data"
 file=examples/experiments/sidework-experiment.yaml.example
 python3 -B runtime/sidework.py experiment preview "$file"
 ```
 
 Review the files, job count, cost and digest. To confirm this local definition, replace `DIGEST` with the displayed digest and retain the same key for any repeated delivery.
 
-```sh
+```bash
 key=$(python3 -c 'import uuid; print(uuid.uuid4().hex)')
 python3 -B runtime/sidework.py experiment confirm "$file" --digest DIGEST --key "$key"
 python3 -B runtime/sidework.py experiment list
 python3 -B runtime/sidework.py experiment show RUN_ID
 ```
 
-The controller uses the existing SideWork library. Keep `SIDEWORK_DATA_DIR` unchanged between sessions if you set it. The folder alongside the YAML holds the immutable job outputs and receipt. Keep both locations available. A missing or modified receipt removes the verdict. To recover, restore the original bytes before reopening. A digest checks consistency. Anyone who controls the whole library can replace both the stored hashes and the files.
+The controller uses the existing SideWork library. Use the same `SIDEWORK_DATA_DIR` when reopening. Compare the full ID under **d Details** with the ID from `experiment show`. The folder alongside the YAML holds the immutable job outputs and receipt. Keep both locations available. A missing or modified receipt removes the verdict. To recover, restore the original bytes before reopening. A digest checks consistency. Anyone who controls the whole library can replace both the stored hashes and the files.
 
 ## Make your own offline case
 

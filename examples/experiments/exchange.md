@@ -2,11 +2,19 @@
 
 A SideWork account and a model key are unnecessary. The built-in calculator is a plain Python program. You can also give a copy of `task.json` and the [return instructions](#return-instructions) to another agent. Keep the library, original YAML and original task on this Mac. Send only the copy you have inspected. **Do not share the whole folder.** It contains prior answers and may contain your own data.
 
+## Use Projects
+
+1. Choose **Run experiment → e** for the bundled numeric replay or preview another YAML. Press **x** to review the export. Press **Enter** to save a task. Keep that task folder in place.
+2. Give your agent only a copy of `task.json` and the [return instructions](#return-instructions). To try the local calculator, run the command in the next section with the displayed task path.
+3. Press **i**, paste the returned JSON path, then **Enter** to review. Check the assignment ID and available count. Press **Enter** again to grade. If you left Projects, reopen the same YAML and press **i** at the preview.
+4. Open the saved result and press **g**. Check the new rule and press **Enter** to save the linked grade. **o** returns to the original. After reopening, **g** offers that same saved grade.
+
 ## Try the local calculator
 
-After [setup](README.md), use the repo root. Use a writable copy of the example folder if you want to keep results elsewhere. Every path may contain spaces.
+After [setup](README.md), run the commands below in the same **Bash or Zsh** session from the root of `sidework-try`. From Fish, start `bash` first. We recommend Node 24 and Python 3.11 or later. Export the library in **every shell**, including a new one after starting the app. A setting attached to `npm` alone does not reach this CLI. Paths may contain spaces.
 
-```sh
+```bash
+export SIDEWORK_DATA_DIR="$PWD/../sidework-try-data"
 experiment() { python3 -B runtime/sidework.py experiment "$@"; }
 nonce() { python3 -c 'import uuid; print(uuid.uuid4().hex)'; }
 file=examples/experiments/sidework-experiment.yaml.example
@@ -15,14 +23,14 @@ experiment preview "$file"
 
 Review the inputs. Replace `PLAN_DIGEST` with the displayed digest. The key below is a fresh confirmation ID. Never use an API key here.
 
-```sh
+```bash
 export_id=$(nonce)
 experiment export "$file" --digest PLAN_DIGEST --key "$export_id"
 ```
 
 The command prints the path to a new `task.json`. Put that path in `task`. The calculator uses only this file, the Python standard library and a new output path. It computes from the supplied fields and ignores any analyst note.
 
-```sh
+```bash
 task='PATH TO task.json'
 out=$(mktemp -d)/'my answers.json'
 python3 -I -B examples/experiments/answer.py "$task" "$out"
@@ -31,14 +39,14 @@ experiment preview-import "$file" "$out"
 
 Review the agent name, coverage, number of gradable entries and hashes. Importing consumes this assignment even if some jobs are missing. To test a different agent, export a new task with a new confirmation ID. Replace `RETURN_DIGEST` with the digest from **preview-import**.
 
-```sh
+```bash
 import_id=$(nonce)
 experiment import "$file" "$out" --digest RETURN_DIGEST --key "$import_id"
 experiment list
 experiment show RUN_ID
 ```
 
-The result for the calculator should be two matches. The recorded submissions have two misses. The local scorer checks each independently. Import and inspection send no requests, even for the Luna or Archil templates. The local cost is zero. Any cost the other agent reports is unverified.
+Open **Projects → Run experiment**, select the saved run and press **Enter**, then **d**. The full run ID must match `experiment show`. If the run is absent, check that both shells use the same library. The result for the calculator should be two matches. The recorded submissions have two misses. The local scorer checks each independently. Import and inspection send no requests, even for the Luna or Archil templates. The local cost is zero. Any cost the other agent reports is unverified.
 
 If a reply is lost, check `experiment list` first. A repeat using the same inputs, digest and confirmation ID identifies the same operation. The exact returned bytes, normalized answers and receipt are kept inside the original task directory. Keep it with your library. An edited task, answer or receipt invalidates the result. Restore the exact bytes to recover it. The hashes check for changes, and cannot authenticate an outside agent or defeat replacement of both the library and its evidence.
 
@@ -78,7 +86,7 @@ Run `cd runtime && python3 -B -m unittest -v test_experiment_exchange` with the 
 
 ## Check a different rule on saved work
 
-```sh
+```bash
 experiment preview-regrade RUN_ID
 experiment regrade RUN_ID --digest GRADE_DIGEST
 experiment show RUN_ID --grade RULE_ID

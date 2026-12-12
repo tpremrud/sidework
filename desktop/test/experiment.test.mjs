@@ -82,6 +82,23 @@ for (const width of [30, 91]) {
   });
 }
 
+for (const width of [30, 91]) {
+  test('answer paths retain whitespace and partial work counts at ' + width, () => {
+    const run = fixture(1);
+    const path = '/Users/example/Projects/Monthly receipts/January & February/Returned answers.json';
+    const handoff = {id: 'abc123', path, task_sha256: 'f'.repeat(64), file: path, jobs: 2, available: 1,
+      received: 1, exchange: {run: 'aabbcc', producer: 'text-reader'}, hashes: {returned: 'b'.repeat(64)},
+      spec: {grader: 'whitespace-count-v1'}};
+    const saved = screen(run, width, {page: 'exported', handoff});
+    assert.ok(saved.replaceAll('\n', '').includes(path));
+    const preview = screen(run, width, {page: 'import', handoff});
+    assert.match(preview, /1 of 2 ready/);
+    assert.match(preview, /Incomplete · 1 missing/);
+    assert.match(preview, /Enter Grade locally/);
+    assert.doesNotMatch(preview, /Run live|Run locally/);
+  });
+}
+
 test('wide markers respond to execution events, independently of match or miss', () => {
   const run = fixture(10);
   const a = screen(run, 91);

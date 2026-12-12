@@ -10,7 +10,7 @@ const numeric = new Intl.NumberFormat('en-US');
 const shown = value => Number.isSafeInteger(value) ? numeric.format(value) : '—';
 const short = id => id.slice(0, 6);
 const label = state => state[0].toUpperCase() + state.slice(1);
-const origin = run => run.backend === 'local' ? 'Local' : run.backend === 'archil-exec' ? 'Live · Archil' : 'Unverified';
+const origin = run => run.grade ? 'Local regrade' : run.backend === 'local' ? 'Local' : run.backend === 'archil-exec' ? 'Live · Archil' : 'Unverified';
 
 export function fit(text, width) {
   const safe = String(text).replace(/[\p{Cc}\p{Cf}]/gu, ' ');
@@ -38,9 +38,9 @@ function wrap(text, width) {
 }
 
 // Break from the right so the filename extension and cursor stay together.
-function pathRows(text, width) {
+function pathRows(text, width, cursor = true) {
   const rows = [];
-  let line = '▏';
+  let line = cursor ? '▏' : '';
   for (const {segment} of [...characters.segment(text)].reverse()) {
     if (stringWidth(segment + line) > width) {
       rows.unshift(line);
@@ -208,7 +208,10 @@ function compare(add, run, index, width) {
     const grade = job.passed === true ? 'Match' : job.passed === false ? 'Miss' : label(job.state);
     add(job.variant + ' · ' + grade, 'title');
     if (job.error) add(job.error, 'warning');
-    if (typeof job.numbers_ok === 'boolean') {
+    if (typeof job.original_passed === 'boolean' && job.original_passed !== job.passed) {
+      add(job.original_passed ? 'Was a match' : 'Was a miss', 'accent');
+    }
+    if (!run.grade && typeof job.numbers_ok === 'boolean') {
       add('Numbers ' + (job.numbers_ok ? '✓' : '✗') + ' · Evidence ' + (job.evidence_ok ? '✓' : '✗'));
       if (width >= 82) add(job.correct_cells + ' correct cells' + (job.citation_issues?.length ? ' · ' + job.citation_issues.join(', ') : ''), 'quiet');
     }
@@ -223,7 +226,7 @@ function compare(add, run, index, width) {
     add(run.manifest.provenance, 'quiet');
   }
   add('Grading rule', 'title');
-  add(display.scope, 'quiet');
+  add(run.grade?.scope || display.scope, 'quiet');
 }
 
 const markers = {
@@ -287,7 +290,7 @@ function interruption(add, run) {
 function grid(add, run, index, width, available) {
   const {display, spec} = run.manifest;
   const reference = run.jobs.find(j => j.case_index === index && j.reference)?.reference;
-  add(run.name, 'title', true);
+  add(run.grade ? 'Regrade · ' + run.grade.rule : run.name, 'title', true);
   if (reference) {
     const total = 'Reference · ' + display.labels[display.summary] + ' ' + shown(reference[display.summary]);
     const withUnits = total + ' ' + run.cases[index].units;
@@ -297,9 +300,12 @@ function grid(add, run, index, width, available) {
   const status = [origin(run), short(run.id), label(run.status)];
   add(status.join(stringWidth(status.join(' · ')) <= width ? ' · ' : ' '));
   interruption(add, run);
-  add(date(run.submitted_at) + ' · ' + elapsed(run.elapsed_seconds), 'quiet');
-  if (run.started_at) add('Started   ' + time(run.started_at), 'quiet');
-  if (run.finished_at) add('Finished  ' + time(run.finished_at), 'quiet');
+  if (run.grade) {
+    add('Original · ' + run.grade.original_passed + ' matched', 'quiet');
+    add('0 new model calls · $0', 'accent');
+  } else add(date(run.submitted_at) + ' · ' + elapsed(run.elapsed_seconds), 'quiet');
+  if (!run.grade && run.started_at) add('Started   ' + time(run.started_at), 'quiet');
+  if (!run.grade && run.finished_at) add('Finished  ' + time(run.finished_at), 'quiet');
   const counts = {};
   for (const {state} of run.jobs) counts[state] = (counts[state] || 0) + 1;
   if (!run.finished_at) {
@@ -329,7 +335,8 @@ function grid(add, run, index, width, available) {
     const pair = run.jobs.slice(2 * i, 2 * i + 2);
     const marker = i === index ? '› ' : '  ';
     const id = run.cases[i].case_id;
-    const state = job => job.state === 'complete' ? (job.passed ? 'Done · Match' : 'Done · Miss') : label(job.state);
+    const state = job => job.state === 'complete' ? (job.passed ? 'Done · Match' : 'Done · Miss')
+      : label(job.record && job.record.status !== 'answered' ? job.record.status : job.state);
     if (narrow) {
       const rank = (i + 1) + '/' + run.cases.length;
       const labelWidth = width - rank.length - 1;
@@ -352,7 +359,7 @@ function grid(add, run, index, width, available) {
     add('');
     comparisonTable(add, display, run.jobs.slice(2 * index, 2 * index + 2), reference);
     add('');
-    add(display.scope, 'quiet');
+    add(run.grade?.scope || display.scope, 'quiet');
   }
   if (run.jobs.some(j => j.error && j.state === 'failed')) add('Inspect the failed job', 'warning', true);
 }
@@ -361,13 +368,29 @@ function runDetails(add, run) {
   add(run.name, 'title', true);
   add(origin(run) + ' · ' + run.manifest.provenance, 'accent');
   interruption(add, run);
+  if (run.grade) {
+    add('Linked grade · ' + run.grade.rule, 'title');
+    add(run.grade.scope);
+    add('Saved ' + date(run.grade.at) + ' ' + time(run.grade.at));
+    add('0 new model calls · $0');
+    add(run.manifest.results + '/' + run.id + '/' + run.grade.file);
+    add('Evaluator · SHA-256', 'quiet');
+    add(run.grade.evaluator);
+    add('Grade · SHA-256', 'quiet');
+    add(run.grade.digest);
+    add('Original · ' + run.grade.original_rule, 'title');
+  }
+  if (run.manifest.exchange) {
+    add('Agent · ' + run.manifest.exchange.producer);
+    add('Agent identity and usage are self-reported.', 'quiet');
+  }
   add(date(run.submitted_at));
   add('Submitted ' + time(run.submitted_at));
   add('Started   ' + time(run.started_at));
   add('Finished  ' + time(run.finished_at));
   add('Elapsed ' + elapsed(run.elapsed_seconds));
   add(run.total + ' jobs · Peak ' + run.peak + ' running');
-  add(run.model_calls + (run.backend === 'archil-exec' ? ' confirmed model calls' : ' model calls'));
+  add((run.original_model_calls ?? run.model_calls) + (run.backend === 'archil-exec' ? ' confirmed model calls' : ' model calls'));
   if (run.archil_sha) {
     add(run.execs + ' Archil calls · ' + run.units + ' units');
     add('Verified Disk receipt · SHA-256', 'accent');
@@ -388,7 +411,7 @@ function evidence(add, run, index) {
   add('Source · ' + item.case_id, 'title');
   add(item.units + ' · ' + run.manifest.provenance, 'quiet');
   for (const line of pair.find(j => j.evidence)?.evidence || ['Waiting for verification']) add(line, 'accent');
-  add(run.manifest.display.scope);
+  add(run.grade?.scope || run.manifest.display.scope);
   if (run.manifest.provenance === 'Custom data') add('Unverified source supplied by this file', 'warning');
   const primary = run.manifest.sources?.[index];
   if (primary) {
@@ -416,6 +439,19 @@ function attempts(add, run, index) {
   const pair = run.jobs.slice(index * 2, index * 2 + 2);
   for (const job of pair) {
     add(job.variant + ' · ' + label(job.state), 'accent');
+    if (job.record) {
+      const r = job.record;
+      add('Self-reported · ' + r.status, 'quiet');
+      add(r.producer);
+      if (r.started_at) add('Started   ' + time(r.started_at));
+      if (r.finished_at) add('Finished  ' + time(r.finished_at));
+      add('Input tokens · ' + (r.usage?.input_tokens ?? 'Unknown'));
+      add('Output tokens · ' + (r.usage?.output_tokens ?? 'Unknown'));
+      const cost = r.usage?.cost_microusd;
+      add('Cost · ' + (cost == null ? 'Unknown' : '$' + (cost / 1e6).toFixed(6)));
+      add('Input SHA-256', 'quiet');
+      add(r.input_sha256);
+    }
     if (job.worker) {
       add('Worker ' + short(job.worker) + ' · ' + elapsed((job.end_ns - job.start_ns) / 1e9));
       add('Started   ' + time(job.start_ns / 1e6));
@@ -433,7 +469,7 @@ function attempts(add, run, index) {
   }
 }
 
-export function experimentView({page, history, selected, checkingSelection, path, plan, run, index, width, height, scroll, notice, busy, resized}) {
+export function experimentView({page, history, selected, checkingSelection, path, plan, handoff, grade, rule, run, index, width, height, scroll, notice, busy, resized}) {
   const lines = [];
   const actions = [];
   function add(text, role = 'normal', clip = false) {
@@ -466,8 +502,8 @@ export function experimentView({page, history, selected, checkingSelection, path
     }
     if (history.length) hint('↑↓ Select a saved run');
     hint(selected ? 'Enter View result · n New' : 'Enter Choose YAML · e Example');
-  } else if (page === 'path') {
-    add('Choose YAML', 'title');
+  } else if (page === 'path' || page === 'answer-path') {
+    add(page === 'path' ? 'Choose YAML' : 'Choose answers', 'title');
     add('Paste the path to a local file');
     add('');
     for (const row of pathRows(path, width)) add(row, 'accent', true);
@@ -486,6 +522,42 @@ export function experimentView({page, history, selected, checkingSelection, path
       if (plan.availability?.ready) hint('Enter Review live · d Details');
       else hint('Needs reservation · d Details');
     } else hint('Enter Run locally · d Details');
+    hint('x Export · i Import answers');
+  } else if (page === 'export') {
+    add('Export a task?', 'title');
+    add(plan.spec.name);
+    add(plan.jobs + ' assignments · local JSON', 'accent');
+    add('Includes inputs, job IDs and answer format.');
+    if (plan.spec.task !== 'word-count-v1' && plan.spec.variants.some(v => v.id === 'with-note')) {
+      add('Includes the analyst note.');
+    }
+    add('No saved answers or grades.');
+    add('0 model calls · No upload', 'accent');
+    add('Save in ' + plan.spec.results.path + '/<run>/task.json');
+    hint('Enter Save task · Esc Back');
+  } else if (page === 'exported') {
+    add('Task saved · ' + short(handoff.id), 'title');
+    add('Give only task.json to your agent. Keep the original here.');
+    for (const row of pathRows(handoff.path, width, false)) add(row, 'accent', true);
+    add('Return a JSON file using the guide in examples/experiments/exchange.md.');
+    add('Task SHA-256', 'quiet');
+    add(handoff.task_sha256);
+    hint('i Import answers · ↑↓ Scroll');
+  } else if (page === 'import') {
+    add('Import answers?', 'title');
+    add('User-supplied · ' + short(handoff.exchange.run), 'accent');
+    add(handoff.exchange.producer);
+    const complete = handoff.available === handoff.jobs;
+    add(handoff.available + ' of ' + handoff.jobs + ' ready to grade', complete ? 'title' : 'warning');
+    if (!complete) add('Incomplete · ' + (handoff.jobs - handoff.received) + ' missing', 'warning');
+    add('One return per export.');
+    add('Local · $0 · 0 model calls', 'accent');
+    add('Agent costs unverified.');
+    add('Check · ' + handoff.spec.grader, 'quiet');
+    for (const row of pathRows(handoff.file, width, false)) add(row, 'normal', true);
+    add('Return SHA-256', 'quiet');
+    add(handoff.hashes.returned);
+    hint('Enter Grade locally · ↑↓ More');
   } else if (page === 'authorize') {
     add('Run live on Archil?', 'title');
     add(plan.case_ids.join(' · '), 'accent');
@@ -502,14 +574,28 @@ export function experimentView({page, history, selected, checkingSelection, path
   } else if (run?.status === 'damaged') {
     add('Evidence unavailable', 'warning');
     add(coverage(run));
-    add('Restore the original receipt and outputs, then reopen.');
+    add(rule ? 'Restore the linked grade and original evidence.' : 'Restore the original receipt and outputs, then reopen.');
     add('Run ' + short(run.id), 'quiet');
     hint('Enter Check again');
+    if (rule) hint('o Original grade');
+  } else if (page === 'grade-review') {
+    add('Change grading rule?', 'title');
+    add('Run ' + short(run.id) + ' · ' + grade.graded + ' of ' + grade.total + ' graded');
+    add(grade.original_rule, 'quiet');
+    add('Original · ' + grade.original_passed + ' matched');
+    add(grade.rule, 'accent');
+    add(grade.scope);
+    add((grade.saved ? 'Saved' : 'Preview') + ' · ' + grade.passed + ' matched', 'title');
+    if (grade.graded < grade.total) add('Incomplete · Missing work stays ungraded.', 'warning');
+    add('Keep the original grade.');
+    add('Local · $0 · 0 model calls', 'accent');
+    hint(grade.saved ? 'Enter View saved grade' : 'Enter Save grade · Esc Back');
   } else if (page === 'grid') {
     grid(add, run, index, width, height);
     if (run.cases.length > 1) hint('↑↓ Select case');
     hint('Enter Inspect pair · d Details');
-    if (run.finished_at) hint('r Review before rerun');
+    if (run.grade) hint('o Original grade');
+    else if (run.finished_at) hint(run.graded ? 'g Regrade · r New preview' : 'r Review before rerun');
     else if (!canResume(run)) hint('x Cancel queued');
     else if (run.status === 'publishing') hint('u Save receipt');
     else if (reviewLiveResume(run, resized)) hint('u Review live · x Cancel');
@@ -555,7 +641,7 @@ export function experimentView({page, history, selected, checkingSelection, path
   const body = Math.max(1, height - footer.length);
   const focus = lines.findIndex(row => row.role === 'selected');
   const offset = page === 'home' ? Math.max(0, focus + 2 - body)
-    : page === 'path' ? lines.length : scroll;
+    : page === 'path' || page === 'answer-path' ? Math.max(0, lines.length - body - 1) : scroll;
   const last = Math.max(0, lines.length - body);
   const start = Math.min(last, Math.max(0, offset));
   return {rows: lines.slice(start, start + body), footer, last, start, paidReady: billable && !busy};
