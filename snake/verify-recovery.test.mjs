@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {cp, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -71,4 +72,44 @@ test('withdraw the claim if an independent observation is absent or disagrees', 
   });
   await mutate('next.json', raw => raw.replace('"moves":3', '"moves":2'));
   assert.match(await verifyRecovery(dir), /Recorded · Archil/);
+});
+
+test('an altered provider interval, source revision or browser version invalidates the recording', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'snake-observations-'));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+  await cp(folder(3), dir, {recursive: true});
+  for (const [file, original, edited] of [
+    ['operations.ndjson', '08:33:26.886Z', '08:33:36.886Z'],
+    ['operations.ndjson', '08:33:29.058Z', '08:33:39.058Z'],
+    ['trace.json', '41d7414', '91d7414'],
+    ['operations.ndjson', '159.0.8154.59', '159.0.8154.58'],
+  ]) {
+    const text = (await read(dir, file)).toString();
+    assert.ok(text.includes(original));
+    await writeFile(join(dir, file), text.replace(original, edited));
+    await assert.rejects(verifyRecovery(dir), undefined, original);
+    await writeFile(join(dir, file), text);
+  }
+  assert.match(await verifyRecovery(dir), /4346 ms/);
+});
+
+test('a damaged batch or a swapped trial never prints a successful replay', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'snake-batch-'));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const dir = join(root, 'trial-2');
+  await cp(folder(2), dir, {recursive: true});
+  const cli = fileURLToPath(new URL('./verify-recovery.mjs', import.meta.url));
+  const replay = () => spawnSync(process.execPath, [cli, folder(1), dir], {encoding: 'utf8'});
+  const checkFailure = () => {
+    const result = replay();
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /Recovery not verified/);
+  };
+  await writeFile(join(dir, 'restored.json'), await read(dir, 'rejected-copy.json'));
+  checkFailure();
+  await cp(folder(1), dir, {recursive: true});
+  checkFailure();
+  await cp(folder(2), dir, {recursive: true});
+  assert.equal(replay().stdout.trim().split('\n').length, 2);
 });

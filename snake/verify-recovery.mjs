@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {join} from 'node:path';
+import {basename, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+
+// Pin all eight inputs per recording, including metadata outside the board and save checks.
+// Each digest covers the eight fixed-width SHA-256 strings in verifyRecovery's file order.
+const recordings = [
+  'd7c2aa9f8a003f874294931dcbbce9575a1b5c2dc0b6b2456b6dd1528e26debf',
+  '2bc2965fa03de2df726510912c67e638512ada0732166978422617580cd75612',
+  'd0a29ae67be09d871b448b1090bb7a4c2312a3fa88c7611acd2fff1fa5c195e1',
+];
 
 // Construct the expected canvas independently, one scanline at a time.
 export function boardHash({body, food}) {
@@ -91,16 +99,19 @@ function checkOperations(raw, trace, saved, continued) {
   }
   function launch({sandbox: id}, digest) {
     take('lock');
-    take('create-attempt');
+    const attempt = take('create-attempt');
     const created = take('created', {id, status: 'running'});
     const mounted = take('mounted-hash', {id, digest});
-    const started = take('app', {id});
-    return {created, mounted, started};
+    const command = take('app', {id});
+    return {attempt, created, mounted, command};
   }
-  function stop({sandbox: id, save: digest}) {
-    take('stopped-sha');
+  function stop({sandbox: id, save: digest}, opening, lastAction) {
+    const read = take('stopped-sha');
     take('release');
-    return take('confirmed-stop', {id, digest});
+    const {started, ended} = log[cursor];
+    const confirmed = take('confirmed-stop', {id, digest});
+    ordered([opening.attempt, started, opening.command, lastAction, ended, read, confirmed]);
+    return confirmed;
   }
 
   take('registration');
@@ -108,18 +119,19 @@ function checkOperations(raw, trace, saved, continued) {
   take('browser-start', {browser: before.browser, emptyContext: true});
   take('reserve-prefix');
   take('exclusive-prefix', {location: before.location});
-  launch(before, null);
+  const original = launch(before, null);
   const first = disk('saved', saved);
   const closed = take('browser-closed', {browser: before.browser});
-  const stopped = stop(before);
+  const stopped = stop(before, original, times.stopRequested);
   const stable = disk('stopped', saved);
   const removed = take('retired', {id: before.sandbox});
   const cold = take('browser-start', {browser: after.browser, emptyContext: true});
-  const {created, mounted, started} = launch(after, before.save);
+  const replacement = launch(after, before.save);
+  const {created, mounted, command} = replacement;
   const ready = take('mounted-hash', {id: after.sandbox, digest: before.save});
   const untouched = disk('before input', saved);
   const move = disk('advanced', continued);
-  const final = stop(next);
+  const final = stop(next, replacement, times.advanced);
   const persisted = disk('after final stop', continued);
   take('browser-closed', {browser: after.browser});
   take('retired', {id: after.sandbox});
@@ -128,7 +140,7 @@ function checkOperations(raw, trace, saved, continued) {
   assert.equal(cursor, log.length);
   assert.equal(created, times.created);
   ordered([first, times.saved, closed, times.stopRequested, stopped, times.stopped, stable, removed,
-    times.retired, cold, created, mounted, times.checked, started, ready, times.opened, untouched,
+    times.retired, cold, created, mounted, times.checked, command, ready, times.opened, untouched,
     times.verified, move, times.advanced, final, times.stoppedAgain, persisted, cleaned, times.cleaned]);
   assert.ok(Date.parse(times.verified) - Date.parse(untouched) + 1 >= after.stillMs);
 }
@@ -172,13 +184,13 @@ function checkRejection(trace, saved, copy, rejection) {
 export async function verifyRecovery(folder) {
   const files = ['trace.json', 'saved.json', 'restored.json', 'next.json', 'operations.ndjson',
     'history.json', 'rejected-copy.json', 'rejection.json'];
-  const [raw, saved, restored, continued, log, history, copy, rejection] = await Promise.all(
-    files.map(name => readFile(join(folder, name))),
-  );
+  const inputs = await Promise.all(files.map(name => readFile(join(folder, name))));
+  const [raw, saved, restored, continued, log, history, copy, rejection] = inputs;
   const trace = JSON.parse(raw);
   assert.equal(trace.source, 'Archil');
-  assert.match(trace.revision, /^[0-9a-f]{40}$/);
-  assert.ok(Number.isSafeInteger(trace.trial) && trace.trial > 0);
+  assert.equal(trace.revision, '41d7414edfa28b5f71ad7946cef5e1990db8a5f4');
+  assert.ok(Number.isSafeInteger(trace.trial) && trace.trial >= 1 && trace.trial <= recordings.length);
+  if (/^trial-\d+$/.test(basename(folder))) assert.equal(basename(folder), 'trial-' + trace.trial);
   checkRejection(trace, saved, copy, JSON.parse(rejection));
   const game = checkRestore(trace, saved, restored);
   const {after, next, times, elapsedMs} = trace;
@@ -199,6 +211,7 @@ export async function verifyRecovery(folder) {
   const wallMs = Date.parse(times.verified) - Date.parse(times.stopRequested);
   assert.ok(Number.isSafeInteger(elapsedMs) && elapsedMs > 0 && Math.abs(wallMs - elapsedMs) <= 2);
   assert.equal(trace.cleanup, 'Both sandboxes and save directory removed');
+  assert.equal(hash(inputs.map(hash).join('')), recordings[trace.trial - 1], 'Recording changed');
   return 'Recorded · Archil · Same paused board and save in a new sandbox · Move 2 → 3 · ' +
     elapsedMs + ' ms · Altered copy rejected';
 }
@@ -209,7 +222,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (!folders.length) {
       for (const n of [1, 2, 3]) folders.push(fileURLToPath(new URL('./recovery/trial-' + n, import.meta.url)));
     }
-    for (const folder of folders) console.log(await verifyRecovery(folder));
+    const results = [];
+    for (const folder of folders) results.push(await verifyRecovery(folder));
+    console.log(results.join('\n'));
   } catch {
     console.error('Recovery not verified. Check the trace, board and saved bytes.');
     process.exitCode = 1;
