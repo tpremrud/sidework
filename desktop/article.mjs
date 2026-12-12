@@ -1,6 +1,32 @@
 import {fileURLToPath} from 'node:url';
 import record from './articles/earthrise.json' with {type: 'json'};
 import volcano from './articles/mutnovsky.json' with {type: 'json'};
+import stringWidth from 'string-width';
+import {wrapParagraph} from './text.mjs';
+
+const graphemes = new Intl.Segmenter();
+
+// The reader needs every character. A truncated line loses text when paging.
+export function readingLines(text, width) {
+  if (/^[\x20-\x7e]*$/.test(text)) return wrapParagraph(text, width);
+  const lines = [];
+  let line = '', used = 0;
+  for (const {segment} of graphemes.segment(text)) {
+    const cells = stringWidth(segment);
+    if (line && used + cells > width) {
+      const space = segment === ' ' ? line.length : line.lastIndexOf(' ');
+      const end = space > 0 ? space : line.length;
+      lines.push(line.slice(0, end));
+      line = line.slice(end).trimStart();
+      used = stringWidth(line);
+      if (segment === ' ') continue;
+    }
+    line += segment;
+    used += cells;
+  }
+  lines.push(line);
+  return lines;
+}
 
 export const article = {
   title: 'Why stars leave arcs',

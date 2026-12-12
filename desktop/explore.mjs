@@ -1,7 +1,7 @@
 import {existsSync} from 'node:fs';
 import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from 'ink';
-import {article, earthrise, mutnovsky, readingFor, usableSource} from './article.mjs';
+import {article, earthrise, mutnovsky, readingFor, readingLines, usableSource} from './article.mjs';
 import {fetchContents, storedContents} from './article-store.mjs';
 import {summarize} from './article-summary.mjs';
 import {ArticleImage, reviewedPng, supportsGraphics} from './graphics.mjs';
@@ -9,7 +9,7 @@ import {readLibrary, saveLink} from './library.mjs';
 import {feed, wakeCollector, visibleText} from './job-client.mjs';
 import {openOriginal} from './open-original.mjs';
 import {positionFor, resumeLine} from './reading-position.mjs';
-import {rowText, wrapParagraph} from './text.mjs';
+import {rowText} from './text.mjs';
 
 const h = React.createElement;
 const deliveryModule = new URL('./brief-delivery.mjs', import.meta.url);
@@ -33,7 +33,8 @@ function linkTitle(url) {
   return parsed.host + (parsed.pathname === '/' ? '' : parsed.pathname) + parsed.search + parsed.hash;
 }
 
-function originalLink({url, fragment}) {
+function originalLink({url, fragment, original}) {
+  if (original) return original;
   return fragment ? url + '#' + fragment : url;
 }
 
@@ -82,7 +83,7 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   const cursor = useRef(position);
   const [openNote, setOpenNote] = useState(position?.warning || '');
   useEffect(() => {
-    if (openNote !== 'Opened original.') return;
+    if (!openNote) return;
     const timer = setTimeout(() => setOpenNote(''), 2200);
     return () => clearTimeout(timer);
   }, [openNote]);
@@ -90,15 +91,23 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   const lines = [];
   function add(block, text, kind, measure = width) {
     let offset = 0;
-    for (const part of wrapParagraph(text, measure)) {
+    for (const part of readingLines(text, measure)) {
       offset = text.indexOf(part, offset);
       lines.push({text: part, kind, block, offset});
       offset += part.length;
     }
   }
   const source = reading || (url === mutnovsky.url ? mutnovsky : null);
-  add('title', source ? source.title : visibleText(articleRow.title || new URL(url).host), 'title');
-  add('byline', source ? `${source.publisher} · ${source.publishedAt}` : new URL(url).host, 'quiet');
+  if (!reading) add('availability', 'LINK ONLY', 'label');
+  if (source) {
+    add('title', source.title, 'title');
+    add('byline', `${source.publisher} · ${source.publishedAt}`, 'quiet');
+  } else {
+    add('byline', new URL(url).host, 'quiet');
+    if (articleRow.title && articleRow.title !== url && articleRow.title !== original) {
+      add('title', visibleText(articleRow.title), 'title');
+    }
+  }
   const measure = Math.min(width, 64);
   let imageRow, imageHeight = 0;
   if (reading) {
@@ -124,7 +133,6 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
       add('p' + i, reading.body[i], undefined, measure);
     }
   } else {
-    add('availability', 'LINK ONLY', 'label');
     if (articleRow.published) add('published', 'Published ' + visibleText(articleRow.published));
     if (savedAt && Number.isFinite(new Date(savedAt).valueOf())) add('added', 'Added ' + localDate.format(new Date(savedAt)));
     if (Array.isArray(articleRow.topics) && articleRow.topics.length) add('topics', 'Topics · ' + articleRow.topics.map(visibleText).join(', '));
@@ -296,12 +304,25 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(i.url!==article.url)url.hash='';
     return {url:url.href,title:linkTitle(i.url),saved:1,first_seen:Date.parse(i.savedAt)/1000,old:true,fragment};
   });
-  const featured = [...state.articles, ...legacyRows].find(row => readingFor(row.url) === earthrise)
-    || {url:earthrise.url, title:earthrise.title, included:true};
+  // A rediscovery can refer to the SQL row while the owner's older save
+  // still carries a tracking query and anchor. Keep one mark target and one original.
+  const stored = state.articles.find(row => readingFor(row.url) === earthrise);
+  const prior = legacyRows.find(row => readingFor(row.url) === earthrise);
+  const restored = stored && prior && stored.url !== prior.url
+    && !state.articles.some(row => row.url === prior.url)
+    && (!stored.saved || (stored.topics?.length && (stored.fragment || '') === prior.fragment));
+  const featured = stored || prior || {url:earthrise.url, title:earthrise.title, included:true};
   const all = new Map([[featured.url, legacyRows.find(row => row.url === featured.url) || featured]]);
-  for (const saved of legacyRows) if (!all.has(saved.url)) all.set(saved.url, saved);
+  for (const saved of legacyRows) {
+    if (restored && saved.url === prior.url) continue;
+    if (!all.has(saved.url)) all.set(saved.url, saved);
+  }
   if (!all.has(article.url)) all.set(article.url,{url:article.url,title:article.title,sample:true});
   for (const row of state.articles) {
+    if (restored && row === stored) {
+      all.set(row.url, {...row, saved:1, original:originalLink(prior)});
+      continue;
+    }
     const older = all.get(row.url);
     const inherited = older?.old && !row.saved && !row.dismissed && row.topics?.length > 0;
     const fragment = row.fragment || (inherited ? older.fragment : '');
@@ -312,7 +333,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const latest = !listError && state.briefs[0];
   const receipts = listError ? [] : briefLines(state.briefs);
   const delivery = useBriefDelivery({briefs: state === empty ? null : state.briefs, active, detail});
-  const quietBrief = receipts.length === 2 && latest?.status === 'ready' && (latest.new_count ?? latest.count) === 0;
+  const quietBrief = latest?.status === 'ready' && (latest.new_count ?? latest.count) === 0;
   const arrivals = new Set(state.briefs.flatMap(brief =>
     brief.status === 'ready' && Array.isArray(brief.new_urls) ? brief.new_urls : []));
   if (filter === 'Inbox' && arrivals.size) {
@@ -323,7 +344,12 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     ? entries.find(item => item.saved && readingFor(item.url, contents)) || entries.find(item => item.saved)
     : null;
   const selected=entries.find(a=>a.url===chosen) || savedPreview || entries[0];
-  const reading = readingFor(selected?.url, contents);
+  const focused = selected?.url;
+  useLayoutEffect(() => {
+    if (active && listReady && !detail && !editing && !waitingForSave && screen === 'articles'
+        && focused && focused !== chosen) setChosen(focused);
+  }, [active, listReady, detail, editing, waitingForSave, screen, focused, chosen]);
+  const reading = readingFor(focused, contents);
   const eligible = selected?.url === mutnovsky.url && !reading && filter !== 'Dismissed';
   async function makeSummary() {
     if (summarizing.current || !reading?.bodyHash || reading.summary || filter === 'Dismissed') return;
@@ -462,6 +488,11 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     }
     else if(input==='a')beginEdit('links');
     else if(input==='x') {const filters=['Inbox','Saved','Read','Dismissed'];setFilter(filters[(filters.indexOf(filter)+1)%filters.length]);setNotice('');}
+    else if(input==='i' && filter!=='Inbox') {
+      setFilter('Inbox');
+      setChosen([...all.values()].find(row => !row.dismissed && arrivals.has(row.url))?.url || chosen);
+      setNotice('');
+    }
     else if(input==='f')void retrieve();
     else if(input==='m')void makeSummary();
     else if(input==='o' && selected) {
@@ -519,8 +550,12 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(subscription)add('Next collection '+new Date(subscription.due*1000).toLocaleString(),'quiet');
   }else{
     add('Reading list · '+filter,'title');
-    for (const text of receipts) add(text, 'quiet');
-    if (filter === 'Inbox' && quietBrief && !savedPreview) add('No saved articles.', 'quiet');
+    for (const [index, text] of receipts.entries()) {
+      const route = filter !== 'Inbox' && index === 0
+        && (latest?.new_count > 0 || arrivals.size > 0 || latest?.last_added?.new_count > 0);
+      add((route ? 'i Inbox · ' : '') + text, route ? 'label' : 'quiet');
+    }
+    if (filter === 'Inbox' && quietBrief && receipts.length <= 2 && !savedPreview) add('No saved articles.', 'quiet');
     if (!entries.length) {
       add(filter === 'Saved' ? 'No saved articles.' : 'No articles here yet.','quiet');
       add('Paste a link to start reading.','quiet');
@@ -534,7 +569,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
         pick(row, false);
         continue;
       }
-      const [firstLine, nextLine, ...more] = wrapParagraph(row, width - 2);
+      const [firstLine, nextLine, ...more] = readingLines(row, width - 2);
       pick(firstLine, true);
       if (nextLine) add('  ' + nextLine + (more.length ? '…' : ''), 'selected');
       const availability = reading === earthrise ? 'Included · Readable' : reading ? 'Contents saved' : 'Link only';
@@ -550,7 +585,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       if (reading?.summary) {
         add('Summary available' + (reading.origin ? ' · ' + reading.origin : ''),'quiet');
         const limit = Math.min(width, 64);
-        const parts = wrapParagraph(visibleText(reading.summary), limit);
+        const parts = readingLines(visibleText(reading.summary), limit);
         const reserve = articleIndex < entries.length - 1 ? 1 : 0;
         const room = Math.min(2, Math.max(0, count - lines.length + articleIndex - reserve));
         parts.slice(0, room).forEach((part, index) => {
