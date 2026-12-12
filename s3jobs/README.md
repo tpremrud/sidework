@@ -8,6 +8,8 @@ Press Tab for Explore, then **t** for interests. Choose a topic with the arrow k
 
 Use **t** to return to the inbox. **Enter** opens a story and records that it was read. **o** opens the publisher. **s** saves it, **d** dismisses or restores it, and **x** switches between Inbox, Saved, Read and Dismissed. **a** opens the reading-list importer. Paste one URL per line, optionally followed by a tab and a title. Topic suggestions use the imported titles and links. Existing S1 saved links and the illustrated sample are still available.
 
+A new brief can arrive while an article stays open. The line below the article shows what changed. Press **Esc** to return to the list with the current article selected. A dated count records what that check added. Already known links and an empty result have separate labels. A failed or interrupted check keeps the previous good brief and its original time available. See the [open-reader replay and measured timings](../docs/ux/proactive-briefs/README.md).
+
 The awake Mac controller invokes `python3 s3jobs/feed.py tick` independently of a project check. With the S3 branch alone, run this command manually or from an existing scheduler. One tick claims one eligible topic. Each collection searches for up to three attributable source links. Set `SIDEWORK_FEED_BACKEND=archil`, `SIDEWORK_PYTHON` to a Python with `archil==0.26.0`, `ARCHIL_REGION`, and `SIDEWORK_ARCHIL_DISK_ID` to run the collection in an Archil execution and verify its saved artifact from a fresh read-only worker. Keep credentials on the Mac. By default the written collector runs locally using the public hosted Exa endpoint. Publisher dates are shown when the provider supplies them. The brief date is the collection date.
 
 The recorded live run in [archil-reading-brief.json](evidence/archil-reading-brief.json) used a synthetic follow for Storage systems. It shows three deduplicated public sources and the artifact reference. Buttons in your own reading list operate on your own stored records.
@@ -24,6 +26,7 @@ On Projects, press **c**, then **Enter** to collect two dated Django sources. Pr
 npm --prefix desktop test
 python3 -B -m unittest discover -s s3jobs
 python3 -B desktop/test/walkthrough.py
+python3 -B desktop/test/proactive-brief.py
 ```
 
 The POSIX PTY walkthrough uses an isolated data directory, an S1 saved link and synthetic S3 URLs. It exercises tab switching, topic navigation, reading-list paste, detail opening and quitting through the installed terminal UI.
