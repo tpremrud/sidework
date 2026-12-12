@@ -68,6 +68,7 @@ function elapsed(seconds = 0) {
 function coverage(run) {
   if (run.status === 'damaged') return 'Evidence missing or changed';
   const result = run.graded + ' of ' + run.total + ' graded';
+  if (run.graded === run.total && !run.finished_at) return 'Saving checked result…';
   if (run.graded === run.total) return result + ' · ' + run.passed + ' matched';
   return (run.finished_at ? 'Incomplete · ' : '') + result;
 }
@@ -139,8 +140,24 @@ function previewLines(add, plan) {
   add('Task · ' + spec.task, 'quiet');
 }
 
+function compactId(value, width, tag = '') {
+  if (stringWidth(value) <= width) return value;
+  const start = tag && width >= 9 ? tag + '·' : '';
+  const suffix = value.match(/[-_.][a-zA-Z0-9]{1,3}$/)?.[0] ??
+    [...characters.segment(value)].slice(-4).map(s => s.segment).join('');
+  const remaining = width - stringWidth(start + suffix);
+  if (remaining < 2) return fit(start + value, width);
+  return start + fit(value, remaining).replace(/[-_.]…$/, '…') + suffix;
+}
+
+function cell(value, width) {
+  return value + ' '.repeat(Math.max(0, width - stringWidth(value)));
+}
+
+const armId = (value, index, width) => compactId(value, width, index ? 'B' : 'A');
+
 function comparisonTable(add, display, pair, reference) {
-  const headers = ['Field', 'Reference', ...pair.map(j => fit(j.variant, 16))];
+  const headers = ['Field', 'Reference', ...pair.map((j, i) => armId(j.variant, i, 16))];
   const rows = Object.entries(display.labels).map(([key, title]) =>
     [title, shown(reference[key]), ...pair.map(job => shown(job.answer?.[key]))]);
   const lens = headers.map((_, i) => Math.max(...[headers, ...rows].map(row => stringWidth(row[i]))));
@@ -154,7 +171,7 @@ function compare(add, run, index, width) {
   const pair = run.jobs.slice(index * 2, index * 2 + 2);
   const item = run.cases[index];
   const reference = pair.find(job => job.reference)?.reference;
-  add(item.case_id + ' · ' + item.units, 'title', true);
+  add(item.case_id + ' · ' + item.units, 'title');
   if (reference) add('Reference · ' + display.labels[display.summary] + ' ' + shown(reference[display.summary]), 'accent');
   if (reference && width >= 82) {
     add('');
@@ -163,7 +180,7 @@ function compare(add, run, index, width) {
   }
   for (const job of pair) {
     const grade = job.passed === true ? 'Match' : job.passed === false ? 'Miss' : label(job.state);
-    add(fit(job.variant, width - 10) + ' · ' + grade, 'title');
+    add(job.variant + ' · ' + grade, 'title');
     if (job.error) add(job.error, 'warning');
     if (typeof job.numbers_ok === 'boolean') {
       add('Numbers ' + (job.numbers_ok ? '✓' : '✗') + ' · Evidence ' + (job.evidence_ok ? '✓' : '✗'));
@@ -185,7 +202,7 @@ const markers = {
 function band(add, run, names, width) {
   const cells = names.map((name, i) => {
     const row = run.jobs.filter((_, slot) => slot % 2 === i);
-    return fit(name, 14) + '  ' + row.map(job => markers[job.state] || '?').join('');
+    return armId(name, i, 14) + '  ' + row.map(job => markers[job.state] || '?').join('');
   });
   add(cells.join('     '), 'accent', true);
   add('😞 Queued   🏃 Running   🫡 Saved   🔄 Recovering   ❌ Failed   ✓ Done', 'quiet', true);
@@ -224,21 +241,34 @@ function grid(add, run, index, width, available) {
     add(run.model_calls + ' model calls confirmed · Peak overlap ' + run.peak
       + (run.archil_sha ? ' · Verified on Archil' : ''), 'accent', true);
   }
-  const col = Math.max(7, Math.floor((width - 15) / 2));
   const narrow = width < 47;
-  if (!narrow) add('  Case         ' + fit(names[0], col - 1).padEnd(col) + fit(names[1], col), 'quiet', true);
+  const maxId = Math.max(...run.cases.map(c => stringWidth(c.case_id)));
+  const idWidth = Math.max(15, Math.min(width - 2 * Math.max(23, names[0].length + 1, names[1].length + 1), maxId + 3));
+  const col = Math.floor((width - idWidth) / 2);
+  const position = (index + 1) + '/' + run.cases.length;
+  if (!narrow) {
+    const heading = cell(run.cases.length > 1 ? '  Case ' + position : '  Case', idWidth);
+    add(heading + cell(armId(names[0], 0, col - 1), col) + armId(names[1], 1, col), 'quiet', true);
+  }
   const perPair = narrow ? 3 : 1;
   const n = Math.max(1, Math.floor((available - (wide ? 15 : 10)) / perPair));
   const start = Math.max(0, Math.min(index - Math.floor(n / 2), run.cases.length - n));
   for (let i = start; i < Math.min(run.cases.length, start + n); i++) {
     const pair = run.jobs.slice(2 * i, 2 * i + 2);
-    const title = (i === index ? '› ' : '  ') + run.cases[i].case_id;
+    const marker = i === index ? '› ' : '  ';
+    const id = run.cases[i].case_id;
     const state = job => job.state === 'complete' ? (job.passed ? 'Done · Match' : 'Done · Miss') : label(job.state);
     if (narrow) {
-      add(title + '  ' + (i + 1) + '/' + run.cases.length, i === index ? 'selected' : 'title', true);
-      for (const job of pair) add(fit(job.variant, width - 13).padEnd(width - 12) + state(job), 'normal', true);
+      const rank = (i + 1) + '/' + run.cases.length;
+      const labelWidth = width - rank.length - 1;
+      const title = marker + compactId(id, labelWidth - 2);
+      add(cell(title, labelWidth) + ' ' + rank, i === index ? 'selected' : 'title', true);
+      for (const [arm, job] of pair.entries()) {
+        add(cell(armId(job.variant, arm, width - 13), width - 12) + state(job), 'normal', true);
+      }
     } else {
-      add(fit(title, 14).padEnd(15) + state(pair[0]).padEnd(col) + state(pair[1]), i === index ? 'selected' : 'normal', true);
+      const title = marker + compactId(id, idWidth - 3, String(i + 1));
+      add(cell(title, idWidth) + cell(state(pair[0]), col) + state(pair[1]), i === index ? 'selected' : 'normal', true);
     }
   }
   if (savedPause(run)) add('Saved · Paused before grading', 'warning', true);

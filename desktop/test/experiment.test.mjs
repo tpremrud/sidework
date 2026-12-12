@@ -129,3 +129,39 @@ for (const width of [30, 91]) {
     assert.match(screen(run, width, {page: 'attempts'}), /Verifier bbbbbb/);
   });
 }
+
+for (const width of [30, 91]) {
+  test('same grades and common prefixes cannot obscure the selected case at ' + width, () => {
+    const run = fixture(10);
+    const variants = ['quarterly-reconciliation-a', 'quarterly-reconciliation-b'];
+    run.manifest.spec.variants = variants.map(id => ({id}));
+    run.cases.forEach((c, i) => { c.case_id = 'warehouse-emergency-audit-sample-' + String(i + 1).padStart(2, '0'); });
+    run.jobs.forEach((j, i) => Object.assign(j, {
+      variant: variants[i % 2], state: 'complete', passed: true, reference: {count: 5}, answer: {count: 5},
+    }));
+    Object.assign(run, {graded: 20, passed: 20, status: 'complete', finished_at: stamp});
+    for (const index of [8, 9]) {
+      const grid = screen(run, width, {index});
+      assert.match(grid, /-a\s/);
+      assert.match(grid, /-b\s/);
+      assert.ok(grid.includes((index + 1) + '/10'), grid);
+      const row = grid.split('\n').find(s => s.startsWith('›'));
+      assert.ok(row.includes(index === 8 ? '-09' : '-10'), grid);
+      const item = screen(run, width, {index, page: 'pair'}).replaceAll('\n', '');
+      for (const text of [...variants, run.cases[index].case_id]) assert.ok(item.includes(text), item);
+    }
+    run.manifest.spec.variants = ['shared-aaa-identical-tail', 'shared-bbb-identical-tail'].map(id => ({id}));
+    for (const [i, j] of run.jobs.entries()) j.variant = run.manifest.spec.variants[i % 2].id;
+    const grid = screen(run, width, {index: 9});
+    assert.ok(grid.includes('A·') && grid.includes('B·'));
+  });
+}
+
+test('a graded job still awaiting publication is not announced as a saved result', () => {
+  const run = fixture(1);
+  run.graded = run.total;
+  for (const w of [30, 91]) {
+    assert.match(screen(run, w), /Saving checked result/);
+    assert.doesNotMatch(screen(run, w), /2 of 2 graded/);
+  }
+});
