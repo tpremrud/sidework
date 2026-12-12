@@ -7,6 +7,7 @@ import re
 import stat
 import subprocess
 
+from experiment_grader import TASKS
 from worker import digest, encoded
 
 PARSER = Path(__file__).resolve().parents[1] / "desktop/parse-experiment.mjs"
@@ -111,11 +112,11 @@ def validate_refund(case):
     amounts(case["table_V"], eft + " business_checks individual_checks")
     require(all(v == case["table_V"][k] for k, v in case["table_II"].items()),
             "Source tables disagree on the EFT rows")
-    for answer in case["saved_answers"].values():
-        amounts(answer, "eft checks issued")
 
 
-def saved_cases(data, count, variants):
+
+def saved_cases(data, count, variants, task):
+    display = TASKS[task]
     try:
         cases = [json.loads(line, object_pairs_hook=unique_fields) for line in data.decode().splitlines()]
     except (UnicodeError, json.JSONDecodeError, RecursionError, ValueError):
@@ -123,13 +124,24 @@ def saved_cases(data, count, variants):
     require(len(cases) == count, "Dataset count must match the requested cases")
     for case in cases:
         no_credentials(json.dumps(case, ensure_ascii=False))
-        fields(case, "case_id units table_II table_V saved_answers source", "a saved refund case")
+        fields(case, "case_id units saved_answers source " + display["fields"], "a saved case")
         require(type(case["case_id"]) is str and re.fullmatch(r"[\w.-]{1,48}", case["case_id"]),
                 "Choose a short case ID")
-        require(type(case["source"]) is str and re.fullmatch(r"https://github\.com/tpremrud/sidework/blob/"
-                r"[0-9a-f]{40}/experiments/[\w./-]+", case["source"]), "Use a pinned SideWork evidence link")
         fields(case["saved_answers"], " ".join(variants), "saved answers")
-        validate_refund(case)
+        for answer in case["saved_answers"].values():
+            amounts(answer, " ".join(display["labels"]))
+        if task == "word-count-v1":
+            require(case["source"] == "Inline control" and case["units"] == "words", "Use an inline word control")
+            require(type(case["text"]) is str and 1 <= len(case["text"]) <= 2000 and case["text"].isprintable(),
+                    "Use a short sentence")
+        else:
+            require(type(case["source"]) is str and re.fullmatch(r"https://github\.com/tpremrud/sidework/blob/"
+                    r"[0-9a-f]{40}/experiments/[\w./-]+", case["source"]), "Use a pinned SideWork evidence link")
+            if task == "daily-refunds-v1":
+                validate_refund(case)
+            else:
+                require(case["units"] == "USD millions", "Use USD millions")
+                amounts(case["deposits"], "today mtd fytd")
     require(len({c["case_id"] for c in cases}) == count, "Case IDs must be unique")
     return cases
 
@@ -149,7 +161,7 @@ def plan(path):
     require(type(spec["version"]) is int and spec["version"] == 1, "Use version 1")
     require(type(spec["name"]) is str and re.fullmatch(r"[\w ,.?()'-]{1,90}", spec["name"]), "Use a short title")
     require(spec["runner"] == "score-saved-v1", "Choose a registered runner")
-    require(spec["task"] == "daily-refunds-v1" and spec["grader"] == "refund-numbers-v1",
+    require(type(spec["task"]) is str and spec["task"] in TASKS and spec["grader"] == TASKS[spec["task"]]["grader"],
             "Choose a supported task and grader")
     dataset, compute, limits = spec["dataset"], spec["compute"], spec["limits"]
     fields(dataset, "path cases", "the local dataset")
@@ -184,9 +196,9 @@ def plan(path):
     require(positive(limits["max_jobs"], 20, "max_jobs") >= jobs, "Job count exceeds max_jobs")
     require(limits["max_cost_usd"] == "0.00", 'Use "0.00" for local scoring')
     data = read_file(root, name, MAX_DATA)
-    cases = saved_cases(data, count, variants)
+    cases = saved_cases(data, count, variants, spec["task"])
     manifest = {
-        "spec": spec, "reads": [str(root / location.name), str(root / name)], "results": str(root / results),
+        "display": TASKS[spec["task"]], "spec": spec, "reads": [str(root / location.name), str(root / name)], "results": str(root / results),
         "hashes": {"yaml": digest(raw), "data": digest(data),
                    "grader": digest(Path(__file__).with_name("experiment_grader.py").read_bytes())},
         "case_ids": [c["case_id"] for c in cases], "jobs": jobs, "model_calls": 0, "cost_usd": "0.00",

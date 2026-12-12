@@ -197,3 +197,16 @@ class ExperimentTest(unittest.TestCase):
         self.assertEqual(self.command("show", second)["status"], "queued")
         self.command("resume", second)
         self.assertEqual(self.wait_for_run(second)["graded"], 2)
+
+    def test_other_tasks_use_the_same_preview_and_receipt(self):
+        for filename, field, expected, passed in [
+            ("customs.yml", "gross_today", 124, 4), ("words.yaml", "words", 6, 1),
+        ]:
+            with self.subTest(task=filename):
+                self.path = self.folder / filename
+                run = self.wait_for_run(self.confirm()["id"])
+                self.assertEqual(run["passed"], passed)
+                self.assertEqual(run["jobs"][0]["reference"][field], expected)
+                self.assertIn("scope", run["manifest"]["display"])
+                self.assertTrue(run["jobs"][0]["evidence"])
+                self.assertEqual(self.command("show", run["id"]), run)
