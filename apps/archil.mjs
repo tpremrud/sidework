@@ -51,9 +51,11 @@ async function reuseTunnel() {
   const deadline = Date.now() + 75_000;
   while (Date.now() < deadline && process.connected) {
     const state = await readJson(statePath);
+    if (state?.status === 'running' && state.stopVersion !== readVersion.get().version) break;
     if (state?.status === 'running' && await healthy(state.url)) {
       const latest = await readJson(statePath);
-      if (latest.generation === state.generation && latest.status === 'running' && latest.url === state.url) {
+      if (latest.generation === state.generation && latest.status === 'running' && latest.url === state.url &&
+          latest.stopVersion === readVersion.get().version) {
         notifyUI({type: 'preview-ready', url: latest.url});
         return;
       }
@@ -100,6 +102,7 @@ async function run() {
   if (action === 'stop' && state.status === 'stopped' && !state.writer) return;
   const generation = randomUUID();
   state.generation = generation;
+  state.stopVersion = firstVersion;
   state.ownerPid = process.pid;
   state.owner = state.owner || randomUUID();
   state.url = null;

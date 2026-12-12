@@ -451,3 +451,22 @@ test('removing the save setting cannot sign a previous save or silently trust a 
   await rejectOpen();
   assert.equal((await state()).saveDigest, digest);
 });
+
+test('Open cannot reuse a live tunnel after Stop was accepted', {timeout: 15_000}, async t => {
+  const {invoke, address, toggle, operations, state} = await counter(t);
+  const first = invoke('open');
+  await address(first);
+  await toggle('hold-read');
+  while (!(await operations()).includes('reading')) await delay(25);
+  assert.equal(await invoke('stop').ended, 0);
+  const duplicate = invoke('open');
+  assert.equal((await duplicate.ready).type, 'preview-error');
+  await toggle('hold-read', false);
+  assert.equal(await first.ended, 0);
+  assert.equal((await state()).status, 'stopped');
+  const later = invoke('open');
+  await address(later);
+  await invoke('stop').ended;
+  assert.equal(await later.ended, 0);
+  assert.equal((await operations()).filter(op => op === 'create').length, 1);
+});
