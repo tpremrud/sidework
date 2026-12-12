@@ -39,7 +39,8 @@ test('the last good date stays separate from a failed check and a long topic', (
   const lines = briefLines([failure, first]);
   assert.equal(lines[0], 'Collection failed');
   assert.match(lines[1], /Dec 1[12].*name/);
-  assert.equal(lines[2], 'Last good · ' + briefLines([first])[1].split(' · ')[0]);
+  assert.match(lines[2], /^Last good 2 links, 12\/1[12] \d{2}:\d{2}$/);
+  assert.ok(lines[2].length <= 30);
   assert.deepEqual(briefLines([{...failure, last_good: first}]), lines);
   assert.doesNotMatch(lines.join(' '), /private/);
 });
@@ -73,7 +74,7 @@ test('one compact badge reports new work alongside a failed check in either orde
   }
   const known = {...first, id: 'already', count: 1, new_count: 0};
   assert.equal(deliveryBadge([], [known, added]), '1 new article · Esc to list');
-  assert.match(briefLines([known, added]).join('\n'), /1 known.*1 added.*Sea/s);
+  assert.match(briefLines([known, added]).join('\n'), /1 known.*Earlier 12\/1[12].*1\/2 new.*Sea/s);
 });
 
 test('unseen arrivals survive more than a full window of later checks', () => {
@@ -83,4 +84,31 @@ test('unseen arrivals survive more than a full window of later checks', () => {
   assert.equal(deliveryBadge([latest], [latest]), '');
   assert.match(briefLines([latest]).join(' '), /Latest check.*2 known.*Earlier.*Night sky/);
   assert.doesNotMatch(deliveryBadge([latest], [{...latest, id: 'known'}]), /1 new/);
+});
+
+test('a definite failure and an unconfirmed check retain both statuses at narrow width', () => {
+  const failed = {...pending, status: 'failed', finished: pending.started + 4};
+  const lost = {...failed, id: 'other', topic: 'sea', name: 'Sea', status: 'interrupted'};
+  for (const pair of [[failed, lost], [lost, failed]]) {
+    const badge = deliveryBadge([], pair);
+    assert.match(badge, /failed.*interrupted/i);
+    assert.ok(badge.length <= 30);
+    const lines = briefLines([...pair, first]);
+    assert.match(lines.join(' '), /failed/i);
+    assert.match(lines.join(' '), /interrupted/i);
+    assert.ok(lines.length <= 4);
+    const mixed = deliveryBadge([], [...pair, {...first, topic: 'sun'}]);
+    assert.match(mixed, /1 new.*failed.*interrupted/);
+    assert.ok(mixed.length <= 30);
+  }
+});
+
+test('previous coverage, date and time fit the 30-column content area', () => {
+  const finished = new Date(2026, 11, 11, 17, 59).getTime() / 1000;
+  for (const count of [0, 1, 3]) {
+    const prior = {...first, count, finished};
+    const lines = briefLines([{...pending, status: 'failed', last_good: prior}]);
+    assert.equal(lines[2], 'Last good ' + count + (count === 1 ? ' link' : ' links') + ', 12/11 17:59');
+    assert.ok(lines[2].length <= 30);
+  }
 });
