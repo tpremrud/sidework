@@ -4,6 +4,7 @@ import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from
 import {article, earthrise, readingFor} from './article.mjs';
 import {ArticleImage, supportsGraphics} from './graphics.mjs';
 import {readLibrary, saveLink} from './library.mjs';
+import {briefLines, useBriefDelivery} from './brief-delivery.mjs';
 import {feed, wakeCollector, visibleText} from './job-client.mjs';
 import {openOriginal} from './open-original.mjs';
 import {positionFor, resumeLine} from './reading-position.mjs';
@@ -39,7 +40,7 @@ function line(text, kind, key) {
   return h(Text, {key, wrap: 'truncate-end', ...style[kind]}, text || ' ');
 }
 
-function Reader({active, articleRow, width, height, top, left}) {
+function Reader({active, articleRow, delivery, width, height, top, left}) {
   const {url} = articleRow;
   const savedAt = articleRow.first_seen * 1000;
   const {stdout} = useStdout();
@@ -133,7 +134,8 @@ function Reader({active, articleRow, width, height, top, left}) {
   const progress = last ? `${start + 1}–${start + visible} of ${lines.length}` : '';
   const label = start && reading && width > reading.title.length + progress.length + 3
     ? reading.title + ' · ' + progress : progress;
-  screen.push(h(Box, {key: 'status', marginTop: 'auto'}, line(openNote || label, 'quiet')));
+  screen.push(h(Box, {key: 'status', marginTop: 'auto'},
+    line(openNote || delivery || label, delivery && !openNote ? 'label' : 'quiet')));
   return h(Box, {width, height, flexDirection: 'column', overflow: 'hidden'}, screen);
 }
 
@@ -197,7 +199,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const entries=[...all.values()].filter(a=>filter==='Dismissed'?a.dismissed:
     !a.dismissed && (filter==='Inbox'||(filter==='Saved'?a.saved:a.is_read)));
   const latest = state.briefs[0];
-  const quietBrief = latest?.status === 'ready' && latest.count === 0;
+  const delivery = useBriefDelivery({briefs: state.briefs, active, detail});
+  const quietBrief = latest?.status === 'ready' && (latest.new_count ?? latest.count) === 0;
   const savedPreview = filter === 'Inbox' && quietBrief
     ? entries.find(item => item.saved && readingFor(item.url)) || entries.find(item => item.saved)
     : null;
@@ -278,7 +281,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     else if(input==='s')change(()=>feedback('save'));
     else if(input==='d')change(()=>feedback(filter==='Dismissed'?'restore':'dismiss'));
   },{isActive:active&&!detail});
-  if(detail&&opened)return h(Reader,{key:opened.url,active,articleRow:opened,width,height,top,left});
+  if(detail&&opened)return h(Reader,{key:opened.url,active,articleRow:opened,delivery,width,height,top,left});
   if(!active)return null;
   if(state===empty)return line('Loading reading list…','quiet');
   if(editing)return h(Box,{width,height,flexDirection:'column'},
@@ -301,16 +304,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(subscription)add('Next collection '+new Date(subscription.due*1000).toLocaleString(),'quiet');
   }else{
     add('Reading list · '+filter,'title');
-    if (latest) {
-      const descriptions = {ready: quietBrief ? 'No sources returned' : latest.count+' sources returned',
-        failed:'Collection failed', interrupted:'Collection interrupted', collecting:'Checking sources…'};
-      for (const text of [descriptions[latest.status] || 'Collection '+latest.status,
-        latest.name+' · '+localDate.format(new Date(latest.started*1000)), latest.note]) {
-        if (text) {
-          for (const part of wrapParagraph(visibleText(text), width)) add(part, 'quiet');
-        }
-      }
-    }
+    for (const text of briefLines(state.briefs)) add(text, 'quiet');
+    if (filter === 'Inbox' && quietBrief && !savedPreview) add('No saved articles.', 'quiet');
     if (!entries.length) {
       add(filter === 'Saved' ? 'No saved articles.' : 'No articles here yet.','quiet');
       add('Paste a link to start reading.','quiet');
