@@ -12,7 +12,7 @@ import sqlite3
 import sys
 import time
 import unicodedata
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlsplit, urlunsplit
 import uuid
 
 from discover import clean, collect
@@ -39,6 +39,7 @@ TOPICS = {
 }
 CADENCES = {"hourly": 3600, "daily": 86400, "weekly": 604800}
 MAX_IMPORT = 40
+EARTHRISE = "https://science.nasa.gov/resource/apollo-8s-iconic-earthrise/"
 
 
 def data_dir():
@@ -198,6 +199,16 @@ def archil_brief(topic, ident):
     return brief, "sidework-feed/" + ident + ".json#sha256=" + checksum
 
 
+def discovery_key(url):
+    # Match readingFor() in desktop/article.mjs only for the included, reviewed page.
+    page, _, query = url.partition("?")
+    if page in (EARTHRISE, EARTHRISE[:-1]) and all(
+        name.startswith("utm_") for name, _ in parse_qsl(query, keep_blank_values=True)
+    ):
+        return EARTHRISE
+    return url
+
+
 def source_links(brief, topic):
     if (
         not isinstance(brief, dict)
@@ -217,7 +228,7 @@ def source_links(brief, topic):
             or not isinstance(item.get("published"), (str, type(None)))
         ):
             raise ValueError("Invalid source metadata")
-        by_url.setdefault(link(item.get("url")), item)
+        by_url.setdefault(discovery_key(link(item.get("url"))), item)
     return by_url
 
 
@@ -233,17 +244,25 @@ def legacy_saves(urls):
                 continue
             record = json.loads(path.read_text(encoding="utf-8"))
             original = record["url"]
-            url = link(original)
+            url = discovery_key(link(original))
             if url not in urls or hashlib.sha256(original.encode()).hexdigest() != path.stem:
                 continue
             stamp = record["savedAt"]
             if not isinstance(stamp, str):
                 continue
             when = int(datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
-            saved[url] = max(saved.get(url, (when, "")), (when, urlsplit(original).fragment))
+            saved[url] = max(saved.get(url, (when, "")), (when, original))
         except (OSError, KeyError, TypeError, ValueError, OverflowError, RecursionError):
             continue
     return saved
+
+
+def existing_earthrise(db, fallback):
+    rows = db.execute(
+        "SELECT url FROM articles WHERE url GLOB ? ORDER BY saved DESC, first_seen, url",
+        (EARTHRISE[:-1] + "*",),
+    )
+    return next((row["url"] for row in rows if discovery_key(row["url"]) == EARTHRISE), fallback)
 
 
 def tick(db, now, collector=None, requested=None):
@@ -273,16 +292,20 @@ def tick(db, now, collector=None, requested=None):
             if cur.rowcount != 1:
                 raise ValueError("Collection claim expired")
             new_urls = []
-            for url, item in by_url.items():
-                first_seen, fragment = saved.get(url, (finished, urlsplit(item["url"]).fragment))
+            for key, item in by_url.items():
+                first_seen, original = saved.get(key, (finished, item["url"]))
+                url = link(original) if key in saved else key
+                if key == EARTHRISE:
+                    url = existing_earthrise(db, url)
+                fragment = urlsplit(original).fragment
                 published = clean(item.get("published") or "") or None
                 added = db.execute(
                     """INSERT INTO articles(url,title,published,first_seen,saved) VALUES(?,?,?,?,?)
                        ON CONFLICT(url) DO NOTHING""",
-                    (url, clean(item["title"]), published, first_seen, url in saved),
+                    (url, clean(item["title"]), published, first_seen, key in saved),
                 )
                 if added.rowcount:
-                    if url not in saved:
+                    if key not in saved and key != EARTHRISE:
                         new_urls.append(url)
                     if fragment:
                         db.execute("INSERT INTO article_anchors VALUES(?,?)", (url, fragment))

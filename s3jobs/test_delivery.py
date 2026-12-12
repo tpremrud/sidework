@@ -322,3 +322,49 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         feed.tick(self.db, 3700, dated("2026-12-11"))
         item = feed.show(self.db)["articles"][0]
         self.assertEqual(item, {**original, "published": "2026-12-01", "topics": ["astronomy"]})
+
+    def test_earthrise_tracking_links_reuse_the_exact_saved_url_and_anchor(self):
+        url = self.earthrise()
+        saved = url[:-1] + "?utm_source=reader"
+        feed.imported(self.db, saved + "#caption\tMy saved photo")
+        feed.mark(self.db, saved, "read")
+        before = feed.show(self.db)["articles"][0]
+        result = feed.tick(self.db, 100, source(url, url + "?utm_medium=feed#different"))
+        self.assertEqual((result["count"], result["new_urls"]), (1, []))
+        with closing(feed.connect()) as reader:
+            self.assertEqual(feed.show(reader)["articles"], [{**before, "topics": ["astronomy"]}])
+
+    def test_tracking_variations_do_not_create_a_second_included_photo(self):
+        url = self.earthrise()
+        first = feed.tick(self.db, 100, source(url + "?utm_campaign=sun#photo"))
+        second = feed.tick(self.db, 3700, source(url))
+        self.assertEqual([first["new_urls"], second["new_urls"]], [[], []])
+        row, = feed.show(self.db)["articles"]
+        self.assertEqual((row["url"], row["fragment"]), (url, "photo"))
+
+    def test_other_pages_and_meaningful_query_parameters_stay_distinct(self):
+        url = self.earthrise()
+        feed.imported(self.db, url + "#photo\n" + ATLAS)
+        extra = [url + "?utm_source=sky&lang=es", ATLAS + "?utm_source=sky", url + "?lang=es"]
+        result = feed.tick(self.db, 100, source(*extra))
+        self.assertEqual(result["new_urls"], extra)
+        self.assertEqual(len(feed.show(self.db)["articles"]), 5)
+
+    def test_a_saved_earthrise_variant_survives_discovery_by_its_reviewed_url(self):
+        saved = feed.data_dir() / "saved"
+        saved.mkdir()
+        original = self.earthrise() + "?utm_source=mail#last"
+        name = hashlib.sha256(original.encode()).hexdigest() + ".json"
+        (saved / name).write_text(json.dumps({
+            "url": original, "savedAt": "2026-12-01T00:00:00.000Z",
+        }))
+        result = feed.tick(self.db, 100, source(self.earthrise() + "#new"))
+        self.assertEqual(result["new_urls"], [])
+        row, = feed.show(self.db)["articles"]
+        self.assertEqual((row["url"], row["fragment"], row["saved"]),
+                         (feed.link(original), "last", 1))
+
+    @staticmethod
+    def earthrise():
+        record = Path(__file__).resolve().parents[1] / "desktop/articles/earthrise.json"
+        return json.loads(record.read_text())["url"]
