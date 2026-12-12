@@ -1,7 +1,8 @@
 import {existsSync} from 'node:fs';
 import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from 'ink';
-import {article, earthrise, readingFor, usableSource} from './article.mjs';
+import {article, earthrise, mutnovsky, readingFor, usableSource} from './article.mjs';
+import {fetchContents, storedContents} from './article-store.mjs';
 import {ArticleImage, supportsGraphics} from './graphics.mjs';
 import {readLibrary, saveLink} from './library.mjs';
 import {feed, wakeCollector, visibleText} from './job-client.mjs';
@@ -24,10 +25,15 @@ const style = {
 };
 
 function linkTitle(url) {
+  if (url === mutnovsky.url) return mutnovsky.title;
   const reading = readingFor(url);
   if (reading) return reading.title;
   const parsed = new URL(url);
   return parsed.host + (parsed.pathname === '/' ? '' : parsed.pathname) + parsed.search + parsed.hash;
+}
+
+function originalLink({url, fragment}) {
+  return fragment ? url + '#' + fragment : url;
 }
 
 function readShelf() {
@@ -60,13 +66,18 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   const savedAt = articleRow.first_seen * 1000;
   const {stdout} = useStdout();
   const screenReader = useIsScreenReaderEnabled();
-  const reading = readingFor(url);
+  const {reading} = articleRow;
   const positionUrl = reading === earthrise ? earthrise.url : url;
   const bookmark = useMemo(() => positionFor(positionUrl, reading), [positionUrl, reading]);
   const [position, setPosition] = useState(() => bookmark.load());
   const cursor = useRef(position);
   const [openNote, setOpenNote] = useState(position?.warning || '');
-  const original = articleRow.fragment ? url + '#' + articleRow.fragment : url;
+  useEffect(() => {
+    if (openNote !== 'Opened original.') return;
+    const timer = setTimeout(() => setOpenNote(''), 2200);
+    return () => clearTimeout(timer);
+  }, [openNote]);
+  const original = originalLink(articleRow);
   const lines = [];
   function add(block, text, kind, measure = width) {
     let offset = 0;
@@ -76,13 +87,15 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
       offset += part.length;
     }
   }
-  add('title', reading ? reading.title : visibleText(articleRow.title || new URL(url).host), 'title');
-  add('byline', reading ? `${reading.publisher} · ${reading.publishedAt}` : new URL(url).host, 'quiet');
+  const source = reading || (url === mutnovsky.url ? mutnovsky : null);
+  add('title', source ? source.title : visibleText(articleRow.title || new URL(url).host), 'title');
+  add('byline', source ? `${source.publisher} · ${source.publishedAt}` : new URL(url).host, 'quiet');
   const measure = Math.min(width, 64);
   let imageRow, imageHeight = 0;
   if (reading) {
+    if (reading.byline) add('author', reading.byline, 'quiet', measure);
     if (reading.summary) add('summary-heading', 'SIDEWORK SUMMARY', 'label');
-    add('summary', reading.summary || reading.excerpt, undefined, measure);
+    if (reading.summary || reading.excerpt) add('summary', reading.summary || reading.excerpt, undefined, measure);
     if (reading.body) {
       add('body-heading', 'NASA TEXT', 'label');
       add('p0', reading.body[0], undefined, measure);
@@ -96,10 +109,10 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
     if (!imageHeight) add('image', (hasImage ? '' : 'Still unavailable. ') + reading.alt, 'quiet', measure);
     add('caption', reading.caption, undefined, measure);
     add('credit', reading.credit, 'quiet', measure);
-    if (reading.body) {
-      add('before-caption', '');
-      add('caption-heading', 'Original Caption', 'title');
-      add('p1', reading.body[1], undefined, measure);
+    for (let i = 1; i < (reading.body?.length ?? 0); i++) {
+      add('before-p' + i, '');
+      if (reading === earthrise) add('caption-heading', 'Original Caption', 'title');
+      add('p' + i, reading.body[i], undefined, measure);
     }
   } else {
     add('availability', 'LINK ONLY', 'label');
@@ -110,7 +123,7 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   }
   add('before-original', '');
   add('original-heading', reading === article ? 'ORIGINAL  ·  bundled article' : 'ORIGINAL', 'label');
-  add('original', original);
+  if (reading !== article) add('original', original);
   const visible = Math.max(1, height - 1);
   const last = Math.max(0, lines.length - visible);
   const start = Math.min(resumeLine(lines, position), last);
@@ -133,7 +146,7 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
       }
     }
     if (input === 'o') {
-      openOriginal(original).then(() => setOpenNote('Opened original.'), () => setOpenNote('Could not open original. Use the link above.'));
+      openOriginal(original).then(() => setOpenNote('Opened original.'), () => setOpenNote('Open failed. See link at end.'));
     }
   });
   if (!active) return null;
@@ -196,6 +209,9 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const [filter,setFilter] = useState('Inbox');
   const [draft,setDraft] = useState('');
   const [notice,setNotice] = useState('');
+  const [contents, setContents] = useState();
+  const [fetchNote, setFetchNote] = useState('');
+  const fetching = useRef(false);
   const [busy,setBusy] = useState(false);
   const changing = useRef(false);
   const marking = useRef(new Map());
@@ -217,6 +233,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       const data = await feed(['list']);
       if (request.current !== id) return;
       setState(snapshot(data));
+      setContents(storedContents(mutnovsky.url));
       setListError('');
     } catch {
       if (request.current !== id) return;
@@ -283,9 +300,25 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     entries.sort((a, b) => rank(a) - rank(b));
   }
   const savedPreview = filter === 'Inbox' && quietBrief
-    ? entries.find(item => item.saved && readingFor(item.url)) || entries.find(item => item.saved)
+    ? entries.find(item => item.saved && readingFor(item.url, contents)) || entries.find(item => item.saved)
     : null;
   const selected=entries.find(a=>a.url===chosen) || savedPreview || entries[0];
+  const reading = readingFor(selected?.url, contents);
+  const eligible = selected?.url === mutnovsky.url && !reading && filter !== 'Dismissed';
+  async function retrieve() {
+    if (!eligible || fetching.current || fetchNote.startsWith('Exa limit')) return;
+    fetching.current = true;
+    setNotice('');
+    setFetchNote('Getting text from Exa…');
+    try {
+      setContents(await fetchContents(selected.url));
+      setFetchNote('');
+    } catch (error) {
+      setFetchNote(error.message);
+    } finally {
+      fetching.current = false;
+    }
+  }
   const articleIndex=entries.indexOf(selected);
   const savedNames = new Set(state.topics.map(t => t.name.toLowerCase()));
   const suggestions = [...new Set([...state.suggested, ...state.catalog])]
@@ -301,7 +334,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       if(action==='save') {saveLink(article.url);setLegacy(readShelf());setNotice('Saved on this Mac.');}
       return;
     }
-    if(selected.old) await feed(['import'],selected.fragment ? selected.url+'#'+selected.fragment : selected.url);
+    if(selected.old) await feed(['import'],originalLink(selected));
     await feed(['mark',selected.url,action,...(selected.included ? ['--title', earthrise.title] : [])]);
     if(action!=='read')setNotice(action==='dismiss'?'Dismissed. Press x to see dismissed stories.':'Reading state saved.');
   }
@@ -344,7 +377,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
           }
           return () => {
             if (imported) {
-              setFilter('Saved');setChosen(imported.url);setNotice(imported.count+' saved · t for topics');
+              setFilter('Saved');setChosen(imported.url);
+              setNotice(imported.count === 1 && !all.has(imported.url) ? 'Just added · Saved' : imported.count+' saved · t for topics');
             }
             setEditing(false);setDraft('');
           };
@@ -369,12 +403,22 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       else if(input==='u'&&subscription)change(async()=>{await feed(['unfollow',topic]);setNotice('Schedule paused.');});
       return;
     }
-    if(step&&entries.length)setChosen(entries[Math.max(0,Math.min(entries.length-1,articleIndex+step))].url);
+    if(step&&entries.length) {
+      setChosen(entries[Math.max(0,Math.min(entries.length-1,articleIndex+step))].url);
+      setNotice('');
+    }
     else if(input==='a')beginEdit('links');
-    else if(input==='x') {const filters=['Inbox','Saved','Read','Dismissed'];setFilter(filters[(filters.indexOf(filter)+1)%filters.length]);}
+    else if(input==='x') {const filters=['Inbox','Saved','Read','Dismissed'];setFilter(filters[(filters.indexOf(filter)+1)%filters.length]);setNotice('');}
+    else if(input==='f')void retrieve();
+    else if(input==='o' && selected) {
+      openOriginal(originalLink(selected)).then(() => setNotice('Opened original.'), () => setNotice('Could not open original.'));
+    }
     else if(key.return&&selected){
+      const copy = selected.url === mutnovsky.url ? storedContents(selected.url) : reading;
+      if (selected.url === mutnovsky.url) setContents(copy);
+      setNotice('');
       setChosen(selected.url);
-      setOpened(selected);
+      setOpened({...selected, reading: copy});
       setDetail(true);
       void markRead();
     }
@@ -389,12 +433,12 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     line(editing==='topic'?'Edit the topic, then press Enter.':'One URL per line. Optionally add a tab and title.','quiet'),
     line('› '+visibleText(draft).slice(-Math.max(6,width-4)),'selected'),
     line(busy?'Saving…':notice,'quiet'));
-  const msg=busy ? 'Saving…' : listError || notice || state.warning || legacy.warning;
+  const msg=busy ? 'Saving…' : listError || (eligible && fetchNote) || notice || state.warning || legacy.warning;
   const hints = [];
   if (screen === 'articles') {
     hints.push('a paste · x views · t topics');
     if (selected) {
-      const actions = (readingFor(selected.url) ? '↵ read' : '↵ view') + (filter==='Dismissed' ? ' · d restore' : ' · s save');
+      const actions = (reading ? '↵ read' : '↵ view') + (filter==='Dismissed' ? ' · d restore' : ' · s save');
       hints.unshift(actions + (filter!=='Dismissed' && selected.url!==article.url ? ' · d dismiss' : ''));
     }
   }
@@ -421,8 +465,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       add('Paste a link to start reading.','quiet');
     }
     for (const item of entries) {
-      const reading = readingFor(item.url);
-      const title = reading?.title || visibleText(item.title || linkTitle(item.url));
+      const source = item.url === mutnovsky.url ? mutnovsky : readingFor(item.url);
+      const title = source?.title || visibleText(item.title || linkTitle(item.url));
       const marks = [item.saved ? '★' : '', item.is_read ? '✓' : ''].filter(Boolean).join('');
       const row = (marks ? marks+' ' : '')+title;
       if (item !== selected) {
@@ -432,9 +476,12 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       const [firstLine, nextLine, ...more] = wrapParagraph(row, width - 2);
       pick(firstLine, true);
       if (nextLine) add('  ' + nextLine + (more.length ? '…' : ''), 'selected');
-      const availability = reading ? 'Ready to read' : 'Link only';
+      const availability = reading === earthrise ? 'Included · Readable' : reading ? 'Contents saved' : 'Link only';
       const stage = item.is_read ? 'Read' : 'Unread';
       add(item.url === article.url ? 'Included sample · Readable' : availability+' · '+stage,'label');
+      if (!reading) add(eligible && !fetching.current && !fetchNote.startsWith('Exa limit')
+        ? 'o original · f text via Exa' : 'o original', 'quiet');
+      if (reading?.bodyHash && !reading.summary) add('No summary', 'quiet');
       if (reading?.summary) {
         add('Summary available','quiet');
         const limit = Math.min(width, 64);
