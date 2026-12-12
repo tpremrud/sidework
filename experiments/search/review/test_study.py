@@ -1,0 +1,104 @@
+"""Local scoring fixtures. Product ratings here are scripted test inputs."""
+
+import json
+import unittest
+
+from prepare_study import json_line, sha
+from score_study import regrade, score
+
+
+def rating(exact, substitute, complement, irrelevant):
+    return dict(exact=exact, substitute=substitute, complement=complement,
+                irrelevant=irrelevant, reason="Scripted control.")
+
+
+def fixture():
+    cases, requests, responses = [], [], []
+    for index in range(25):
+        case_id = f"pair-{index:03}"
+        views = [
+            {"id": case_id + "-1", "a": "before", "b": "after"},
+            {"id": case_id + "-2", "a": "after", "b": "before"},
+        ]
+        before = rating(100, 0, 0, 0)
+        after = rating(0, 0, 0, 100) if index < 5 else rating(100, 0, 0, 0)
+        for view_index, view in enumerate(views):
+            products = {"before": before, "after": after}
+            if index == 5 and view_index == 0:
+                products["after"] = rating(0, 0, 0, 100)
+            requests.append({"id": view["id"]})
+            answer = {slot: products[view[slot]] for slot in ("a", "b")}
+            responses.append({"id": view["id"], "status": "completed", "text": json.dumps(answer)})
+        labels = {"before": "E", "after": "I" if index < 4 else "C" if index == 4 else "S"}
+        if index == 24:
+            labels = {"before": "C", "after": "E"}
+        cases.append({
+            "case": case_id, "query_id": index + 1, "tie": f"{index:03}", "views": views,
+            "labels": labels, "products": {"before": f"old-{index}", "after": f"new-{index}"},
+        })
+    data = b"".join(map(json_line, requests))
+    pilot = b"".join(map(json_line, requests[:20]))
+    return {
+        "study": "offline-scripted-fixture", "requests_sha256": sha(data), "format_check_sha256": sha(pilot),
+        "source_sha256": sha(b"synthetic"), "cases": cases,
+        "sample_counts": {"priority_losses": 5, "irrelevant_losses": 4, "major_reverse_flags": 1},
+        "controls": {},
+    }, data, pilot, responses
+
+
+def order_independent_response_bytes(responses):
+    return b"".join(map(json_line, reversed(responses)))
+
+
+class ScoreTest(unittest.TestCase):
+    def test_frozen_top_twenty_and_narrower_regrade(self):
+        manifest, requests, _, responses = fixture()
+        result = score(manifest, requests, order_independent_response_bytes(responses), False)
+        self.assertEqual(result["coverage"]["pairs_complete"], 25)
+        self.assertTrue(result["recommend_second_trial"])
+        self.assertEqual(result["priority"]["priority_losses_found"], 5)
+        self.assertEqual(result["irrelevant_only"]["priority_losses_found"], 4)
+        self.assertEqual(result["view_disagreement_pairs"], 1)
+        self.assertEqual(result["rows"][5]["risk_floor"], 0)
+        result["manifest_sha256"] = sha(json_line(manifest))
+        saved = json_line(result)
+        again = regrade(saved, sha(saved), result)
+        self.assertEqual(again["frozen_queue_ids"], result["frozen_queue_ids"])
+        self.assertEqual(again["frozen_queue_sha256"], result["frozen_queue_sha256"])
+        changed = saved.replace(b"pair-000", b"pair-999", 1)
+        with self.assertRaisesRegex(ValueError, "digest mismatch"):
+            regrade(changed, sha(saved), result)
+        with self.assertRaisesRegex(ValueError, "original queue differs"):
+            regrade(changed, sha(changed), result)
+
+    def test_pilot_does_not_grade(self):
+        manifest, _, pilot, responses = fixture()
+        manifest.pop("sample_counts")
+        for case in manifest["cases"]:
+            case.pop("labels")
+        result = score(manifest, pilot, order_independent_response_bytes(responses[:20]), True)
+        self.assertEqual(result["status"], "format_verified")
+        self.assertEqual(result["coverage"]["pairs_complete"], 10)
+        self.assertNotIn("frozen_queue_ids", result)
+        self.assertNotIn("priority", result)
+
+    def test_incomplete_duplicate_refused_and_malformed_withhold(self):
+        manifest, requests, _, responses = fixture()
+        responses = responses[1:]
+        responses[0]["status"] = "refused"
+        responses[1]["text"] = '{"a":{}, "b":{}}'
+        responses.append(responses[2])
+        result = score(manifest, requests, order_independent_response_bytes(responses), False)
+        self.assertEqual(result["status"], "withheld")
+        self.assertEqual(result["coverage"]["failures_by_status"],
+                         {"duplicate": 1, "malformed": 1, "missing": 1, "refused": 1})
+        self.assertNotIn("frozen_queue_ids", result)
+
+    def test_changed_request_fails_before_response_use(self):
+        manifest, requests, _, _ = fixture()
+        with self.assertRaisesRegex(ValueError, "request bytes differ"):
+            score(manifest, requests + b" ", b"", False)
+
+
+if __name__ == "__main__":
+    unittest.main()
