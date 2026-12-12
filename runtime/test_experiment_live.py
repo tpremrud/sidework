@@ -238,6 +238,36 @@ class ReleaseChecks(Approved):
         self.assertEqual(len(retry.read()["calls"]), 1)
 
 
+class SavedPair(Offline):
+    def test_june_misses_from_public_amounts_and_row_choices(self):
+        """Reconstruct the two error patterns using the public source, without provider outputs."""
+        from experiment_verifier import check
+
+        case = json.loads((self.folder / "treasury/2024-06-12.json").read_bytes())
+        cells = {r["id"]: r["cells"]["today"] for r in case["rows"]}
+        rows = ["II_BUS_EFT", "II_IND_EFT", "V_BUS_EFT", "V_IND_EFT", "V_BUS_CHECK", "V_IND_CHECK"]
+        repeated = ["II_BUS_EFT" if row == "V_BUS_EFT" else row for row in rows]
+
+        def reconstruct(eft, cited):
+            numbers = {"eft": eft, "checks": 66, "issued": eft + 66}
+            evidence = [{"row": key, "column": "today", "value": cells[key]} for key in cited]
+            return check(case, json.dumps({"numbers": numbers, "evidence": evidence}))
+
+        documents = reconstruct(1330, repeated)
+        note = reconstruct(1300, rows)
+        self.assertEqual(documents["citation_issues"], ["Duplicate row", "Missing daily cells"])
+        self.assertEqual((documents["correct_cells"], note["correct_cells"]), (5, 6))
+        self.assertFalse(documents["evidence_ok"])
+        self.assertTrue(note["evidence_ok"])
+        for result in (documents, note):
+            self.assertEqual(result["reference"], {"eft": 1290, "checks": 66, "issued": 1356})
+            self.assertFalse(result["numbers_ok"])
+            self.assertFalse(result["passed"])
+        # Calculation can repair the arithmetic. It cannot supply a missing citation.
+        self.assertFalse(reconstruct(1290, repeated)["passed"])
+        self.assertTrue(reconstruct(1290, rows)["passed"])
+
+
 class ProofChecks(Offline):
     def test_saved_answers_cannot_change_conditions_or_share_workers(self):
         from experiment_plan import plan

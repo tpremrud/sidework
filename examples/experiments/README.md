@@ -53,6 +53,10 @@ Copy the pair into a new folder. Choose a short name, two distinct variant IDs a
 
 To check a known success, change all three submitted fields for one answer to the recalculated values. Changing only the issued total leaves the grade at zero. If the definition changes after preview, press **r** to refresh and review the new settings before confirming. If the reply to a submission is missing, check saved runs before considering another launch.
 
+## Review a completed cloud comparison
+
+[Inspect the two misses and replay the grading rules offline](checked-pair.md). Both workers finished on Archil while the reader was open. The worker with an analyst note cited every required cell and still made an addition error.
+
 ## Preview a model comparison
 
 Keep the entire example folder together. Both model definitions read the checked-in [development catalog](treasury/development.json), one statement and an analyst note. For a portable copy, move those inputs to a fresh directory and leave old results in place. Moving a definition changes its preview digest.
