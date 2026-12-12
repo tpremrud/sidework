@@ -80,6 +80,17 @@ export function experimentResult(run) {
 }
 
 function fileDetails(add, manifest) {
+  if (manifest.spec.compute.backend === 'archil-exec') {
+    add('Archil Disk · ' + manifest.spec.dataset.disk, 'accent');
+    if (manifest.availability?.reason) add(manifest.availability.reason, 'warning');
+    add('Up to ' + manifest.limits.max_exec + ' worker and verification calls including setup');
+    add('4 CPUs · 8 GiB each · network off in each worker');
+    add('Max 5.05 GB stored · 100 MB out · 100 KiB receipt');
+    add('Model · ' + manifest.spec.model.id);
+    add('Note · ' + manifest.spec.variants[1].note);
+    add('Prompt', 'title');
+    add(manifest.spec.prompt);
+  }
   add('Reads', 'accent');
   for (const file of manifest.reads) add(file);
   add('Writes · new run folder', 'accent');
@@ -103,10 +114,11 @@ function previewLines(add, plan) {
   if (spec.compute.backend === 'archil-exec') {
     add('Live · Archil · ' + spec.dataset.disk, 'warning');
     add(plan.jobs + ' jobs · ' + ids.length + (ids.length === 1 ? ' case' : ' cases'));
-    add('Max $' + plan.cost_usd + ' incl. setup and checks', 'title');
+    add('Max $' + plan.cost_usd + ' incl. setup + checks', 'title');
     add(plan.model_calls + ' model calls on Archil');
     add('Qwen 2.5 · 7B · GGUF');
     add('Up to ' + maximum + ' at once · ' + timeout + 's each');
+    add(ids.join(' · '), 'accent');
     add(retries + ' retries · ' + plan.limits.max_exec + ' exec cap');
     add(spec.variants.map(x => x.id).join(' vs '), 'title');
     add('Checks numbers and citations');
@@ -297,8 +309,20 @@ export function experimentView({page, history, selected, path, plan, run, index,
     hint('Enter Preview · Ctrl+U Clear');
   } else if (page === 'preview') {
     previewLines(add, plan);
-    if (plan.spec.compute.backend === 'archil-exec') hint('Needs reservation · d Details');
-    else hint('Enter Run locally · d Details');
+    if (plan.spec.compute.backend === 'archil-exec') {
+      if (plan.availability?.ready) hint('Enter Review live · d Details');
+      else hint('Needs reservation · d Details');
+    } else hint('Enter Run locally · d Details');
+  } else if (page === 'authorize') {
+    add('Run live on Archil?', 'title');
+    add(plan.case_ids.join(' · '), 'accent');
+    add('Disk · ' + plan.spec.dataset.disk + ' · Qwen 2.5 7B');
+    add('Limit $' + plan.cost_usd + ' including setup', 'warning');
+    add(plan.model_calls + ' paid model jobs · 0 retries');
+    add('Documents vs analyst note');
+    add('Uploads prompt and public rows. Saves answers on Disk and this Mac.');
+    if (plan.availability.checkpoint) add('Pauses after saving. Press u to verify.', 'warning');
+    hint('y Run live · Esc Preview');
   } else if (page === 'files') {
     fileDetails(add, plan);
     hint('↑↓ Scroll · Esc Preview');

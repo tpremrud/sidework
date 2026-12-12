@@ -45,6 +45,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const pending = useRef(null);
   const leaving = useRef(false);
   const activeNow = useRef(active);
+  const announced = useRef('');
   const visibleRun = run?.id;
 
   function ignoreRestOfBatch() {
@@ -64,6 +65,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     leaving.current = !active;
     activeNow.current = active;
     if (active) onBadge(false);
+    else setPage(page => page === 'authorize' ? 'preview' : page);
   }, [active, onBadge]);
 
   useEffect(() => {
@@ -92,7 +94,11 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
         if (stopped) return;
         setRun(prev => prev?.id === visibleRun && (next.cursor >= prev.cursor || next.status === 'damaged') ? next : prev);
         setNotice('');
-        if (next.finished_at && !activeNow.current) onBadge(true);
+        if (next.finished_at || next.status === 'interrupted') {
+          const delivery = next.id + '-' + next.cursor;
+          if (!activeNow.current && announced.current !== delivery) onBadge(true);
+          announced.current = delivery;
+        }
         if (next.finished_at || next.status === 'damaged') return;
       } catch {
         if (!stopped) setNotice('Update unavailable. Showing last known state.');
@@ -148,7 +154,8 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
 
   function confirm() {
     perform('Saving this run…', async () => {
-      const request = await command('confirm', plan.reads[0], '--digest', plan.digest, '--key', plan.key);
+      const approval = plan.spec.compute.backend === 'archil-exec' ? ['--approve-live', plan.availability.approval] : [];
+      const request = await command('confirm', plan.reads[0], '--digest', plan.digest, '--key', plan.key, ...approval);
       return command('show', request.id);
     }, record => {
       if (record.finished_at && !activeNow.current) onBadge(true);
@@ -165,12 +172,14 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       setRun(null);
       setHistory(null);
     }
-    const destination = {files: 'preview', details: 'grid', cancel: 'grid', pair: 'grid', attempts: 'pair', source: 'pair'};
+    const destination = {authorize: 'preview', files: 'preview', details: 'grid', cancel: 'grid', pair: 'grid', attempts: 'pair', source: 'pair'};
     go(destination[page] || 'home');
   }
 
   function paste(text) {
-    if (!active || leaving.current || canHandleInput?.() === false || pending.current || !['home', 'path'].includes(page)) return;
+    if (!active || leaving.current || canHandleInput?.() === false || pending.current) return;
+    ignoreRestOfBatch();
+    if (!['home', 'path'].includes(page)) return;
     const file = pathText(text);
     go('path');
     setPath(file);
@@ -182,7 +191,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
 
   useInput((input, key) => {
     if (!active || leaving.current || canHandleInput?.() === false || key.eventType === 'release') return;
-    if (key.return && key.eventType === 'repeat') return;
+    if ((key.return || input === 'y') && key.eventType === 'repeat') return;
     // Ink may deliver a second key before the next pane is mounted.
     if (key.tab || key.escape || (page !== 'path' && input === 'q')) {
       if (key.tab && page === 'path') return;
@@ -220,7 +229,13 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     }
     if (page === 'preview') {
       if (plan.spec.compute.backend === 'local' && (key.return || /^\r{2,}$/.test(input))) confirm();
+      if (plan.spec.compute.backend === 'archil-exec' && plan.availability?.ready && key.return) go('authorize');
       if (input === 'd') go('files');
+    } else if (page === 'authorize') {
+      if (input === 'y' && !key.shift && plan.availability?.ready) {
+        ignoreRestOfBatch();
+        confirm();
+      }
     } else if (page === 'grid') {
       if (run.status === 'damaged') {
         if (key.return) perform('Checking saved files…', () => command('show', run.id), open);
