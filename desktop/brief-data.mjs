@@ -63,6 +63,22 @@ export function returnRows(runs,seen) {
   return rows.sort((a,b)=>Number(blocked.has(b.run.status))-Number(blocked.has(a.run.status))
     || Number(b.changed)-Number(a.changed) || b.run.sequence-a.run.sequence);
 }
+export function resultCard(run, report) {
+  const status = report?.status ?? run.status;
+  const complete = status === 'ready';
+  const time = run.finished_at || run.started_at || run.submitted_at;
+  const outcome = complete
+    ? run.kind === 'sync' ? 'Project snapshot saved.' : report?.result || (report ? 'No result text.' : 'Opening saved run…')
+    : report?.error || run.error || (pending.has(status) ? 'Awaiting a completed result.' : 'Result unavailable.');
+  const provenance = run.backend === 'local' ? 'Local' : run.backend === 'archil'
+    ? (pending.has(status) ? 'Live · Archil' : 'Saved · Archil') : run.provenance === 'recorded' ? 'Recorded' : 'Saved';
+  return {
+    id:run.id, outcome:visibleText(outcome), time, provenance,
+    evidence:{attempt:run.attempt, source:run.source, artifact:run.artifact, snapshot:run.snapshot},
+    action:{key:'Enter', label:complete ? 'View result' : 'View details'},
+  };
+}
+
 export function selectedCard(rows, choice) {
   if (!choice) return rows[0];
   const exact = rows.find(row => row.kind === choice.kind && row.id === choice.id);

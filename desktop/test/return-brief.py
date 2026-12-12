@@ -75,9 +75,9 @@ def check(home, width, height):
             os.write(fd, key)
             return see(*words)
 
-        see("10 new project results", "› Photo export")
-        press(b"j", "› Sources")
-        press(b"j", "› Saved receipt")
+        see("10 new project results", "› Photo export", "Image unavailable", "Enter View details")
+        press(b"j", "› Sources", "1 of 2 sources checked", "Local")
+        press(b"j", "› Saved receipt", "Evidence changed")
         press(b"j", "› Wall contact", "Wall collision passed")
         detail = press(b"\r", "release-candidate", "l run history", "Wall collision passed")
         assert "Wall collision passed" in " ".join(detail.split()), detail

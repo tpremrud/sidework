@@ -8,7 +8,7 @@ import {homedir} from 'node:os';
 import {isAbsolute, join} from 'node:path';
 import {appAction, readEvents, useAppPreviews} from './prepared-previews.mjs';
 import {dataRoot,hasRuntime,runtime,visibleText} from './job-client.mjs';
-import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds,selectedCard} from './brief-data.mjs';
+import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds,selectedCard,resultCard} from './brief-data.mjs';
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink,parseSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
@@ -198,6 +198,16 @@ function date(iso) {
   const time=new Date(typeof iso==='number'?iso*1000:iso);
   return Number.isNaN(time.valueOf())?'':time.toLocaleDateString(undefined,{month:'short',day:'numeric'});
 }
+const resultTime = new Intl.DateTimeFormat(undefined, {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+
+function resultLine(card, project, width) {
+  const time = new Date(card.time);
+  const when = Number.isFinite(time.valueOf()) ? resultTime.format(time) : 'Time unknown';
+  const stamp = card.provenance + ' · ' + when;
+  const room = width - stamp.length - 3;
+  return room < 4 ? stamp : rowText(visibleText(project), room) + ' · ' + stamp;
+}
+
 function eligible(r) {
   return Array.isArray(r.eligible)?r.eligible.map(visibleText).join(', ') || 'none':'unknown';
 }
@@ -389,6 +399,7 @@ export function Projects(props) {
   const previewCheck = row?.status === 'ready' && (row.kind || 'check') === 'check';
   const report = openedRun?.id === row?.id && openedRun?.listedAttempt === row?.attempt &&
     openedRun?.listedStatus === row?.status ? openedRun : null;
+  const card = row && resultCard(row, report);
   useEffect(()=>{
     if (!active || sample || !row || (!detail && !previewCheck)) return;
     let alive=true;
@@ -396,14 +407,15 @@ export function Projects(props) {
       if (!alive) {
         return;
       }
-      if (value.attempt != null && row.attempt != null && value.attempt !== row.attempt) {
+      if (value?.id !== row.id || (row.attempt != null && value.attempt !== row.attempt) ||
+          (row.snapshot && value.snapshot !== row.snapshot)) {
         value={id:row.id,status:'unavailable',error:'This attempt’s saved evidence is unavailable.'};
       }
       setOpenedRun({...value, ...readEvents(value.events ?? [], 'at'),
         listedAttempt:row.attempt, listedStatus:row.status});
     }
     runtime(['show',row.id]).then(present)
-      .catch(error=>present({id:row.id,status:'unavailable',error:error.message}));
+      .catch(() => present(null));
     return ()=>{alive=false;};
   },[active,sample,detail,previewCheck,row?.id,row?.attempt,row?.status]);
 
@@ -769,11 +781,10 @@ export function Projects(props) {
       add(snake?.events.findLast(event=>event.phase==='Play continued')?.detail || '');
     }
   }else if(detail&&current.kind==='run'){
-    add(report && report.status!==row.status?row.task+' · '+report.status:current.headline,'title');
-    const completedSync = report?.status === 'ready' && row.kind === 'sync';
-    const outcome = completedSync ? 'Project snapshot saved.' : 'Awaiting a completed result.';
-    add(report?(report.error||report.result||outcome):'Opening saved run…');
-    add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
+    const heading = report && report.status !== row.status ? row.task+' · '+report.status : current.headline;
+    add(rowText(visibleText(heading), width), 'title');
+    add(card.outcome);
+    add(resultLine(card, row.project, width), 'muted');
     if (historyOpen) {
       add('Run history','label');
       if (report?.invalidEvents) add('Invalid event skipped.', 'label');
@@ -791,10 +802,10 @@ export function Projects(props) {
         add([phase,time].filter(Boolean).join(' · '));
         if (event.detail && event.phase !== 'worker-start') add(event.detail,'muted');
       }
-      add('Run '+row.id,'muted');
-      if(row.source)add('Source '+row.source,'muted');
-      if(row.artifact)add('Result '+row.artifact,'muted');
-      add('Snapshot '+row.snapshot,'muted');
+      add('Run '+card.id,'muted');
+      if (card.evidence.source) add('Source '+card.evidence.source,'muted');
+      if (card.evidence.artifact) add('Result '+card.evidence.artifact,'muted');
+      if (card.evidence.snapshot) add('Snapshot '+card.evidence.snapshot,'muted');
     } else {
       const files = report?.files || row.files || [];
       if (files.length) {
@@ -859,8 +870,8 @@ export function Projects(props) {
         if (partial) {
           add(newestResearch.checked+' of '+newestResearch.total+' sources checked');
         }
-        if (previewCheck) {
-          const finding = visibleText(report?.error || report?.result || (report ? 'No result text.' : 'Opening saved run…'));
+        if (card) {
+          const finding = card.outcome;
           const preview = wrapParagraph(finding.slice(0, width * 2 + 1), width);
           lines.push({text:preview[0]});
           if (preview.length > 1) {
@@ -868,9 +879,11 @@ export function Projects(props) {
             lines.push({text:more ? preview[1].slice(0, width - 1).trimEnd()+'…' : preview[1]});
           }
         }
+        if (card) add(resultLine(card, row.project, width), 'muted');
         selectedLine = lines.length - 1;
+      } else if (entry.run) {
+        add(resultLine(resultCard(entry.run), entry.run.project, width), 'muted');
       }
-      if(entry.run)add(visibleText(entry.run.project)+' · '+date(entry.run.finished_at||entry.run.submitted_at),'muted');
     }
   }
   if(history.issues?.length && (!detail || current.kind==='research')){
@@ -893,11 +906,11 @@ export function Projects(props) {
   }else{
     if (notice && !historyOpen) feedback.push(notice);
     if (!loading && !detail && !sample) {
-      const action = current.action || (isApp && app ? appAction(app.status) :
+      const action = card?.action.label || current.action || (isApp && app ? appAction(app.status) :
         current.kind === 'example' ? 'Open walkthrough' : 'View result');
       if (current.kind === 'missing') feedback.push('↑↓ select another project');
       else if (app && request?.id === app.id) feedback.push('Enter View progress');
-      else feedback.push('Enter ' + action);
+      else feedback.push((card?.action.key ?? 'Enter') + ' ' + action);
       if (canLink) feedback.push('l run history');
       feedback.push('a add app');
     }
