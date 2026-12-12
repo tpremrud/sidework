@@ -504,3 +504,30 @@ test('switching between two pending apps reuses the first launch when returning'
     assert.equal((await app.state()).status, 'stopped');
   }
 });
+
+test('a copied pre-reservation library cannot stop a newer preview', {timeout: 15_000}, async t => {
+  const {dir, library, tmp, invoke, address, state, toggle, operations} = await counter(t);
+  const first = invoke('open');
+  await fetch(await address(first), {method: 'POST'});
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 0);
+
+  const legacy = await state();
+  for (const key of ['directoryReady', 'stopVersion', 'sandboxId']) delete legacy[key];
+  legacy.events = legacy.events.map(({phase, detail, time}) => ({phase, detail, time}));
+  await writeFile(join(dir, 'state.json'), JSON.stringify(legacy));
+  const copy = join(tmp, 'old-library');
+  await cp(library, copy, {recursive: true});
+  await toggle('hold-read');
+  const active = invoke('open');
+  for (let i = 0; i < 150 && !(await operations()).includes('reading'); i++) await delay(20);
+  assert.equal((await operations()).at(-1), 'reading');
+  assert.equal(await invoke('open', copy).ended, 1);
+  assert.equal(await invoke('stop', copy).ended, 1);
+  assert.equal(JSON.parse(await readFile(join(tmp, 'resource.json'))).status, 'running');
+  await toggle('hold-read', false);
+  assert.equal(await (await fetch(await address(active))).text(), '1');
+  await invoke('stop').ended;
+  assert.equal(await active.ended, 0);
+  assert.equal((await operations()).filter(op => op === 'stop').length, 2);
+});

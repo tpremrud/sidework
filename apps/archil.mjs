@@ -228,18 +228,16 @@ async function run() {
     }
     const existing = await findSandbox();
     if (action === 'stop') {
-      if (state.directoryReady) assert.ok(state.writer?.token, 'No writer to stop in this library');
-      if (state.writer?.token) {
-        disk = await archil.disks.get(ARCHIL_DISK_ID);
-        assert.equal(disk.id, ARCHIL_DISK_ID);
-        if (state.writer.claiming) {
-          await releaseWriter();
-          return;
-        }
-        assert.match(state.writer.token, /^[0-9a-f-]{36}$/);
-        const owned = await disk.exec('test -d ' + quote(writer + '/' + state.writer.token));
-        assert.equal(owned.exitCode, 0, 'The save belongs to another preview');
+      if (!state.writer?.token) throw new Error('No reservation in this library');
+      disk = await archil.disks.get(ARCHIL_DISK_ID);
+      assert.equal(disk.id, ARCHIL_DISK_ID);
+      if (state.writer.claiming) {
+        await releaseWriter();
+        return;
       }
+      assert.match(state.writer.token, /^[0-9a-f-]{36}$/);
+      const owned = await disk.exec('test -d ' + quote(writer + '/' + state.writer.token));
+      assert.equal(owned.exitCode, 0, 'The save belongs to another preview');
       assert.ok(existing, 'Could not confirm the recorded sandbox');
       sandbox = existing;
       return;
@@ -356,6 +354,7 @@ async function run() {
         error.message === 'Saved file receipt is inconsistent' ||
         error.message === 'Saved file changed while stopped' ||
         error.message === 'Previously verified save is missing') message = error.message + '.';
+    else if (error.message === 'No reservation in this library') message = 'Stop in the original library. Check older previews in Archil.';
     else if (state.writer?.claiming) message = 'Save reservation unconfirmed. Retry Stop app.';
     else if (stage === 'reserve the save for one writer') message = 'Save busy. Stop the original preview before retrying.';
     else if (error.message === 'A previous sandbox may still be running') message = 'Stop unconfirmed. Retry Stop app before opening.';
