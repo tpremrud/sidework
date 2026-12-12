@@ -287,6 +287,48 @@ def fast_switch(home):
         assert not (library / "calls").exists()
 
 
+def overlapping_apps(home, width, height):
+    app, library, _ = fixture(home, False)
+    calls = library / "calls"
+    wait = library / "wait"
+    wait.touch()
+    pond = home / "Pond"
+    pond.mkdir()
+    app_id = hashlib.sha256(str(pond.resolve()).encode()).hexdigest()
+    registry = library / "apps" / app_id
+    registry.mkdir()
+    (registry / "app.json").write_text(json.dumps(
+        dict(name="Pond", root=str(pond.resolve()), id=app_id, version="b" * 64)))
+    with terminal(app, library, width, height) as fd:
+        def see(*words):
+            return read_frame(fd, width, height, lambda f: all(w in f for w in words))
+
+        def press(keys, *words):
+            os.write(fd, keys)
+            return see(*words)
+
+        see("› Garden")
+        press(b"\r", "Opening private preview")
+        press(b"\x1b", "› Garden", "View progress")
+        press(b"j", "› Pond", "Open app")
+        press(b"\r", "Opening private preview")
+        press(b"\x1b", "› Pond")
+        try:
+            press(b"k", "› Garden")
+            os.write(fd, b"\r")
+            time.sleep(.35)
+            assert calls.read_text().splitlines() == ["open", "open"], calls.read_text()
+        finally:
+            wait.unlink()
+        time.sleep(.55)
+        assert calls.read_text().splitlines() == ["open", "open"], calls.read_text()
+        press(b"l", "Run history")
+        press(b"\x1b", "Enter Open app")
+        press(b"\r", "Opened Garden.")
+        assert calls.read_text().splitlines() == ["open", "open", "open", "browser"]
+        print(f"PASS {width}×{height} · independent pending apps and explicit reopen")
+
+
 def delayed_open(home):
     app, library, _ = fixture(home, False)
     wait = library / "wait"
@@ -325,6 +367,8 @@ if __name__ == "__main__":
             chat_link(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             input_batches(Path(directory), *size)
+        with tempfile.TemporaryDirectory() as directory:
+            overlapping_apps(Path(directory), *size)
         for legacy in (False, True):
             with tempfile.TemporaryDirectory() as directory:
                 check(Path(directory), legacy, *size)

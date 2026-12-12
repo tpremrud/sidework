@@ -273,7 +273,7 @@ export function Projects(props) {
       registering.current.inForm = false;
     }
   }, [panel]);
-  const {apps, registryError, registryLoaded, request, run: runApp, addApp} = useAppPreviews(
+  const {apps, registryError, registryLoaded, pendingIds, run: runApp, addApp} = useAppPreviews(
     active && !sample, detail && !panel ? pinnedDetail?.entry?.appId : null, setNotice,
   );
   const [busy,setBusy]=useState(false);
@@ -375,6 +375,7 @@ export function Projects(props) {
   const isSnake = current.kind === 'snake';
   const isApp = current.kind === 'app';
   const app = isApp ? apps.find(item => item.id === current.appId) : null;
+  const appPending = app && pendingIds.has(app.id);
   const currentProject = isApp ? current.id : isSnake ? snake?.project : row?.project;
   const projectRoot = isApp ? app?.root : isSnake ? snake?.root : row?.root;
   const canLink = current.kind === 'run' || isSnake || isApp;
@@ -610,7 +611,7 @@ export function Projects(props) {
   }
   const detailActions = [];
   if (detail && canLink && !panel) {
-    if (app && request?.id !== app.id) {
+    if (app && !appPending) {
       detailActions.push({key:'Enter', label:appAction(app.status), run:() => runApp('open', app)});
       if (['running','error'].includes(app.status)) {
         detailActions.push({key:'s', label:'Stop app', run:() => runApp('stop', app)});
@@ -772,7 +773,7 @@ export function Projects(props) {
         setSetup(localSetup());
       }
       openSelected();
-      if (isApp && app && request?.id !== app.id) runApp('open', app);
+      if (app && !appPending) runApp('open', app);
     }
     else if(!busy&&(input==='c'||input==='r'))prepare(input==='c'?'collect':'replay');
   },{isActive:active && !props.delegated});
@@ -970,7 +971,7 @@ export function Projects(props) {
       const action = card?.action.label || current.action || (isApp && app ? appAction(app.status) :
         current.kind === 'example' ? 'Open walkthrough' : 'View result');
       if (current.kind === 'missing') feedback.push('↑↓ select another project');
-      else if (app && request?.id === app.id) feedback.push('Enter View progress');
+      else if (appPending) feedback.push('Enter View progress');
       else feedback.push((card?.action.key ?? 'Enter') + ' ' + action);
       if (canLink) feedback.push('l run history');
       feedback.push('a add app');
@@ -983,7 +984,7 @@ export function Projects(props) {
     if (invalidBinding && detail && !panel) {
       feedback.push(projectRoot ? 'Chat link invalid.' : 'Chat link invalid. Relink this project.');
     }
-    if (detail && app && request?.id === app.id && !panel && !notice) feedback.push('Request in progress…');
+    if (detail && appPending && !panel && !notice) feedback.push('Request in progress…');
     for (const action of detailActions) {
       feedback.push(action.key + ' ' + action.label);
       if (action.key === 'g' && bound?.label) feedback.push(rowText(visibleText(bound.label), width));

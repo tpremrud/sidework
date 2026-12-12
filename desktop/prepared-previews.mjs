@@ -59,13 +59,20 @@ export function useAppPreviews(active, viewingId, setNotice) {
   const [apps, setApps] = useState([]);
   const [registryLoaded, setRegistryLoaded] = useState(false);
   const [registryError, setRegistryError] = useState('');
-  const [request, setRequest] = useState(null);
-  const pending = useRef(null);
+  // Several apps can be starting, but only the request the reader stayed on may open a browser.
+  const pending = useRef(new Map());
+  const [pendingIds, setPendingIds] = useState(new Set());
+  const foreground = useRef(null);
   const lastOpen = useRef(null);
 
-  function updateRequest(value) {
-    pending.current = value;
-    setRequest(value);
+  function finish(request, message = '') {
+    if (pending.current.get(request.id) !== request) return;
+    pending.current.delete(request.id);
+    setPendingIds(new Set(pending.current.keys()));
+    if (foreground.current === request) {
+      foreground.current = null;
+      setNotice(message);
+    }
   }
 
   useEffect(() => {
@@ -94,48 +101,45 @@ export function useAppPreviews(active, viewingId, setNotice) {
     return () => {alive = false; clearInterval(timer);};
   }, [active]);
 
-  async function present(app) {
-    if (lastOpen.current?.id === app.id && lastOpen.current.url === app.url && Date.now() - lastOpen.current.time < 1000) return;
-    lastOpen.current = {id: app.id, url: app.url, time: Date.now()};
+  async function present(request, app, url) {
+    if (foreground.current !== request) return finish(request);
+    const recent = lastOpen.current;
     try {
-      await showPreview(app.url);
-      setNotice('Opened ' + app.name + '.');
+      if (recent?.id !== app.id || recent.url !== url || Date.now() - recent.time >= 1000) {
+        await showPreview(url);
+        lastOpen.current = {id:app.id, url, time:Date.now()};
+      }
+      finish(request, 'Opened ' + app.name + '.');
     } catch (error) {
-      setNotice(error.message);
+      finish(request, error.message);
     }
   }
 
   useLayoutEffect(() => {
-    if (!request) return;
-    if ((!active || viewingId !== request.id) && request.present) {
-      request.present = false;
+    if (foreground.current && (!active || viewingId !== foreground.current.id)) {
+      foreground.current = null;
       setNotice('');
     }
-    const app = apps.find(item => item.id === request.id);
-    if (!app) return;
-    if (request.action === 'stop' && app.status === 'stopped') {
-      updateRequest(null);
-      if (request.present) setNotice('Sandbox stopped.');
-    } else if (app.status === 'error' && app.events.at(-1)?.time !== request.lastEvent) {
-      updateRequest(null);
-      if (request.present) setNotice(app.events.at(-1)?.detail || 'Preview unavailable. Open the trace for details.');
+    for (const request of pending.current.values()) {
+      const app = apps.find(item => item.id === request.id);
+      if (!app) continue;
+      if (request.action === 'stop' && app.status === 'stopped') {
+        finish(request, 'Sandbox stopped.');
+      } else if (app.status === 'error' && app.events.at(-1)?.time !== request.lastEvent) {
+        const detail = !app.invalidEvents && app.events.at(-1)?.detail;
+        finish(request, detail || 'Preview unavailable. Open the trace for details.');
+      }
     }
-  }, [active, apps, viewingId, request]);
+  }, [active, apps, viewingId, pendingIds]);
 
   function run(action, app) {
-    if (!app || pending.current?.id === app.id) return;
-    const current = {id: app.id, action, present:true, lastEvent: app.events.at(-1)?.time};
-    updateRequest(current);
+    if (!app || pending.current.has(app.id)) return;
+    const request = {id:app.id, action, lastEvent:app.events.at(-1)?.time};
+    pending.current.set(app.id, request);
+    setPendingIds(new Set(pending.current.keys()));
+    foreground.current = request;
     setNotice(action === 'stop' ? 'Stopping sandbox…' : 'Opening private preview…');
-    launch(action, app, address => {
-      if (pending.current !== current) return;
-      updateRequest(null);
-      if (current.present) present({...app, url: address});
-    }, error => {
-      if (pending.current !== current) return;
-      updateRequest(null);
-      if (current.present) setNotice(error.message);
-    });
+    launch(action, app, url => present(request, app, url), error => finish(request, error.message));
   }
 
   async function addApp(folder) {
@@ -144,5 +148,5 @@ export function useAppPreviews(active, viewingId, setNotice) {
     return app;
   }
 
-  return {apps, registryError, registryLoaded, request, run, addApp};
+  return {apps, registryError, registryLoaded, pendingIds, run, addApp};
 }
