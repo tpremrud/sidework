@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS experiments(
     cases TEXT NOT NULL, status TEXT NOT NULL, submitted_at TEXT NOT NULL,
     started_at TEXT, finished_at TEXT, canceled INTEGER DEFAULT 0,
     peak INTEGER DEFAULT 0, receipt TEXT);
+CREATE TABLE IF NOT EXISTS experiment_publications(run TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS experiment_jobs(
     run TEXT NOT NULL, slot INTEGER NOT NULL, case_index INTEGER NOT NULL,
     variant TEXT NOT NULL, state TEXT NOT NULL, attempt INTEGER DEFAULT 0,
@@ -148,9 +149,29 @@ def checked_read(manifest, run, name, checksum):
     return json.loads(raw)
 
 
-def snapshot(db, row):
-    run, manifest, cases = row["id"], json.loads(row["manifest"]), json.loads(row["cases"])
-    entries = jobs(db, run)
+def pending_publication(db, run):
+    return db.execute("SELECT 1 FROM experiment_publications WHERE run=?", (run,)).fetchone() is not None
+
+
+def frozen(db, row):
+    try:
+        manifest, cases = json.loads(row["manifest"]), json.loads(row["cases"])
+        content = {k: v for k, v in manifest.items() if k != "digest"}
+        require(digest(encoded(content)) == manifest["digest"] and
+                digest(encoded(cases)) == manifest["hashes"]["cases"], "Experiment snapshot damaged")
+        entries = jobs(db, row["id"])
+        expected = [(i, arm["id"]) for i in range(len(cases)) for arm in manifest["spec"]["variants"]]
+        require(len(entries) == manifest["jobs"] == len(expected) and
+                [(job["slot"], job["case_index"], job["variant"]) for job in entries] ==
+                [(slot, i, variant) for slot, (i, variant) in enumerate(expected)], "Experiment queue damaged")
+        return manifest, cases, entries
+    except (KeyError, TypeError, AttributeError, json.JSONDecodeError, RecursionError):
+        raise ValueError("Experiment snapshot damaged") from None
+
+
+def snapshot(db, row, publishing=False):
+    run = row["id"]
+    manifest, cases, entries = frozen(db, row)
     report = {k: row[k] for k in ("id", "status", "submitted_at", "started_at", "finished_at", "peak")}
     spec = manifest["spec"]
     report["cancel_requested"] = bool(row["canceled"])
@@ -160,11 +181,6 @@ def snapshot(db, row):
         start = datetime.fromisoformat(row["started_at"])
         end = datetime.fromisoformat(row["finished_at"] or now())
         report["elapsed_seconds"] = max(0, (end - start).total_seconds())
-    if row["receipt"]:
-        try:
-            checked_read(manifest, run, "receipt.json", row["receipt"])
-        except (ValueError, OSError):
-            report.update(status="damaged", error="Receipt missing or changed")
     for job in entries:
         if job["state"] != "complete":
             continue
@@ -177,14 +193,34 @@ def snapshot(db, row):
         except (ValueError, OSError, KeyError):
             job.update(state="damaged", error="Output missing or changed", grade=None)
             report["status"] = "damaged"
+    report["events"] = [dict(e) for e in db.execute("""SELECT cursor,at,slot,attempt,state,detail
+        FROM experiment_events WHERE run=? ORDER BY cursor""", (run,))]
+    require(report["events"], "Missing experiment history")
+    report["cursor"] = report["events"][-1]["cursor"]
+    if not publishing:
+        if pending_publication(db, run):
+            report.update(status="publishing", finished_at=None)
+        elif row["receipt"] or row["status"] in ("complete", "incomplete", "canceled"):
+            try:
+                require(digest(encoded(report)) == row["receipt"], "Stored result changed")
+                checked_read(manifest, run, "receipt.json", row["receipt"])
+            except (OSError, ValueError):
+                report.update(status="damaged", error="Receipt missing or changed")
     if report["status"] == "damaged":
         report.update(graded=0, passed=0)
         for job in entries:
             job.pop("passed", None)
-    report["events"] = [dict(e) for e in db.execute("""SELECT cursor,at,slot,attempt,state,detail
-        FROM experiment_events WHERE run=? ORDER BY cursor""", (run,))]
-    report["cursor"] = report["events"][-1]["cursor"]
     return report
+
+
+def inspect_run(db, row):
+    try:
+        return snapshot(db, row)
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
+        return {"id": row["id"], "name": "Unreadable experiment", "status": "damaged",
+                "submitted_at": row["submitted_at"], "started_at": None, "finished_at": row["finished_at"],
+                "error": "Check the saved experiment library", "backend": "unknown", "total": 0,
+                "jobs": [], "cases": [], "graded": 0, "passed": 0, "peak": 0, "cursor": 0}
 
 
 def cancel(home, run):
@@ -200,12 +236,12 @@ def cancel(home, run):
 def read_runs(home, run=None):
     with database(home) as db:
         if run:
-            return snapshot(db, get_run(db, run))
+            return inspect_run(db, get_run(db, run))
         if not db:
             return []
         summaries = []
         for row in db.execute("SELECT * FROM experiments ORDER BY rowid DESC LIMIT 100"):
-            record = snapshot(db, row)
+            record = inspect_run(db, row)
             summaries.append({key: record[key] for key in (
                 "id", "name", "backend", "status", "submitted_at", "started_at", "finished_at",
                 "total", "graded", "passed", "peak", "cursor")})

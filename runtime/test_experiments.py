@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -210,3 +211,56 @@ class ExperimentTest(unittest.TestCase):
                 self.assertIn("scope", run["manifest"]["display"])
                 self.assertTrue(run["jobs"][0]["evidence"])
                 self.assertEqual(self.command("show", run["id"]), run)
+
+    def corrupt(self, sql, *values):
+        db = sqlite3.connect(self.library / "runtime/controller.sqlite")
+        with db:
+            db.execute(sql, values)
+        db.close()
+
+    def test_history_quarantines_changed_grades_and_missing_events(self):
+        first = self.wait_for_run(self.confirm()["id"])
+        second = self.wait_for_run(self.confirm()["id"])
+        self.corrupt("UPDATE experiment_jobs SET grade=replace(grade,'false','true') WHERE run=? AND slot=0",
+                     first["id"])
+        self.assertEqual(self.command("show", first["id"])["status"], "damaged")
+        self.assertEqual(self.command("list")[1]["passed"], 0)
+        self.corrupt("DELETE FROM experiment_events WHERE run=?", first["id"])
+        self.assertEqual([r["status"] for r in self.command("list")], ["complete", "damaged"])
+        self.assertEqual(self.command("show", second["id"]), second)
+
+    def test_missing_job_or_changed_snapshot_blocks_execution(self):
+        for sql in ("DELETE FROM experiment_jobs WHERE run=? AND slot=1",
+                    "UPDATE experiments SET cases=replace(cases,'82265','1356') WHERE id=?"):
+            run = self.confirm(None, None, "--queue-only")["id"]
+            self.corrupt(sql, run)
+            self.command("work", run, error="damaged")
+            self.assertEqual(self.command("show", run)["status"], "damaged")
+            self.assertFalse((self.folder / "results" / run).exists())
+
+    def test_restart_after_receipt_rename_recovers_the_exact_saved_receipt(self):
+        run = self.confirm(None, None, "--queue-only")["id"]
+        interrupt = """
+import os, sys
+sys.path.insert(0, sys.argv[1])
+from experiment_executor import work
+from sidework import home_path
+def crash(frame, event, arg):
+    if event == "return" and frame.f_code.co_name == "save" and frame.f_locals.get("name") == "receipt.json":
+        os._exit(77)
+    return crash
+sys.settrace(crash)
+work(home_path(), sys.argv[2])
+"""
+        p = subprocess.run([sys.executable, "-B", "-c", interrupt, str(ROOT / "runtime"), run],
+                           env=self.env, timeout=15)
+        self.assertEqual(p.returncode, 77)
+        receipt = (self.folder / "results" / run / "receipt.json").read_bytes()
+        self.command("work", run)
+        reopened = self.command("show", run)
+        self.assertEqual(reopened["status"], "complete")
+        self.assertEqual(reopened, json.loads(receipt))
+        self.assertEqual([job["attempt"] for job in reopened["jobs"]], [1, 1])
+
+    def test_unknown_user_path_is_a_safe_error(self):
+        self.command("preview", "~sidework-no-user-012345/x.yaml", error="folder")

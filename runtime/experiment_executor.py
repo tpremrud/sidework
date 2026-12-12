@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 from experiment_plan import require
-from experiment_store import database, event, get_run, jobs, move, output_name, save, snapshot
+from experiment_store import database, event, frozen, get_run, jobs, move, output_name, pending_publication, save, snapshot
 from store import now
 from worker import digest, encoded
 
@@ -76,10 +76,21 @@ def finish(db, run, manifest):
             status = "canceled"
         db.execute("UPDATE experiments SET status=?,finished_at=? WHERE id=?", (status, now(), run))
         event(db, run, status)
-        report = snapshot(db, get_run(db, run))
+        report = snapshot(db, get_run(db, run), publishing=True)
         require(report["status"] == status, "Check the saved outputs")
-        checksum = save(manifest, run, "receipt.json", encoded(report))
-        db.execute("UPDATE experiments SET receipt=? WHERE id=?", (checksum, run))
+        db.execute("UPDATE experiments SET receipt=? WHERE id=?", (digest(encoded(report)), run))
+        db.execute("INSERT INTO experiment_publications VALUES(?)", (run,))
+    publish(db, run, manifest)
+
+
+def publish(db, run, manifest):
+    # Commit the exact intended bytes first. Restart must reuse the same completion timestamp.
+    row = get_run(db, run)
+    data = encoded(snapshot(db, row, publishing=True))
+    require(digest(data) == row["receipt"], "Pending receipt changed")
+    save(manifest, run, "receipt.json", data)
+    with db:
+        db.execute("DELETE FROM experiment_publications WHERE run=?", (run,))
 
 
 def work(home, run):
@@ -87,15 +98,17 @@ def work(home, run):
         row = get_run(db, run)
         with controller(home, row["id"]):
             row = get_run(db, run)
+            manifest, cases, entries = frozen(db, row)
+            if pending_publication(db, run):
+                return publish(db, run, manifest)
             if row["finished_at"]:
                 return
-            manifest, cases = json.loads(row["manifest"]), json.loads(row["cases"])
             with db:
                 db.execute("""UPDATE experiments SET started_at=coalesce(started_at,?),status='running'
                               WHERE id=?""", (now(), run))
                 event(db, run, "started")
             try:
-                pending = [j for j in jobs(db, run) if j["state"] not in ("complete", "failed", "canceled")]
+                pending = [j for j in entries if j["state"] not in ("complete", "failed", "canceled")]
                 with ThreadPoolExecutor(max_workers=manifest["spec"]["compute"]["max_parallel"]) as pool:
                     futures = [pool.submit(run_local, home, manifest, cases, j) for j in pending]
                     for future in futures:
@@ -103,5 +116,6 @@ def work(home, run):
                 finish(db, run, manifest)
             except (OSError, ValueError):
                 with db:
-                    db.execute("UPDATE experiments SET status='failed',finished_at=? WHERE id=?", (now(), run))
+                    db.execute("DELETE FROM experiment_publications WHERE run=?", (run,))
+                    db.execute("UPDATE experiments SET status='failed',receipt=NULL,finished_at=? WHERE id=?", (now(), run))
                     event(db, run, "failed", detail="Could not publish the verified receipt")

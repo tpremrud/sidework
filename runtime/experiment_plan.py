@@ -114,7 +114,6 @@ def validate_refund(case):
             "Source tables disagree on the EFT rows")
 
 
-
 def saved_cases(data, count, variants, task):
     display = TASKS[task]
     try:
@@ -147,6 +146,7 @@ def saved_cases(data, count, variants, task):
 
 
 def plan(path):
+    require(not str(path).startswith("~") or str(path).startswith("~/"), "Choose your own YAML folder")
     location = Path(path).expanduser()
     require(location.name.endswith((".yaml", ".yml", ".yaml.example")), "Choose .yaml, .yml or .yaml.example")
     require(not re.search(r"[\x00-\x1f\x7f]", str(location)), "Check the YAML path")
@@ -199,7 +199,7 @@ def plan(path):
     cases = saved_cases(data, count, variants, spec["task"])
     manifest = {
         "display": TASKS[spec["task"]], "spec": spec, "reads": [str(root / location.name), str(root / name)], "results": str(root / results),
-        "hashes": {"yaml": digest(raw), "data": digest(data),
+        "hashes": {"yaml": digest(raw), "data": digest(data), "cases": digest(encoded(cases)),
                    "grader": digest(Path(__file__).with_name("experiment_grader.py").read_bytes())},
         "case_ids": [c["case_id"] for c in cases], "jobs": jobs, "model_calls": 0, "cost_usd": "0.00",
     }
