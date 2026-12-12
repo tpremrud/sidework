@@ -72,6 +72,10 @@ function issue(brief, width, last) {
   return topicLine(label + ' · ', brief, width, prior);
 }
 
+function addedCount({count, new_count: added}) {
+  return (count === added ? added : added + '/' + count) + ' new';
+}
+
 export function briefLines(briefs, {width = 30, compact = false} = {}) {
   const latest = briefs[0];
   if (!latest) return [];
@@ -80,11 +84,25 @@ export function briefLines(briefs, {width = 30, compact = false} = {}) {
   const previous = check => check.last_good ?? briefs.find(b => b.topic === check.topic && b.status === 'ready');
   const quiet = latest.status === 'ready' && latest.new_count === 0;
   const earlier = latest.last_added ?? briefs.find(brief => brief.status === 'ready' && brief.new_count);
-  const summary = short => quiet && (current.length > 1 || earlier)
-    ? (short ? 'Latest · ' : 'Latest check · ') + quietCount(latest.count)
-    : outcome(latest, short);
+  // The badge counts all arrivals. A receipt describes just the topic named below it.
+  const overlap = current.find(b => b.topic !== latest.topic && b.status === 'ready'
+    && b.new_count && b.finished >= latest.started);
+  function summary(short) {
+    if (quiet && (current.length > 1 || earlier)) {
+      return (short ? 'Latest · ' : 'Latest check · ') + quietCount(latest.count);
+    }
+    if (overlap && failed(latest) && !other) {
+      const added = overlap.new_count + ' new';
+      return short ? added + ' · ' + latest.status
+        : topicLine(added + ' in ', overlap, width, ' · 1 ' + latest.status);
+    }
+    if (overlap && latest.status === 'ready' && latest.new_count) {
+      return 'Latest · ' + (short ? addedCount(latest) : outcome(latest));
+    }
+    return outcome(latest, short);
+  }
   const full = summary(false);
-  const shorten = compact && stringWidth('i Inbox · ' + full) > width;
+  const shorten = stringWidth(full) + (compact ? stringWidth('i Inbox · ') : 0) > width;
   const lines = [shorten ? summary(true) : full, topicLine(date(latest) + ' · ', latest, width)];
   if (problem && problem !== latest) {
     if (other) {
@@ -93,9 +111,7 @@ export function briefLines(briefs, {width = 30, compact = false} = {}) {
     }
     lines.push(issue(problem, width));
   } else if (quiet && earlier) {
-    const added = earlier.new_count === earlier.count
-      ? earlier.new_count + ' new' : earlier.new_count + '/' + earlier.count + ' new';
-    lines.push(topicLine('Earlier ' + date(earlier, day) + ' · ' + added + ' · ', earlier, width));
+    lines.push(topicLine('Earlier ' + date(earlier, day) + ' · ' + addedCount(earlier) + ' · ', earlier, width));
   }
   const incomplete = problem || (latest.status === 'collecting' && latest);
   if (incomplete) {
