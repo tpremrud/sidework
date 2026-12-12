@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import runpy
 import shutil
+import sqlite3
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,6 +30,14 @@ def exercise(width, height, folder):
         os.write(fd, key)
         return wait(label, *words)
 
+    def saved_runs():
+        total = 0
+        for file in library.rglob("controller.sqlite"):
+            with sqlite3.connect(file.as_uri() + "?mode=ro", uri=True) as db:
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='experiments'").fetchone():
+                    total += db.execute("SELECT count(*) FROM experiments").fetchone()[0]
+        return total
+
     def open_launcher():
         wait("entry", "› Snake", "Enter View restore")
         for _ in range(3):
@@ -39,11 +48,20 @@ def exercise(width, height, folder):
     with H["terminal"](ROOT, library, width, height) as fd:
         open_launcher()
         key(b"\r", "edit", "Paste")
+        key(b"q", None, "q▏")
+        key(b"h", None, "qh▏")
+        key(b"\t\x1b[113u", None, "qhq▏")
         key(b"\x1b[200~" + str(path).encode() + b"\x1b[201~", "pasted", ".example")
         key(b"\r", "preview", "Run locally", "0 model calls")
+        key(b"\t\x1b[13u", "switched", "Reading list")
+        key(b"\t", "returned", "Run locally")
+        assert saved_runs() == 0
+        assert not list(library.rglob("experiment-*.lock"))
+        assert not (inputs / "results").exists()
         key(b"d", "preview-files", "Reads")
         key(b"\x1b", None, "Run locally")
-        key(b"\x1b", "cancel", "Choose YAML")
+        key(b"\x1b[27u\x1b[13u", "cancel", "Choose YAML")
+        assert saved_runs() == 0
         assert not list(library.rglob("experiment-*.lock"))
         assert not (inputs / "results").exists()
         key(b"\r", None, "Paste")
@@ -61,6 +79,7 @@ def exercise(width, height, folder):
         key(b"\t", None, "Inspect")
     files = list((inputs / "results").glob("*/receipt.json"))
     assert len(files) == 1, files
+    assert saved_runs() == 1
     receipt = json.loads(files[0].read_bytes())
     assert receipt["model_calls"] == 0 and receipt["graded"] == 2 and receipt["passed"] == 0
     assert [j["answer"]["issued"] for j in receipt["jobs"]] == [82265, 3260]
@@ -73,6 +92,7 @@ def exercise(width, height, folder):
         key(b"r", None, "Run locally")
         key(b"\x1b", None, "Choose YAML")
     assert list((inputs / "results").glob("*/receipt.json")) == files
+    assert saved_runs() == 1
     assert files[0].read_bytes() == original
     print("PASS", width, receipt["id"], "graded", receipt["graded"], "matched", receipt["passed"])
 

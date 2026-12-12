@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
 import {root, runtime, visibleText} from './job-client.mjs';
 import {experimentView} from './experiment-view.mjs';
@@ -31,7 +31,7 @@ function line({text, role}, key) {
   return h(Text, {key, ...styles[role], wrap: 'truncate-end'}, text || ' ');
 }
 
-export function Experiment({active, width, height, onClose, onEditingChange, onBadge}) {
+export function Experiment({active, width, height, onClose, onEditingChange, onBadge, canHandleInput}) {
   const [page, setPage] = useState('home');
   const [history, setHistory] = useState(null);
   const [selected, setSelected] = useState(null);
@@ -43,23 +43,22 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
   const pending = useRef(null);
+  const leaving = useRef(false);
   const activeNow = useRef(active);
   const visibleRun = run?.id;
 
   function go(next) {
+    onEditingChange(next === 'path');
     setPage(next);
     setScroll(0);
     setNotice('');
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    leaving.current = !active;
     activeNow.current = active;
     if (active) onBadge(false);
   }, [active, onBadge]);
-
-  useEffect(() => {
-    onEditingChange(page === 'path');
-  }, [page, onEditingChange]);
 
   useEffect(() => {
     if (page !== 'home') return;
@@ -162,7 +161,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   }
 
   function paste(text) {
-    if (pending.current || !['home', 'path'].includes(page)) return;
+    if (!active || leaving.current || canHandleInput?.() === false || pending.current || !['home', 'path'].includes(page)) return;
     const file = pathText(text);
     go('path');
     setPath(file);
@@ -173,17 +172,26 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   usePaste(paste, {isActive: active});
 
   useInput((input, key) => {
-    if (key.eventType === 'release' || key.tab) return;
-    if (key.escape) return back();
+    if (!active || leaving.current || canHandleInput?.() === false || key.eventType === 'release') return;
+    if (key.return && key.eventType === 'repeat') return;
+    // Ink may deliver a second key before the next pane is mounted.
+    if (key.tab || key.escape || (page !== 'path' && input === 'q')) {
+      if (key.tab && page === 'path') return;
+      leaving.current = true;
+      queueMicrotask(() => { leaving.current = !activeNow.current; });
+      if (key.escape) back();
+      return;
+    }
     if (pending.current) return;
     if (page === 'path') {
       if (key.return) return preview(pathText(path));
       if (key.backspace || key.delete) setPath(v => Array.from(v).slice(0, -1).join(''));
       else if (key.ctrl && input === 'u') setPath('');
       else if (!key.ctrl && !key.meta && input && !/[\p{Cc}\p{Cf}]/u.test(input)) {
-        const next = path + input;
-        if (next.length <= 2048 && !/(?:sk-|ghp_)[\w-]{8,}/.test(next)) setPath(next);
-        else { setPath(''); setNotice('Enter a local path only.'); }
+        setPath(previous => {
+          const next = previous + input;
+          return next.length <= 2048 && !/(?:sk-|ghp_)[\w-]{8,}/.test(next) ? next : '';
+        });
       }
       return;
     }
