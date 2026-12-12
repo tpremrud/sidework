@@ -262,7 +262,7 @@ def legacy_saves(urls):
             stamp = record["savedAt"]
             if not isinstance(stamp, str):
                 continue
-            when = int(datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
+            when = datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
             saved[url] = max(saved.get(url, (when, "")), (when, original))
         except (OSError, KeyError, TypeError, ValueError, OverflowError, RecursionError):
             continue
@@ -275,6 +275,35 @@ def existing_earthrise(db, fallback):
         (EARTHRISE[:-1] + "*",),
     )
     return next((row["url"] for row in rows if discovery_key(row["url"]) == EARTHRISE), fallback)
+
+
+def publish_article(db, key, item, saved, finished):
+    first_seen, original = saved.get(key, (finished, item["url"]))
+    url = link(original) if key in saved else key
+    if key == EARTHRISE:
+        url = existing_earthrise(db, url)
+    published = clean(item.get("published") or "") or None
+    inserted = db.execute(
+        """INSERT INTO articles(url,title,published,first_seen,saved) VALUES(?,?,?,?,?)
+           ON CONFLICT(url) DO NOTHING""",
+        (url, clean(item["title"]), published, int(first_seen), key in saved),
+    ).rowcount
+    recovered = False
+    if not inserted:
+        if published:
+            db.execute("UPDATE articles SET published=? WHERE url=? AND published IS NULL",
+                       (published, url))
+        if key in saved:
+            recovered = db.execute(
+                "UPDATE articles SET saved=1 WHERE url=? AND saved=0", (url,)
+            ).rowcount
+            if recovered:
+                db.execute("DELETE FROM article_anchors WHERE url=?", (url,))
+    if inserted or recovered:
+        fragment = urlsplit(original).fragment
+        if fragment:
+            db.execute("INSERT INTO article_anchors VALUES(?,?)", (url, fragment))
+    return url, inserted and key not in saved and key != EARTHRISE
 
 
 def tick(db, now, collector=None, requested=None):
@@ -305,25 +334,9 @@ def tick(db, now, collector=None, requested=None):
                 raise ValueError("Collection claim expired")
             new_urls = []
             for key, item in by_url.items():
-                first_seen, original = saved.get(key, (finished, item["url"]))
-                url = link(original) if key in saved else key
-                if key == EARTHRISE:
-                    url = existing_earthrise(db, url)
-                fragment = urlsplit(original).fragment
-                published = clean(item.get("published") or "") or None
-                added = db.execute(
-                    """INSERT INTO articles(url,title,published,first_seen,saved) VALUES(?,?,?,?,?)
-                       ON CONFLICT(url) DO NOTHING""",
-                    (url, clean(item["title"]), published, first_seen, key in saved),
-                )
-                if added.rowcount:
-                    if key not in saved and key != EARTHRISE:
-                        new_urls.append(url)
-                    if fragment:
-                        db.execute("INSERT INTO article_anchors VALUES(?,?)", (url, fragment))
-                elif published:
-                    db.execute("UPDATE articles SET published=? WHERE url=? AND published IS NULL",
-                               (published, url))
+                url, added = publish_article(db, key, item, saved, finished)
+                if added:
+                    new_urls.append(url)
                 db.execute("INSERT INTO mentions VALUES(?,?)", (ident, url))
             record_update(db, ident, new_urls)
     except Exception as exc:
@@ -361,6 +374,12 @@ def imported(db, value):
         if fragment:
             anchors.append((url, fragment))
     with db:
+        # A pasted address supersedes a provider anchor, even if the owner omitted it.
+        db.executemany(
+            """DELETE FROM article_anchors WHERE url=? AND EXISTS
+               (SELECT 1 FROM articles WHERE url=article_anchors.url AND saved=0)""",
+            [(row[0],) for row in rows],
+        )
         db.executemany(
             """INSERT INTO articles(url,title,first_seen,saved) VALUES(?,?,?,1)
                        ON CONFLICT(url) DO UPDATE SET saved=1,dismissed=0""",

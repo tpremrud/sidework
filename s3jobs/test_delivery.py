@@ -401,3 +401,38 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         self.assertEqual(result["new_urls"], [
             ATLAS + "?q=*", ATLAS + "?q=", "https://[2001:db8::1]/moon",
         ])
+
+    def test_prior_saves_beat_rediscovery_but_never_override_explicit_sql_choices(self):
+        saved = feed.data_dir() / "saved"
+        saved.mkdir()
+        earth = self.earthrise()
+        for original, millis in [
+            (earth + "?utm_medium=mail#owner", "000"),
+            (ATLAS + "#z", "001"), (ATLAS + "#a", "999"),
+            (STARS + "#legacy", "000"),
+        ]:
+            name = hashlib.sha256(original.encode()).hexdigest() + ".json"
+            (saved / name).write_text(json.dumps({
+                "url": original, "savedAt": f"2026-12-01T00:00:00.{millis}Z",
+            }))
+        feed.mark(self.db, earth, "read", title="Owner title")
+        feed.mark(self.db, ATLAS, "dismiss", title="Archived")
+        feed.imported(self.db, STARS + "#preferred\tStar chart")
+        before = {a["url"]: a for a in feed.show(self.db)["articles"]}
+        result = feed.tick(self.db, 100, source(earth + "#publisher", ATLAS, STARS))
+        self.assertEqual(result["new_urls"], [])
+        with closing(feed.connect()) as reader:
+            rows = {a["url"]: a for a in feed.show(reader)["articles"]}
+        self.assertEqual(set(rows), set(before))
+        for url, anchor in [(earth, "owner"), (ATLAS, "a"), (STARS, "preferred")]:
+            self.assertEqual(rows[url], {
+                **before[url], "fragment": anchor, "saved": 1, "topics": ["astronomy"],
+            })
+
+    def test_owner_import_without_a_fragment_overrides_an_unsaved_provider_anchor(self):
+        feed.tick(self.db, 100, source(ATLAS + "#provider"))
+        feed.imported(self.db, ATLAS)
+        feed.tick(self.db, 3700, source(ATLAS + "#other"))
+        row, = feed.show(self.db)["articles"]
+        self.assertTrue(row["saved"])
+        self.assertIsNone(row["fragment"])
