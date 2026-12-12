@@ -15,7 +15,7 @@ test -d "$SIDEWORK_DATA_DIR" && env -u ARCHIL_API_KEY -u ARCHIL_REGION \
   -u ARCHIL_DISK_ID -u SIDEWORK_ARCHIL_KEY_FILE npm --prefix desktop start
 ```
 
-Wait for **Daily project brief**. A new library selects the recorded Snake result. If you already have work here, select **Snake · Score 1 restored** under **Recorded on Archil**.
+For the full comparison, use at least 34 columns and 18 rows. Wait for **Enter View restore result** on the selected Snake row in a new library. If you already have work here, select **Snake · Score 1 restored** under **Recorded on Archil**.
 
 | In Rex | Press | What to look for |
 | --- | --- | --- |

@@ -219,7 +219,8 @@ export function Projects(props) {
   const [scroll,setScroll]=useState(0);
   const [notice,setNotice]=useState('');
   const [folder, setFolder] = useState('');
-  const registering = useRef(false);
+  const registering = useRef(null);
+  const [adding, setAdding] = useState(false);
   const {apps, registryError, registryLoaded, request, run: runApp, addApp} = useAppPreviews(
     active && !sample, detail ? pinnedDetail?.entry?.appId : null, setNotice,
   );
@@ -423,6 +424,7 @@ export function Projects(props) {
     setConfirm({kind:'replay',snapshot:pinned,originalRule:result?.rule,rule});
   }
   function appendFolder(text) {
+    if (registering.current) return;
     setFolder(value => (value + text.replace(/[\x00-\x1f\x7f]/g, '')).slice(0, 4096));
   }
 
@@ -434,16 +436,26 @@ export function Projects(props) {
       setNotice('Enter the full path to the project folder.');
       return;
     }
-    registering.current = true;
+    const registration = {inForm: true};
+    registering.current = registration;
+    setAdding(true);
+    setNotice('');
     try {
       const prepared = await addApp(path);
+      // Esc leaves the form. A completed import may add a row but must not redirect Enter.
+      if (!registration.inForm) return;
       setChosen('app-' + prepared.id);
       setPanel(null);
       setNotice(prepared.name + ' added. Press Enter to open.');
     } catch (error) {
-      setNotice(error.code === 'ENOENT' ? 'Could not find the folder, manifest or a listed file.' : error.message);
+      if (!registration.inForm) return;
+      if (error.code === 'ENOENT') setNotice('Could not find the folder, manifest or a listed file.');
+      else if (error instanceof SyntaxError) setNotice('Check the JSON in sidework-app.json.');
+      else if (error.code) setNotice('Could not read or save the app files.');
+      else setNotice(error.message);
     } finally {
-      registering.current = false;
+      registering.current = null;
+      setAdding(false);
     }
   }
 
@@ -459,7 +471,13 @@ export function Projects(props) {
   usePaste(appendFolder, {isActive: active && panel === 'add-app'});
   useInput((input,key)=>{
     if (active && panel === 'add-app') {
-      if (key.eventType === 'release' || key.escape || key.tab || key.meta) return;
+      if (key.eventType === 'release' || key.tab || key.meta) return;
+      if (key.escape) {
+        if (registering.current) registering.current.inForm = false;
+        setNotice('');
+        return;
+      }
+      if (registering.current) return;
       if (key.return) registerFolder();
       else if (key.backspace || key.delete) setFolder(value => value.slice(0, -1));
       else if (key.ctrl && input === 'u') setFolder('');
@@ -726,8 +744,9 @@ export function Projects(props) {
   }
   const feedback=[];
   if (panel === 'add-app') {
+    if (height < 10 || lines.length > height - 3) feedback.push('Open uploads and runs code');
     if (notice) feedback.push(notice);
-    feedback.push('Enter trust and add · Esc cancel');
+    feedback.push(adding ? 'Adding locally…' : 'Enter trust and add');
   }else if(confirm){
     if(confirm.kind==='collect')feedback.push('Collect two Django sources?');
     else {

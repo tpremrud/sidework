@@ -45,7 +45,7 @@ function SideWork() {
     if (input === 'q' && !key.meta && !key.ctrl) exit();
   });
 
-  const help = inProjects && projectPanel === 'add-app' ? 'Enter add · Esc cancel' : handoffs ? 'Esc back' : inProjects
+  const help = handoffs || (inProjects && projectPanel === 'add-app') ? 'Esc back' : inProjects
     ? (projectDetail ? '' : 'h handoffs · ') + projectsHelp({width, detail: projectDetail})
     : exploreHelp({width, detail: articleDetail, editing});
   const rule = () => h(Text, {dimColor: true, wrap: 'truncate-end'}, '─'.repeat(width));
