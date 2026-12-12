@@ -2,6 +2,7 @@
 
 import argparse
 from contextlib import closing
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -220,6 +221,31 @@ def source_links(brief, topic):
     return by_url
 
 
+def legacy_saves(urls):
+    # desktop/library.mjs names each save by the hash of the full URL, including its anchor.
+    directory = data_dir() / "saved"
+    saved = {}
+    if not urls or directory.is_symlink():
+        return saved
+    for path in directory.glob("*.json"):
+        try:
+            if len(path.stem) != 64 or path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
+                continue
+            record = json.loads(path.read_text(encoding="utf-8"))
+            original = record["url"]
+            url = link(original)
+            if url not in urls or hashlib.sha256(original.encode()).hexdigest() != path.stem:
+                continue
+            stamp = record["savedAt"]
+            if not isinstance(stamp, str):
+                continue
+            when = int(datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
+            saved[url] = max(saved.get(url, (when, "")), (when, urlsplit(original).fragment))
+        except (OSError, KeyError, TypeError, ValueError, OverflowError, RecursionError):
+            continue
+    return saved
+
+
 def tick(db, now, collector=None, requested=None):
     work = claim(db, now, requested.casefold() if requested else None)
     if not work:
@@ -236,6 +262,7 @@ def tick(db, now, collector=None, requested=None):
         else:
             raise ValueError("Unknown discovery backend")
         by_url = source_links(brief, topic)
+        saved = legacy_saves(by_url)
         with db:
             finished = int(time.time())
             cur = db.execute(
@@ -247,16 +274,21 @@ def tick(db, now, collector=None, requested=None):
                 raise ValueError("Collection claim expired")
             new_urls = []
             for url, item in by_url.items():
+                first_seen, fragment = saved.get(url, (finished, urlsplit(item["url"]).fragment))
+                published = clean(item.get("published") or "") or None
                 added = db.execute(
-                    """INSERT INTO articles(url,title,published,first_seen) VALUES(?,?,?,?)
+                    """INSERT INTO articles(url,title,published,first_seen,saved) VALUES(?,?,?,?,?)
                        ON CONFLICT(url) DO NOTHING""",
-                    (url, clean(item["title"]), clean(item.get("published") or "") or None, finished),
+                    (url, clean(item["title"]), published, first_seen, url in saved),
                 )
                 if added.rowcount:
-                    new_urls.append(url)
-                    fragment = urlsplit(item["url"]).fragment
+                    if url not in saved:
+                        new_urls.append(url)
                     if fragment:
                         db.execute("INSERT INTO article_anchors VALUES(?,?)", (url, fragment))
+                elif published:
+                    db.execute("UPDATE articles SET published=? WHERE url=? AND published IS NULL",
+                               (published, url))
                 db.execute("INSERT INTO mentions VALUES(?,?)", (ident, url))
             record_update(db, ident, new_urls)
     except Exception as exc:

@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+import hashlib
 from io import BytesIO
 import json
 import os
@@ -281,3 +282,43 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         self.assertEqual(after["briefs"][0]["status"], "interrupted")
         self.assertEqual(after["briefs"][0]["last_good"], before["briefs"][0])
         self.assertEqual(len(after["briefs"]), 2)
+
+    def test_discovery_preserves_a_legacy_save_without_importing_unrelated_files(self):
+        saved = feed.data_dir() / "saved"
+        saved.mkdir()
+        url = ATLAS + "?lang=en#favorite"
+        for link in (url, STARS, "sidework:field-notes/star-trails"):
+            name = hashlib.sha256(link.encode()).hexdigest() + ".json"
+            (saved / name).write_text(json.dumps({
+                "url": link, "savedAt": "2026-12-01T00:00:00.000Z",
+            }))
+        (saved / ("0" * 64 + ".json")).write_text("bad data")
+        other = ATLAS + "?lang=th"
+        (saved / ("1" * 64 + ".json")).write_text(json.dumps({
+            "url": other, "savedAt": "2026-12-01T00:00:00.000Z",
+        }))
+        before = {p.name: p.read_bytes() for p in saved.iterdir()}
+        result = feed.tick(self.db, 100, source(ATLAS + "?lang=en#new", other))
+        self.assertEqual(result["new_urls"], [other])
+        with closing(feed.connect()) as reader:
+            rows = {a["url"]: a for a in feed.show(reader)["articles"]}
+        self.assertEqual(set(rows), {ATLAS + "?lang=en", other})
+        prior = rows[ATLAS + "?lang=en"]
+        self.assertEqual((prior["saved"], prior["fragment"]), (1, "favorite"))
+        self.assertEqual(prior["first_seen"], 1796083200)
+        self.assertFalse(rows[other]["saved"])
+        self.assertEqual({p.name: p.read_bytes() for p in saved.iterdir()}, before)
+
+    def test_an_import_can_gain_a_publisher_date_without_losing_its_own_timestamp(self):
+        feed.imported(self.db, ATLAS + "#owner\tMy atlas")
+        original = feed.show(self.db)["articles"][0]
+
+        def dated(date):
+            return lambda topic: {"topic": topic, "articles": [
+                {"title": "New headline", "url": ATLAS, "published": date},
+            ]}
+
+        feed.tick(self.db, 100, dated("2026-12-01"))
+        feed.tick(self.db, 3700, dated("2026-12-11"))
+        item = feed.show(self.db)["articles"][0]
+        self.assertEqual(item, {**original, "published": "2026-12-01", "topics": ["astronomy"]})
