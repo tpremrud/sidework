@@ -1,8 +1,13 @@
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from io import BytesIO
 import json
-from contextlib import closing
 import os
+from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
+from threading import Barrier
 import unittest
 from unittest.mock import patch
 
@@ -205,3 +210,74 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(latest["status"], "interrupted")
         self.assertNotIn("private", latest["note"])
         self.assertEqual(attempts, ["Astronomy"])
+
+    def test_missed_slots_coalesce_and_racing_ticks_dispatch_only_once(self):
+        start = Barrier(2)
+        calls = []
+        now = 100 + 365 * 86400 + 19
+
+        def collect(topic):
+            calls.append(topic)
+            return source(ATLAS)(topic)
+
+        def tick(requested):
+            with closing(feed.connect()) as db:
+                start.wait(timeout=5)
+                return feed.tick(db, now, collect, requested)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(tick, [None, "Astronomy"]))
+        self.assertCountEqual([result["status"] for result in results], ["idle", "ready"])
+        self.assertEqual(feed.tick(self.db, now, collect)["status"], "idle")
+        self.assertEqual(calls, ["Astronomy"])
+        state = feed.show(self.db)
+        self.assertEqual([b["slot"] for b in state["briefs"]], [100])
+        self.assertEqual(state["topics"][0]["due"], now - 19 + 3600)
+
+    def test_overlapping_topics_cannot_both_introduce_the_same_link(self):
+        feed.follow(self.db, "Maps", "hourly", 100)
+        simultaneous = Barrier(2)
+
+        def collect(topic):
+            simultaneous.wait(timeout=5)
+            return source(ATLAS + "#" + topic)(topic)
+
+        def tick(topic):
+            with closing(feed.connect()) as db:
+                return feed.tick(db, 100, collect, topic)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(tick, ["Astronomy", "Maps"]))
+        self.assertCountEqual([r["new_count"] for r in results], [0, 1])
+        self.assertEqual([r["count"] for r in results], [1, 1])
+        articles = feed.show(self.db)["articles"]
+        self.assertEqual(len(articles), 1)
+        self.assertCountEqual(articles[0]["topics"], ["astronomy", "maps"])
+
+    def test_process_exit_during_publication_is_atomic_and_does_not_repeat_the_request(self):
+        feed.tick(self.db, 100, source(ATLAS))
+        feed.mark(self.db, ATLAS, "save")
+        feed.mark(self.db, ATLAS, "read")
+        before = feed.show(self.db)
+        crash = """
+import os
+import feed
+db = feed.connect()
+db.create_function("stop_now", 0, lambda: os._exit(83))
+db.execute("CREATE TEMP TRIGGER power_loss AFTER INSERT ON mentions BEGIN SELECT stop_now(); END")
+feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
+    {"title": "Stars", "url": "https://example.org/stars"}
+]})
+"""
+        process = subprocess.run([sys.executable, "-B", "-c", crash],
+                                 cwd=Path(__file__).parent, timeout=10)
+        self.assertEqual(process.returncode, 83)
+        with closing(feed.connect()) as reopened:
+            self.assertEqual(feed.show(reopened)["briefs"][0]["status"], "collecting")
+            for now in (3700, 4001, 4002):
+                self.assertEqual(feed.tick(reopened, now, source(STARS))["status"], "idle")
+            after = feed.show(reopened)
+        self.assertEqual(after["articles"], before["articles"])
+        self.assertEqual(after["briefs"][0]["status"], "interrupted")
+        self.assertEqual(after["briefs"][0]["last_good"], before["briefs"][0])
+        self.assertEqual(len(after["briefs"]), 2)
