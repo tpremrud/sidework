@@ -57,6 +57,26 @@ function usePaneInput(active, onKey, onPaste) {
   }, {isActive: active});
 }
 
+function previewLayout(reading, {width, space, following, png, graphics}) {
+  // Keep the next title within reach, then the credit before another title.
+  const neighbors = Math.min(following, 2, Math.max(1, space - 2));
+  const room = Math.max(0, space - neighbors);
+  const measure = Math.min(width, 64);
+  const parts = readingLines(visibleText(reading.summary), measure);
+  const credits = readingLines(reading.credit, width);
+  const spare = room - credits.length - Math.min(3, parts.length);
+  const photo = png && graphics && width >= 52 && spare >= 4;
+  const imageHeight = photo ? Math.min(7, spare) : 0;
+  const short = reading === earthrise ? 'Earthrise · NASA/Bill Anders' : 'NASA JSC · ISS069-E-71135';
+  const caption = photo ? credits : room >= 2 ? [png ? short : 'Still unavailable.'] : [];
+  const visible = Math.min(width < 52 ? 2 : 6, room - caption.length - imageHeight);
+  const summary = parts.slice(0, visible);
+  if (summary.length && parts.length > visible) {
+    summary[visible - 1] = rowText(summary[visible - 1] + '…', measure);
+  }
+  return {summary, caption, imageHeight};
+}
+
 function useReaderNotice(active, width, update, delivery) {
   const [announced, setAnnounced] = useState('');
   const both = update && delivery && update + ' · ' + delivery;
@@ -549,7 +569,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       if (inboxRoute && index === 0) add('i Inbox · ' + text, 'label');
       else add(text, 'quiet');
     }
-    pinned = Math.min(lines.length, Math.max(0, count - 5));
+    pinned = Math.min(lines.length, Math.max(0, count - 3));
     if (filter === 'Inbox' && quietBrief && receipts.length <= 2 && !savedPreview) add('No saved articles.', 'quiet');
     if (!entries.length) {
       add(filter === 'Saved' ? 'No saved articles.' : 'No articles here yet.','quiet');
@@ -567,8 +587,9 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
         continue;
       }
       const [firstLine, nextLine, ...more] = readingLines(row, width - 2);
-      pick(firstLine, true);
-      if (nextLine) add('  ' + nextLine + (more.length ? '…' : ''), 'selected');
+      const wrapTitle = nextLine && count - pinned >= 4;
+      pick(firstLine + (nextLine && !wrapTitle ? '…' : ''), true);
+      if (wrapTitle) add('  ' + nextLine + (more.length ? '…' : ''), 'selected');
       const availability = reading === earthrise ? 'Included · Readable' : reading ? 'Contents saved' : 'Link only';
       const stage = item.is_read ? 'Read' : 'Unread';
       add(item.url === article.url ? 'Included sample · Readable' : availability+' · '+stage,'label');
@@ -582,22 +603,11 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       if (reading?.summary) {
         const availability = reading.origin ? ' · ' + reading.origin : width < 52 ? ' · o original' : '';
         add('Summary available' + availability, 'quiet');
-        const reserve = Math.min(2, entries.length - articleIndex - 1);
-        const room = Math.max(0, count - lines.length + articleIndex - reserve);
-        const limit = Math.min(width, 64);
-        const parts = readingLines(visibleText(reading.summary), limit);
-        const credits = readingLines(reading.credit, width);
-        const space = room - credits.length - Math.min(3, parts.length);
-        const showPhoto = previewPng && graphics && width >= 52 && space >= 4;
-        const shortCredit = reading === earthrise ? 'NASA/Bill Anders' : 'NASA JSC · ISS069-E-71135';
-        const caption = showPhoto ? credits : room >= 2 ? [
-          previewPng ? (reading === earthrise ? 'Earthrise · ' : '') + shortCredit : 'Still unavailable.',
-        ] : [];
-        const imageHeight = showPhoto ? Math.min(7, space) : 0;
-        const shown = Math.min(width < 52 ? 2 : 6, room - caption.length - imageHeight);
-        parts.slice(0, shown).forEach((part, index) => {
-          add(index === shown - 1 && parts.length > shown ? rowText(part + '…', limit) : part);
+        const {summary, caption, imageHeight} = previewLayout(reading, {
+          width, space: count - lines.length + articleIndex, following: entries.length - articleIndex - 1,
+          png: previewPng, graphics,
         });
+        for (const part of summary) add(part);
         if (imageHeight) {
           preview = {index: lines.length, height: imageHeight};
           for (let n = 0; n < imageHeight; n++) lines.push(null);

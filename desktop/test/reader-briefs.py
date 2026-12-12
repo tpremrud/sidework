@@ -47,6 +47,17 @@ def example(library, width, height, briefs, articles):
         return PTY['read_frame'](fd, width, height, lambda s: 'Reading list' in s)
 
 
+def tight_preview(folder, width, height):
+    interrupted = dict(failed, id='i', topic='coast', name='Coast', status='interrupted')
+    frame = example(folder, width, height, [quiet, interrupted, failed, arrival], [featured, fresh])
+    for hint in ('Latest', 'Interrupted', 'Failed', '› ★✓ Apollo', 'Included', '↵ read'):
+        assert hint in frame, frame
+    if height >= 18:
+        for hint in ('On December', 'NASA/Bill Anders', fresh['title']):
+            assert hint in frame, frame
+    print(f'PASS {width}×{height} · selected preview keeps both outstanding results')
+
+
 def check(root, width, height):
     mixed = example(root / 'mixed', width, height, [quiet, arrival], [fresh])
     assert 'No saved articles.' not in mixed and 'Earlier' in mixed and fresh['title'] in mixed, mixed
@@ -73,3 +84,5 @@ if __name__ == '__main__':
             root = Path(tmp) / str(columns)
             root.mkdir()
             check(root, columns, rows)
+            tight_preview(root / 'full', columns, rows)
+            tight_preview(root / 'short', columns, 14)
