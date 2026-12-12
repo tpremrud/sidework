@@ -31,6 +31,8 @@ def route(root, w, h, rolled):
         for i in range(2, 28):
             listing = press(b'j', f'› ★ Note {i:02d}')
         assert 'i Inbox' in listing and 'Reading list · Saved' in listing, listing
+        if rolled:
+            assert '0 found' in listing, listing
         listing = press(b'i', 'Reading list · Inbox')
         assert '› French archive' in listing and 'English archive' in listing, listing
         press(b'o', 'Opened original.')

@@ -296,6 +296,18 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     : null;
   const selected=entries.find(a=>a.url===chosen) || savedPreview || entries[0];
   const focused = selected?.url;
+  const target = selected && originalLink(selected);
+  const openAttempt = useRef(0);
+  const [openFeedback, setOpenFeedback] = useState('');
+  useLayoutEffect(() => {
+    openAttempt.current++;
+    setOpenFeedback('');
+  }, [active, detail, editing, filter, screen, target]);
+  useEffect(() => {
+    if (!openFeedback) return;
+    const timer = setTimeout(() => setOpenFeedback(''), 2400);
+    return () => clearTimeout(timer);
+  }, [openFeedback]);
   useLayoutEffect(() => {
     if (active && listReady && !detail && !editing && !waitingForSave && screen === 'articles'
         && focused && focused !== chosen) setChosen(focused);
@@ -428,6 +440,10 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(key.ctrl||key.meta)return;
     if (key.eventType === 'repeat' && !key.downArrow && !key.upArrow && input !== 'j' && input !== 'k') return;
     endBatch();
+    if (input !== 'o') {
+      openAttempt.current++;
+      setOpenFeedback('');
+    }
     if(input==='t') {setScreen(s=>s==='articles'?'topics':'articles');setNotice('');return;}
     const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
     if(screen==='topics') {
@@ -456,7 +472,11 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     else if(input==='f')void retrieve();
     else if(input==='m')void makeSummary();
     else if(input==='o' && selected) {
-      openOriginal(originalLink(selected)).then(() => setNotice('Opened original.'), () => setNotice('Could not open original.'));
+      const attempt = ++openAttempt.current;
+      const report = message => {
+        if (attempt === openAttempt.current) setOpenFeedback(message);
+      };
+      openOriginal(target).then(() => report('Opened original.'), () => report('Could not open original.'));
     }
     else if(key.return&&selected){
       const copy = selected.url === mutnovsky.url ? storedContents(selected.url) : reading;
@@ -474,7 +494,18 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(editing==='topic')setDraft(old=>(old+text).slice(0,120));
     else {if(!editing)setEditing('links'); setDraft(old=>((editing?old:'')+text).slice(0,340000));}
   });
-  if(detail&&opened)return h(Reader,{key:opened.url,active,articleRow:opened,delivery,width,height,top,left});
+  if (detail && opened) {
+    let update = '';
+    if (opened.url === mutnovsky.url && focused === opened.url) {
+      if (!opened.reading) update = contents ? 'Text ready · Esc then Enter' : fetchNote;
+      else if (!opened.reading.summary) {
+        if (contents?.summary) update = 'Summary ready · Esc then Enter';
+        else if (summaryState === 'pending') update = 'Summary pending · Local';
+        else if (summaryState === 'failed') update = 'No summary · Esc to retry';
+      }
+    }
+    return h(Reader, {key: opened.url, active, articleRow: opened, delivery: delivery || update, width, height, top, left});
+  }
   if(!active)return null;
   if(!listReady)return line('Loading reading list…','quiet');
   if(waitingForSave)return h(Box, {flexDirection:'column'},
@@ -485,7 +516,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     line(editing==='topic'?'Edit the topic, then press Enter.':'One URL per line. Optionally add a tab and title.','quiet'),
     line('› '+visibleText(draft).slice(-Math.max(6,width-4)),'selected'),
     line(busy?'Saving…':notice,'quiet'));
-  const msg=busy ? 'Saving…' : listError || (eligible && fetchNote) || notice || state.warning || legacy.warning;
+  const msg = busy ? 'Saving…' : openFeedback || listError || (eligible && fetchNote) || notice || state.warning || legacy.warning;
   const hints = [];
   if (screen === 'articles') {
     hints.push('a paste · x views · t topics');
@@ -501,9 +532,11 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const pick=(text,selected)=>{if(selected)marker=lines.length;add((selected?'› ':'  ')+text,selected?'selected':undefined);};
   if(screen==='topics'){
     add('Followed interests','title');
-    const action = subscription ? 'apply cadence' : storedTopic ? 'resume' : 'follow';
-    add('↵ '+action+' · c cadence ('+cadence+')'+(storedTopic ? '' : ' · e edit suggestion')+
-      ' · a new'+(subscription ? ' · u pause' : '')+' · t back','quiet');
+    const action = subscription ? 'apply' : storedTopic ? 'resume' : 'follow';
+    const shortcut = subscription ? 'u pause · ' : storedTopic ? '' : 'e edit · ';
+    add('↵ ' + action + ' · c cadence (' + cadence + ')', 'label');
+    add(shortcut + 'a new · t back', 'quiet');
+    pinned = Math.min(lines.length, Math.max(0, count - 1));
     for(const name of names){
       const own=state.topics.find(t=>t.name===name);
       pick(name+(own?' · '+(own.enabled?own.cadence:'paused'):state.suggested.includes(name)?' · from Saved':''),name===topic);
@@ -513,7 +546,18 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     add('Reading list · '+filter,'title');
     for (const [index, text] of receipts.entries()) {
       const route = filter !== 'Inbox' && index === 0 && firstArrival;
-      add((route ? 'i Inbox · ' : '') + text, route ? 'label' : 'quiet');
+      if (!route) {
+        add(text, 'quiet');
+        continue;
+      }
+      const prefix = 'i Inbox · ';
+      const outcome = prefix.length + text.length <= width ? text
+        : text.replace(/^Latest check · /, 'Latest · ').replace(/ new articles? · /, ' new · ');
+      if (prefix.length + outcome.length <= width) add(prefix + outcome, 'label');
+      else {
+        add('i Inbox', 'label');
+        add(text, 'quiet');
+      }
     }
     pinned = Math.min(lines.length, Math.max(0, count - 5));
     if (filter === 'Inbox' && quietBrief && receipts.length <= 2 && !savedPreview) add('No saved articles.', 'quiet');
