@@ -14,6 +14,11 @@ PARSER = Path(__file__).resolve().parents[1] / "desktop/parse-experiment.mjs"
 MAX_YAML = 16384
 MAX_DATA = 524288
 MAX_CASES = 10
+KNOWN_DATA = {
+    "7b69ab74426c4e9ec5d3c8e8da04b001e8df3cbb50eac42a19b040f5aa571fb9": "Recorded answers",
+    "1c5bd2a6031cf76e8b8f6335d91c5c3b69cc9d259e83dfbc3ff744218c4b871a": "Recorded answers",
+    "a25faefa9e1b0dca52bff92f552074720314268323c5795e6f65435285769443": "Synthetic control",
+}
 
 
 def require(condition, message):
@@ -198,7 +203,9 @@ def plan(path):
     data = read_file(root, name, MAX_DATA)
     cases = saved_cases(data, count, variants, spec["task"])
     manifest = {
-        "display": TASKS[spec["task"]], "spec": spec, "reads": [str(root / location.name), str(root / name)], "results": str(root / results),
+        "provenance": KNOWN_DATA.get(digest(data), "Custom data"),
+        "display": TASKS[spec["task"]], "spec": spec,
+        "reads": [str(root / location.name), str(root / name)], "results": str(root / results),
         "hashes": {"yaml": digest(raw), "data": digest(data), "cases": digest(encoded(cases)),
                    "grader": digest(Path(__file__).with_name("experiment_grader.py").read_bytes())},
         "case_ids": [c["case_id"] for c in cases], "jobs": jobs, "model_calls": 0, "cost_usd": "0.00",

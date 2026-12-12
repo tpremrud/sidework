@@ -235,7 +235,7 @@ def cancel(home, run):
 
 def read_runs(home, run=None):
     with database(home) as db:
-        if run:
+        if run is not None:
             return inspect_run(db, get_run(db, run))
         if not db:
             return []

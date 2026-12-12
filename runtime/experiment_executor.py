@@ -9,7 +9,8 @@ import subprocess
 import sys
 
 from experiment_plan import require
-from experiment_store import database, event, frozen, get_run, jobs, move, output_name, pending_publication, save, snapshot
+from experiment_store import (checked_read, database, event, frozen, get_run, jobs, move, output_name,
+                              pending_publication, save, snapshot)
 from store import now
 from worker import digest, encoded
 
@@ -48,18 +49,29 @@ def run_local(home, manifest, cases, job):
     with database(home, create=True) as db:
         try:
             run = job["run"]
+            case = cases[job["case_index"]]
+            answer = case["saved_answers"][job["variant"]]
+            data = encoded({"case_id": case["case_id"], "variant": job["variant"], "answer": answer})
+            published = False
             if job["state"] == "queued":
                 move(db, job, "starting")
                 if job["state"] == "canceled":
                     return
             else:
                 move(db, job, "recovering")
-            case = cases[job["case_index"]]
-            answer = case["saved_answers"][job["variant"]]
-            move(db, job, "running")
-            data = encoded({"case_id": case["case_id"], "variant": job["variant"], "answer": answer})
-            checksum = save(manifest, run, output_name(job), data)
-            move(db, job, "saved", output_hash=checksum)
+                try:
+                    checked_read(manifest, run, output_name(job), digest(data))
+                    published = True
+                except FileNotFoundError:
+                    if job["output_hash"]:
+                        raise
+            if not published:
+                if get_run(db, run)["canceled"]:
+                    move(db, job, "canceled")
+                    return
+                move(db, job, "running")
+                save(manifest, run, output_name(job), data)
+            move(db, job, "saved", output_hash=digest(data))
             move(db, job, "verifying")
             grade = score(manifest, case, answer)
             move(db, job, "complete", grade=grade)

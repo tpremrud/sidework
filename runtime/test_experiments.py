@@ -264,3 +264,26 @@ work(home_path(), sys.argv[2])
 
     def test_unknown_user_path_is_a_safe_error(self):
         self.command("preview", "~sidework-no-user-012345/x.yaml", error="folder")
+
+    def test_an_edited_statement_cannot_borrow_the_recorded_label(self):
+        self.assertEqual(self.command("preview", self.path)["provenance"], "Recorded answers")
+        case = json.loads(self.inputs.read_text())
+        for table in ("table_II", "table_V"):
+            case[table].update(business_eft=0, individual_eft=3206)
+        case["table_V"].update(business_checks=0, individual_checks=54)
+        self.inputs.write_text(json.dumps(case))
+        run = self.wait_for_run(self.confirm()["id"])
+        self.assertEqual(run["passed"], 1)
+        self.assertEqual(run["manifest"]["provenance"], "Custom data")
+
+    def test_cancel_after_interrupted_start_never_creates_a_new_answer(self):
+        run = self.confirm(None, None, "--queue-only")["id"]
+        self.corrupt("UPDATE experiment_jobs SET state='starting',attempt=1 WHERE run=? AND slot=0", run)
+        self.command("cancel", run)
+        report = self.wait_for_run(run)
+        self.assertEqual([j["state"] for j in report["jobs"]], ["canceled", "canceled"])
+        self.assertFalse(list((self.folder / "results" / run).glob("job-*.json")))
+
+    def test_an_empty_id_never_opens_or_acts_on_history(self):
+        for action in ("show", "cancel", "resume"):
+            self.command(action, "", error="Unknown experiment")
