@@ -43,3 +43,9 @@ test('the last good date stays separate from a failed check and a long topic', (
   assert.deepEqual(briefLines([{...failure, last_good: first}]), lines);
   assert.doesNotMatch(lines.join(' '), /private/);
 });
+
+test('an unavailable initial list is different from an empty inbox', () => {
+  assert.equal(deliveryBadge(null, [first]), '');
+  assert.equal(deliveryBadge([first], null), '');
+  assert.equal(deliveryBadge([], [first]), '1 new article · Esc to list');
+});

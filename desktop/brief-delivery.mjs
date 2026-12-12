@@ -35,6 +35,7 @@ export function briefLines(briefs) {
 }
 
 export function deliveryBadge(viewed, briefs) {
+  if (!viewed || !briefs) return '';
   const seen = new Map(viewed.map(brief => [brief.id, brief.status]));
   const changes = briefs.filter(brief => seen.get(brief.id) !== brief.status);
   const latest = changes[0];
@@ -50,7 +51,7 @@ export function deliveryBadge(viewed, briefs) {
 export function useBriefDelivery({briefs, active, detail}) {
   const [viewed, setViewed] = useState(briefs);
   useEffect(() => {
-    if (active && !detail) setViewed(briefs);
-  }, [briefs, active, detail]);
+    if (briefs && (!viewed || (active && !detail))) setViewed(briefs);
+  }, [briefs, active, detail, viewed]);
   return active && detail ? deliveryBadge(viewed, briefs) : '';
 }
