@@ -205,8 +205,7 @@ async function snakePreview() {
   try {
     const record = JSON.parse(await readFile(join(dataRoot(), 'snake-preview.json'), 'utf8'));
     if (record?.project !== 'Snake' || typeof record.status !== 'string' ||
-        !Array.isArray(record.events) || record.events.some(event => typeof event?.phase !== 'string' ||
-          (event.detail != null && typeof event.detail !== 'string'))) {
+        readEvents(record.events, 'time').invalidEvents) {
       throw new Error('Invalid preview');
     }
     return record;
@@ -734,15 +733,14 @@ export function Projects(props) {
     setupDetail(add, setup);
   }else if(detail && current.kind === 'recorded'){
     recordedDetail(add, current, recording, panel === 'history');
-  }else if (detail && isApp && app && appDetail) {
-    if (historyOpen && app.invalidEvents) add('Invalid event skipped.', 'label');
+  }else if (detail && isApp && app && appDetail && !app.invalidEvents) {
     appDetail(add, app, historyOpen);
   }else if(detail && isApp){
-    add(app?.name || 'App unavailable', 'title');
+    add(rowText(app?.name || 'App unavailable', width), 'title');
+    if (app?.invalidEvents) add('Invalid event skipped.', 'label');
     if (historyOpen) {
       add('Run history', 'label');
-      if (app?.invalidEvents) add('Invalid event skipped.', 'label');
-      else if (!app?.events.length) add('No sandbox events recorded yet.');
+      if (!app?.events.length && !app?.invalidEvents) add('No sandbox events recorded yet.');
       for (const event of app?.events || []) {
         add(event.phase + ' · ' + new Date(event.time).toLocaleTimeString(), 'label');
         if (event.detail) add(event.detail);
@@ -751,7 +749,7 @@ export function Projects(props) {
       const status = {ready: 'Ready to open', starting: 'Starting sandbox…', running: 'Private preview running',
         stopped: 'Sandbox stopped', error: 'Preview unavailable'};
       add(status[app.status] || 'Checking sandbox…', 'label');
-      const lastEvent = app.events.at(-1);
+      const lastEvent = !app.invalidEvents && app.events.at(-1);
       if (lastEvent && ['stopped','error'].includes(app.status)) {
         add(lastEvent.detail || lastEvent.phase);
       }

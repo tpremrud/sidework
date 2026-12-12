@@ -48,10 +48,10 @@ export function appAction(status) {
 
 export function readEvents(value, timeKey) {
   if (!Array.isArray(value)) return {events:[], invalidEvents:true};
-  const events = value.filter(event => typeof event?.phase === 'string' && event.phase.trim() &&
+  const events = value.filter(event => typeof event?.phase === 'string' && /[^\p{Cc}\p{Cf}\s]/u.test(event.phase) &&
     (event.detail == null || typeof event.detail === 'string') &&
     typeof event[timeKey] === 'string' && Number.isFinite(Date.parse(event[timeKey])) &&
-    (timeKey !== 'at' || Number.isSafeInteger(event.attempt)));
+    (timeKey !== 'at' || (Number.isSafeInteger(event.attempt) && event.attempt > 0)));
   return {events, invalidEvents:events.length !== value.length};
 }
 

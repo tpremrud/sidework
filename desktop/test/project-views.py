@@ -1,4 +1,5 @@
 """Exercise optional Projects views in an isolated copy with local Ink fixtures."""
+import json
 import os
 from pathlib import Path
 import runpy
@@ -88,3 +89,10 @@ export function appDetail(add, app, history) {
             os.write(fd, b"\x1b")
             read_frame(fd, width, height, lambda f: "Enter Open app" in f)
             print(f"PASS {width}×{height} · app history adapter")
+        state = next((library / "apps").glob("*/app.json")).with_name("state.json")
+        state.write_text(json.dumps({"status":"stopped", "events":[None]}))
+        with terminal(app, library, width, height) as fd:
+            read_frame(fd, width, height, lambda f: "Enter Resume app" in f)
+            os.write(fd, b"l")
+            invalid = read_frame(fd, width, height, lambda f: "Invalid event" in f)
+            assert "Recovery history" not in invalid, invalid
