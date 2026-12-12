@@ -3,6 +3,7 @@ from contextlib import closing, contextmanager
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import subprocess
 from tempfile import TemporaryDirectory
@@ -32,6 +33,22 @@ def explore(folder, w, h, hook=reader['HOOK']):
         press(b'', 'Daily project brief')
         press(b'\t', 'Reading list')
         yield press
+
+
+def bundled(folder, w, h):
+    source = ROOT / 'desktop/articles/star-trails.html'
+    paragraphs = re.findall(r'<p>(.*?)</p>', source.read_text())
+    assert len(paragraphs) == 3
+    with explore(folder, w, h) as press:
+        press(b'j', 'Included sample')
+        first = press(b'\r', 'o original')
+        full = reader['capture'](press, first)[0] if re.search(r'\d+–\d+ of \d+', first) else first
+        words = ' '.join(full.split())
+        assert all(text in words for text in paragraphs), words
+        assert 'Illustration by SideWork.' in words and 'NASA TEXT' not in words
+        press(b'o', 'Opened original.')
+        assert (folder / 'opened').read_text() == source.as_uri()
+        assert not (folder / 'requests').exists()
 
 
 def reviewed(folder, w, h):
@@ -112,7 +129,7 @@ if __name__ == '__main__':
     errors = []
     with TemporaryDirectory() as tmp:
         for w, h in [(34, 18), (95, 28)]:
-            for check in [reviewed, focus, filters, long_link, wide_characters]:
+            for check in [bundled, reviewed, focus, filters, long_link, wide_characters]:
                 try:
                     check(Path(tmp) / f'{check.__name__}-{w}', w, h)
                     print(f'PASS {w}×{h} · {check.__name__}')

@@ -10,7 +10,7 @@ function digest(text) {
 export function positionFor(url, reading) {
   const directory = join(dataRoot(), 'positions');
   const path = join(directory, digest(reading ? url : 'link\0' + url) + '.json');
-  const version = digest(reading?.body?.join('\n\n') ?? reading?.excerpt ?? url);
+  const version = digest(reading?.body?.join('\n\n') ?? url);
   return {
     load() {
       try {

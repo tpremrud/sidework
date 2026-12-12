@@ -102,9 +102,9 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
     if (reading.byline) add('author', reading.byline, 'quiet', measure);
     if (reading.summary) add('summary-heading', reading.origin
       ? 'SUMMARY · ' + reading.origin.toUpperCase() + ' EXTRACT' : 'SIDEWORK SUMMARY', 'label');
-    if (reading.summary || reading.excerpt) add('summary', reading.summary || reading.excerpt, undefined, measure);
+    if (reading.summary) add('summary', reading.summary, undefined, measure);
     if (reading.body) {
-      add('body-heading', 'NASA TEXT', 'label');
+      add('body-heading', reading === article ? 'FIELD NOTES' : 'NASA TEXT', 'label');
       add('p0', reading.body[0], undefined, measure);
     }
     add('before-image', '');

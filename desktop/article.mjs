@@ -39,7 +39,11 @@ export const article = {
   publisher: 'SideWork Field Notes',
   publishedAt: '2026-12-06',
   url: new URL('./articles/star-trails.html', import.meta.url).href,
-  excerpt: 'Point a camera toward the north celestial pole and leave its shutter open. As Earth turns, stars trace arcs around a point that barely moves.',
+  body: [
+    'Point a camera toward the north celestial pole and leave its shutter open. As Earth turns, stars trace arcs around a point that barely moves.',
+    'Follow two trails in the illustration, one close to the center and one near the edge. Both turn through about the same angle. The outer star travels farther across the frame in the same time, so its streak looks longer.',
+    'The ridges stay sharp because the camera stays fixed to the ground. They give the eye a still reference for the turning sky.',
+  ],
   imagePath: fileURLToPath(new URL('./articles/star-trails.png', import.meta.url)),
   imageHash: 'c52fc9eae00cc8afccd1f6a88214ae1b553689eccee43ff53fda93c847677796',
   alt: 'Pale star trails curve above three mountain ridges.',
