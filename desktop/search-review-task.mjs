@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
 import {checkReview, lossId} from './search-review-data.mjs';
-import {gradeAnswer, prepareTask, taskFiles, unchanged} from './search-review-files.mjs';
+import {answerVersion, gradeAnswer, prepareTask, taskFiles} from './search-review-files.mjs';
 import {wrapParagraph} from './text.mjs';
 
 const h = React.createElement;
@@ -29,14 +29,15 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
   const [files, setFiles] = useState(null);
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState('');
-  const [answer, setAnswer] = useState(null);
+  const [lastCheck, setLastCheck] = useState(null);
+  const answer = lastCheck?.result ? lastCheck : null;
   const [busy, setBusy] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const pending = useRef(null);
 
   function unavailable() {
     setFiles(null);
-    setAnswer(null);
+    setLastCheck(null);
     setNotice('Task files unavailable');
     setBusy(false);
   }
@@ -54,34 +55,44 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
     return () => controller.abort();
   }, [review, attempt]);
 
+  function stillCurrent(check) {
+    try {
+      if (saved !== taskFiles(files)) throw new Error('Task changed');
+    } catch {
+      unavailable();
+      return false;
+    }
+    if (check && answerVersion(files, check.example) !== check.digest) {
+      setLastCheck(null);
+      setNotice(check.example ? 'Example changed' : 'Reply changed · Recheck');
+      return false;
+    }
+    return true;
+  }
+
   useEffect(() => {
     if (!files || busy) return;
-    const timer = setInterval(() => {
-      try {
-        if (saved !== taskFiles(files)) return unavailable();
-        if (!answer || unchanged(files, answer)) return;
-      } catch {
-        if (!answer) return unavailable();
-      }
-      setAnswer(null);
-      setNotice(answer.example ? 'Example changed' : 'Reply changed · Recheck');
-    }, 500);
+    const timer = setInterval(() => stillCurrent(lastCheck), 500);
     return () => clearInterval(timer);
-  }, [answer, files, busy, saved]);
+  }, [lastCheck, files, busy, saved]);
 
   async function grade(example) {
     const {signal} = pending.current;
+    const version = {example, digest:answerVersion(files, example)};
     setBusy(true);
+    let checked;
     try {
-      const checked = await gradeAnswer(review, files, example, signal);
-      if (signal.aborted) return;
-      if (checked.issue) setNotice(checked.issue);
-      else { setAnswer(checked); setNotice(''); }
+      checked = await gradeAnswer(review, files, example, signal);
     } catch {
-      if (!signal.aborted) setNotice(example ? 'Example unavailable' : 'Invalid reply · No grade');
-    } finally {
-      if (!signal.aborted) setBusy(false);
+      checked = {issue:example ? 'Example unavailable' : 'Invalid reply · No grade'};
     }
+    if (signal.aborted || !stillCurrent(version)) {
+      if (!signal.aborted) setBusy(false);
+      return;
+    }
+    setLastCheck({...version, ...checked});
+    setNotice(checked.issue ?? '');
+    setBusy(false);
   }
 
   useInput((input, key) => {
@@ -89,7 +100,7 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
       || key.meta || key.ctrl || key.tab) return;
     if (key.escape) {
       deferInput();
-      if (answer) setAnswer(null);
+      if (answer) setLastCheck(null);
       else onClose();
       return;
     }
@@ -145,7 +156,7 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
       add('Only you share the task.');
       actions.push('Enter save locally', 'e Example reply');
     }
-    if (notice) add(notice, 'label');
+    for (const line of notice.split('\n')) if (line) add(line, 'label');
     actions.push('Offline · 0 model calls');
   }
   return h(Box, {width, height, flexDirection:'column', overflow:'hidden'},

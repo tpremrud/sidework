@@ -71,28 +71,42 @@ function readAnswer(files, example) {
   return {assignment, reply, bytes, digest};
 }
 
-export function unchanged(files, answer) {
-  return readAnswer(files, answer.example)?.digest === answer.digest;
+export function answerVersion(files, example) {
+  try {
+    return readAnswer(files, example)?.digest ?? 'missing';
+  } catch {
+    return 'unavailable';
+  }
 }
 
 export async function gradeAnswer(review, files, example, signal) {
   const input = readAnswer(files, example);
   if (!input) return {issue:example ? 'Example unavailable' : 'No reply.json · 0 of 2'};
-  const response = JSON.parse(input.bytes);
+  const raw = input.bytes.toString('utf8');
+  const response = JSON.parse(raw);
   check(response.schema === 'sidework.search-review.reply.v1' && response.assignment_sha256 === taskHash
-    && response.run_id === review.result.run_id && typeof response.choices === 'object' && response.choices);
+    && response.run_id === review.result.run_id && Object.keys(response).length === 4
+    && typeof response.choices === 'object' && response.choices && !Array.isArray(response.choices));
   const ids = Object.keys(response.choices);
-  if (ids.length < 2 && ids.every(id => id === lossId || id === winId)) {
-    return {issue:'Incomplete · ' + ids.length + ' of 2 answers'};
+  const items = [review.result.inspection, review.result.pin];
+  // This envelope contains four named fields and one key per choice. JSON.parse silently collapses repeats.
+  check(raw.match(/"\s*:/gu)?.length === 4 + ids.length);
+  for (const id of ids) {
+    const item = items.find(row => row.id === id);
+    check(item && [item.before.product_id, item.after.product_id].includes(response.choices[id]));
+  }
+  if (ids.length < 2) {
+    const missing = !ids.length ? 'both cases' : ids.includes(winId) ? 'pink lights' : 'sewing machine';
+    return {issue:'Incomplete · ' + ids.length + ' of 2\nMissing ' + missing};
   }
   const result = await score('grade', ['--assignment', input.assignment, '--reply', input.reply], signal);
   const answer = {example, digest:input.digest, result};
   checkReview(review);
-  check(unchanged(files, answer) && result.status === 'graded' && result.assignment_sha256 === taskHash
+  check(answerVersion(files, example) === input.digest && result.status === 'graded' && result.assignment_sha256 === taskHash
     && result.input_sha256 === review.result.input_sha256 && result.run_id === review.result.run_id
     && result.source_rows_sha256 === review.result.source_rows_sha256 && result.expected === 2
     && result.cases.length === 2 && result.correct === result.cases.filter(item => item.correct).length);
-  for (const item of [review.result.inspection, review.result.pin]) {
+  for (const item of items) {
     const choice = result.cases.find(row => row.id === item.id);
     const chosen = [item.before, item.after].find(product => product.product_id === choice.selected_product_id);
     check(chosen && choice.selected_product_id === response.choices[item.id] && choice.correct === (chosen.label === 'E'));

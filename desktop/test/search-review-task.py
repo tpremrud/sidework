@@ -70,6 +70,64 @@ def task(app, library, size):
         print("PASS", size, "· reopen the same task without a new run")
 
 
+
+def feedback(app, library, size):
+    folder = library / "search-review/agent"
+    reply = folder / "reply.json"
+    source = json.loads((ROOT / FIXTURES / "reply.json").read_bytes())
+    with terminal(app, library, *size) as fd:
+        see, press = controls(fd, *size)
+        helpers["choose_review"](see, press)
+        press(b"\r", "t Agent task")
+        press(b"t", "Enter save")
+        press(b"\r", "g Check")
+        for index, bad in enumerate(({"us:80253": None}, {"us:80253": "B0757VK1YX"}, [], {"other": "PRIVATE_TEXT"})):
+            reply.write_text(json.dumps({**source, "choices": bad}))
+            if index:
+                see("Reply changed")
+            invalid = press(b"g", "Invalid reply", "No grade")
+            assert "of 2" not in invalid and "PRIVATE" not in invalid, invalid
+        for key in ("us:80253", "us:91984"):
+            partial = {**source, "choices": {key: source["choices"][key]}}
+            reply.write_text(json.dumps(partial))
+            missing = "sewing machine" if key == "us:80253" else "pink lights"
+            press(b"g", "Incomplete", "1 of 2", missing)
+            reply.write_text(json.dumps(source))
+            notice = see("Reply changed")
+            assert "Incomplete" not in notice and "exact" not in notice, notice
+        press(b"g", "2 of 2 exact")
+        press(b"\x1b", "g Check")
+        reply.write_text(json.dumps(source).replace('"us:80253":', '"us:80253":null,"us:80253":'))
+        press(b"g", "Invalid reply")
+        reply.write_bytes(b"x" * 65537)
+        see("Reply changed")
+        press(b"g", "Invalid reply")
+        reply.unlink()
+        see("Reply changed")
+        reply.symlink_to(app / FIXTURES / "reply.json")
+        press(b"g", "Invalid reply")
+        reply.unlink()
+        press(b"g", "0 of 2")
+
+        verifier = app / "runtime/search_review.py"
+        clean = verifier.read_bytes()
+        guide = folder / "TASK.md"
+        original = guide.read_bytes()
+        try:
+            verifier.write_bytes(b"import time;time.sleep(0.6)\n" + clean)
+            press(b"e", "Checking local files")
+            guide.write_text("PRIVATE_TASK_CHANGED")
+            first = helpers["first"]["HELPERS"]["read_frame"](
+                fd, *size, lambda frame: "Checking local files" not in frame)
+            assert "Task files unavailable" in first and "Example" not in first and "PRIVATE" not in first, first
+        finally:
+            guide.write_bytes(original)
+            verifier.write_bytes(clean)
+        press(b"\r", "g Check")
+        press(b"e", "Example reply", "2 of 2 exact")
+    print("PASS", size, "· partial membership, feedback invalidation, damaged guide during example and recovery")
+
+
 def stage(app):
     helpers["stage"](app)
     helpers["install_evidence"](app)
@@ -85,4 +143,5 @@ if __name__ == "__main__":
             app = Path(tmp) / "app"
             stage(app)
             for size in helpers["SIZES"]:
+                feedback(app, app / f"feedback-{size[0]}", size)
                 task(app, app / f"task-{size[0]}", size)
