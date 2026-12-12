@@ -81,7 +81,7 @@ def lines(records):
 def score(expected, data, grade):
     """An ambiguous exchange fails as a batch. An omitted attempt stays missing."""
     observed = {}
-    for line in data.decode().splitlines():
+    for line in data.splitlines():
         record = json.loads(line, object_pairs_hook=unique)
         if not isinstance(record, dict) or not isinstance(record.get("id"), str):
             raise ValueError("Invalid result envelope")
@@ -116,15 +116,56 @@ def score(expected, data, grade):
                 row["outcome"] = "invalid"
         entries.append(row)
     completed = sum(r["status"] == "completed" for r in entries)
+    valid = sum(r["grade"] is not None for r in entries)
     passes = sum(r.get("outcome") == "pass" for r in entries)
     return {
         "expected": len(expected),
         "completed": completed,
         "passes": passes,
-        "complete": completed == len(expected),
+        "graded": valid,
+        "complete": valid == len(expected),
         "results_sha256": digest(data),
         "entries": entries,
     }
+
+
+def grade_refund(date, raw):
+    _, check = verified_modules()
+    case = packet(date)
+    grade = check(case, raw)
+    if (
+        tuple(grade["reference"][k] for k in ("eft", "checks", "issued"))
+        != SOURCE_TOTALS[date]
+    ):
+        raise RuntimeError("Independent reference disagrees with source-derived key")
+    # Pre-results sensitivity check for the specific row_id alias found in seeded review.
+    # Keep every original verdict. Never discard extra keys or coerce amounts or periods.
+    alias = json.loads(raw, object_pairs_hook=unique)
+    changed = 0
+    for cell in alias["evidence"]:
+        if isinstance(cell, dict) and set(cell) == {"row_id", "column", "value"}:
+            cell["row"] = cell.pop("row_id")
+            changed += 1
+    if changed:
+        alternate = check(case, json.dumps(alias))
+        grade["format_diagnostic"] = {
+            "row_id_alias_count": changed,
+            "numbers_ok": alternate["numbers_ok"],
+            "evidence_ok": alternate["evidence_ok"],
+            "passed": alternate["passed"],
+        }
+    return grade
+
+
+def paired_outcome(report):
+    if not report["complete"]:
+        return "incomplete"
+    documents, note = (row["grade"]["passed"] for row in report["entries"])
+    if documents and note:
+        return "both pass"
+    if documents or note:
+        return "documents only" if documents else "note only"
+    return "neither passes"
 
 
 def main():
@@ -143,23 +184,12 @@ def main():
         return
     if args.frozen.read_bytes() != raw or args.returned is None:
         raise ValueError("Supply the exact frozen request file and the returned JSONL")
-    _, check = verified_modules()
-    case = packet(args.date)
-
-    def grade_refund(key, text):
-        grade = check(case, text)
-        if (
-            tuple(grade["reference"][k] for k in ("eft", "checks", "issued"))
-            != SOURCE_TOTALS[args.date]
-        ):
-            raise RuntimeError(
-                "Independent reference disagrees with source-derived key"
-            )
-        return grade
-
     report = score(
-        [r["id"] for r in expected], args.returned.read_bytes(), grade_refund
+        [r["id"] for r in expected],
+        args.returned.read_bytes(),
+        lambda key, raw: grade_refund(args.date, raw),
     )
+    report["pair_outcome"] = paired_outcome(report)
     report["requests_sha256"] = digest(raw)
     report["scorer_sha256"] = digest(Path(__file__).read_bytes())
     report["grader_sha256"] = HASHES["runtime/experiment_verifier.py"]
