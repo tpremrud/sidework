@@ -59,3 +59,17 @@ Data attribution is in [the search experiment readme](../README.md).
 `prepare_household_draws.py` joins the two saved multilingual development runs with the pinned prepared training metadata. It samples Spanish and Japanese household cases independently, using only text to screen candidates and a fixed hash to draw pairs. Both product titles and the query must match the household vocabulary. Additional terms screen excluded product categories. Inspect selected records before any future dispatch.
 
 The offline draw produced 12 cases per locale. The Spanish set has two priority losses. The Japanese set has zero. Use it to check coverage and product types. A comparative triage trial would need a larger, independent sample with positive cases in both locales. Any budget for later dispatch remains a separate decision.
+
+## Reopen the saved study queue
+
+After all responses settle, an independent file-only replay can build the compact inspection packet from the accepted grade:
+
+```sh
+python3 experiments/search/review/build_study_packet.py \
+  manifest.json requests.jsonl responses.jsonl score.json study-packet.json \
+  --manifest-sha256 "$manifest_pin" --grade-sha256 "$score_pin"
+python3 -IB runtime/search_review.py study-verify study-packet.json \
+  --sha256 "$study_packet_pin" --rule irrelevant
+```
+
+Pin the packet digest from the first command in the caller's saved run. The second command displays the original 20-case queue, exact coverage, and the second-trial recommendation under the original gate. Use the same `--case` and `--pin` flags with IDs from `case_ids` to inspect the products. The narrower rule recounts the saved order. It leaves the recommendation tied to the original gate. Keep the compact prospective artifact separate from the historical fixture. Rebuild it only from a complete grade that an independent replay reproduces.

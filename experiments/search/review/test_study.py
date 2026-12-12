@@ -1,8 +1,13 @@
 """Local scoring fixtures. Product ratings here are scripted test inputs."""
 
 import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
+from build_study_packet import build
 from prepare_household_draws import EXCLUSIONS, FAMILIES
 from prepare_study import json_line, sha
 from score_study import regrade, score
@@ -27,7 +32,11 @@ def fixture():
             products = {"before": before, "after": after}
             if index == 5 and view_index == 0:
                 products["after"] = rating(0, 0, 0, 100)
-            requests.append({"id": view["id"]})
+            context = {"query": f"Synthetic shopping case {index}", **{
+                slot: {"title": products_id, "brand": "Fixture", "color": ""}
+                for slot, products_id in zip(("a", "b"), ("Catalog A", "Catalog B"))
+            }}
+            requests.append({"id": view["id"], "input": "Scripted request.\n\n" + json_line(context).decode()})
             answer = {slot: products[view[slot]] for slot in ("a", "b")}
             responses.append({"id": view["id"], "status": "completed", "text": json.dumps(answer)})
         labels = {"before": "E", "after": "I" if index < 4 else "C" if index == 4 else "S"}
@@ -71,6 +80,31 @@ class ScoreTest(unittest.TestCase):
             regrade(changed, sha(saved), result)
         with self.assertRaisesRegex(ValueError, "original queue differs"):
             regrade(changed, sha(changed), result)
+
+    def test_study_reader_keeps_the_queue_when_the_verdict_is_hold(self):
+        manifest, requests, _, responses = fixture()
+        manifest["cases"][4]["labels"]["after"] = "S"
+        manifest_bytes = json_line(manifest)
+        response_bytes = order_independent_response_bytes(responses)
+        result = score(manifest, requests, response_bytes, False)
+        result["manifest_sha256"] = sha(manifest_bytes)
+        self.assertFalse(result["recommend_second_trial"])
+        packet = json_line(build(manifest_bytes, requests, response_bytes, json_line(result)))
+        cli = Path(__file__).resolve().parents[3] / "runtime/search_review.py"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "packet.json"
+            path.write_bytes(packet)
+            for rule, expected in (("priority", 4), ("irrelevant", 4)):
+                checked = subprocess.run([
+                    sys.executable, "-IB", str(cli), "study-verify", str(path),
+                    "--sha256", sha(packet), "--rule", rule, "--pin", result["frozen_queue_ids"][0],
+                ], capture_output=True, check=True)
+                value = json.loads(checked.stdout)
+                self.assertEqual(value["kind"], "fixture")
+                self.assertFalse(value["recommend_second_trial"])
+                self.assertEqual(value["urgent_losses"], expected)
+                self.assertEqual(value["case_ids"], result["frozen_queue_ids"])
+                self.assertEqual(value["pin"]["id"], result["frozen_queue_ids"][0])
 
     def test_pilot_does_not_grade(self):
         manifest, _, pilot, responses = fixture()

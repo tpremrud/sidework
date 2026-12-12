@@ -173,14 +173,73 @@ def grade(packet, actual_sha, task, reply):
     return {**result, "output_sha256": sha(canonical(result))}
 
 
+def verify_study(path, expected_sha, rule, pin=None, inspect=None):
+    if not DIGEST.fullmatch(expected_sha):
+        raise ValueError("trusted packet digest must be a lowercase SHA-256")
+    packet, actual = read_json(path, expected_sha)
+    if packet["schema"] != "sidework.search-triage.packet.v1":
+        raise ValueError("unsupported study packet")
+    coverage = packet["coverage"]
+    scored = coverage["pairs_complete"]
+    if (not coverage["stream_valid"] or scored != coverage["pairs_expected"]
+            or 2 * scored != coverage["valid_completions"] or 2 * scored != coverage["responses_expected"]
+            or coverage["failures_by_status"] or coverage["unexpected"] or coverage["duplicate"]
+            or coverage["malformed_envelopes"]):
+        raise ValueError("study coverage is incomplete")
+    if packet["kind"] not in {"prospective", "fixture"} or (packet["kind"] == "prospective" and scored != 200):
+        raise ValueError("unexpected evidence kind or sample size")
+    provenance = packet["provenance"]
+    names = {"manifest_sha256", "requests_sha256", "responses_sha256", "grade_sha256", "source_sha256"}
+    if set(provenance) != names or any(not DIGEST.fullmatch(value) for value in provenance.values()):
+        raise ValueError("study provenance is incomplete")
+    queue = packet["queue"]
+    ids = [row["id"] for row in queue]
+    if len(ids) != 20 or len(set(ids)) != 20 or sha(canonical(ids)) != packet["queue_sha256"]:
+        raise ValueError("frozen study queue changed")
+    cases = {}
+    for row in queue:
+        if (not re.fullmatch(r"pair-[0-9]{3}", row["id"]) or type(row["query"]) is not str
+                or type(row["risk_floor"]) is not int or not 0 <= row["risk_floor"] <= 10_000):
+            raise ValueError("invalid queued case")
+        for product in (row["before"], row["after"]):
+            if (set(product) != FIELDS | {"label"} or product["label"] not in set(LABEL_ORDER)
+                    or any(type(value) is not str for value in product.values())):
+                raise ValueError("invalid queued product")
+        category = row["before"]["label"] + row["after"]["label"]
+        if row["transition"] != category:
+            raise ValueError("queued labels differ from the transition")
+        cases[row["id"]] = {**row, "in_filter": category in RULES[rule][0] | RULES[rule][1]}
+    priority, reverse = RULES["priority"]
+    qualifies = (sum(row["transition"] in priority for row in queue) >= 5
+                 and not any(row["transition"] in reverse for row in queue))
+    if packet["recommend_second_trial"] is not qualifies:
+        raise ValueError("frozen priority verdict differs from the queue")
+    losses, gains = RULES[rule]
+    result = {
+        "schema": RESULT_SCHEMA, "status": "verified", "kind": packet["kind"], "run_id": packet["study"],
+        "input_sha256": actual, "scorer_version": VERSION, "source": SOURCE,
+        "provenance": provenance, "coverage": coverage, "sample": packet["sample"], "rule": rule,
+        "recommend_second_trial": qualifies,
+        "queue_sha256": packet["queue_sha256"], "case_ids": ids, "queue": [
+            {key: case[key] for key in ("id", "query", "transition", "in_filter", "risk_floor")}
+            for case in cases.values()
+        ],
+        "urgent_losses": sum(row["transition"] in losses for row in queue),
+        "reverse_gains": sum(row["transition"] in gains for row in queue),
+        "pin": cases[pin] if pin is not None else None,
+        "inspection": cases[inspect] if inspect is not None else None,
+    }
+    return {**result, "output_sha256": sha(canonical(result))}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
-    for command in ("verify", "handoff", "grade"):
+    for command in ("verify", "study-verify", "handoff", "grade"):
         sub = subparsers.add_parser(command)
         sub.add_argument("packet", type=Path)
         sub.add_argument("--sha256", required=True)
-        if command == "verify":
+        if command in {"verify", "study-verify"}:
             sub.add_argument("--rule", choices=RULES, required=True)
             sub.add_argument("--pin")
             sub.add_argument("--case")
@@ -191,6 +250,10 @@ def main():
             sub.add_argument("--reply", type=Path, required=True)
     args = parser.parse_args()
     try:
+        if args.command == "study-verify":
+            result = verify_study(args.packet, args.sha256, args.rule, args.pin, args.case)
+            sys.stdout.buffer.write(canonical(result))
+            return 0
         packet, digest = read_packet(args.packet, args.sha256)
         if args.command == "verify":
             result = verified(packet, digest, args.rule, args.pin, args.case)
