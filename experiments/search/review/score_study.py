@@ -21,7 +21,10 @@ def unique(pairs):
 
 
 def parse(data):
-    return json.loads(data, object_pairs_hook=unique)
+    try:
+        return json.loads(data, object_pairs_hook=unique)
+    except RecursionError as error:
+        raise ValueError("JSON value nests too deeply") from error
 
 
 def parsed_rating(text):

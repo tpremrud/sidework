@@ -44,7 +44,10 @@ def read_json(path, expected_sha=None):
     actual = sha(data)
     if expected_sha is not None and not hmac.compare_digest(actual, expected_sha):
         raise ValueError("saved search packet digest mismatch")
-    return json.loads(data, object_pairs_hook=unique), actual
+    try:
+        return json.loads(data, object_pairs_hook=unique), actual
+    except RecursionError as error:
+        raise ValueError("saved artifact nests too deeply") from error
 
 
 def read_packet(path, expected_sha):

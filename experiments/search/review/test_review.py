@@ -60,6 +60,14 @@ class SearchReviewTest(unittest.TestCase):
         self.assertEqual(grade, json.loads((FIXTURE / "grade.json").read_bytes()))
         self.assertEqual((grade["correct"], grade["expected"]), (2, 2))
 
+    def test_excessive_json_depth_has_a_closed_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "reply.json"
+            file.write_text("[" * 20000 + "0" + "]" * 20000)
+            result = self.invoke("grade", "--assignment", FIXTURE / "assignment.json", "--reply", file, status=1)
+            self.assertEqual(set(result), {"status", "error"})
+            self.assertEqual(result["status"], "invalid")
+
     def test_reply_from_another_assignment_is_withheld(self):
         with tempfile.TemporaryDirectory() as tmp:
             file = Path(tmp) / "reply.json"

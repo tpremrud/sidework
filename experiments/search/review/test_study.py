@@ -94,6 +94,14 @@ class ScoreTest(unittest.TestCase):
                          {"duplicate": 1, "malformed": 1, "missing": 1, "refused": 1})
         self.assertNotIn("frozen_queue_ids", result)
 
+    def test_excessive_json_depth_is_counted_as_malformed(self):
+        manifest, requests, _, responses = fixture()
+        responses[0]["text"] = "[" * 20000 + "0" + "]" * 20000
+        result = score(manifest, requests, order_independent_response_bytes(responses), False)
+        self.assertEqual(result["status"], "withheld")
+        self.assertEqual(result["coverage"]["failures_by_status"], {"malformed": 1})
+        self.assertNotIn("frozen_queue_ids", result)
+
     def test_changed_request_fails_before_response_use(self):
         manifest, requests, _, _ = fixture()
         with self.assertRaisesRegex(ValueError, "request bytes differ"):
