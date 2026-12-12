@@ -32,7 +32,7 @@ def terminal(env, columns, rows):
                              stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
     os.close(slave)
 
-    def frame(keys=b"", duration=0.4):
+    def frame(keys=b"", duration=0.4, until=None):
         if keys:
             os.write(master, keys)
         end = time.monotonic() + duration
@@ -46,10 +46,12 @@ def terminal(env, columns, rows):
             if not data:
                 break
             output.extend(data)
+            if until and until in output:
+                break
         return bytes(output)
 
     try:
-        assert b"Projects" in frame(duration=1.1)
+        assert b"Daily project brief" in frame(duration=8, until=b"Daily project brief")
         yield frame, resize, child.pid
     finally:
         try:
