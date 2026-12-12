@@ -26,8 +26,10 @@ def fixture(home, legacy):
 import {appendFile, access} from 'node:fs/promises';
 import {join} from 'node:path';
 const file = name => join(process.env.SIDEWORK_DATA_DIR, name);
-await appendFile(file('calls'), process.argv[2]+'\\n');
-if (process.argv[2] === 'open') {
+const action = process.argv[2];
+await appendFile(file('calls'), (action === 'stop' && process.argv.length !== 4 ? 'bad stop' : action)+'\\n');
+if (action === 'open') {
+  await appendFile(file('versions'), (process.argv[4] || 'missing')+'\\n');
   for (let i=0; i<200; i++) {
     try {await access(file('wait'));} catch {break;}
     await new Promise(resolve => setTimeout(resolve, 20));
@@ -109,6 +111,68 @@ def check(home, legacy, width, height):
         time.sleep(.35)
         expected = ["split", "play"] if legacy else ["open", "browser", "split", "stop"]
         assert calls.read_text().splitlines() == expected, calls.read_text()
+
+
+def changed_app(home, width, height):
+    app, library, _ = fixture(home, False)
+    calls = library / "calls"
+    wait = library / "wait"
+    calls.touch()
+    record = next((library / "apps").glob("*/app.json"))
+    original = json.loads(record.read_text())
+    replacement = dict(original, name="New Garden", version="b"*64)
+
+    def change(value):
+        updated = record.with_suffix(".updated")
+        updated.write_text(json.dumps(value))
+        updated.replace(record)
+
+    def wait_for_call(count):
+        deadline = time.monotonic() + 3
+        while len(calls.read_text().splitlines()) < count:
+            assert time.monotonic() < deadline, calls.read_text()
+            time.sleep(.02)
+
+    with terminal(app, library, width, height) as fd:
+        see, press = first["HELPERS"]["controls"](fd, width, height)
+        see("› Garden", "Enter Open app")
+        change(replacement)
+        os.write(fd, b"\r")
+        time.sleep(.35)
+        assert not calls.read_text(), calls.read_text()
+        see("App changed", "Esc to choose", "s Stop app")
+        press(b"\x1b", "› Selection unavailable")
+        change(original)
+        see("› Selection unavailable", "  Garden")
+        os.write(fd, b"\r")
+        time.sleep(.1)
+        assert not calls.read_text()
+        press(b"j", "› Garden", "Enter Open app")
+        wait.touch()
+        try:
+            press(b"\r", "Opening private preview")
+            wait_for_call(1)
+            change(replacement)
+        finally:
+            wait.unlink()
+        see("App changed", "Esc to choose", "s Stop app")
+        time.sleep(.3)
+        assert calls.read_text().splitlines() == ["open"], calls.read_text()
+        assert (library / "versions").read_text().splitlines() == [original["version"]]
+        # Even restoring the old registration cannot reclaim a departed selection.
+        change(original)
+        time.sleep(1.2)
+        for key in (b"\r", b"g"):
+            os.write(fd, key)
+            time.sleep(.1)
+        assert calls.read_text().splitlines() == ["open"], calls.read_text()
+        # Stop still refers to the active resource for the same registered folder.
+        press(b"s", "Stopping sandbox")
+        wait_for_call(2)
+        assert calls.read_text().splitlines() == ["open", "stop"], calls.read_text()
+        press(b"\x1b", "› Selection unavailable")
+        press(b"j", "› Garden")
+        print(f"PASS {width}×{height} · versioned Open, stale reply suppressed and independent Stop")
 
 
 def long_app_name(home, width, height):
@@ -449,6 +513,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         fast_switch(Path(directory))
     for size in [(34, 18), (95, 28)]:
+        with tempfile.TemporaryDirectory() as directory:
+            changed_app(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             long_app_name(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:

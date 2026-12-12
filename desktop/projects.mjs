@@ -365,7 +365,7 @@ export function Projects(props) {
     const status = {stopped:'Stopped', starting:'Starting', running:'Running',
       error:'Unavailable', ready:'Ready'}[app.status] || 'Checking';
     const name = middleText(visibleText(app.name), width - stringWidth('›  · ' + status));
-    return {id:'app-' + app.id, appId:app.id, kind:'app', headline:name + ' · ' + status};
+    return {id:'app-' + app.id, appId:app.id, version:app.version, kind:'app', headline:name + ' · ' + status};
   });
   const pending = !historyLoaded || !registryLoaded;
   const [showPartial, setShowPartial] = useState(false);
@@ -385,7 +385,12 @@ export function Projects(props) {
     {kind:'missing', headline:'Selection unavailable'};
   if (selected.kind === 'missing') rows.unshift(selected);
   useLayoutEffect(() => {
-    if (loading || detail || selected.kind === 'missing') return;
+    if (loading) return;
+    if (selected.kind === 'missing') {
+      if (chosen?.kind !== 'missing') setChosen(selected);
+      return;
+    }
+    if (detail) return;
     if (chosen?.id !== selected.id || chosen?.run?.status !== selected.run?.status) {
       setChosen(selected);
     }
@@ -399,8 +404,9 @@ export function Projects(props) {
   const isSnake = current.kind === 'snake';
   const isApp = current.kind === 'app';
   const app = isApp ? apps.find(item => item.id === current.appId) : null;
+  const changedRegistration = isApp && (!app || selected.kind === 'missing' || current.version !== app.version);
   const appPending = app && pendingIds.has(app.id);
-  const currentProject = isApp ? current.id : isSnake ? snake?.project : row?.project;
+  const currentProject = isApp && !changedRegistration ? current.id : isSnake ? snake?.project : row?.project;
   const projectRoot = isApp ? app?.root : isSnake ? snake?.root : row?.root;
   const canLink = current.kind === 'run' || isSnake || isApp;
   useEffect(() => {
@@ -548,7 +554,7 @@ export function Projects(props) {
       const prepared = await addApp(path);
       // Esc leaves the form. A completed import may add a row but must not redirect Enter.
       if (!registration.inForm) return;
-      setChosen({kind:'app', id:'app-' + prepared.id});
+      setChosen({kind:'app', id:'app-' + prepared.id, version:prepared.version});
       setPanel(null);
       setNotice(prepared.name + ' added. Press Enter to open.');
     } catch (error) {
@@ -645,19 +651,21 @@ export function Projects(props) {
   const detailActions = [];
   if (detail && canLink && !panel) {
     if (app && !appPending) {
-      detailActions.push({key:'Enter', label:appAction(app.status), run:() => runApp('open', app)});
+      if (!changedRegistration) {
+        detailActions.push({key:'Enter', label:appAction(app.status), run:() => runApp('open', app)});
+      }
       if (['running','error'].includes(app.status)) {
         detailActions.push({key:'s', label:'Stop app', run:() => runApp('stop', app)});
       }
     }
-    detailActions.push({key:'l', label:'run history', run:() => {
+    if (!changedRegistration) detailActions.push({key:'l', label:'run history', run:() => {
       setNotice('');
       setPanel('history');
       setScroll(0);
     }});
-    if (bound) {
+    if (bound && !changedRegistration) {
       detailActions.push({key:'g', label:'open linked '+bound.ref.provider+' chat', run:resumeChat});
-    } else if (projectRoot) {
+    } else if (projectRoot && !changedRegistration) {
       detailActions.push({key:'g', label:invalidBinding ? 'relink a Codex chat' : 'link a Codex chat', run:() => {
         setNotice('');
         setPanel('chats');
@@ -851,6 +859,9 @@ export function Projects(props) {
     setupDetail(add, setup);
   }else if(detail && current.kind === 'recorded'){
     recordedDetail(add, current, recording, panel === 'history');
+  }else if (detail && changedRegistration) {
+    add(app ? 'App changed' : 'App unavailable', 'title');
+    add('Esc to choose a project.');
   }else if (detail && isApp && app && appDetail && !app.invalidEvents) {
     appDetail(add, app, historyOpen);
   }else if(detail && isApp){
@@ -1009,7 +1020,10 @@ export function Projects(props) {
     }
     feedback.push('Enter run · n cancel');
   }else{
-    if (notice && !historyOpen) feedback.push(isApp && !panel ? middleText(visibleText(notice), width) : notice);
+    if (notice && !historyOpen) {
+      const namedNotice = app?.name && !panel && notice.includes(app.name);
+      feedback.push(namedNotice ? middleText(visibleText(notice), width) : notice);
+    }
     if (!loading && !detail && !sample) {
       const action = card?.action.label || current.action || (isApp && app ? appAction(app.status) :
         current.kind === 'example' ? 'Open walkthrough' : 'View result');

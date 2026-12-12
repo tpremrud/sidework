@@ -1,13 +1,22 @@
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {listApps, registerApp} from '../apps/registry.mjs';
+import {getApp, listApps, registerApp} from '../apps/registry.mjs';
 import {openOriginal} from './open-original.mjs';
+
+const changedApp = 'App changed. Review it in Projects and open again.';
+
+async function stillRegistered(app) {
+  const current = await getApp(app.root).catch(() => null);
+  return current?.id === app.id && current?.version === app.version;
+}
 
 const controller = fileURLToPath(new URL('../apps/archil.mjs', import.meta.url));
 
 function launch(action, app, onReady, onFailure) {
-  const child = spawn(process.execPath, [controller, action, app.root], {
+  const args = [controller, action, app.root];
+  if (action === 'open') args.push(app.version);
+  const child = spawn(process.execPath, args, {
     detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
   let replied = false;
@@ -94,7 +103,10 @@ export function useAppPreviews(active, viewingId, setNotice) {
           setRegistryError(skipped ? skipped + ' app registration' + (skipped === 1 ? '' : 's') + ' could not be read.' : '');
         }
       } catch {
-        if (alive) setRegistryError('Could not refresh registered apps.');
+        if (alive) {
+          setApps([]);
+          setRegistryError('Could not refresh registered apps.');
+        }
       } finally {
         reading = false;
         if (alive) setRegistryLoaded(true);
@@ -106,6 +118,7 @@ export function useAppPreviews(active, viewingId, setNotice) {
   }, [active]);
 
   async function present(request, app, url) {
+    if (!await stillRegistered(app)) return finish(request, changedApp);
     if (foreground.current !== request) return finish(request);
     const recent = lastOpen.current;
     try {
@@ -120,7 +133,10 @@ export function useAppPreviews(active, viewingId, setNotice) {
   }
 
   useLayoutEffect(() => {
-    if (foreground.current && (!active || viewingId !== foreground.current.id)) {
+    const current = foreground.current;
+    const replaced = current?.action === 'open' &&
+      !apps.some(app => app.id === current.id && app.version === current.version);
+    if (current && (!active || viewingId !== current.id || replaced)) {
       foreground.current = null;
       setNotice('');
     }
@@ -136,13 +152,14 @@ export function useAppPreviews(active, viewingId, setNotice) {
     }
   }, [active, apps, viewingId, pendingIds]);
 
-  function run(action, app) {
+  async function run(action, app) {
     if (!app || pending.current.has(app.id)) return;
-    const request = {id:app.id, action, lastEvent:app.events.at(-1)?.time};
+    const request = {id:app.id, version:app.version, action, lastEvent:app.events.at(-1)?.time};
     pending.current.set(app.id, request);
     setPendingIds(new Set(pending.current.keys()));
     foreground.current = request;
     setNotice(action === 'stop' ? 'Stopping sandbox…' : 'Opening private preview…');
+    if (action === 'open' && !await stillRegistered(app)) return finish(request, changedApp);
     launch(action, app, url => present(request, app, url), error => finish(request, error.message));
   }
 
