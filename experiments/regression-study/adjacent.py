@@ -1,4 +1,5 @@
 """Inspect a changed answer on the exact parent and child of an evidence-reader change."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -112,3 +113,29 @@ def observe(revision, width, scenario):
                     "saved": initial, "safe": safe}
         finally:
             pane.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    folder = parser.parse_args().out
+    folder.mkdir(mode=0o700)
+    rows = []
+    inspection = ("7784915", "bdad918", "354d48e")
+    cancellation = ("bdad918", "0c18cdd", "354d48e")
+    for trial in (1, 2):
+        for scenario in ("away", "inspect", "expiry", "leave"):
+            versions = inspection if scenario in ("away", "inspect") else cancellation
+            for width in SIZES:
+                for revision in versions if trial == 1 else reversed(versions):
+                    key = f"{scenario}-{width}-{revision}-{trial}"
+                    trace = observe(revision, width, scenario)
+                    (folder / (key + ".json")).write_text(json.dumps(trace, ensure_ascii=False, indent=2))
+                    fields = ("stale", "released_before_reply", "recovered", "safe", "during", "ms")
+                    rows.append({"session": key, **{k: trace[k] for k in fields if k in trace}})
+        print(f"Recorded {len(rows)} sessions", flush=True)
+    (folder / "report.json").write_text(json.dumps(rows, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

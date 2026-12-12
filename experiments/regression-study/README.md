@@ -2,11 +2,11 @@
 
 A list read can fail while a saved result is selected. Does **Enter** open the row that the user can see? Does the failure warning disappear after a later successful read?
 
-This directory exercises three archived SideWork terminals. It uses the real Ink render and key handlers with synthetic local records. It does not require an account, a model, an active controller or a native Rex session.
+The main comparison exercises three archived SideWork terminals. It uses the real Ink render and key handlers with synthetic local records. It does not require an account, a model, an active controller or a native Rex session.
 
 ## Run the checks
 
-Use a trusted full checkout that contains all three commits below, Python 3.11 or later, a Unix PTY and Node 22 or later. Run from the repository root. Use the dependencies from the matching desktop lockfile. If they are already installed elsewhere, set `STUDY_MODULES` to that trusted `node_modules` directory.
+Use a trusted full checkout that contains the historical commits below, Python 3.11 or later, a Unix PTY and Node 22 or later. Run from the repository root. Use the dependencies from the matching desktop lockfile. If they are already installed elsewhere, set `STUDY_MODULES` to that trusted `node_modules` directory.
 
 ```sh
 git rev-parse --verify 354d48e^{commit}
@@ -44,3 +44,26 @@ python3 -B experiments/regression-study/study.py --requests "$requests" \
 ```
 
 The complete walk must contain 1 to 16 permitted events with up to eight distinct checks per step. The proposal cannot supply key bytes, paths or code. Independent expectations come from the list contract in [proposals.py](proposals.py). The [observer](pane.py) reads the actual screen and request log. The [scorer](grading.py) compares them. No response or proposal is sent to a provider.
+
+## Recheck two earlier defects
+
+These controls use two earlier revisions in addition to the three above. Keep them separate from the proposal comparison. To capture all 48 sessions, run the following command from the same checkout.
+
+```sh
+python3 -B experiments/regression-study/adjacent.py --out "$out/adjacent"
+```
+
+- **Changed evidence.** At `7784915`, change a synthetic answer while away, as in the existing return check. Repeat the change with the grade still on screen and press **Enter**. The second path can show the stale grade. Compare the immediate repair at `bdad918`. The fixture verifies a digest before returning the record.
+- **Abandoned reader.** At `bdad918`, hold an evidence read after it has checked the file. Let it expire, then repeat with **Tab** before expiration. A hidden grade does not establish that the process stopped. Check whether the child is still alive before the double releases the reply. Compare `0c18cdd`.
+
+For each case, the first scenario mirrors a check that existed before the fix. The second targets the additional failure. Both run against `354d48e` too. The JSON records distinguish a reader that stopped before the reply from one that exited only during cleanup.
+
+## Run the separate synthetic comparison
+
+[The proof desk](proof_desk.py) is an in-memory queue for draft previews. It has no terminal or service dependency. Four versions each contain one intentional fault. An arrival can move focus, an old reply can reopen a preview, a revision can retain outdated content, or a repeated mark can count twice.
+
+```sh
+python3 -B experiments/regression-study/proof_study.py --controls --out "$out/desk"
+```
+
+Compare `exposed`, which lists differences along the walk, with `hits`, which requires a correct assertion that caught the difference. A walk qualifies only when it detects all four faults and makes no false claim on the clean version. A separate reference tracks draft identities, requests and marks by revision. The [tests](test_proof.py) check ten worked examples and every four-action sequence. For a local import, use the same file arguments as the terminal scorer with the [proof desk contract](proof_study.py). Keep synthetic coverage separate from historical defects.
