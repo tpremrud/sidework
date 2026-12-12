@@ -37,6 +37,7 @@ def command(argv, home):
             return {"id": args.id}
         manifest, cases = plan(args.path)
         require(args.digest == manifest["digest"], "Inputs changed. Review the new preview.")
+        require(manifest["spec"]["compute"]["backend"] == "local", "Needs a staged Archil reservation")
         run, created = submit(home, manifest, cases, args.key)
         if created and not args.queue_only:
             launch(home, run)

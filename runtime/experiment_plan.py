@@ -82,7 +82,7 @@ def read_file(root, name, limit):
 
 
 def no_credentials(value):
-    require(not re.search(r"(?i)(?:\bsk-[\w-]{8,}|gh[pousr]_\w{10,}|AKIA[A-Z0-9]{16}|-----BEGIN [\w ]*KEY"
+    require(not re.search(r"(?i)(?:sk-[\w-]{8,}|gh[pousr]_\w{10,}|AKIA[A-Z0-9]{16}|-----BEGIN [\w ]*KEY"
                           r"|bearer\s+\S{6,}|(?:api[_ -]?key|password|token)\s*[=:]\s*\S+)", value),
             "Remove credentials from the experiment")
 
@@ -170,9 +170,15 @@ def plan(path):
     raw = read_file(root, location.name, MAX_YAML)
     spec = definition(raw)
     no_credentials(json.dumps(spec, ensure_ascii=False))
-    fields(spec, "version name task dataset runner variants grader compute results limits", "the experiment")
+    require(type(spec) is dict, "Use an experiment mapping")
+    live = spec.get("runner") == "paired-llm-v1"
+    keys = "version name task dataset runner variants grader compute results limits"
+    fields(spec, keys + (" model prompt" if live else ""), "the experiment")
     require(type(spec["version"]) is int and spec["version"] == 1, "Use version 1")
     require(type(spec["name"]) is str and re.fullmatch(r"[\w ,.?()'-]{1,90}", spec["name"]), "Use a short title")
+    if live:
+        from experiment_catalog import prepare
+        return prepare(root, location, raw, spec)
     require(spec["runner"] == "score-saved-v1", "Choose a registered runner")
     require(type(spec["task"]) is str and spec["task"] in TASKS and spec["grader"] == TASKS[spec["task"]]["grader"],
             "Choose a supported task and grader")

@@ -219,7 +219,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       return;
     }
     if (page === 'preview') {
-      if (key.return || /^\r{2,}$/.test(input)) confirm();
+      if (plan.spec.compute.backend === 'local' && (key.return || /^\r{2,}$/.test(input))) confirm();
       if (input === 'd') go('files');
     } else if (page === 'grid') {
       if (run.status === 'damaged') {

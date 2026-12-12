@@ -100,6 +100,20 @@ function previewLines(add, plan) {
   const {spec, provenance, case_ids: ids} = plan;
   const {max_parallel: maximum, retries_per_job: retries, timeout_seconds: timeout} = spec.compute;
   add(spec.name, 'title', true);
+  if (spec.compute.backend === 'archil-exec') {
+    add('Live · Archil · ' + spec.dataset.disk, 'warning');
+    add(plan.jobs + ' jobs · ' + ids.length + (ids.length === 1 ? ' case' : ' cases'));
+    add('Max $' + plan.cost_usd + ' incl. setup and checks', 'title');
+    add(plan.model_calls + ' model calls on Archil');
+    add('Qwen 2.5 · 7B · GGUF');
+    add('Up to ' + maximum + ' at once · ' + timeout + 's each');
+    add(retries + ' retries · ' + plan.limits.max_exec + ' exec cap');
+    add(spec.variants.map(x => x.id).join(' vs '), 'title');
+    add('Checks numbers and citations');
+    add('Uploads public rows, task, optional note, model and reviewed code.');
+    add('Save  ' + spec.results.path + '/<run>');
+    return;
+  }
   add('Local · ' + provenance, 'accent');
   add(plan.jobs + ' jobs · ' + ids.length + (ids.length === 1 ? ' case' : ' cases') + ' · $' + plan.cost_usd);
   add('0 model calls · No uploads');
@@ -283,7 +297,8 @@ export function experimentView({page, history, selected, path, plan, run, index,
     hint('Enter Preview · Ctrl+U Clear');
   } else if (page === 'preview') {
     previewLines(add, plan);
-    hint('Enter Run locally · d Details');
+    if (plan.spec.compute.backend === 'archil-exec') hint('Needs reservation · d Details');
+    else hint('Enter Run locally · d Details');
   } else if (page === 'files') {
     fileDetails(add, plan);
     hint('↑↓ Scroll · Esc Preview');
