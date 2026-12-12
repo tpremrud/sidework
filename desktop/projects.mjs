@@ -8,7 +8,7 @@ import {homedir} from 'node:os';
 import {isAbsolute, join} from 'node:path';
 import {appAction, readEvents, useAppPreviews} from './prepared-previews.mjs';
 import {dataRoot,hasRuntime,runtime,visibleText} from './job-client.mjs';
-import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,readSummaries,readableRun,runIdentity,seenIds,selectedCard,resultCard} from './brief-data.mjs';
+import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,readSummaries,checkedReport,runIdentity,seenIds,selectedCard,resultCard} from './brief-data.mjs';
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink,parseSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
@@ -475,14 +475,8 @@ export function Projects(props) {
       if (!alive) {
         return;
       }
-      // Opening a ready result can invalidate it when the runtime checks the saved bytes.
-      const invalidated = row.status === 'ready' && value?.status === 'invalid';
-      if (!readableRun(value) || runIdentity(value) !== identity ||
-          (value.status !== row.status && !invalidated)) {
-        value={id:row.id,status:'unavailable',error:'This attempt’s saved evidence is unavailable.'};
-      }
-      setOpenedRun({...value, ...readEvents(value.events === undefined ? [] : value.events, 'at'),
-        identity, listedStatus:row.status});
+      const checked = checkedReport(row, value);
+      setOpenedRun({...checked, ...readEvents(checked.events === undefined ? [] : checked.events, 'at')});
     }
     runtime(['show',row.id]).then(present)
       .catch(() => present(null));

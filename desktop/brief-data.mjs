@@ -22,7 +22,7 @@ export function runIdentity(run) {
 }
 
 // Validate rows before reading acknowledgement markers or letting an entry own selection.
-export function readableRun(run) {
+function readableRun(run) {
   return typeof run?.id === 'string' && run.id.length > 0 &&
     typeof run.project === 'string' && run.project.trim() !== '' &&
     (run.status === 'ready' || pending.has(run.status) || blocked.has(run.status)) &&
@@ -31,6 +31,17 @@ export function readableRun(run) {
     (run.sequence == null || Number.isSafeInteger(run.sequence)) &&
     (run.attempt == null || Number.isSafeInteger(run.attempt)) &&
     (run.files == null || (Array.isArray(run.files) && run.files.every(file => typeof file === 'string')));
+}
+
+export function checkedReport(row, value) {
+  // Opening a ready result can invalidate it when the runtime checks the saved bytes.
+  const invalidated = row.status === 'ready' && value?.status === 'invalid';
+  const identity = runIdentity(row);
+  if (!readableRun(value) || runIdentity(value) !== identity ||
+      (value.status !== row.status && !invalidated)) {
+    value = {id:row.id, status:'unavailable', error:'This attempt’s saved evidence is unavailable.'};
+  }
+  return {...value, identity, listedStatus:row.status};
 }
 
 export function readSummaries(value) {

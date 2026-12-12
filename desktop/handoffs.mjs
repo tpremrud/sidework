@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Text, Box, useInput, usePaste} from 'ink';
 import {middleText} from './text.mjs';
+import {checkedReport, readSummaries, resultCard, runIdentity} from './brief-data.mjs';
 import {holdForRead, navigationKey} from './input-batch.mjs';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -25,7 +26,7 @@ function call(...args) {
 function clean(value) { return String(value || '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' '); }
 
 const projectKey = project => JSON.stringify([project.name, project.config_digest]);
-const runKey = item => item.id;
+const runKey = item => JSON.stringify([item.id, item.project, item.root, item.task, item.kind, item.backend, item.snapshot]);
 
 // Select the first arrival once. A lost selection stays unavailable until the reader moves.
 function retain(rows, previous, key) {
@@ -35,6 +36,7 @@ function retain(rows, previous, key) {
 
 export function Handoffs({active, close, width, height, canHandleInput, deferInput}) {
   const [items, setItems] = useState([]);
+  const [skipped, setSkipped] = useState(false);
   const [detail, setDetail] = useState(null);
   const [projects, setProjects] = useState([]);
   const [selectedRun, selectRun] = useState();
@@ -46,15 +48,16 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
   const [preview, setPreview] = useState(null);
   function refresh() {
     try {
-      const runs = call('runs', '--metadata-only');
+      const {rows:runs, skipped} = readSummaries(call('runs', '--metadata-only'));
       const listed = call('projects');
-      if (!runs.every(row => typeof row?.id === 'string') ||
-          !listed.every(row => typeof row?.name === 'string')) throw new Error();
+      if (!listed.every(row => typeof row?.name === 'string')) throw new Error();
+      setSkipped(skipped);
       setItems(runs);
       setProjects(listed);
       selectRun(key => retain(runs, key, runKey));
       selectProject(key => retain(listed, key, projectKey));
     } catch {
+      setSkipped(false);
       setMessage('Could not reload handoffs.');
       setProjects([]);
       setItems([]);
@@ -64,22 +67,26 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
   }
   useEffect(() => { refresh(); const timer = setInterval(refresh, 2500); return () => clearInterval(timer); }, []);
   const projectIndex = projects.findIndex(project => projectKey(project) === selectedProject);
-  const index = items.findIndex(item => item.id === selectedRun);
+  const index = items.findIndex(item => runKey(item) === selectedRun);
   const project = projects[projectIndex];
   const item = items[index];
-  const canSubmit = typeof project?.config_digest === 'string' && /^[a-f0-9]{64}$/.test(project.config_digest);
   const worker = project?.config?.backend;
+  const canSubmit = (worker === 'local' || worker === 'archil') &&
+    typeof project?.config_digest === 'string' && /^[a-f0-9]{64}$/.test(project.config_digest);
   const backend = worker === 'archil' ? ' · Archil' : worker === 'local' ? ' · Local' : '';
+  const identity = item && runIdentity(item);
   useEffect(() => {
-    if (item?.status !== 'ready' || item.kind !== 'check') {
+    if (item?.status !== 'ready' || item.kind === 'sync') {
       setDetail(null);
       return;
     }
-    try { setDetail(call('show', item.id)); }
-    catch { setDetail(null); setMessage('Run details unavailable.'); }
-  }, [item?.id, item?.attempt, item?.status, item?.snapshot]);
-  const row = item?.status === 'ready' && detail?.id === item.id && detail.attempt === item.attempt &&
-    detail.project === item.project && detail.snapshot === item.snapshot ? detail : item;
+    let value;
+    try { value = call('show', item.id); }
+    catch { /* Use the same unavailable state as a mismatched reply. */ }
+    setDetail(checkedReport(item, value));
+  }, [identity, item?.status]);
+  const report = detail?.identity === identity && detail?.listedStatus === item?.status ? detail : null;
+  const card = item && resultCard(item, report);
   usePaste(text => {
     if (active && answers && canHandleInput()) {
       holdForRead(edited);
@@ -141,7 +148,7 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
       }
       if ((key.upArrow || key.downArrow) && items.length) {
         const next = Math.max(0, Math.min(items.length - 1, index + (key.upArrow ? -1 : 1)));
-        selectRun(items[next].id);
+        selectRun(runKey(items[next]));
       }
     } catch (e) { setMessage(e.message); }
   });
@@ -155,8 +162,10 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
       h(Text,null,selectedProject === null ? 'Project unavailable · p choose' : 'Project: none'),
     project && !canSubmit && h(Text,null,'Update SideWork to run or sync.'),
     !project && projects.length > 0 && h(Text,null,projects.length + (projects.length === 1 ? ' project' : ' projects')),
-    h(Text,null,row ? (index+1)+'/'+items.length+'  '+clean(row.project)+'  '+clean(row.status) :
+    h(Text,null,item ? (index+1)+'/'+items.length+'  '+clean(item.project)+'  '+clean(report?.status || item.status) :
       selectedRun === null ? 'Run unavailable · ↑↓ choose' : 'No submitted runs'),
-    row && h(Text,null,clean(row.task)), row && h(Text,null,clean(row.error || row.result || row.source || 'Waiting for controller')),
-    row && h(Text,{dimColor:true},clean(row.id)),h(Text,null,clean(message)),h(Text,{dimColor:true},'↑/↓ runs · Esc back'));
+    item && h(Text,null,clean(item.task)), card && h(Text,null,card.outcome),
+    item && h(Text,{dimColor:true},clean(item.id)),
+    skipped && h(Text,null,'Unreadable checks skipped.'),
+    h(Text,null,clean(message)),h(Text,{dimColor:true},'↑/↓ runs · Esc back'));
 }

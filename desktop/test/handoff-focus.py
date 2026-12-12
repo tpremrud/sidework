@@ -10,6 +10,60 @@ history = runpy.run_path(str(Path(__file__).with_name("history.py")))
 helpers = history["first"]["HELPERS"]
 
 
+def evidence_fixture(home):
+    app, library, _ = history["fixture"](home, False)
+    (app / "runtime").unlink()
+    (app / "runtime").mkdir()
+    (app / "runtime/sidework.py").write_text("""
+import json, os, sys
+from pathlib import Path
+rows = [dict(id=key, kind="check", project="Garden", task="Check " + key, sequence=index,
+             status="ready", attempt=1, artifact="accepted.txt")
+        for index, key in enumerate(["other", "damaged", "good"], 1)]
+if sys.argv[1] == "runs":
+    bad = dict(rows[0], id="bad", status="PRIVATE_STATUS", error="PRIVATE_ERROR")
+    print(json.dumps([bad, *rows]))
+elif sys.argv[1] == "projects":
+    print(json.dumps([dict(name="Garden", config=dict(backend="unrecognized"), config_digest="a"*64)]))
+elif sys.argv[1] in ("run", "sync"):
+    (Path(os.environ["SIDEWORK_DATA_DIR"]) / "unexpected").touch()
+    print(json.dumps({"id":"unexpected"}))
+else:
+    assert sys.argv[1] == "show"
+    row = next(item for item in rows if item["id"] == sys.argv[2])
+    if row["id"] == "other":
+        row.update(artifact="unrelated.txt", result="PRIVATE_OUTCOME")
+    elif row["id"] == "damaged":
+        row.update(status="invalid", error="Cannot verify accepted result: PRIVATE_PATH")
+    else:
+        row.update(result="All checks passed")
+    print(json.dumps(row))
+""")
+    return app, library
+
+
+def evidence(home, width, height):
+    app, library = evidence_fixture(home)
+    with helpers["terminal"](app, library, width, height) as fd:
+        see, press = helpers["controls"](fd, width, height)
+        see("› Garden")
+        os.write(fd, b"h")
+        first = helpers["read_frame"](fd, width, height,
+            lambda f: "Project handoffs" in f and ("PRIVATE" in f or "unavailable" in f))
+        assert "PRIVATE" not in first and "Check other" in first, first
+        assert "s sync" not in first and "r run" not in first
+        os.write(fd, b"r")
+        time.sleep(.1)
+        os.write(fd, b"s")
+        time.sleep(.1)
+        invalid = press(b"\x1b[B", "Check damaged", "invalid", "verified")
+        good = press(b"\x1b[B", "Check good", "All checks passed")
+        assert "PRIVATE" not in invalid + good
+        assert not (library / "unexpected").exists()
+        press(b"\x1b", "› Garden")
+        print(f"PASS {width}×{height} · handoffs withhold unrelated evidence and raw verification errors")
+
+
 def check(home, width, height):
     app, library, _ = history["fixture"](home, False)
     (app / "runtime").unlink()
@@ -56,6 +110,9 @@ else:
         press(b"\x1b[B", "Pond passed")
         publish(["Arbor", "Garden", "Pond"])
         after = see("/3")
+        assert "Project: Pond" in after and "Pond check" in after, after
+        if "Pond passed" not in after:
+            after = see("/3", "Pond passed")
         press(b"r", "Submitted run-receipt")
         press(b"s", "Submitted sync-receipt")
         expected = ["run Pond", "sync Pond"]
@@ -88,3 +145,5 @@ if __name__ == "__main__":
     for size in ((34, 18), (95, 28)):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory), *size)
+        with tempfile.TemporaryDirectory() as directory:
+            evidence(Path(directory), *size)
