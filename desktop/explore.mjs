@@ -248,6 +248,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     line('› '+visibleText(draft).slice(-Math.max(6,width-4)),'selected'),
     line(notice || (busy?'Saving…':''),'quiet'));
   const lines=[];let marker=0;
+  const selection = [];
   const add=(text,kind)=>lines.push(line(rowText(text,width),kind,lines.length));
   const pick=(text,selected)=>{if(selected)marker=lines.length;add((selected?'› ':'  ')+text,selected?'selected':undefined);};
   if(screen==='topics'){
@@ -274,16 +275,19 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     }
     if(selected){
       const reading=readingFor(selected.url);
-      add(reading ? reading.publisher : new URL(selected.url).host+' · Link only','quiet');
+      // Keep availability and the action on screen even when the list is taller than the pane.
+      const source = reading ? reading.publisher : 'Link only · ' + new URL(selected.url).host;
+      selection.push(line(rowText(source, width), 'quiet', 'source'));
       if (width < 75) {
         const action = filter === 'Dismissed' ? 'd restore' : selected.url === article.url ? 's save' : 's save · d hide';
-        add('↵ read · ' + action, 'label');
+        selection.push(line((reading ? '↵ read · ' : '↵ view · ') + action, 'label', 'actions'));
       }
     }
   }
   const msg=notice || legacy.warning;
-  const count=Math.max(1,height-(msg?1:0));
+  const count=Math.max(1,height-selection.length-(msg?1:0));
   const start=Math.max(0,marker-count+1);
   return h(Box,{width,height,flexDirection:'column',overflow:'hidden'},lines.slice(start,start+count),
-    msg?h(Box,{marginTop:'auto'},line(msg,'quiet')):null);
+    selection.length || msg ? h(Box,{marginTop:'auto',flexDirection:'column'},selection,
+      msg ? line(msg,'quiet') : null) : null);
 }

@@ -44,7 +44,7 @@ def read_frame(master, width, height, ready):
             continue
         received.extend(os.read(master, 65536))
         clean = CSI.sub(b"", received).decode(errors="replace").replace("\r", "")
-        header = clean.rfind("  SideWork ")
+        header = clean.rfind("  SideWork  Projects  Explore")
         if header < 0:
             continue
         frame = clean[header:].rstrip("\n")
