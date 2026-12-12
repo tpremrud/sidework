@@ -107,34 +107,34 @@ export function useAppPreviews(active, viewingId, setNotice) {
 
   useLayoutEffect(() => {
     if (!request) return;
-    if (!active || viewingId !== request.id) {
-      updateRequest(null);
-      return;
+    if ((!active || viewingId !== request.id) && request.present) {
+      request.present = false;
+      setNotice('');
     }
     const app = apps.find(item => item.id === request.id);
     if (!app) return;
     if (request.action === 'stop' && app.status === 'stopped') {
       updateRequest(null);
-      setNotice('Sandbox stopped.');
+      if (request.present) setNotice('Sandbox stopped.');
     } else if (app.status === 'error' && app.events.at(-1)?.time !== request.lastEvent) {
       updateRequest(null);
-      setNotice(app.events.at(-1)?.detail || 'Preview unavailable. Open the trace for details.');
+      if (request.present) setNotice(app.events.at(-1)?.detail || 'Preview unavailable. Open the trace for details.');
     }
   }, [active, apps, viewingId, request]);
 
   function run(action, app) {
     if (!app || pending.current?.id === app.id) return;
-    const current = {id: app.id, action, lastEvent: app.events.at(-1)?.time};
+    const current = {id: app.id, action, present:true, lastEvent: app.events.at(-1)?.time};
     updateRequest(current);
     setNotice(action === 'stop' ? 'Stopping sandbox…' : 'Opening private preview…');
     launch(action, app, address => {
       if (pending.current !== current) return;
       updateRequest(null);
-      present({...app, url: address});
+      if (current.present) present({...app, url: address});
     }, error => {
       if (pending.current !== current) return;
       updateRequest(null);
-      setNotice(error.message);
+      if (current.present) setNotice(error.message);
     });
   }
 

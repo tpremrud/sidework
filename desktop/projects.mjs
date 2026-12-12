@@ -96,7 +96,7 @@ function exampleLines(example, record) {
   return lines;
 }
 
-function Recording({width, height, active, detail, setDetail}) {
+function Recording({width, height, active, detail, setDetail, canHandleInput}) {
   const [{record, error}] = useState(loadRecord);
   const [selection, setSelection] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -153,7 +153,7 @@ function Recording({width, height, active, detail, setDetail}) {
   const start = detail ? Math.min(offset, lastOffset) : Math.max(0, selectedLine - visibleCount + 1);
 
   useInput((input, key) => {
-    if (!record || key.ctrl || key.meta || key.tab || key.eventType === 'release') return;
+    if (!canHandleInput() || !record || key.ctrl || key.meta || key.tab || key.eventType === 'release') return;
     const step = key.downArrow || input === 'j' ? 1 : key.upArrow || input === 'k' ? -1 : 0;
     if (detail) {
       if (step) setOffset(value => Math.max(0, Math.min(lastOffset, Math.min(value, lastOffset) + step)));
@@ -568,6 +568,7 @@ export function Projects(props) {
   }
 
   useInput((input,key)=>{
+    if (!props.canHandleInput() && !key.tab) return;
     if (active && panel === 'add-app') {
       if (key.eventType === 'release' || key.tab || key.meta) return;
       if (key.escape) {
@@ -697,7 +698,7 @@ export function Projects(props) {
         setSetup(localSetup());
       }
       openSelected();
-      if (isApp && app) runApp('open', app);
+      if (isApp && app && request?.id !== app.id) runApp('open', app);
     }
     else if(!busy&&(input==='c'||input==='r'))prepare(input==='c'?'collect':'replay');
   },{isActive:active && !props.delegated});
@@ -894,7 +895,9 @@ export function Projects(props) {
     if (!loading && !detail && !sample) {
       const action = current.action || (isApp && app ? appAction(app.status) :
         current.kind === 'example' ? 'Open walkthrough' : 'View result');
-      feedback.push(current.kind === 'missing' ? '↑↓ select another project' : 'Enter ' + action);
+      if (current.kind === 'missing') feedback.push('↑↓ select another project');
+      else if (app && request?.id === app.id) feedback.push('Enter View progress');
+      else feedback.push('Enter ' + action);
       if (canLink) feedback.push('l run history');
       feedback.push('a add app');
     }
@@ -906,6 +909,7 @@ export function Projects(props) {
     if (invalidBinding && detail && !panel) {
       feedback.push(projectRoot ? 'Chat link invalid.' : 'Chat link invalid. Relink this project.');
     }
+    if (detail && app && request?.id === app.id && !panel && !notice) feedback.push('Request in progress…');
     for (const action of detailActions) {
       feedback.push(action.key + ' ' + action.label);
       if (action.key === 'g' && bound?.label) feedback.push(rowText(visibleText(bound.label), width));
@@ -933,11 +937,11 @@ export function Projects(props) {
   },[active,sample,detail,shownIds]);
   if (panel === 'experiment') {
     return h(Box, {width, height, display: active ? 'flex' : 'none'},
-      h(Experiment, {active, width, height, onClose:props.onClose, onEditingChange:props.onEditingChange, onBadge:props.onBadge}));
+      h(Experiment, {active, width, height, canHandleInput:props.canHandleInput, onClose:props.onClose, onEditingChange:props.onEditingChange, onBadge:props.onBadge}));
   }
   if(sample)return h(Recording,{...props});
   if(!active)return null;
-  if (panel === 'setup') return h(ArchilSetup, {width, height, onClose:props.onClose, onSwitch:props.onSwitch});
+  if (panel === 'setup') return h(ArchilSetup, {width, height, canHandleInput:props.canHandleInput, onClose:props.onClose, onSwitch:props.onSwitch});
   return h(Box,{width,height,flexDirection:'column',overflow:'hidden'},
     shown.map(({text,kind},i)=>h(Text,{key:i,...styles[kind],wrap:'truncate-end'},text||' ')),
     footer.length?h(Box,{marginTop:'auto',flexDirection:'column'},footer.map((text,i)=>

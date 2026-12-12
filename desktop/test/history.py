@@ -143,6 +143,21 @@ def damaged_files(home):
         see("› Garden")
 
 
+def fast_switch(home):
+    app, library, _ = fixture(home, False)
+    with terminal(app, library, 34, 18) as fd:
+        def see(text):
+            return read_frame(fd, 34, 18, lambda frame: text in frame)
+
+        see("› Garden")
+        for following in (b"\x1b[B", b"\x1b[13u"):
+            os.write(fd, b"\t" + following)
+            see("Reading list")
+            os.write(fd, b"\t")
+            see("› Garden")
+        assert not (library / "calls").exists()
+
+
 def delayed_open(home):
     app, library, _ = fixture(home, False)
     wait = library / "wait"
@@ -156,11 +171,17 @@ def delayed_open(home):
         see("Opening private preview")
         os.write(fd, b"l")
         see("Run history")
+        os.write(fd, b"\x1b")
+        see("Request in progress")
+        os.write(fd, b"\r")
+        time.sleep(.15)
+        os.write(fd, b"\t")
+        see("Reading list")
         wait.unlink()
         time.sleep(.5)
         assert (library / "calls").read_text().splitlines() == ["open"]
-        os.write(fd, b"\x1b")
-        see("s Stop app")
+        os.write(fd, b"\t")
+        assert "Opening private" not in see("s Stop app")
 
 
 if __name__ == "__main__":
@@ -168,6 +189,8 @@ if __name__ == "__main__":
         damaged_files(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         delayed_open(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        fast_switch(Path(directory))
     for size in [(34, 18), (95, 28)]:
         for legacy in (False, True):
             with tempfile.TemporaryDirectory() as directory:

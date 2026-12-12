@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, render, useApp, useInput, useWindowSize} from 'ink';
 import {Projects, projectsHelp} from './projects.mjs';
 import {Explore, exploreHelp} from './explore.mjs';
@@ -20,6 +20,14 @@ function SideWork() {
   const [projectEditing, setProjectEditing] = useState(false);
   const [badge, setBadge] = useState(false);
   const inProjects = tab === 'Projects';
+  const switching = useRef(false);
+  const canHandleInput = useCallback(() => !switching.current, []);
+  useLayoutEffect(() => { switching.current = false; }, [tab, handoffs]);
+  function switchTab() {
+    // Ink may deliver another key in this same input batch before React commits the tab.
+    switching.current = true;
+    setTab(inProjects ? 'Explore' : 'Projects');
+  }
   const delegated = projectPanel === 'experiment' || projectPanel === 'setup';
   function closeView() {
     setProjectEditing(false);
@@ -33,10 +41,10 @@ function SideWork() {
   const small = columns < 30 || rows < 9;
 
   useInput((input, key) => {
-    if (key.eventType === 'release' || handoffs) return;
+    if (key.eventType === 'release' || handoffs || switching.current) return;
     if (inProjects && delegated && !small) {
       if (projectPanel === 'experiment' && !projectEditing) {
-        if (key.tab) setTab('Explore');
+        if (key.tab) switchTab();
         if (input === 'q' && !key.meta && !key.ctrl) exit();
       }
       return;
@@ -45,7 +53,7 @@ function SideWork() {
       if (key.escape) setProjectPanel(null);
       return;
     }
-    if (inProjects && !projectDetail && !key.ctrl && !key.meta && input === 'h' && !small) { setHandoffs(true); return; }
+    if (inProjects && !projectDetail && !key.ctrl && !key.meta && input === 'h' && !small) { switching.current = true; setHandoffs(true); return; }
     if (small) {
       if (input === 'q') exit();
       return;
@@ -61,7 +69,7 @@ function SideWork() {
       return;
     }
     if (editing) return;
-    if (key.tab) setTab(inProjects ? 'Explore' : 'Projects');
+    if (key.tab) switchTab();
     if (input === 'q' && !key.meta && !key.ctrl) exit();
   });
 
@@ -93,7 +101,7 @@ function SideWork() {
     h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},
       handoffs && h(Handoffs, {close: () => setHandoffs(false), height}),
       h(Projects, {active: !handoffs && !small && inProjects, width, height, detail: projectDetail, setDetail: setProjectDetail, panel: projectPanel, setPanel: setProjectPanel,
-        delegated, onClose:closeView, onEditingChange:setProjectEditing, onBadge:setBadge, onSwitch:() => setTab('Explore')}),
+        delegated, canHandleInput, onClose:closeView, onEditingChange:setProjectEditing, onBadge:setBadge, onSwitch:switchTab}),
       h(Explore, {active: !small && !inProjects, width, height, top: 3, left: 3, detail: articleDetail, setDetail: setArticleDetail, editing, setEditing})),
     !small && rule(),
     !small && h(Text, {wrap: 'truncate-end'}, help));
