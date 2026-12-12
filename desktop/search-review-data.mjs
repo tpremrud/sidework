@@ -142,7 +142,9 @@ export function saveChoice(review, choice, result = review.result) {
   } catch {
     throw new ReviewUnavailable();
   }
-  return {selection, result};
+  const savedReview = {selection, result};
+  checkReview(savedReview);
+  return savedReview;
 }
 
 export async function changeRule(review, signal) {

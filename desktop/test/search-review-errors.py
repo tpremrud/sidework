@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
+import os
 import runpy
 import subprocess
 import sys
@@ -79,6 +80,29 @@ runpy.run_path(sys.argv[0], run_name="__main__")
     print("PASS", size, "· interrupted write never replaces the last valid decision or blocks recovery")
 
 
+def empty_writer(app, library, size):
+    state = library / "search-review/review.json"
+    writer = app / "desktop/search-review-save.py"
+    body = writer.read_bytes()
+    with terminal(app, library, *size) as fd:
+        see, press = controls(fd, *size)
+        helpers["choose_review"](see, press)
+        press(b"\r", "107 losses")
+        press(b"j", "› Win")
+        saved = state.read_bytes()
+        try:
+            writer.write_bytes(b"")
+            os.write(fd, b"p")
+            observed = helpers["first"]["HELPERS"]["read_frame"](
+                fd, *size, lambda frame: "Pinned" in frame or "unavailable" in frame)
+            assert "Pinned" not in observed and state.read_bytes() == saved, observed
+        finally:
+            writer.write_bytes(body)
+        press(b"\r", "› Win", "p Pin win")
+        press(b"p", "Pinned")
+    print("PASS", size, "· no success frame when a writer exits cleanly without saving")
+
+
 def drift(app, library, size):
     state = library / "search-review/review.json"
     with open_review(app, library, size) as (_, press):
@@ -128,5 +152,5 @@ if __name__ == "__main__":
             helpers["stage"](app)
             helpers["install_evidence"](app)
             for size in helpers["SIZES"]:
-                for check in (drift, stale_focus, interrupted):
+                for check in (empty_writer, drift, stale_focus, interrupted):
                     check(app, app / f"{check.__name__}-{size[0]}", size)
