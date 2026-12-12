@@ -44,12 +44,7 @@ export class Archil {
         return frame
 
     def setup():
-        if integrated:
-            press(None, "› Snake")
-            for title in ("› Treasury", "› Django", "› Connect to Archil"):
-                press(b"j", title)
-        else:
-            press(None, "› Connect to Archil")
+        flow["select_setup"](press, integrated)
         press(ENTER, "Use existing profile", "Account unchecked")
 
     def launch(**values):

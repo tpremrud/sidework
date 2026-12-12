@@ -52,6 +52,14 @@ await render(h(Host),{alternateScreen:true, interactive:true}).waitUntilExit();
     return False
 
 
+def select_setup(press, integrated):
+    if not integrated:
+        return press(None, '› Connect to Archil')
+    press(None, '› Snake')
+    for entry in ('› Treasury', '› Django', '› Connect to Archil'):
+        press(DOWN, entry)
+
+
 def run(app, root, integrated, width, height, capture=None):
     home = root / str(width)
     home.mkdir()
@@ -61,28 +69,27 @@ def run(app, root, integrated, width, height, capture=None):
     saved = library / 'archil-selection.json'
     env = dict(HOME=str(home), PATH=os.environ["PATH"], TERM="xterm-256color", LANG="en_US.UTF-8")
 
+    captured = set()
+
     def view(*words, key=b'', label=None):
         if key:
             os.write(fd, key)
         frame = read_frame(fd, width, height, lambda f: all(word in f for word in words))
         assert not any(s in frame for s in ('NEVER-SHOW', 'z9Z9', 'example.invalid', str(home))), frame
         if label and capture:
+            assert label not in captured, f'Duplicate capture {label}'
+            captured.add(label)
             (capture / f'{width}x{height}-{label}.txt').write_text(frame)
         return frame
 
-    def open_setup():
-        if integrated:
-            view('› Snake')
-            for entry in ('› Treasury', '› Django', '› Connect to Archil'):
-                view(entry, key=DOWN)
-        else:
-            view('› Connect to Archil')
+    def open_setup(label=None):
+        select_setup(lambda key, *words: view(*words, key=key), integrated)
         return view('Use existing profile', 'Sign in with browser', 'Use private key', 'Stay local',
-                    'Account unchecked', key=ENTER, label='menu' if not saved.exists() else 'restart')
+                    'Account unchecked', key=ENTER, label=label)
 
-    def sign_in():
+    def sign_in(label=None):
         view('› Sign in with browser', key=DOWN)
-        view('regional', 'API key', 'CLI default', 'b Open browser', key=ENTER, label='consent')
+        view('regional', 'API key', 'CLI default', 'b Open browser', key=ENTER, label=label)
         os.write(fd, ENTER)
         time.sleep(0.12)
         assert not commands.exists() or 'login' not in commands.read_text(), 'Repeated Enter started login'
@@ -115,8 +122,8 @@ def run(app, root, integrated, width, height, capture=None):
 
     with patch.dict(os.environ, env, clear=True), terminal(app, library, width, height) as fd:
         scenario.write_text('changed-default')
-        open_setup()
-        sign_in()
+        open_setup('menu')
+        sign_in('consent')
         assert not commands.exists() and not saved.exists()
         for chord in [b'\x1b[98;9u', b'\x1b[98;17u', b'\x1b[98;1:2u']:
             os.write(fd, chord)
@@ -147,7 +154,7 @@ def run(app, root, integrated, width, height, capture=None):
         commands.write_text('')
 
     with patch.dict(os.environ, env, clear=True), terminal(app, library, width, height) as fd:
-        assert '00005678' in open_setup()
+        assert '00005678' in open_setup('restart')
         assert not commands.read_text()
         scenario.write_text('current')
         view('› ' + (home / 'approved').read_text(), 'Default', 'aws-us-east-1', key=ENTER, label='profile')
@@ -237,14 +244,14 @@ export class Archil {
         env.update(ARCHIL_REGION='aws-us-east-1', ARCHIL_DISK_ID='dsk-0000000000005678',
                    SIDEWORK_ARCHIL_KEY_FILE=str(keyfile))
         with patch.dict(os.environ, env, clear=True), terminal(app, library, width, height) as fd:
-            open_setup()
+            assert '00001234' in open_setup('after-recovery')
             existing('two')
             view('› garden')
             view('› market', key=DOWN)
             view('v Verify access', key=ENTER)
             view('Checking Disk access', key=b'v')
             time.sleep(15)
-            view('App  Timed out', 'Last Disk unchanged')
+            view('App  Timed out', 'Last Disk unchanged', label='runner-timeout')
             assert saved.read_bytes() == previous
     print(f'PASS {width}×{height} · {"Projects" if integrated else "isolated view"} · simulated approval, exact Disk, restart, expiry, recovery, region, denial, timeout, cancellation')
 
