@@ -53,3 +53,9 @@ python3 -B experiments/search/review/test_study.py
 ```
 
 Data attribution is in [the search experiment readme](../README.md).
+
+## Exploratory multilingual draw
+
+`prepare_household_draws.py` joins the two saved multilingual development runs with the pinned prepared training metadata. It samples Spanish and Japanese household cases independently, using only text to screen candidates and a fixed hash to draw pairs. Both product titles and the query must match the household vocabulary. Additional terms screen excluded product categories. Inspect selected records before any future dispatch.
+
+The offline draw produced 12 cases per locale. The Spanish set has two priority losses. The Japanese set has zero. Use it to check coverage and product types. A comparative triage trial would need a larger, independent sample with positive cases in both locales. Any budget for later dispatch remains a separate decision.

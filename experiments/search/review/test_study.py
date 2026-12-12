@@ -3,6 +3,7 @@
 import json
 import unittest
 
+from prepare_household_draws import EXCLUSIONS, FAMILIES
 from prepare_study import json_line, sha
 from score_study import regrade, score
 
@@ -101,6 +102,14 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual(result["status"], "withheld")
         self.assertEqual(result["coverage"]["failures_by_status"], {"malformed": 1})
         self.assertNotIn("frozen_queue_ids", result)
+
+    def test_exploratory_domain_excludes_ambiguous_japanese_tokens(self):
+        self.assertIsNone(FAMILIES["jp"].search("ノートパソコン"))
+        self.assertIsNone(FAMILIES["jp"].search("マグネット式"))
+        self.assertIsNotNone(FAMILIES["jp"].search("カフェカーテン"))
+        self.assertIsNotNone(FAMILIES["es"].search("colchón tempur"))
+        self.assertIsNotNone(EXCLUSIONS.search("munición"))
+        self.assertIsNotNone(EXCLUSIONS.search("エアガン"))
 
     def test_changed_request_fails_before_response_use(self):
         manifest, requests, _, _ = fixture()
