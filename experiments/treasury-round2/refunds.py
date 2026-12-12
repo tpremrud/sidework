@@ -54,6 +54,11 @@ def packet(date):
 
 
 def requests(date):
+    return render_pair(packet(date))
+
+
+def render_pair(case):
+    date = case["case_id"]
     render, _ = verified_modules()
     # The pinned YAML uses a literal block with default final-newline chomping.
     yaml = (CATALOG / "refunds-luna.yaml").read_text()
@@ -61,7 +66,6 @@ def requests(date):
     if not all(line.startswith("  ") for line in block.splitlines()):
         raise ValueError("Unexpected template indentation")
     template = "\n".join(line[2:] for line in block.splitlines()) + "\n"
-    case = packet(date)
     note = (CATALOG / "treasury/analyst-v1.md").read_text()
     result = []
     for arm in ARMS:
@@ -143,14 +147,14 @@ def score(expected, data, grade):
 
 
 def grade_refund(date, raw):
+    return grade_refund_case(packet(date), SOURCE_TOTALS[date], raw)
+
+
+def grade_refund_case(case, totals, raw):
     _, check = verified_modules()
-    case = packet(date)
     alias = json.loads(raw, object_pairs_hook=unique, parse_constant=reject_constant)
     grade = check(case, raw)
-    if (
-        tuple(grade["reference"][k] for k in ("eft", "checks", "issued"))
-        != SOURCE_TOTALS[date]
-    ):
+    if tuple(grade["reference"][k] for k in ("eft", "checks", "issued")) != totals:
         raise RuntimeError("Independent reference disagrees with source-derived key")
     # Pre-results sensitivity check for the specific row_id alias found in seeded review.
     # Keep every original verdict. Never discard extra keys or coerce amounts or periods.
