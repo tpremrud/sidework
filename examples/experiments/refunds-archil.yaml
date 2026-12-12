@@ -1,0 +1,33 @@
+# Previewing reads local files. Staging and live execution require a separately approved reservation.
+version: 1
+name: Can an analyst note improve a refund check?
+task: daily-refunds-v1
+dataset:
+  disk: demo
+  manifest: treasury/development.json
+  cases: 1
+runner: paired-llm-v1
+prompt: |
+  For {{case_id}}, report today's business and individual tax refunds combined
+  by EFT, by checks and total issued in USD millions. Count repeated EFT
+  entries once. Cite each EFT component from both tables and both checks
+  from Table V. Use the Today column.
+  {{source_rows}}
+model:
+  provider: gguf
+  id: qwen2.5-7b-instruct-q4-k-m-v1
+variants:
+  - id: documents
+  - id: with-note
+    note: analyst-v1
+grader: refund-citations-v1
+compute:
+  backend: archil-exec
+  max_parallel: 2
+  timeout_seconds: 285
+  retries_per_job: 0
+results:
+  path: ./results
+limits:
+  max_jobs: 2
+  max_cost_usd: "1.20"

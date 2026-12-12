@@ -1,0 +1,180 @@
+"""Exercise lost receipt acknowledgements and a visible change while cancel is open. No provider."""
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import sys
+import time
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "runtime"))
+from experiment_executor import run_local, work
+from experiment_plan import plan
+from experiment_store import database, jobs, read_runs, save, submit
+
+H = runpy.run_path(str(ROOT / "desktop/test/snake-card.py"))
+
+
+class Recovery(unittest.TestCase):
+    def shortDescription(self):
+        return f"{self.width}×{self.height}, receipt exists = {self.saved}"
+
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.parent = Path(temp.name).resolve()
+        self.env = patch.dict(os.environ, {"HOME": str(self.parent), "PATH": os.environ["PATH"]}, clear=True)
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.library = self.parent / "library"
+        self.home = self.library / "runtime"
+        folder = self.parent / "input"
+        shutil.copytree(ROOT / "examples/experiments", folder, ignore=shutil.ignore_patterns("results"))
+        self.manifest, self.cases = plan(folder / "customs.yml")
+        self.run, _ = submit(self.home, self.manifest, self.cases, "a" * 32)
+        self.data = folder / "results" / self.run
+
+    def show(self, keys, *words):
+        if keys:
+            os.write(self.fd, keys)
+        return H["read_frame"](self.fd, self.width, self.height, lambda f: all(w in f for w in words))
+
+    def open_run(self, width, height):
+        self.width, self.height = width, height
+        terminal = H["terminal"](ROOT, self.library, width, height)
+        self.fd = terminal.__enter__()
+        self.addCleanup(terminal.__exit__, None, None, None)
+        self.show(None, "› Snake")
+        for _ in range(3):
+            self.show(b"j", "› ")
+        self.show(b"j", "› Run experiment")
+        self.show(b"\r", "Saved runs")
+        history = self.show(b"j", "› " + self.run[:6])
+        self.assertLess(history.index(self.manifest["spec"]["name"][:10]), history.index(self.run[:6]))
+        return self.show(b"\r", self.run[:6], "Inspect pair")
+
+    def test_full_disk_or_lost_reply(self):
+        def fault(manifest, run, name, data):
+            if name != "receipt.json" or self.saved:
+                value = save(manifest, run, name, data)
+                if name != "receipt.json":
+                    return value
+            raise OSError("lost reply" if self.saved else "disk full")
+
+        with patch("experiment_executor.save", fault):
+            work(self.home, self.run)
+        path = self.data / "receipt.json"
+        original = (path.stat().st_ino, path.read_bytes()) if self.saved else None
+        frame = self.open_run(self.width, self.height)
+        self.assertIn("u Save receipt", frame)
+        self.assertNotIn("matched", frame)
+        self.assertNotIn("Done ·", frame)
+        self.assertIn("Saved", frame)
+        self.assertIn("Receipt pending", frame)
+        self.show(b"d", "Receipt pending")
+        self.show(b"\x1b", "u Save receipt")
+        self.show(b"u", "4 of 4 graded", "4 matched")
+        result = read_runs(self.home, self.run)
+        self.assertEqual(result, json.loads(path.read_bytes()))
+        self.assertEqual(sum(e["state"] == "started" for e in result["events"]), 1)
+        if original:
+            self.assertEqual(original, (path.stat().st_ino, path.read_bytes()))
+
+    def open_intercepted_run(self, running=False):
+        manifest, cases = plan(self.parent / "input/refunds-archil.yaml")
+        self.manifest = manifest
+        self.run, _ = submit(self.home, manifest, cases, "b" * 32, approved_id="c" * 32)
+        self.attempts = self.parent / "attempts"
+        self.screen = self.parent / "frame.json"
+        if running:
+            from experiment_executor import controller
+            with controller(self.home, self.run):
+                with database(self.home, create=True) as db, db:
+                    db.execute("UPDATE experiments SET status='running' WHERE id=?", (self.run,))
+                self.screen.write_text(json.dumps(read_runs(self.home, self.run)))
+        shim = self.parent / "intercept"
+        shim.write_text("""#!/usr/bin/env python3
+from pathlib import Path
+import json, os, sys
+args = sys.argv[1:]
+screen = Path.home() / "frame.json"
+if screen.exists() and args[2:4] == ["experiment", "show"]:
+    print(screen.read_text())
+elif args[2:4] == ["experiment", "resume"]:
+    with (Path.home() / "attempts").open("a") as stream:
+        print(args[4], file=stream)
+    print(json.dumps({"id": args[4]}))
+else:
+    os.execv(sys.executable, [sys.executable, *args])
+""")
+        shim.chmod(0o700)
+        with patch.object(sys, "executable", str(shim)):
+            return self.open_run(self.width, self.height)
+
+    def test_controller_stopped_while_a_running_screen_is_visible(self):
+        frame = self.open_intercepted_run(running=True)
+        self.assertIn("Running", frame)
+        self.assertEqual(read_runs(self.home, self.run)["status"], "interrupted")
+        os.write(self.fd, b"u")
+        time.sleep(0.35)
+        self.assertFalse(self.attempts.exists(), "A stale screen tried to start paid work")
+        self.assertNotIn("u Resume", frame)
+        self.screen.unlink()
+        self.show(None, "u Review live")
+        self.show(b"u", "Continue on Archil?", "$1.20")
+        self.assertFalse(self.attempts.exists())
+        self.show(b"y", "u Review live")
+        self.assertEqual(self.attempts.read_text().splitlines(), [self.run])
+
+    def test_starting_queued_live_work_requires_fresh_review(self):
+        frame = self.open_intercepted_run()
+        attempts = self.attempts
+        self.assertIn("u Review live", frame)
+        self.show(b"\x1b[117u\x1b[121u", "Start queued", "$1.20", "cccccc")
+        os.write(self.fd, b"\x1b[200~y\x1b[201~")
+        time.sleep(0.18)
+        self.assertFalse(attempts.exists())
+        self.show(b"\t\x1b[121u", "Reading list")
+        self.show(b"\t", "u Review live")
+        self.show(b"u", "Start queued")
+        self.show(b"\x1b[27u\x1b[121u", "u Review live")
+        self.assertFalse(attempts.exists())
+        self.show(b"u", "Start queued")
+        self.show(b"\x1b[121u\x1b[121u", "u Review live")
+        self.assertEqual(attempts.read_text().splitlines(), [self.run])
+        self.assertEqual(read_runs(self.home, self.run)["status"], "queued")
+
+    def test_hidden_cancel_cannot_act_after_evidence_damage(self):
+        with database(self.home) as db:
+            first = jobs(db, self.run)[0]
+        run_local(self.home, self.manifest, self.cases, first)
+        self.open_run(self.width, self.height)
+        self.show(b"x", "Cancel queued jobs?")
+        path = self.data / "job-1-attempt-1.json"
+        original = path.read_bytes()
+        path.write_bytes(original + b" ")
+        self.show(None, "Evidence unavailable", "Enter Check again")
+        os.write(self.fd, b"y")
+        time.sleep(0.3)
+        self.assertFalse(read_runs(self.home, self.run)["cancel_requested"])
+        path.write_bytes(original)
+        recovered = self.show(b"\r", "Saved", "Inspect pair")
+        self.assertNotIn("Match", recovered)
+        self.assertFalse(read_runs(self.home, self.run)["cancel_requested"])
+
+
+if __name__ == "__main__":
+    suite = unittest.TestSuite()
+    for w, h in [(34, 18), (95, 28)]:
+        for name, saved in [("test_full_disk_or_lost_reply", True), ("test_full_disk_or_lost_reply", False),
+                            ("test_hidden_cancel_cannot_act_after_evidence_damage", False),
+                            ("test_controller_stopped_while_a_running_screen_is_visible", False),
+                            ("test_starting_queued_live_work_requires_fresh_review", False)]:
+            check = Recovery(name)
+            check.width, check.height, check.saved = w, h, saved
+            suite.addTest(check)
+    sys.exit(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())

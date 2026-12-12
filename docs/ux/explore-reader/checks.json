@@ -1,0 +1,587 @@
+[
+  {
+    "file": "narrow.mp4",
+    "seconds": 15.2,
+    "fps": 10,
+    "decodedFrames": 152,
+    "pixels": [
+      1280,
+      804
+    ],
+    "sha256": "0c37d1a2c6f4b25f0787d6f1fbf5081600afdbb40549e9955897daa1e422d2d4",
+    "frames": [
+      {
+        "label": "Tab  \u00b7  Explore",
+        "start": 0,
+        "hold": 1.6,
+        "cellDigests": [
+          "e6d5b215eb068cac5ea58e2593c505aaa00a7bdff2efeaff85f8c559389fe335",
+          "65c45545570831d83e982967f581c297a73725fd521c973c501fdd79c772bd93"
+        ],
+        "sampledRGBError": 0.79
+      },
+      {
+        "label": "Enter  \u00b7  Open Earthrise",
+        "start": 1.6,
+        "hold": 1.7999999999999998,
+        "cellDigests": [
+          "26fff0cc4eb995151ee284a1b56eb97f63e3141bc3268455e753a80c8f1bc52e",
+          "f464f6a9804782a05cf4cd57b6d1e35cac21aa5a53350f157b318be4fc4e7d5c"
+        ],
+        "sampledRGBError": 0.83
+      },
+      {
+        "label": "End  \u00b7  Last paragraph",
+        "start": 3.4,
+        "hold": 2.8,
+        "cellDigests": [
+          "ef21be51a2e1dd0cf2c947ca45bb80aa4a5e7d86627514e82209834118cb5083",
+          "b313378798ded77729689e4c5a6bbefc0b7cccc1e9498586ea125a01e5cb904e"
+        ],
+        "sampledRGBError": 0.82
+      },
+      {
+        "label": "Tab  \u00b7  Projects",
+        "start": 6.2,
+        "hold": 1.5,
+        "cellDigests": [
+          "f8246b943d2f21423eb6ca4b0c6f5f9c7558db0d1c3d48ce7cf1bbcd556a4d3d",
+          "f8246b943d2f21423eb6ca4b0c6f5f9c7558db0d1c3d48ce7cf1bbcd556a4d3d"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "Tab  \u00b7  Return to Explore",
+        "start": 7.7,
+        "hold": 2.6,
+        "cellDigests": [
+          "26fff0cc4eb995151ee284a1b56eb97f63e3141bc3268455e753a80c8f1bc52e",
+          "b313378798ded77729689e4c5a6bbefc0b7cccc1e9498586ea125a01e5cb904e"
+        ],
+        "sampledRGBError": 0.82
+      },
+      {
+        "label": "Quit, relaunch and return to Explore",
+        "start": 10.3,
+        "hold": 2.1,
+        "cellDigests": [
+          "e6d5b215eb068cac5ea58e2593c505aaa00a7bdff2efeaff85f8c559389fe335",
+          "4094e855ceda847928ee13a37b3e3b1a07a44c0a13f2000913ca9f1a9ed951a8"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "Enter  \u00b7  Reopen Earthrise",
+        "start": 12.4,
+        "hold": 2.8,
+        "cellDigests": [
+          "26fff0cc4eb995151ee284a1b56eb97f63e3141bc3268455e753a80c8f1bc52e",
+          "b313378798ded77729689e4c5a6bbefc0b7cccc1e9498586ea125a01e5cb904e"
+        ],
+        "sampledRGBError": 0.82
+      }
+    ]
+  },
+  {
+    "file": "wide.mp4",
+    "seconds": 24.8,
+    "fps": 10,
+    "decodedFrames": 248,
+    "pixels": [
+      1312,
+      912
+    ],
+    "sha256": "3c10267524aca44bedc14ea525a1d469f23707a2d531ee0f84015a958838f860",
+    "frames": [
+      {
+        "label": "before Tab  \u00b7  Explore",
+        "start": 0,
+        "hold": 1.2,
+        "cellDigests": [
+          "716aea5b8991ef3f9c34935e57ebdfbdc7fdeeb1762cc03a5cb49efb4079f226"
+        ],
+        "sampledRGBError": 0.74
+      },
+      {
+        "label": "before Enter  \u00b7  Open Earthrise",
+        "start": 1.2,
+        "hold": 1.4,
+        "cellDigests": [
+          "24595f9e63369dcd5532a9403089f746bad3353baf2905da82fd21a8e56db204"
+        ],
+        "sampledRGBError": 0.84
+      },
+      {
+        "label": "before End  \u00b7  Last paragraph",
+        "start": 2.6,
+        "hold": 2.4,
+        "cellDigests": [
+          "761447e14fbb5977a6d75df138500408a7a348abbf230189230b2c27829e6864"
+        ],
+        "sampledRGBError": 0.83
+      },
+      {
+        "label": "before Tab  \u00b7  Projects",
+        "start": 5.0,
+        "hold": 1.1,
+        "cellDigests": [
+          "d9098e76cf0f323fb43b1874e36d874680c6397651f0c22c7663bafd4ef6cbf5"
+        ],
+        "sampledRGBError": 0.74
+      },
+      {
+        "label": "before Tab  \u00b7  Return to Explore",
+        "start": 6.1,
+        "hold": 2.2,
+        "cellDigests": [
+          "24595f9e63369dcd5532a9403089f746bad3353baf2905da82fd21a8e56db204"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "before Quit, relaunch and return to Explore",
+        "start": 8.3,
+        "hold": 1.7,
+        "cellDigests": [
+          "716aea5b8991ef3f9c34935e57ebdfbdc7fdeeb1762cc03a5cb49efb4079f226"
+        ],
+        "sampledRGBError": 0.74
+      },
+      {
+        "label": "before Enter  \u00b7  Reopen Earthrise",
+        "start": 10.0,
+        "hold": 2.4,
+        "cellDigests": [
+          "24595f9e63369dcd5532a9403089f746bad3353baf2905da82fd21a8e56db204"
+        ],
+        "sampledRGBError": 0.82
+      },
+      {
+        "label": "after Tab  \u00b7  Explore",
+        "start": 12.4,
+        "hold": 1.2,
+        "cellDigests": [
+          "f5cdb2eb1ccc1b6ebdca1b196100612cd832770c102cfd859fa6db5ed4e8b709"
+        ],
+        "sampledRGBError": 0.74
+      },
+      {
+        "label": "after Enter  \u00b7  Open Earthrise",
+        "start": 13.6,
+        "hold": 1.4,
+        "cellDigests": [
+          "1283232bcccbe8db161cd98aa30e9986601f856ddc5fe9bd716adcaf16183ee4"
+        ],
+        "sampledRGBError": 0.82
+      },
+      {
+        "label": "after End  \u00b7  Last paragraph",
+        "start": 15.0,
+        "hold": 2.4,
+        "cellDigests": [
+          "44a9c471f39ce4c869e3257d317f4a6facde6a29c44d673b984cc9c4c522e648"
+        ],
+        "sampledRGBError": 0.82
+      },
+      {
+        "label": "after Tab  \u00b7  Projects",
+        "start": 17.4,
+        "hold": 1.1,
+        "cellDigests": [
+          "d9098e76cf0f323fb43b1874e36d874680c6397651f0c22c7663bafd4ef6cbf5"
+        ],
+        "sampledRGBError": 0.73
+      },
+      {
+        "label": "after Tab  \u00b7  Return to Explore",
+        "start": 18.5,
+        "hold": 2.2,
+        "cellDigests": [
+          "44a9c471f39ce4c869e3257d317f4a6facde6a29c44d673b984cc9c4c522e648"
+        ],
+        "sampledRGBError": 0.79
+      },
+      {
+        "label": "after Quit, relaunch and return to Explore",
+        "start": 20.7,
+        "hold": 1.7,
+        "cellDigests": [
+          "91806a85299ab37d2c9717178bbe1d605f1c07327db95c1cb3edcaa099daff19"
+        ],
+        "sampledRGBError": 0.74
+      },
+      {
+        "label": "after Enter  \u00b7  Reopen Earthrise",
+        "start": 22.4,
+        "hold": 2.4,
+        "cellDigests": [
+          "44a9c471f39ce4c869e3257d317f4a6facde6a29c44d673b984cc9c4c522e648"
+        ],
+        "sampledRGBError": 0.81
+      }
+    ]
+  },
+  {
+    "file": "return.mp4",
+    "seconds": 24.8,
+    "fps": 10,
+    "decodedFrames": 248,
+    "pixels": [
+      1280,
+      912
+    ],
+    "sha256": "32bc577db965faa07e27a6b9254a46c38aade449d916afc49eda203ff4b27cfe",
+    "frames": [
+      {
+        "label": "before Tab  \u00b7  Explore",
+        "start": 0,
+        "hold": 1.2,
+        "cellDigests": [
+          "c68e255676cba537c93335bb55230edad0db16870c301920e67e188ad81ed07d"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "before Enter  \u00b7  Open Earthrise",
+        "start": 1.2,
+        "hold": 1.4,
+        "cellDigests": [
+          "17ee0774d4cd628dd1ed28ccbde51644fa4bc450f62620c3629aa6e928a7cf44"
+        ],
+        "sampledRGBError": 0.85
+      },
+      {
+        "label": "before End  \u00b7  Last paragraph",
+        "start": 2.6,
+        "hold": 2.4,
+        "cellDigests": [
+          "fac49c6da195c263e2fc77fee289173ad1308f9bbfdbc0f0fbaf4f7cb6a4c7f8"
+        ],
+        "sampledRGBError": 0.85
+      },
+      {
+        "label": "before Tab  \u00b7  Projects",
+        "start": 5.0,
+        "hold": 1.1,
+        "cellDigests": [
+          "1b6c508aa30d8d6d7176efdd9721c0f26e5a47a067c2a405bfc0b6eaf94b6f9d"
+        ],
+        "sampledRGBError": 0.79
+      },
+      {
+        "label": "before Tab  \u00b7  Return to Explore",
+        "start": 6.1,
+        "hold": 2.2,
+        "cellDigests": [
+          "17ee0774d4cd628dd1ed28ccbde51644fa4bc450f62620c3629aa6e928a7cf44"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "before Quit, relaunch and return to Explore",
+        "start": 8.3,
+        "hold": 1.7,
+        "cellDigests": [
+          "fe86acc316afab2cd1141529dc34a0779a79179d6aa2d7a100c0f9b34a12720e"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "before Enter  \u00b7  Reopen Earthrise",
+        "start": 10.0,
+        "hold": 2.4,
+        "cellDigests": [
+          "17ee0774d4cd628dd1ed28ccbde51644fa4bc450f62620c3629aa6e928a7cf44"
+        ],
+        "sampledRGBError": 0.83
+      },
+      {
+        "label": "after Tab  \u00b7  Explore",
+        "start": 12.4,
+        "hold": 1.2,
+        "cellDigests": [
+          "d20bb8732c43043455e4005860305252e424b8beb56b19ab1ac73e724d24525b"
+        ],
+        "sampledRGBError": 0.81
+      },
+      {
+        "label": "after Enter  \u00b7  Open Earthrise",
+        "start": 13.6,
+        "hold": 1.4,
+        "cellDigests": [
+          "3fc4ed62f286980aab700d4b0a987ea6410dadb78180c0c550c16c5f280f0b39"
+        ],
+        "sampledRGBError": 0.79
+      },
+      {
+        "label": "after End  \u00b7  Last paragraph",
+        "start": 15.0,
+        "hold": 2.4,
+        "cellDigests": [
+          "275316697792c7c087402f997ecbabc41bbdc5dd8b6d0d1ae22952309e62a4ce"
+        ],
+        "sampledRGBError": 0.83
+      },
+      {
+        "label": "after Tab  \u00b7  Projects",
+        "start": 17.4,
+        "hold": 1.1,
+        "cellDigests": [
+          "1b6c508aa30d8d6d7176efdd9721c0f26e5a47a067c2a405bfc0b6eaf94b6f9d"
+        ],
+        "sampledRGBError": 0.77
+      },
+      {
+        "label": "after Tab  \u00b7  Return to Explore",
+        "start": 18.5,
+        "hold": 2.2,
+        "cellDigests": [
+          "275316697792c7c087402f997ecbabc41bbdc5dd8b6d0d1ae22952309e62a4ce"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "after Quit, relaunch and return to Explore",
+        "start": 20.7,
+        "hold": 1.7,
+        "cellDigests": [
+          "a9337dbf2f73770626d1cd8ca0230402b291583f551df9d4f05642f47460d617"
+        ],
+        "sampledRGBError": 0.81
+      },
+      {
+        "label": "after Enter  \u00b7  Reopen Earthrise",
+        "start": 22.4,
+        "hold": 2.4,
+        "cellDigests": [
+          "275316697792c7c087402f997ecbabc41bbdc5dd8b6d0d1ae22952309e62a4ce"
+        ],
+        "sampledRGBError": 0.83
+      }
+    ]
+  },
+  {
+    "file": "arrival.mp4",
+    "seconds": 16.4,
+    "fps": 10,
+    "decodedFrames": 164,
+    "pixels": [
+      1280,
+      912
+    ],
+    "sha256": "f8464db0e21a5ef4997f91bdf7893ac8cd5b3c4afb8c5e74278e357a5d704401",
+    "frames": [
+      {
+        "label": "Reading the final paragraph",
+        "start": 0,
+        "hold": 2,
+        "cellDigests": [
+          "275316697792c7c087402f997ecbabc41bbdc5dd8b6d0d1ae22952309e62a4ce"
+        ],
+        "sampledRGBError": 0.82
+      },
+      {
+        "label": "A new article arrives",
+        "start": 2,
+        "hold": 2.6,
+        "cellDigests": [
+          "385bcb6d8a3953e1d07279006064a3c3d22c8772239cad4b6fd0cf89cafdeb8d"
+        ],
+        "sampledRGBError": 0.83
+      },
+      {
+        "label": "Tab  \u00b7  Projects",
+        "start": 4.6,
+        "hold": 1.2,
+        "cellDigests": [
+          "1b6c508aa30d8d6d7176efdd9721c0f26e5a47a067c2a405bfc0b6eaf94b6f9d"
+        ],
+        "sampledRGBError": 0.77
+      },
+      {
+        "label": "Tab  \u00b7  Return to the same passage",
+        "start": 5.8,
+        "hold": 2.2,
+        "cellDigests": [
+          "385bcb6d8a3953e1d07279006064a3c3d22c8772239cad4b6fd0cf89cafdeb8d"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "Esc  \u00b7  The new title is in Inbox",
+        "start": 8.0,
+        "hold": 2.6,
+        "cellDigests": [
+          "8c01d2807c5131bc64cb4a9281ff9034d484e0d8d1296bc8e6e5b922ee89ce8d"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "Down  \u00b7  Select Cloud cover",
+        "start": 10.6,
+        "hold": 1.6,
+        "cellDigests": [
+          "5917b57034a10448971d36ec4d0e5ebbb3da9ddf8b1fda1f41a9547b9ebb122b"
+        ],
+        "sampledRGBError": 0.75
+      },
+      {
+        "label": "Enter  \u00b7  A link without saved text",
+        "start": 12.2,
+        "hold": 2.0,
+        "cellDigests": [
+          "7a848416eb0c3eb9e8017c543fc42999b0746bd56abf0e1fa40bb9559ea857d5"
+        ],
+        "sampledRGBError": 0.73
+      },
+      {
+        "label": "Esc, Up and Enter  \u00b7  Resume Earthrise",
+        "start": 14.2,
+        "hold": 2.2,
+        "cellDigests": [
+          "275316697792c7c087402f997ecbabc41bbdc5dd8b6d0d1ae22952309e62a4ce"
+        ],
+        "sampledRGBError": 0.8
+      }
+    ]
+  },
+  {
+    "file": "article.mp4",
+    "seconds": 30.0,
+    "fps": 10,
+    "decodedFrames": 300,
+    "pixels": [
+      1280,
+      912
+    ],
+    "sha256": "619078c5153c4047640475f273fa9777b4600465d8f9ac5b8df203d9dc208fde",
+    "frames": [
+      {
+        "label": "Paste the NASA link",
+        "start": 0,
+        "hold": 1.6,
+        "cellDigests": [
+          "2030abf2c636e469079de99ab958e36097e8d5f749b9513f856b5f908693af45"
+        ],
+        "sampledRGBError": 0.79
+      },
+      {
+        "label": "Enter  \u00b7  Save the link",
+        "start": 1.6,
+        "hold": 2,
+        "cellDigests": [
+          "c7855c5a40c4323056526cf9f1c2a9fefc0c9dc19831ddeb4057b0c54c0f4111"
+        ],
+        "sampledRGBError": 0.77
+      },
+      {
+        "label": "f  \u00b7  Save recorded text",
+        "start": 3.6,
+        "hold": 2,
+        "cellDigests": [
+          "e7603f499433068f6a2dd8e1bd8eea97022b97c556747ab0f815b34b8b69772d"
+        ],
+        "sampledRGBError": 0.78
+      },
+      {
+        "label": "m  \u00b7  Make a local extract",
+        "start": 5.6,
+        "hold": 3.0,
+        "cellDigests": [
+          "8e841419fbe377e63c4627c2fd1aabb06e30da9edeca09da97b5c24a798e466a"
+        ],
+        "sampledRGBError": 0.81
+      },
+      {
+        "label": "Enter  \u00b7  Read the attributed article",
+        "start": 8.6,
+        "hold": 3.2,
+        "cellDigests": [
+          "be5dff1122ef0c6c557c57667d2e45d8ddf07c1e774df55021122a2ac1d05dbd"
+        ],
+        "sampledRGBError": 0.84
+      },
+      {
+        "label": "Page Down  \u00b7  Photo description and credit",
+        "start": 11.8,
+        "hold": 3.2,
+        "cellDigests": [
+          "046de79e8692292fcc1703879d52b670861031e3957a1fb3802fafd4e6feb920"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "End  \u00b7  Find the original",
+        "start": 15.0,
+        "hold": 2.5,
+        "cellDigests": [
+          "d9082892426be81786663aee565e7646cb82cde4465f9c03112144aa3a2a8451"
+        ],
+        "sampledRGBError": 0.83
+      },
+      {
+        "label": "Tab  \u00b7  Projects",
+        "start": 17.5,
+        "hold": 1.2,
+        "cellDigests": [
+          "1b6c508aa30d8d6d7176efdd9721c0f26e5a47a067c2a405bfc0b6eaf94b6f9d"
+        ],
+        "sampledRGBError": 0.78
+      },
+      {
+        "label": "Tab  \u00b7  Resume the passage",
+        "start": 18.7,
+        "hold": 2,
+        "cellDigests": [
+          "d9082892426be81786663aee565e7646cb82cde4465f9c03112144aa3a2a8451"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "o  \u00b7  Check the original address offline",
+        "start": 20.7,
+        "hold": 2,
+        "cellDigests": [
+          "a130ea72d694bf9fc010c5b36839b1ae11fbba370eb5de352cec58491d0cb787"
+        ],
+        "sampledRGBError": 0.8
+      },
+      {
+        "label": "Esc  \u00b7  Read and saved",
+        "start": 22.7,
+        "hold": 1.9,
+        "cellDigests": [
+          "02050cf44f761d19b0669e43d193ae7ac1ef7cdf3606d3d83a2b6aa8dbadd174"
+        ],
+        "sampledRGBError": 0.81
+      },
+      {
+        "label": "Quit and relaunch",
+        "start": 24.6,
+        "hold": 1.3,
+        "cellDigests": [
+          "1b6c508aa30d8d6d7176efdd9721c0f26e5a47a067c2a405bfc0b6eaf94b6f9d"
+        ],
+        "sampledRGBError": 0.78
+      },
+      {
+        "label": "Tab, then x  \u00b7  Return to Saved",
+        "start": 25.9,
+        "hold": 1.8,
+        "cellDigests": [
+          "02050cf44f761d19b0669e43d193ae7ac1ef7cdf3606d3d83a2b6aa8dbadd174"
+        ],
+        "sampledRGBError": 0.81
+      },
+      {
+        "label": "Enter  \u00b7  Resume saved passage",
+        "start": 27.7,
+        "hold": 2.3,
+        "cellDigests": [
+          "d9082892426be81786663aee565e7646cb82cde4465f9c03112144aa3a2a8451"
+        ],
+        "sampledRGBError": 0.81
+      }
+    ]
+  }
+]

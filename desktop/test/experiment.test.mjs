@@ -1,0 +1,255 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import stringWidth from 'string-width';
+import {experimentHelp} from '../experiment.mjs';
+import {experimentResult, experimentView} from '../experiment-view.mjs';
+
+const stamp = '2026-12-12T08:01:36.210Z';
+function fixture(count) {
+  const ids = Array.from({length: count}, (_, i) => '2024-06-' + (12 + i));
+  const variants = [{id: 'documents'}, {id: 'with-note'}];
+  const manifest = {
+    display: {labels: {count: 'Count'}, summary: 'count', scope: 'Only count the words.'},
+    provenance: 'Synthetic control', case_ids: ids, jobs: count * 2, cost_usd: '0.00',
+    spec: {
+      name: 'Compare how two independent readers count words in a statement from Treasury',
+      task: 'word-count-v1', grader: 'whitespace-count-v1', runner: 'score-saved-v1', variants,
+      dataset: {path: './two local files with a long name/counts.jsonl'}, results: {path: './results'},
+      compute: {max_parallel: 2, retries_per_job: 0, timeout_seconds: 15},
+    },
+  };
+  return {
+    id: '123456789', name: manifest.spec.name, backend: 'local', submitted_at: stamp,
+    status: 'running', started_at: stamp, finished_at: null, graded: 0, total: count * 2, passed: 0,
+    cases: ids.map(case_id => ({case_id, units: 'words'})), manifest,
+    jobs: ids.flatMap((_, i) => variants.map((arm, j) => ({
+      case_index: i, variant: arm.id, state: ['queued', 'running', 'recovering', 'failed'][(i * 2 + j) % 4],
+    }))),
+  };
+}
+
+function screen(run, width, options = {}) {
+  const height = width === 30 ? 14 : 24;
+  const {rows, footer} = experimentView({page: 'grid', width, height, index: 0, scroll: 0, run, ...options});
+  assert.ok(rows.length + footer.length <= height);
+  for (const row of [...rows, ...footer]) assert.ok(stringWidth(row.text) <= width, row.text);
+  return [...rows, ...footer].map(r => r.text).join('\n');
+}
+
+for (const width of [30, 91]) {
+  test('a late job never hides the selected pair or changes Enter at width ' + width, () => {
+    const run = fixture(10);
+    for (const state of ['queued', 'running', 'recovering', 'verifying', 'failed']) {
+      run.jobs[0].state = state;
+      const view = screen(run, width, {index: 9});
+      assert.match(view, /› 2024-06-21/);
+      assert.match(view, /Inspect pair/);
+    }
+    run.status = 'incomplete';
+    run.finished_at = stamp;
+    run.graded = 19;
+    assert.match(screen(run, width), /Incomplete/);
+    assert.equal(experimentResult(run).evidence, run.id);
+    const partial = fixture(1);
+    partial.finished_at = stamp;
+    partial.status = 'incomplete';
+    partial.graded = 1;
+    partial.jobs[0].state = 'failed';
+    partial.jobs[0].error = 'A conflicting file exists.';
+    partial.jobs[1].state = 'complete';
+    partial.jobs[1].reference = {count: 5};
+    assert.match(screen(partial, width), /Inspect the failed job/);
+  });
+  test('demo, empty, one and long Unicode input are bounded at width ' + width, () => {
+    const run = fixture(1);
+    for (const n of [0, 1, 100]) {
+      const history = Array.from({length: n}, (_, i) => ({...run, id: String(i), name: 'คำสั่ง ตรวจสอบ 王秀英'}));
+      assert.match(screen(run, width, {page: 'home', history, selected: history.at(-1)?.id}), /Choose YAML|View result/);
+    }
+    const path = '/Projects/提案 週次/Review 👩🏽‍💻/Statements and results for the entire year/test.yaml';
+    assert.match(screen(run, width, {page: 'path', path}), /test.yaml/);
+    assert.doesNotMatch(experimentHelp({width}), /Move|Scroll|Select/);
+    for (let i = 0; i <= width; i++) {
+      const path = '/Library/long directory/' + 'p'.repeat(i) + '/sidework-experiment.yaml.example';
+      const visible = screen(run, width, {page: 'path', path});
+      assert.match(visible, /\.yaml\.example▏/);
+      assert.doesNotMatch(visible, /^\/.{0,2}$/m);
+      assert.ok(visible.replaceAll('\n', '').includes(path));
+    }
+    const preview = screen(run, width, {page: 'preview', plan: run.manifest});
+    assert.match(preview, /0 model calls/);
+    assert.match(preview, /Run locally/);
+  });
+}
+
+test('wide markers respond to execution events, independently of match or miss', () => {
+  const run = fixture(10);
+  const a = screen(run, 91);
+  assert.match(a, /😞/u);
+  assert.match(a, /🏃/u);
+  assert.match(a, /🔄/u);
+  assert.match(a, /❌/u);
+  for (const term of ['Queued', 'Running', 'Recovering', 'Failed', 'Saved']) assert.ok(a.includes(term));
+  for (const job of run.jobs) job.state = 'saved';
+  const b = screen(run, 91, {index: 9});
+  assert.ok((b.match(/🫡/gu) || []).length >= 21);
+  assert.ok(b.includes('› 2024-06-21'));
+  const slim = screen(run, 30);
+  assert.doesNotMatch(slim, /[😞🏃🔄❌🫡]/u);
+  assert.match(slim, /documents\s+Saved/);
+  run.finished_at = stamp;
+  run.status = 'complete';
+  run.graded = 20;
+  for (const job of run.jobs) Object.assign(job, {state: 'complete', passed: false});
+  for (const w of [30, 91]) assert.match(screen(run, w), /Done · Miss/);
+});
+
+for (const width of [30, 91]) {
+  test('checkpoint, verified worker and separate grades stay visible at ' + width, () => {
+    const run = fixture(1);
+    run.backend = 'archil-exec';
+    run.status = 'interrupted';
+    run.model_calls = 2;
+    run.events = [{state: 'paused_after_save'}];
+    for (const j of run.jobs) j.state = 'saved';
+    assert.match(screen(run, width), /u Verify saved/);
+    run.events.push({state: 'complete'});
+    run.status = 'complete';
+    run.finished_at = stamp;
+    run.graded = 2;
+    run.peak = 2;
+    for (const job of run.jobs) {
+      Object.assign(job, {state: 'complete', passed: false, numbers_ok: false, evidence_ok: true, correct_cells: 6,
+        worker: 'a'.repeat(64), verifier: 'b'.repeat(64), start_ns: 1e9, end_ns: 2e9,
+        answer: {count: 55}, reference: {count: 5}, citations: ['row · today · 1']});
+    }
+    const pair = screen(run, width, {page: 'pair'});
+    assert.match(pair, /Numbers ✗ · Evidence ✓/);
+    assert.match(pair, /55/);
+    assert.match(screen(run, width, {page: 'attempts'}), /Worker aaaaaa/);
+    assert.match(screen(run, width, {page: 'attempts'}), /Verifier bbbbbb/);
+  });
+}
+
+for (const width of [30, 91]) {
+  test('same grades and common prefixes cannot obscure the selected case at ' + width, () => {
+    const run = fixture(10);
+    const variants = ['quarterly-reconciliation-a', 'quarterly-reconciliation-b'];
+    run.manifest.spec.variants = variants.map(id => ({id}));
+    run.cases.forEach((c, i) => { c.case_id = 'warehouse-emergency-audit-sample-' + String(i + 1).padStart(2, '0'); });
+    run.jobs.forEach((j, i) => Object.assign(j, {
+      variant: variants[i % 2], state: 'complete', passed: true, reference: {count: 5}, answer: {count: 5},
+    }));
+    Object.assign(run, {graded: 20, passed: 20, status: 'complete', finished_at: stamp});
+    for (const index of [8, 9]) {
+      const grid = screen(run, width, {index});
+      assert.match(grid, /-a\s/);
+      assert.match(grid, /-b\s/);
+      assert.ok(grid.includes((index + 1) + '/10'), grid);
+      const row = grid.split('\n').find(s => s.startsWith('›'));
+      assert.ok(row.includes(index === 8 ? '-09' : '-10'), grid);
+      const item = screen(run, width, {index, page: 'pair'}).replaceAll('\n', '');
+      for (const text of [...variants, run.cases[index].case_id]) assert.ok(item.includes(text), item);
+    }
+    run.manifest.spec.variants = ['shared-aaa-identical-tail', 'shared-bbb-identical-tail'].map(id => ({id}));
+    for (const [i, j] of run.jobs.entries()) j.variant = run.manifest.spec.variants[i % 2].id;
+    const grid = screen(run, width, {index: 9});
+    assert.ok(grid.includes('A·') && grid.includes('B·'));
+  });
+}
+
+test('a graded job still awaiting publication is not announced as a saved result', () => {
+  const run = fixture(1);
+  run.graded = run.total;
+  for (const w of [30, 91]) {
+    assert.match(screen(run, w), /Saving checked result/);
+    assert.doesNotMatch(screen(run, w), /2 of 2 graded/);
+  }
+});
+
+test('hosted model preview discloses its own limit and cannot offer a run action', () => {
+  const run = fixture(1);
+  const plan = {...run.manifest, limits: {max_output_tokens: 8192},
+    inference: {max_openai_usd: '0.10', estimated_cents: 2, reason: 'Disabled'}};
+  for (const width of [30, 91]) {
+    const preview = screen(run, width, {page: 'preview', plan});
+    assert.match(preview, /OpenAI · Preview only/);
+    assert.match(preview, /Luna High/);
+    assert.match(preview, /0 model calls/);
+    assert.match(preview, /OpenAI limit \$0.10/);
+    assert.doesNotMatch(preview, /Run locally|Review live/);
+  }
+});
+
+test('same-total misses and same-name runs stay distinguishable when narrow', () => {
+  const run = fixture(1);
+  run.manifest.display = {summary: 'amount', labels: {first: 'Base', second: 'Extra', amount: 'Total'}, scope: 'Numbers only.'};
+  const reference = {first: 1244, second: 112, amount: 1356};
+  for (const job of run.jobs) Object.assign(job, {reference, state: 'complete', passed: false,
+    answer: {first: 1254, second: 102, amount: 1356}});
+  for (const width of [30, 91]) {
+    const pair = screen(run, width, {page: 'pair'});
+    assert.match(pair, /1,244/);
+    assert.match(pair, /112/);
+    assert.match(pair, /1,254/);
+    Object.assign(run, {status: 'complete', graded: 2, finished_at: stamp});
+    const history = [run, {...run, id: 'fedcba987', submitted_at: '2026-12-12T08:01:55.100Z'}];
+    const view = screen(run, width, {page: 'home', history, selected: run.id});
+    assert.match(view, /\d{2}:\d{2}:36/);
+    assert.match(view, /\d{2}:\d{2}:55/);
+    assert.match(view, /2 of 2 graded · 0 matched\n› 123456/);
+  }
+});
+
+for (const width of [30, 91]) {
+  test('a completed miss labels the reference and exposes the full grading rule at ' + width, () => {
+    const run = fixture(1);
+    const scope = 'Check all three amounts and every cited daily row. Explanations are outside the grade.';
+    run.manifest.display = {summary: 'amount', labels: {first: 'Base', second: 'Extra', amount: 'Total'}, scope};
+    run.manifest.provenance = 'Public statements';
+    Object.assign(run, {backend: 'archil-exec', graded: 2, status: 'complete', finished_at: stamp});
+    run.cases[0].units = 'USD millions';
+    for (const job of run.jobs) Object.assign(job, {
+      state: 'complete', passed: false, numbers_ok: false, evidence_ok: false,
+      reference: {first: 1244, second: 112, amount: 1356}, answer: {first: 1254, second: 112, amount: 1366},
+    });
+    const grid = screen(run, width);
+    assert.match(grid, /Reference · Total 1,356/);
+    assert.match(grid, /Live · Archil.*123456.*Complete/);
+    assert.match(grid, /with-note\s+Done · Miss|Done · Miss\s+Done · Miss/);
+    const top = screen(run, width, {page: 'pair'});
+    assert.match(top, /USD millions/);
+    assert.match(top, /1,366/);
+    assert.match(top, /s Source.*a Attempts/);
+    assert.match(top, /Public statements/);
+    if (width === 30) {
+      assert.match(top, /↑↓ More/);
+      assert.doesNotMatch(top, /Check all/);
+    }
+    const bottom = screen(run, width, {page: 'pair', scroll: 999});
+    assert.ok(bottom.replaceAll('\n', ' ').includes(scope), bottom);
+    assert.match(bottom, /Live · Archil/);
+  });
+}
+
+test('queued or interrupted live work is reviewed before starting a worker', () => {
+  const run = fixture(1);
+  run.backend = 'archil-exec';
+  run.manifest.cost_usd = '1.20';
+  for (const width of [30, 91]) {
+    for (const status of ['queued', 'interrupted']) {
+      run.status = status;
+      assert.match(screen(run, width), /u Review live/);
+      const review = screen(run, width, {page: 'restart'});
+      assert.match(review, /Limit \$1.20/);
+      assert.match(review, /paid work/);
+      assert.match(review, status === 'queued' ? /y Start queued/ : /y Continue/);
+    }
+    run.status = 'running';
+    assert.doesNotMatch(screen(run, width), /u Resume|u Review live/);
+    assert.match(screen(run, width), /x Cancel queued/);
+    run.status = 'publishing';
+    assert.match(screen(run, width), /u Save receipt/);
+    assert.doesNotMatch(screen(run, width), /Review live|Cancel/);
+  }
+});

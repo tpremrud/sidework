@@ -1,3 +1,4 @@
+import {existsSync} from 'node:fs';
 import {basename} from 'node:path';
 import React, {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
@@ -5,16 +6,25 @@ import {execFile} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {isAbsolute, join} from 'node:path';
-import {appAction, useAppPreviews} from './prepared-previews.mjs';
+import {appAction, readEvents, useAppPreviews} from './prepared-previews.mjs';
 import {dataRoot,hasRuntime,runtime,visibleText} from './job-client.mjs';
-import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds} from './brief-data.mjs';
+import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,readSummaries,checkedReport,runIdentity,seenIds,selectedCard,resultCard} from './brief-data.mjs';
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink,parseSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
 import {readRecordedResults, recordedAction, recordedDetail, readRestore, treasury} from './recorded-results.mjs';
-import {localSetup, setupDetail, setupEntry} from './archil-setup.mjs';
+import * as setupView from './archil-setup.mjs';
 import {checkTreasury, readTreasury} from './treasury.mjs';
-import {wrapParagraph, rowText} from './text.mjs';
+import stringWidth from 'string-width';
+import {wrapParagraph, rowText, middleText} from './text.mjs';
+import {holdForRead, navigationKey} from './input-batch.mjs';
+
+const {ArchilSetup, localSetup, setupDetail, setupEntry} = setupView;
+const experimentURL = new URL('./experiment.mjs', import.meta.url);
+const appURL = new URL('./app-detail.mjs', import.meta.url);
+const {Experiment, experimentHelp} = existsSync(experimentURL) ? await import(experimentURL) : {};
+const {appDetail} = existsSync(appURL) ? await import(appURL) : {};
+const experimentEntry = {id:'experiment', kind:'experiment', headline:'Run experiment', action:'Load YAML'};
 
 const h = React.createElement;
 const accent = '#89c7b6';
@@ -88,7 +98,16 @@ function exampleLines(example, record) {
   return lines;
 }
 
-function Recording({width, height, active, detail, setDetail}) {
+function jumpOffset(key, current, last, rows) {
+  if (key.home) return 0;
+  if (key.end) return last;
+  const direction = key.pageDown ? 1 : key.pageUp ? -1 : 0;
+  if (!direction) return null;
+  const distance = Math.max(1, rows - 1);
+  return Math.min(last, Math.max(0, Math.min(current, last) + direction * distance));
+}
+
+function Recording({width, height, active, detail, setDetail, canHandleInput, deferInput}) {
   const [{record, error}] = useState(loadRecord);
   const [selection, setSelection] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -145,9 +164,15 @@ function Recording({width, height, active, detail, setDetail}) {
   const start = detail ? Math.min(offset, lastOffset) : Math.max(0, selectedLine - visibleCount + 1);
 
   useInput((input, key) => {
-    if (!record || key.ctrl || key.meta || key.tab || key.eventType === 'release') return;
+    if (!canHandleInput() || !record || key.ctrl || key.meta || key.tab || key.eventType === 'release') return;
     const step = key.downArrow || input === 'j' ? 1 : key.upArrow || input === 'k' ? -1 : 0;
     if (detail) {
+      const jump = jumpOffset(key, offset, lastOffset, visibleCount);
+      if (jump !== null) {
+        deferInput();
+        setOffset(jump);
+        return;
+      }
       if (step) setOffset(value => Math.max(0, Math.min(lastOffset, Math.min(value, lastOffset) + step)));
       if (input === 'p' && example?.hasEarlier && !previous) {
         setPrevious(true);
@@ -159,6 +184,7 @@ function Recording({width, height, active, detail, setDetail}) {
       }
       return;
     }
+    if (step || key.return) deferInput();
     if (step) setSelection(value => Math.max(0, Math.min(examples.length, value + step)));
     if (key.return) {
       setPrevious(false);
@@ -177,17 +203,50 @@ function Recording({width, height, active, detail, setDetail}) {
 }
 
 export function projectsHelp({width,detail,panel}) {
+  if (panel === 'setup') return '';
+  if (panel === 'experiment') return experimentHelp({width});
   if(panel==='add-app')return 'Esc back';
   if(panel==='manual-chat')return 'Enter link · Esc cancel';
   if(panel==='chats')return 'Esc cancel';
-  if(detail)return '↑↓ scroll · Esc back';
-  return width<29?'↑↓ move · q':width<48?'↑↓ move · q quit':'↑↓ select · v Django walkthrough';
+  if (detail) {
+    if (width < 30) return '↑↓ · Home/End · Esc back';
+    return width < 53 ? '↑↓ PgUp/Dn Home/End · Esc back'
+      : '↑↓ scroll · PgUp/PgDn page · Home/End jump · Esc back';
+  }
+  return width<29?'↑↓ · Tab · q':width<48?'↑↓ move · q quit':'↑↓ select · v Django walkthrough';
 }
 function date(iso) {
   if(!iso)return '';
   const time=new Date(typeof iso==='number'?iso*1000:iso);
   return Number.isNaN(time.valueOf())?'':time.toLocaleDateString(undefined,{month:'short',day:'numeric'});
 }
+const resultTime = new Intl.DateTimeFormat(undefined, {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
+
+function resultHeading(entry, report, width, selected) {
+  const {run, state} = entry;
+  const title = run.kind === 'sync' ? 'Project sync' : visibleText(run.task);
+  const status = report && report.status !== run.status ? report.status : state;
+  const label = status === 'incomplete' ? 'Incomplete' : status;
+  const suffix = ' · ' + label;
+  const room = width - stringWidth(suffix);
+  if (selected && stringWidth(title) <= width && stringWidth(title) > room) {
+    return {text:title, extra:label};
+  }
+  const short = middleText(title, room);
+  return {text:short + suffix, fullTitle:short === title ? null : title};
+}
+
+function resultLines(card, project, width) {
+  const name = visibleText(project);
+  const time = typeof card.time === 'string' ? Date.parse(card.time) : NaN;
+  const when = Number.isFinite(time) ? resultTime.format(time) : 'Time unknown';
+  const stamp = card.provenance + ' · ' + when;
+  const full = name + ' · ' + stamp;
+  if (stringWidth(full) <= width) return [full];
+  const projectName = stringWidth(name) <= width * 2 ? name : middleText(name, width);
+  return [projectName, stamp];
+}
+
 function eligible(r) {
   return Array.isArray(r.eligible)?r.eligible.map(visibleText).join(', ') || 'none':'unknown';
 }
@@ -195,8 +254,8 @@ async function snakePreview() {
   try {
     const record = JSON.parse(await readFile(join(dataRoot(), 'snake-preview.json'), 'utf8'));
     if (record?.project !== 'Snake' || typeof record.status !== 'string' ||
-        !Array.isArray(record.events) || record.events.some(event => typeof event?.phase !== 'string' ||
-          (event.detail != null && typeof event.detail !== 'string'))) {
+        typeof record.root !== 'string' || !isAbsolute(record.root) ||
+        readEvents(record.events, 'time').invalidEvents) {
       throw new Error('Invalid preview');
     }
     return record;
@@ -220,7 +279,9 @@ export function Projects(props) {
   }, [active, detail, sample]);
   const [setup, setSetup] = useState(null);
   const [snake,setSnake]=useState(null);
-  const [openingSnake,setOpeningSnake]=useState(false);
+  const snakeLauncher = useRef(null);
+  const snakeBrowser = useRef(null);
+  const foregroundSnake = useRef(null);
   const [liveHistory,setHistory]=useState({snapshots:[],results:[]});
   const [pinnedDetail,setPinnedDetail]=useState(null);
   const [chosen,setChosen]=useState(null);
@@ -235,12 +296,13 @@ export function Projects(props) {
       registering.current.inForm = false;
     }
   }, [panel]);
-  const {apps, registryError, registryLoaded, request, run: runApp, addApp} = useAppPreviews(
-    active && !sample, detail ? pinnedDetail?.entry?.appId : null, setNotice,
+  const {apps, registryError, registryLoaded, pendingIds, run: runApp, addApp} = useAppPreviews(
+    active && !sample, detail && !panel ? pinnedDetail?.entry?.appId : null, setNotice,
   );
   const [busy,setBusy]=useState(false);
   const [older,setOlder]=useState(false);
   const [bound,setBound]=useState(null);
+  const [invalidBinding, setInvalidBinding] = useState(false);
   const [chats,setChats]=useState(null);
   const [chatError,setChatError]=useState(false);
   const [manualLink,setManualLink]=useState('');
@@ -248,6 +310,7 @@ export function Projects(props) {
     parseSessionLink(manualLink)?.provider === 'codex';
   const historyOpen=panel==='history' || panel==='list-history';
   const chatOperation=useRef(null);
+  const pendingSplits = useRef(new Set());
   const [chatIndex,setChatIndex]=useState(0);
   const [openedRun,setOpenedRun]=useState(null);
   const [sourceIndex,setSourceIndex]=useState(0);
@@ -260,10 +323,9 @@ export function Projects(props) {
     let alive=true,polling=false;
     seenAtEntry.current=null;
     async function loadRuns() {
-      const rows = hasRuntime() ? await runSummaries() : [];
-      if (!Array.isArray(rows)) throw new Error('Unreadable run list');
+      const {rows, skipped} = readSummaries(hasRuntime() ? await runSummaries() : []);
       const seen = seenAtEntry.current ?? await seenIds(rows);
-      return {rows, seen};
+      return {rows, seen, skipped};
     }
     async function refresh(){
       if(polling)return;
@@ -282,7 +344,9 @@ export function Projects(props) {
         seenAtEntry.current = runs.value.seen;
         setSeen(runs.value.seen);
         setRuns(runs.value.rows);
+        if (runs.value.skipped) warnings.push('Unreadable checks skipped.');
       } else {
+        setRuns([]);
         warnings.push('Could not refresh checks.');
       }
       setSnake(preview.status === 'fulfilled' ? preview.value : null);
@@ -299,11 +363,13 @@ export function Projects(props) {
   const researchRow={id:'research',kind:'research',action:liveResearch ? 'View result' : 'View instructions',headline:liveResearch?
     (liveResearch.status==='ready'?(liveResearch.runId?'Django eligibility · '+eligible(liveResearch):'Django sources collected'):
       'Django · '+liveResearch.status+' · '+liveResearch.checked+' of '+liveResearch.total+' sources checked'):'Django · Collect sources'};
-  const previews = snake ? [{id:'snake-preview',kind:'snake',headline:'Snake game · '+snake.status}] : [];
-  const appRows = apps.map(app => ({
-    id: 'app-' + app.id, appId: app.id, kind: 'app', headline: app.name + ' · ' + ({stopped:'Stopped', starting:'Starting', running:'Running',
-      error:'Unavailable', ready:'Ready'}[app.status] || 'Checking'),
-  }));
+  const previews = snake ? [{id:'snake-preview',kind:'snake',root:snake.root,headline:'Snake game · '+snake.status}] : [];
+  const appRows = apps.map(app => {
+    const status = {stopped:'Stopped', starting:'Starting', running:'Running',
+      error:'Unavailable', ready:'Ready'}[app.status] || 'Checking';
+    const name = middleText(visibleText(app.name), width - stringWidth('›  · ' + status));
+    return {id:'app-' + app.id, appId:app.id, version:app.version, kind:'app', headline:name + ' · ' + status};
+  });
   const pending = !historyLoaded || !registryLoaded;
   const [showPartial, setShowPartial] = useState(false);
   useEffect(() => {
@@ -316,15 +382,22 @@ export function Projects(props) {
   if (liveResearch) work.push(researchRow);
   const rows = [...work, ...recordedResults,
     {id: 'example', kind: 'example', headline: 'Django · Release walkthrough'}, setupEntry];
+  if (Experiment) rows.push(experimentEntry);
   if (!liveResearch) rows.push(researchRow);
-  // A refresh may reorder or remove rows. Never redirect a passive action to a paid launch.
-  const selected = rows.find(r => r.id === chosen) ||
-    (chosen ? rows.find(r => r.kind !== 'app') : rows[0]);
-  useEffect(() => {
-    if (!loading && chosen !== selected.id) {
-      setChosen(previous => previous === chosen ? selected.id : previous);
+  const selected = selectedCard(rows, chosen) ??
+    {kind:'missing', headline:'Selection unavailable'};
+  if (selected.kind === 'missing') rows.unshift(selected);
+  useLayoutEffect(() => {
+    if (loading) return;
+    if (selected.kind === 'missing') {
+      if (chosen?.kind !== 'missing') setChosen(selected);
+      return;
     }
-  }, [loading, chosen, selected.id]);
+    if (detail) return;
+    if (chosen?.id !== selected.id || chosen?.run?.status !== selected.run?.status) {
+      setChosen(selected);
+    }
+  }, [loading, detail, chosen, selected]);
   const openDetail=detail ? pinnedDetail : null;
   const current=openDetail?.entry || selected;
   const history=openDetail?.history || liveHistory;
@@ -332,47 +405,69 @@ export function Projects(props) {
   const index=rows.indexOf(selected);
   const row=current?.run;
   const isSnake = current.kind === 'snake';
+  const sameSnake = isSnake && selected.kind !== 'missing' && snake && current.root === snake.root;
   const isApp = current.kind === 'app';
   const app = isApp ? apps.find(item => item.id === current.appId) : null;
-  const currentProject = isApp ? current.id : isSnake ? snake?.project : row?.project;
-  const projectRoot = isApp ? app?.root : isSnake ? snake?.root : row?.root;
-  const canLink = current.kind === 'run' || isSnake || isApp;
-  useEffect(()=>{
-    if (!active || !openingSnake || !snake?.url) return;
-    setOpeningSnake(false);
-    openSnake(snake.url);
-  },[active,openingSnake,snake?.url]);
+  const changedRegistration = isApp && (!app || selected.kind === 'missing' || current.version !== app.version);
+  const appPending = app && pendingIds.has(app.id);
+  const currentProject = isApp && !changedRegistration ? current.id : sameSnake ? snake.project : row?.project;
+  const projectRoot = isApp ? app?.root : sameSnake ? snake.root : row?.root;
+  const canLink = current.kind === 'run' || sameSnake || isApp;
+  useEffect(() => {
+    const launch = snakeLauncher.current;
+    if (sameSnake && launch && foregroundSnake.current === launch && snake.url) openSnake(snake.url);
+  }, [sameSnake, snake?.url]);
 
-  function openSnake(address) {
+  async function openSnake(address) {
+    if (snakeBrowser.current) return;
+    const request = {};
+    snakeBrowser.current = foregroundSnake.current = request;
     try {
       const preview = new URL(address);
-      if (preview.protocol !== 'http:' || preview.hostname !== '127.0.0.1') {
-        throw new Error('Expected a private preview on this Mac.');
-      }
-      openOriginal(preview.href).then(()=>setNotice('Opened private Snake preview.'),e=>setNotice(e.message));
-    } catch (error) {
-      setNotice(error.message);
+      if (preview.protocol !== 'http:' || preview.hostname !== '127.0.0.1' || !preview.port ||
+          preview.username || preview.password) throw new Error();
+      await openOriginal(preview.href);
+      if (foregroundSnake.current === request) setNotice('Opened private Snake preview.');
+    } catch {
+      if (foregroundSnake.current === request) setNotice('Could not open the private preview on this Mac.');
+    } finally {
+      snakeBrowser.current = null;
+      if (foregroundSnake.current === request) foregroundSnake.current = null;
     }
   }
 
-  function playSnake() {
-    if (snake?.url) return openSnake(snake.url);
-    if (openingSnake) return;
+  async function playSnake() {
+    if (!sameSnake || snakeBrowser.current || (snakeLauncher.current && !snake.url)) return;
+    const request = {};
+    foregroundSnake.current = request;
+    const saved = await snakePreview().catch(() => null);
+    if (foregroundSnake.current !== request) return;
+    if (!saved || saved.root !== current.root || saved.url !== snake.url) {
+      foregroundSnake.current = null;
+      setSnake(saved);
+      setNotice('Preview changed. Check the current game.');
+      return;
+    }
+    if (saved.url) return openSnake(saved.url);
     if (!process.env.SNAKE_PREVIEW_LAUNCHER) {
+      foregroundSnake.current = null;
       setNotice('Start the private preview with the Snake launcher.');
       return;
     }
-    setOpeningSnake(true);
+    snakeLauncher.current = request;
     setNotice('Starting the private preview…');
-    execFile(process.env.SNAKE_PREVIEW_LAUNCHER, ['play'], {timeout:340_000}, error=>{
-      setOpeningSnake(false);
-      if (error) setNotice('Could not open Snake. See run history.');
+    execFile(process.env.SNAKE_PREVIEW_LAUNCHER, ['play'], {timeout:340_000}, error => {
+      snakeLauncher.current = null;
+      if (foregroundSnake.current !== request) return;
+      foregroundSnake.current = null;
+      setNotice(error ? 'Could not open Snake. See run history.' : 'Private preview closed.');
     });
   }
 
   const previewCheck = row?.status === 'ready' && (row.kind || 'check') === 'check';
-  const report = openedRun?.id === row?.id && openedRun?.listedAttempt === row?.attempt &&
-    openedRun?.listedStatus === row?.status ? openedRun : null;
+  const identity = row && runIdentity(row);
+  const report = openedRun?.identity === identity && openedRun?.listedStatus === row?.status ? openedRun : null;
+  const card = row && resultCard(row, report);
   useEffect(()=>{
     if (!active || sample || !row || (!detail && !previewCheck)) return;
     let alive=true;
@@ -380,23 +475,27 @@ export function Projects(props) {
       if (!alive) {
         return;
       }
-      if (value.attempt != null && row.attempt != null && value.attempt !== row.attempt) {
-        value={id:row.id,status:'unavailable',error:'This attempt’s saved evidence is unavailable.'};
-      }
-      setOpenedRun({...value, listedAttempt:row.attempt, listedStatus:row.status});
+      const checked = checkedReport(row, value);
+      setOpenedRun({...checked, ...readEvents(checked.events === undefined ? [] : checked.events, 'at')});
     }
     runtime(['show',row.id]).then(present)
-      .catch(error=>present({id:row.id,status:'unavailable',error:error.message}));
+      .catch(() => present(null));
     return ()=>{alive=false;};
-  },[active,sample,detail,previewCheck,row?.id,row?.attempt,row?.status]);
+  },[active,sample,detail,previewCheck,identity,row?.status]);
 
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     let alive=true;
     setBound(null);
-    if(active&&detail&&currentProject)getProjectSession(currentProject).then(b=>{if(alive)setBound(b);})
-      .catch(e=>{if(alive)setNotice(e.message);});
+    setInvalidBinding(false);
+    if(active&&detail&&currentProject)getProjectSession(currentProject,projectRoot).then(b=>{if(alive)setBound(b);})
+      .catch(()=>{if(alive)setInvalidBinding(true);});
     return ()=>{alive=false;};
-  },[active,detail,currentProject]);
+  },[active,detail,currentProject,projectRoot]);
+  // Leaving cancels presentation. The same launcher stays busy until its own reply.
+  useLayoutEffect(() => () => {
+    chatOperation.current = null;
+    foregroundSnake.current = null;
+  }, [active, detail, panel, currentProject, projectRoot]);
   useEffect(() => {
     if (!active || panel !== 'chats' || !projectRoot) return;
     let alive = true;
@@ -419,7 +518,7 @@ export function Projects(props) {
     setConfirm(null);setNotice(action.kind==='collect'?'Checking two publisher sources…':'Replaying the saved evidence…');
     try{
       const result=action.kind==='collect'?await refreshSources():await replaySnapshot(action.snapshot,action.rule);
-      setHistory(await researchHistory());setChosen('research');
+      setHistory(await researchHistory());
       setNotice(action.kind==='collect'?result.checked+' of '+result.total+' sources checked':
         'Replayed · '+result.sourceCalls+' new source calls');
     }catch(e){setNotice(e.message);}
@@ -465,7 +564,7 @@ export function Projects(props) {
       const prepared = await addApp(path);
       // Esc leaves the form. A completed import may add a row but must not redirect Enter.
       if (!registration.inForm) return;
-      setChosen('app-' + prepared.id);
+      setChosen({kind:'app', id:'app-' + prepared.id, version:prepared.version});
       setPanel(null);
       setNotice(prepared.name + ' added. Press Enter to open.');
     } catch (error) {
@@ -482,19 +581,32 @@ export function Projects(props) {
 
   function openRecording(entry) {
     setPinnedDetail({entry});
-    setChosen(entry.id);
+    setChosen(entry);
     setRecording(entry === treasury ? readTreasury() : readRestore());
     setScroll(0);
     setNotice('');
     setDetail(true);
   }
 
-  usePaste(appendFolder, {isActive: active && panel === 'add-app'});
-  usePaste(text => setManualLink(value => (value + text).slice(0,200)),
-    {isActive: active && panel === 'manual-chat'});
+  // Route text that arrives with the shortcut to the new field. Never submit an unseen form.
+  const pendingEditor = useRef(null);
+  const edited = useRef(false);
+  useLayoutEffect(() => { pendingEditor.current = null; }, [active, panel]);
+  function openEditor(name) {
+    pendingEditor.current = name;
+    setPanel(name);
+  }
+  function pasteText(text) {
+    if (!pendingEditor.current && !props.canHandleInput()) return;
+    const field = pendingEditor.current || panel;
+    if (field === 'add-app' || field === 'manual-chat') holdForRead(edited);
+    if (field === 'add-app') appendFolder(text);
+    if (field === 'manual-chat') setManualLink(value => (value + text).slice(0,200));
+  }
+  usePaste(pasteText, {isActive: active && !props.delegated && !sample});
   function openSelected(nextPanel = null) {
     setPinnedDetail({entry:current,history:liveHistory,research:liveResearch});
-    setChosen(current.id);
+    setChosen(current);
     setScroll(0);
     setSourceIndex(0);
     setOlder(false);
@@ -508,34 +620,97 @@ export function Projects(props) {
     const operation = {};
     chatOperation.current=operation;
     bindProjectSession(currentProject,projectRoot,link,label)
-      .then(() => getProjectSession(currentProject))
+      .then(() => getProjectSession(currentProject, projectRoot))
       .then(binding => {
         if (chatOperation.current !== operation) return;
         setBound(binding);
+        setInvalidBinding(false);
         setPanel(null);
         setScroll(0);
-        setNotice(label ? 'Linked '+label+'.' : 'Codex chat linked.');
+        setNotice('Codex chat linked.');
       }, () => {
         if (chatOperation.current === operation) setNotice('Could not save the link. Try again.');
       }).finally(() => {
         if (chatOperation.current === operation) chatOperation.current=null;
       });
   }
+  async function resumeChat() {
+    const target = bound.ref.sessionId;
+    if (chatOperation.current || pendingSplits.current.has(target)) return;
+    pendingSplits.current.add(target);
+    const operation = {};
+    chatOperation.current = operation;
+    try {
+      // The file may have changed since the user saw the target.
+      const saved = await getProjectSession(currentProject, projectRoot).catch(() => null);
+      if (chatOperation.current !== operation) return;
+      if (!saved || saved.cwd !== bound.cwd || saved.ref.provider !== bound.ref.provider ||
+          saved.ref.sessionId !== bound.ref.sessionId) {
+        setBound(null);
+        setInvalidBinding(true);
+        setNotice('');
+        return;
+      }
+      await openSessionLink(saved.ref, {cwd:saved.cwd});
+      if (chatOperation.current === operation) setNotice('Opened linked chat.');
+    } catch (error) {
+      if (chatOperation.current === operation) setNotice(error.message);
+    } finally {
+      pendingSplits.current.delete(target);
+      if (chatOperation.current === operation) chatOperation.current = null;
+    }
+  }
+  const detailActions = [];
+  if (detail && canLink && !panel) {
+    if (app && !appPending) {
+      if (!changedRegistration) {
+        detailActions.push({key:'Enter', label:appAction(app.status), run:() => runApp('open', app)});
+      }
+      if (['running','error'].includes(app.status)) {
+        detailActions.push({key:'s', label:'Stop app', run:() => runApp('stop', app)});
+      }
+    }
+    if (!changedRegistration) detailActions.push({key:'l', label:'run history', run:() => {
+      setNotice('');
+      setPanel('history');
+      setScroll(0);
+    }});
+    if (bound && !changedRegistration) {
+      detailActions.push({key:'g', label:'open linked '+bound.ref.provider+' chat', run:resumeChat});
+    } else if (projectRoot && !changedRegistration) {
+      detailActions.push({key:'g', label:invalidBinding ? 'relink a Codex chat' : 'link a Codex chat', run:() => {
+        setNotice('');
+        setPanel('chats');
+      }});
+    }
+    if (sameSnake) detailActions.push({key:'p', label:'play Snake', run:playSnake});
+  }
+
   useInput((input,key)=>{
+    if (key.eventType === 'release') return;
+    if (!props.canHandleInput() && !key.tab && !key.escape) {
+      if (pendingEditor.current && input && !key.ctrl && !key.meta && !key.return) pasteText(input);
+      return;
+    }
+    if (key.return && key.eventType === 'repeat') return;
+    if (active && (panel === 'add-app' || panel === 'manual-chat')) {
+      if (key.return && edited.current) return;
+      if (!key.return) holdForRead(edited);
+    }
     if (active && panel === 'add-app') {
-      if (key.eventType === 'release' || key.tab || key.meta) return;
+      if (key.tab || key.meta) return;
       if (key.escape) {
         setNotice('');
         return;
       }
       if (registering.current) return;
-      if (key.return) registerFolder();
+      if (key.return && !key.ctrl) registerFolder();
       else if (key.backspace || key.delete) setFolder(value => value.slice(0, -1));
       else if (key.ctrl && input === 'u') setFolder('');
       else if (!key.ctrl && input) appendFolder(input);
       return;
     }
-    if(key.eventType==='release'||key.ctrl||key.meta)return;
+    if(key.ctrl||key.meta)return;
     if(key.escape || key.tab){
       chatOperation.current=null;
       if(key.escape) {
@@ -548,6 +723,7 @@ export function Projects(props) {
     }
     if (panel === 'manual-chat') {
       if (key.return) {
+        props.deferInput();
         if (validManualLink) linkChat(manualLink.trim());
         else setNotice('Paste a Codex chat link.');
       } else if (key.backspace || key.delete) {
@@ -558,12 +734,16 @@ export function Projects(props) {
       return;
     }
     if(sample){if(input==='v'&&!props.detail)setSample(false);return;}
+    if(!active || loading)return;
+    const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
+    if (key.eventType === 'repeat' && !step) return;
+    // Outside editors, one terminal read can invoke at most one local command.
+    // The parent owns handoffs and quit.
+    if (key.return || navigationKey(key) || (input.length === 1 && input !== 'h' && input !== 'q')) props.deferInput();
     if(confirm){
       if(key.return)act(confirm);else if(input==='n')setConfirm(null);
       return;
     }
-    if(!active || loading)return;
-    const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
     if(detail){
       if (panel === 'chats') {
         if (step && chats?.length) {
@@ -572,7 +752,7 @@ export function Projects(props) {
         if (input==='m') {
           setNotice('');
           setManualLink('');
-          setPanel('manual-chat');
+          openEditor('manual-chat');
         }
         if (key.return && chats?.[chatIndex]) {
           const chat = chats[chatIndex];
@@ -580,7 +760,26 @@ export function Projects(props) {
         }
         return;
       }
-      if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
+      const jump = jumpOffset(key, scroll, last, space);
+      if (jump !== null) {
+        props.deferInput();
+        setScroll(jump);
+        return;
+      }
+      if (step) setScroll(s => Math.max(0, Math.min(last, Math.min(s, last) + step)));
+      if (historyOpen) {
+        if (input === 'l') {
+          if (panel === 'list-history') setDetail(false);
+          setPanel(null);
+          setScroll(0);
+        }
+        return;
+      }
+      if (canLink) {
+        const pressed = key.return ? 'Enter' : input.length === 1 ? input : null;
+        detailActions.find(action => action.key === pressed)?.run();
+        return;
+      }
       if (current.kind === 'setup') {
         if (key.return) {
           setSetup(localSetup());
@@ -593,7 +792,7 @@ export function Projects(props) {
         if (input === 'l' && current !== treasury && !recording.error) {
           const trace = readRestore();
           setRecording(trace);
-          setPanel(panel === 'history' || trace.error ? null : 'history');
+          setPanel(trace.error ? null : 'history');
           setScroll(0);
         } else if (key.return && !panel) {
           if (current === treasury) {
@@ -605,17 +804,6 @@ export function Projects(props) {
         }
         return;
       }
-      if(input==='l' && canLink) {
-        setNotice('');
-        if (panel==='list-history') setDetail(false);
-        setPanel(historyOpen ? null : 'history');
-        setScroll(0);
-      }
-      if (!panel && isApp && app) {
-        if (key.return) runApp('open', app);
-        if (input === 's' && ['running','error'].includes(app.status)) runApp('stop', app);
-      }
-      if(input==='p'&&isSnake) playSnake();
       if(input==='p'&&current.kind==='research'&&previousFull){setOlder(!older);setScroll(0);setSourceIndex(0);}
       if(current.kind==='research'&&verifiedSources.length>1&&(input==='['||input===']')){
         const increment=input===']'?1:-1;
@@ -623,17 +811,12 @@ export function Projects(props) {
       }
       if(current.kind==='research'&&input==='r'&&!busy)prepare('replay');
       if(input==='o'&&current.kind==='research'&&selectedSource)openOriginal(selectedSource.source).then(()=>setNotice('Opened publisher.'),e=>setNotice(e.message));
-      if(input==='g'&&bound)openSessionLink(bound.ref,{cwd:bound.cwd}).then(()=>setNotice('Opened linked chat.'),e=>setNotice(e.message));
-      else if (input==='g' && canLink && projectRoot && !panel) {
-        setNotice('');
-        setPanel('chats');
-      }
       return;
     }
     if (input === 'a') {
       setFolder('');
       setNotice('');
-      setPanel('add-app');
+      openEditor('add-app');
       return;
     }
     if (key.return && current.kind === 'recorded') {
@@ -642,22 +825,27 @@ export function Projects(props) {
     }
     if (step) {
       setNotice('');
-      setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))].id);
+      setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))]);
     } else if (input==='v'||(key.return&&current.kind==='example')) {
       setSample(true);
       setNotice('');
     } else if (input==='l' && canLink) {
       openSelected('list-history');
-    } else if(key.return){
-      if (current.kind === 'setup') setSetup(localSetup());
+    } else if(key.return && current.kind !== 'missing'){
+      if (current.kind === 'experiment') return openSelected('experiment');
+      if (current.kind === 'setup') {
+        if (ArchilSetup) return openSelected('setup');
+        setSetup(localSetup());
+      }
       openSelected();
-      if (isApp && app) runApp('open', app);
+      if (app && !appPending) runApp('open', app);
     }
     else if(!busy&&(input==='c'||input==='r'))prepare(input==='c'?'collect':'replay');
-  },{isActive:active});
-  const lines=[];let selectedLine=0;
+  },{isActive:active && !props.delegated});
+  const lines=[];
+  let selectedLine = 0, selectedStart = Infinity;
   const add=(v,kind)=>{for(const text of wrapParagraph(visibleText(v),Math.max(1,width)))lines.push({text,kind});};
-  if (loading) {
+  if (loading || props.delegated) {
     add('Opening projects…', 'muted');
   }else if (panel === 'add-app') {
     add('Add a prepared app', 'title');
@@ -687,24 +875,36 @@ export function Projects(props) {
     setupDetail(add, setup);
   }else if(detail && current.kind === 'recorded'){
     recordedDetail(add, current, recording, panel === 'history');
+  }else if (detail && changedRegistration) {
+    add(app ? 'App changed' : 'App unavailable', 'title');
+    add('Esc to choose a project.');
+  }else if (detail && isApp && app && appDetail && !app.invalidEvents) {
+    appDetail(add, app, historyOpen);
   }else if(detail && isApp){
-    add(app?.name || 'App unavailable', 'title');
+    add(middleText(visibleText(app?.name) || 'App unavailable', width), 'title');
+    if (app?.invalidEvents) add('Invalid event skipped.', 'label');
     if (historyOpen) {
       add('Run history', 'label');
-      if (!app?.events.length) add('No sandbox events recorded yet.');
+      if (!app?.events.length && !app?.invalidEvents) add('No sandbox events recorded yet.');
       for (const event of app?.events || []) {
-        add(event.phase + ' · ' + new Date(event.time).toLocaleTimeString(), 'label');
-        if (event.detail) add(event.detail);
+        // Only the recovery renderer can establish a match across a complete sequence.
+        const unverified = event.phase === 'Saved file restored';
+        const phase = unverified ? 'Restore not verified' : event.phase;
+        add(phase + ' · ' + new Date(event.time).toISOString().slice(11, 19) + ' UTC', 'label');
+        if (!unverified && event.detail) add(event.detail);
       }
     } else if (app) {
       const status = {ready: 'Ready to open', starting: 'Starting sandbox…', running: 'Private preview running',
         stopped: 'Sandbox stopped', error: 'Preview unavailable'};
       add(status[app.status] || 'Checking sandbox…', 'label');
-      const lastEvent = app.events.at(-1);
+      const lastEvent = !app.invalidEvents && app.events.at(-1);
       if (lastEvent && ['stopped','error'].includes(app.status)) {
         add(lastEvent.detail || lastEvent.phase);
       }
     }
+  }else if (detail && isSnake && !sameSnake) {
+    add('Preview unavailable', 'title');
+    add(snake ? 'Choose Snake again in Projects.' : 'Esc to choose a project.');
   }else if(detail&&isSnake){
     add('Snake game','title');
     add(snake?.status || 'Preparing the preview','label');
@@ -719,14 +919,20 @@ export function Projects(props) {
       add(snake?.events.findLast(event=>event.phase==='Play continued')?.detail || '');
     }
   }else if(detail&&current.kind==='run'){
-    add(report && report.status!==row.status?row.task+' · '+report.status:current.headline,'title');
-    const completedSync = report?.status === 'ready' && row.kind === 'sync';
-    const outcome = completedSync ? 'Project snapshot saved.' : 'Awaiting a completed result.';
-    add(report?(report.error||report.result||outcome):'Opening saved run…');
-    add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
+    const heading = resultHeading(current, report, width);
+    add(heading.text, 'title');
+    add(card.outcome);
+    if (report?.status === 'incomplete' && typeof report.result === 'string' && report.result.trim()) {
+      add(report.result);
+    }
+    for (const line of resultLines(card, row.project, width)) add(line, 'muted');
+    if (heading.fullTitle) add(heading.fullTitle);
+    if (stringWidth(visibleText(row.project)) > width * 2) add(visibleText(row.project));
     if (historyOpen) {
-      add('Run history','label');
-      if (report && !report.events?.length) add('No attempt events recorded.','muted');
+      add(report ? 'Run history' : 'Reading saved events…','label');
+      if (report?.status === 'unavailable') add('History unavailable.', 'muted');
+      else if (report?.invalidEvents) add('Invalid event skipped.', 'label');
+      else if (report && !report.events.length) add('No attempt events recorded.','muted');
       let attempt;
       const phases = {'running':'Started', 'worker-start':'Check started', 'ready':'Completed',
         'failed':'Failed', 'unknown':'Outcome unknown', 'invalid':'Evidence invalid'};
@@ -740,10 +946,10 @@ export function Projects(props) {
         add([phase,time].filter(Boolean).join(' · '));
         if (event.detail && event.phase !== 'worker-start') add(event.detail,'muted');
       }
-      add('Run '+row.id,'muted');
-      if(row.source)add('Source '+row.source,'muted');
-      if(row.artifact)add('Result '+row.artifact,'muted');
-      add('Snapshot '+row.snapshot,'muted');
+      add('Run '+card.id,'muted');
+      if (card.evidence.source) add('Source '+card.evidence.source,'muted');
+      if (card.evidence.artifact) add('Result '+card.evidence.artifact,'muted');
+      if (card.evidence.snapshot) add('Snapshot '+card.evidence.snapshot,'muted');
     } else {
       const files = report?.files || row.files || [];
       if (files.length) {
@@ -795,31 +1001,25 @@ export function Projects(props) {
       if (partial) {
         headline = 'Django · Incomplete' + (selected ? '' : ' · '+newestResearch.checked+'/'+newestResearch.total);
       }
-      if (selected && previewCheck) {
-        const task = visibleText(row.task);
-        if (report && report.status !== row.status) {
-          headline = task+' · '+report.status;
-        } else if (headline === task+' · ready' && headline.length + 2 > width) {
-          headline = task;
-        }
-      }
-      lines.push({text:rowText((selected?'› ':'  ')+(entry.changed&&!selected?'• ':'')+headline,width),kind:selected?'selected':undefined,ackIds:entry.changed?entry.ackIds:[]});
+      const prefix = selected ? '› ' : entry.changed ? '  • ' : '  ';
+      const result = entry.run && resultHeading(entry, selected ? report : null, width - prefix.length, selected && height >= 8);
+      if (selected && result) selectedStart = lines.length;
+      const text = result?.text ?? headline;
+      lines.push({text:rowText(prefix+text,width),kind:selected?'selected':undefined,ackIds:entry.changed?entry.ackIds:[]});
+      if (result?.extra) add(result.extra, 'label');
       if (selected) {
         if (partial) {
           add(newestResearch.checked+' of '+newestResearch.total+' sources checked');
         }
-        if (previewCheck) {
-          const finding = visibleText(report?.error || report?.result || (report ? 'No result text.' : 'Opening saved run…'));
-          const preview = wrapParagraph(finding.slice(0, width * 2 + 1), width);
-          lines.push({text:preview[0]});
-          if (preview.length > 1) {
-            const more = preview.length > 2 || finding.length > width * 2 + 1;
-            lines.push({text:more ? preview[1].slice(0, width - 1).trimEnd()+'…' : preview[1]});
-          }
+        if (card) {
+          for (const text of wrapParagraph(card.outcome, width, 2)) lines.push({text});
         }
-        selectedLine = lines.length - 1;
       }
-      if(entry.run)add(visibleText(entry.run.project)+' · '+date(entry.run.finished_at||entry.run.submitted_at),'muted');
+      if (entry.run) {
+        const summary = selected ? card : resultCard(entry.run);
+        for (const line of resultLines(summary, entry.run.project, width)) add(line, 'muted');
+      }
+      if (selected) selectedLine = lines.length - 1;
     }
   }
   if(history.issues?.length && (!detail || current.kind==='research')){
@@ -840,31 +1040,43 @@ export function Projects(props) {
     }
     feedback.push('Enter run · n cancel');
   }else{
-    if (notice && !historyOpen) feedback.push(notice);
+    if (notice && !historyOpen) {
+      const namedNotice = app?.name && !panel && notice.includes(app.name);
+      feedback.push(namedNotice ? middleText(visibleText(notice), width) : notice);
+    }
     if (!loading && !detail && !sample) {
-      const action = current.action || (isApp && app ? appAction(app.status) :
+      const action = card?.action.label || current.action || (isApp && app ? appAction(app.status) :
         current.kind === 'example' ? 'Open walkthrough' : 'View result');
-      feedback.push('Enter ' + action);
-      if (canLink) feedback.push('l run history');
-      feedback.push('a add app');
+      if (current.kind === 'missing') feedback.push('↑↓ select another project');
+      else if (appPending) feedback.push('Enter View progress');
+      else feedback.push((card?.action.key ?? 'Enter') + ' ' + action);
+      if (canLink && height < 8) feedback.push('l run history · a add app');
+      else {
+        if (canLink) feedback.push('l run history');
+        feedback.push('a add app');
+      }
     }
     if (detail && current.kind === 'setup') feedback.push('Enter Recheck local files');
     if (detail && current.kind === 'recorded' && !panel) {
       feedback.push('Enter ' + recordedAction(current, recording));
       if (current !== treasury && !recording.error) feedback.push('l View the run trace');
     }
-    if(detail && canLink && !panel) {
-      if (isApp && app && request?.id !== app.id) {
-        feedback.push('Enter ' + appAction(app.status));
-        if (['running','error'].includes(app.status)) feedback.push('s Stop app');
+    const compactRun = height < 8 && detail && !panel && current.kind === 'run';
+    if (invalidBinding && detail && !panel) {
+      feedback.push(projectRoot || compactRun ? 'Chat link invalid.' : 'Chat link invalid. Relink this project.');
+    }
+    if (detail && appPending && !panel && !notice) feedback.push('Request in progress…');
+    if (compactRun) {
+      const actions = detailActions.map(({key, label}) => {
+        if (key !== 'g') return key + ' ' + label;
+        return bound ? 'g chat' : invalidBinding ? 'g relink' : 'g link';
+      });
+      feedback.push(actions.join(' · '));
+    } else {
+      for (const action of detailActions) {
+        feedback.push(action.key + ' ' + action.label);
+        if (action.key === 'g' && bound?.label && height >= 8) feedback.push(rowText(visibleText(bound.label), width));
       }
-      feedback.push('l run history');
-      if(bound) {
-        feedback.push('g open linked '+bound.ref.provider+' chat');
-        if(bound.label) feedback.push(bound.label);
-      }
-      else if (projectRoot) feedback.push('g link a Codex chat');
-      if(isSnake) feedback.push('p play Snake');
     }
     if(panel==='chats') {
       if (chats?.length > 1) feedback.push('↑↓ select a chat');
@@ -878,17 +1090,25 @@ export function Projects(props) {
       if(actions.length)feedback.push(actions.join(' · '));
     }
   }
-  const footer=feedback.flatMap(text=>wrapParagraph(visibleText(text),width)).slice(1-height);
+  const reserved = detail && !panel && current.kind === 'run' ? 3 : 1;
+  const footer = feedback.flatMap(text => wrapParagraph(visibleText(text), width)).slice(reserved - height);
   const space=height-footer.length;
   const last=Math.max(0,lines.length-space);
-  const start=detail&&panel!=='chats'?Math.min(scroll,last):Math.max(0,selectedLine-space+1);
+  // Keep the answer above its metadata even at the minimum supported height.
+  const start = detail && panel !== 'chats' ? Math.min(scroll, last)
+    : Math.min(selectedStart, Math.max(0, selectedLine - space + 1));
   const shown=lines.slice(start,start+space);
-  const shownIds=shown.flatMap(line=>line.ackIds||[]).join('|');
+  const shownIds = JSON.stringify(shown.flatMap(line => line.ackIds || []));
   useEffect(()=>{
-    if(active&&!sample&&!detail&&shownIds)markPresented(shownIds.split('|')).catch(e=>setNotice(e.message));
+    if(active&&!sample&&!detail&&shownIds !== '[]')markPresented(JSON.parse(shownIds)).catch(e=>setNotice(e.message));
   },[active,sample,detail,shownIds]);
+  if (panel === 'experiment') {
+    return h(Box, {width, height, display: active ? 'flex' : 'none'},
+      h(Experiment, {active, width, height, canHandleInput:props.canHandleInput, onClose:props.onClose, onEditingChange:props.onEditingChange, onBadge:props.onBadge}));
+  }
   if(sample)return h(Recording,{...props});
   if(!active)return null;
+  if (panel === 'setup') return h(ArchilSetup, {width, height, canHandleInput:props.canHandleInput, onClose:props.onClose, onSwitch:props.onSwitch});
   return h(Box,{width,height,flexDirection:'column',overflow:'hidden'},
     shown.map(({text,kind},i)=>h(Text,{key:i,...styles[kind],wrap:'truncate-end'},text||' ')),
     footer.length?h(Box,{marginTop:'auto',flexDirection:'column'},footer.map((text,i)=>

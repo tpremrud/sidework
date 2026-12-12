@@ -75,11 +75,18 @@ test('local chat discovery asks for the folder and discards other results', asyn
 const lines = require('node:readline').createInterface({input:process.stdin});
 lines.on('line', line => {
   const request = JSON.parse(line);
-  if (request.method === 'initialize') console.log(JSON.stringify({id:request.id,result:{}}));
+  if (request.method === 'initialize') {
+    console.log('null');
+    console.log(JSON.stringify({id:request.id,result:{}}));
+  }
   if (request.method === 'thread/list') {
     require('node:assert/strict').equal(request.params.cwd, process.cwd());
     const id = ${JSON.stringify(id)};
-    const data = [{id,cwd:process.cwd(),name:'Snake design'},
+    const data = [null,
+      {id:[id],cwd:process.cwd(),name:'PRIVATE_ID'},
+      {id,cwd:process.cwd(),name:{private:'PRIVATE_CHAT'}},
+      {id,cwd:process.cwd(),name:'PRIVATE_CHAT\\u001b'},
+      {id,cwd:process.cwd(),name:'Snake design'},
       {id,cwd:'/other/workspace',name:'Other project'}];
     console.log(JSON.stringify({id:request.id,result:{data}}));
   }
@@ -121,4 +128,27 @@ test('a prepared app can bind or clear a chat by folder in a fresh library', asy
   await run(process.execPath, [cli, 'unbind-app', cwd], {env});
   const {stdout: cleared} = await run(process.execPath, ['--input-type=module', '-e', read, project], {env});
   assert.equal(cleared.trim(), 'null');
+});
+
+test('bad local bindings never echo their contents and can be replaced', async t => {
+  const base = await mkdtemp(join(tmpdir(), 'sidework-invalid-'));
+  t.after(() => rm(base, {recursive:true, force:true}));
+  const env = {...process.env, SIDEWORK_DATA_DIR:base};
+  const read = `import {getProjectSession} from ${JSON.stringify(moduleURL.href)};
+    try { await getProjectSession('Garden'); } catch (error) { console.log(error.message); }`;
+  const bind = () => run(process.execPath, [cli, 'bind', 'Garden', '--cwd', base, 'codex '+id], {env});
+  await bind();
+  const dir = join(base, 'session-links');
+  const path = join(dir, (await readdir(dir))[0]);
+  const valid = JSON.parse(await readFile(path, 'utf8'));
+  for (const broken of ['PRIVATE_CHAT malformed', 'null', JSON.stringify({...valid, label:{private:'PRIVATE_CHAT'}}),
+    JSON.stringify({...valid, label:'PRIVATE_CHAT\u001b'}), JSON.stringify({...valid, link:'PRIVATE_CHAT'}),
+    JSON.stringify({...valid, project:'Wrong'})]) {
+    await writeFile(path, broken);
+    const result = await run(process.execPath, ['--input-type=module','-e',read], {env});
+    assert.equal(result.stdout.trim(), 'Chat link invalid. Relink this project.');
+    assert.equal(result.stderr, '');
+  }
+  await bind();
+  assert.equal((await run(process.execPath, ['--input-type=module','-e',read], {env})).stdout, '');
 });

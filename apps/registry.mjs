@@ -92,15 +92,17 @@ export async function listApps(onSkipped = () => {}) {
     let state = { status: 'ready', url: null, events: [] };
     try { state = JSON.parse(await readFile(join(app.dir, 'state.json'), 'utf8')); }
     catch (error) { if (error.code !== 'ENOENT') state = { status: 'error', url: null, events: [] }; }
+    // Missing history is normal for a new app. Keep explicit nulls for the history validator.
+    const { events = [] } = state;
     // A preview URL points to the owning process's private, local tunnel.
     if (['running', 'starting'].includes(state.status) && Number.isSafeInteger(state.ownerPid) && state.ownerPid > 0) {
       try { process.kill(state.ownerPid, 0); }
       catch (error) {
-        if (error.code === 'ESRCH') return { ...app, status: 'error', url: null, events: state.events || [] };
+        if (error.code === 'ESRCH') return { ...app, status: 'error', url: null, events };
         if (error.code !== 'EPERM') throw error;
       }
     }
-    return { ...app, status: state.status, url: state.url, events: state.events || [] };
+    return { ...app, status: state.status, url: state.url, events };
   }));
   onSkipped(skipped);
   return rows.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));

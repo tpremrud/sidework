@@ -2,6 +2,8 @@
 
 The prepared demo runs in a private Archil sandbox. The Node server uses a single save file on the mounted Archil Disk. Every accepted move saves the new board. Save progress pauses the game and confirms the current state. A browser reopens the board without browser storage.
 
+For a different sandbox on the same Disk, [watch and verify three recorded replacements](recovery/README.md). The standalone verifier below restarts the same sandbox.
+
 ## Prepare and verify a demo library
 
 Run from the repository root with Node 24. Install the tools without adding dependencies to the desktop project.

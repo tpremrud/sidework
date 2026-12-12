@@ -1,0 +1,83 @@
+{
+  "name": "Snake",
+  "saveFile": "game.json",
+  "status": "stopped",
+  "events": [
+    {
+      "phase": "Open requested",
+      "time": "2026-12-12T08:33:18.491Z",
+      "detail": "Snake"
+    },
+    {
+      "phase": "Sandbox launched",
+      "time": "2026-12-12T08:33:22.921Z",
+      "detail": "Private sandbox with a project-scoped Disk mount",
+      "sandboxId": "fe2dd9676c05a126"
+    },
+    {
+      "phase": "Private preview opened",
+      "time": "2026-12-12T08:33:25.212Z",
+      "detail": "Ready for play through the local tunnel",
+      "sandboxId": "fe2dd9676c05a126"
+    },
+    {
+      "phase": "Save observed on Disk",
+      "time": "2026-12-12T08:33:27.080Z",
+      "detail": "game.json · SHA-256 3b11191da6fb6b65bd6464b90003c02262beff17e5d37a01ccde1607ca211cf8",
+      "sandboxId": "fe2dd9676c05a126",
+      "sha256": "3b11191da6fb6b65bd6464b90003c02262beff17e5d37a01ccde1607ca211cf8"
+    },
+    {
+      "phase": "Sandbox stopped",
+      "time": "2026-12-12T08:33:27.266Z",
+      "detail": "Archil confirmed stopped",
+      "sandboxId": "fe2dd9676c05a126",
+      "sha256": "3b11191da6fb6b65bd6464b90003c02262beff17e5d37a01ccde1607ca211cf8"
+    },
+    {
+      "phase": "Open requested",
+      "time": "2026-12-12T08:33:27.857Z",
+      "detail": "Snake"
+    },
+    {
+      "phase": "Sandbox launched",
+      "time": "2026-12-12T08:33:29.025Z",
+      "detail": "Private sandbox with a project-scoped Disk mount",
+      "sandboxId": "8a3d6ca3884e2423"
+    },
+    {
+      "phase": "Save checked before launch",
+      "time": "2026-12-12T08:33:29.251Z",
+      "detail": "game.json · SHA-256 3b11191da6fb6b65bd6464b90003c02262beff17e5d37a01ccde1607ca211cf8",
+      "sandboxId": "8a3d6ca3884e2423",
+      "sha256": "3b11191da6fb6b65bd6464b90003c02262beff17e5d37a01ccde1607ca211cf8"
+    },
+    {
+      "phase": "Saved file restored",
+      "time": "2026-12-12T08:33:29.500Z",
+      "detail": "game.json · SHA-256 3b11191da6fb6b65bd6464b90003c02262beff17e5d37a01ccde1607ca211cf8",
+      "sandboxId": "8a3d6ca3884e2423",
+      "sha256": "3b11191da6fb6b65bd6464b90003c02262beff17e5d37a01ccde1607ca211cf8"
+    },
+    {
+      "phase": "Private preview opened",
+      "time": "2026-12-12T08:33:29.504Z",
+      "detail": "Ready for play through the local tunnel",
+      "sandboxId": "8a3d6ca3884e2423"
+    },
+    {
+      "phase": "Saved progress changed",
+      "time": "2026-12-12T08:33:33.400Z",
+      "detail": "game.json · SHA-256 80f330cd49ebbc5b40d081f00b5536f9ffcde5e54120beb4f6ca790097b60d6b",
+      "sandboxId": "8a3d6ca3884e2423",
+      "sha256": "80f330cd49ebbc5b40d081f00b5536f9ffcde5e54120beb4f6ca790097b60d6b"
+    },
+    {
+      "phase": "Sandbox stopped",
+      "time": "2026-12-12T08:33:33.527Z",
+      "detail": "Archil confirmed stopped",
+      "sandboxId": "8a3d6ca3884e2423",
+      "sha256": "80f330cd49ebbc5b40d081f00b5536f9ffcde5e54120beb4f6ca790097b60d6b"
+    }
+  ]
+}

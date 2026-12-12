@@ -1,0 +1,431 @@
+{
+  "builds": {
+    "original": {
+      "head": "72f20e7471d6c037df122d2c3b3393c3f5f7f5af"
+    },
+    "reader": {
+      "head": "cce60e534bad9023a5afdfac52c8419be923eaf5",
+      "reader": "243612c230d97a9c351fa117fb98b3f63c6312d7",
+      "projects": "43609bfa9ab04935e2fa04ebdab82f40d5ad4c0f"
+    },
+    "filtered": {
+      "head": "eae44685adfbecd2853bfc98d6ece03077194590",
+      "reader": "93bda50c7a7e94a8fda570d88d2409fa7fbc996b",
+      "projects": "8d744961a6c5372111024d8c2b0fc8dab45b11ef"
+    }
+  },
+  "source": "Simulated offline response. Actual local worker, controller and reader.",
+  "clocks": "UTC wall clock for the event sequence. Elapsed times use the monotonic clock. A null frame means no badge was observed.",
+  "trials": [
+    {
+      "build": "original",
+      "case": "new",
+      "viewport": [
+        34,
+        18
+      ],
+      "receipt_id": "25aa48f504bc4f06a31c50f8fecb6094",
+      "utc": {
+        "due": "2026-12-12T08:55:27.000000Z",
+        "claim": "2026-12-12T08:55:29.985851Z",
+        "dispatch": "2026-12-12T08:55:29.986104Z",
+        "source_return": "2026-12-12T08:55:30.443214Z",
+        "publication": "2026-12-12T08:55:30.444344Z",
+        "first_complete_frame": null,
+        "reader_observed": "2026-12-12T08:55:37.934042Z"
+      },
+      "elapsed_ms": {
+        "due_to_claim": 2985.836,
+        "claim_to_dispatch": 0.254,
+        "collection": 457.108,
+        "return_to_publication": 1.13,
+        "publication_to_frame": null,
+        "publication_to_observation": 7489.664
+      },
+      "poll_starts_after_commit_ms": [
+        2304.477,
+        5817.324
+      ],
+      "changed_rows": [],
+      "reader_status": null,
+      "dispatches": 1,
+      "project_starts": 1,
+      "worker_interval_utc": [
+        "2026-12-12T08:55:24.985441+00:00",
+        "2026-12-12T08:55:38.552694+00:00"
+      ],
+      "verified_source": true,
+      "receipt_same_on_reopen": true
+    },
+    {
+      "build": "original",
+      "case": "new",
+      "viewport": [
+        95,
+        28
+      ],
+      "receipt_id": "ae1015ba26724f398f99646065d014cc",
+      "utc": {
+        "due": "2026-12-12T08:55:44.000000Z",
+        "claim": "2026-12-12T08:55:46.911623Z",
+        "dispatch": "2026-12-12T08:55:46.911912Z",
+        "source_return": "2026-12-12T08:55:47.370780Z",
+        "publication": "2026-12-12T08:55:47.372507Z",
+        "first_complete_frame": null,
+        "reader_observed": "2026-12-12T08:55:54.893106Z"
+      },
+      "elapsed_ms": {
+        "due_to_claim": 2911.609,
+        "claim_to_dispatch": 0.288,
+        "collection": 458.866,
+        "return_to_publication": 1.727,
+        "publication_to_frame": null,
+        "publication_to_observation": 7520.565
+      },
+      "poll_starts_after_commit_ms": [
+        2305.582,
+        5810.415
+      ],
+      "changed_rows": [],
+      "reader_status": null,
+      "dispatches": 1,
+      "project_starts": 1,
+      "worker_interval_utc": [
+        "2026-12-12T08:55:41.908628+00:00",
+        "2026-12-12T08:55:55.465195+00:00"
+      ],
+      "verified_source": true,
+      "receipt_same_on_reopen": true
+    },
+    {
+      "build": "reader",
+      "case": "new",
+      "viewport": [
+        34,
+        18
+      ],
+      "receipt_id": "04a16d6cb6b14e53b1a1ccc96c6b0f49",
+      "utc": {
+        "due": "2026-12-12T09:06:08.000000Z",
+        "claim": "2026-12-12T09:06:10.109132Z",
+        "dispatch": "2026-12-12T09:06:10.109435Z",
+        "source_return": "2026-12-12T09:06:10.561951Z",
+        "publication": "2026-12-12T09:06:10.568385Z",
+        "first_complete_frame": "2026-12-12T09:06:13.116081Z",
+        "reader_observed": "2026-12-12T09:06:13.257796Z"
+      },
+      "elapsed_ms": {
+        "due_to_claim": 2109.119,
+        "claim_to_dispatch": 0.303,
+        "collection": 452.514,
+        "return_to_publication": 6.434,
+        "publication_to_frame": 2547.685,
+        "publication_to_observation": 2689.399
+      },
+      "poll_starts_after_commit_ms": [
+        2449.937
+      ],
+      "changed_rows": [
+        16
+      ],
+      "reader_status": "1 new article · Esc to list",
+      "dispatches": 1,
+      "project_starts": 1,
+      "worker_interval_utc": [
+        "2026-12-12T09:06:05.122757+00:00",
+        "2026-12-12T09:06:18.679999+00:00"
+      ],
+      "verified_source": true,
+      "receipt_same_on_reopen": true
+    },
+    {
+      "build": "reader",
+      "case": "new",
+      "viewport": [
+        95,
+        28
+      ],
+      "receipt_id": "219a27841ef94b308cb5a2adf7500221",
+      "utc": {
+        "due": "2026-12-12T09:06:24.000000Z",
+        "claim": "2026-12-12T09:06:26.773850Z",
+        "dispatch": "2026-12-12T09:06:26.774222Z",
+        "source_return": "2026-12-12T09:06:27.226075Z",
+        "publication": "2026-12-12T09:06:27.228050Z",
+        "first_complete_frame": "2026-12-12T09:06:29.575802Z",
+        "reader_observed": "2026-12-12T09:06:29.712715Z"
+      },
+      "elapsed_ms": {
+        "due_to_claim": 2773.836,
+        "claim_to_dispatch": 0.371,
+        "collection": 451.852,
+        "return_to_publication": 1.974,
+        "publication_to_frame": 2347.742,
+        "publication_to_observation": 2484.654
+      },
+      "poll_starts_after_commit_ms": [
+        2296.165
+      ],
+      "changed_rows": [
+        26
+      ],
+      "reader_status": "1 new article · Esc to list",
+      "dispatches": 1,
+      "project_starts": 1,
+      "worker_interval_utc": [
+        "2026-12-12T09:06:21.790281+00:00",
+        "2026-12-12T09:06:35.373801+00:00"
+      ],
+      "verified_source": true,
+      "receipt_same_on_reopen": true
+    },
+    {
+      "build": "reader",
+      "case": "delayed",
+      "viewport": [
+        34,
+        18
+      ],
+      "receipt_id": "442106d17b594d7d993b68a8e3f957bd",
+      "utc": {
+        "due": "2026-12-12T09:06:41.000000Z",
+        "claim": "2026-12-12T09:06:43.520297Z",
+        "dispatch": "2026-12-12T09:06:43.520587Z",
+        "source_return": "2026-12-12T09:06:46.923985Z",
+        "publication": "2026-12-12T09:06:46.925911Z",
+        "first_complete_frame": "2026-12-12T09:06:49.760993Z",
+        "reader_observed": "2026-12-12T09:06:49.890419Z"
+      },
+      "elapsed_ms": {
+        "due_to_claim": 2520.283,
+        "claim_to_dispatch": 0.29,
+        "collection": 3403.383,
+        "return_to_publication": 1.926,
+        "publication_to_frame": 2835.069,
+        "publication_to_observation": 2964.495
+      },
+      "poll_starts_after_commit_ms": [
+        2770.144
+      ],
+      "changed_rows": [
+        16
+      ],
+      "reader_status": "1 new article · Esc to list",
+      "dispatches": 1,
+      "project_starts": 1,
+      "worker_interval_utc": [
+        "2026-12-12T09:06:38.533865+00:00",
+        "2026-12-12T09:06:52.094688+00:00"
+      ],
+      "verified_source": true,
+      "receipt_same_on_reopen": true
+    },
+    {
+      "build": "reader",
+      "case": "delayed",
+      "viewport": [
+        95,
+        28
+      ],
+      "receipt_id": "1bef1a15a61c4601ba73afe8186ffc00",
+      "utc": {
+        "due": "2026-12-12T09:06:57.000000Z",
+        "claim": "2026-12-12T09:07:00.057128Z",
+        "dispatch": "2026-12-12T09:07:00.057514Z",
+        "source_return": "2026-12-12T09:07:03.462720Z",
+        "publication": "2026-12-12T09:07:03.464662Z",
+        "first_complete_frame": "2026-12-12T09:07:06.404314Z",
+        "reader_observed": "2026-12-12T09:07:06.558435Z"
+      },
+      "elapsed_ms": {
+        "due_to_claim": 3057.115,
+        "claim_to_dispatch": 0.385,
+        "collection": 3405.191,
+        "return_to_publication": 1.941,
+        "publication_to_frame": 2939.64,
+        "publication_to_observation": 3093.76
+      },
+      "poll_starts_after_commit_ms": [
+        2795.505
+      ],
+      "changed_rows": [
+        26
+      ],
+      "reader_status": "1 new article · Esc to list",
+      "dispatches": 1,
+      "project_starts": 1,
+      "worker_interval_utc": [
+        "2026-12-12T09:06:55.086492+00:00",
+        "2026-12-12T09:07:08.655846+00:00"
+      ],
+      "verified_source": true,
+      "receipt_same_on_reopen": true
+    },
+    {
+      "build": "reader",
+      "case": "failure",
+      "viewport": [
+        34,
+        18
+      ],
+      "receipt_id": "5eefd370c5454328a3aa8470479c1f74",
+      "utc": {
+        "due": "2026-12-12T09:07:14.000000Z",
+        "claim": "2026-12-12T09:07:16.901054Z",
+        "dispatch": "2026-12-12T09:07:16.901524Z",
+        "source_return": "2026-12-12T09:07:17.353057Z",
+        "publication": "2026-12-12T09:07:17.353763Z",
+        "first_complete_frame": "2026-12-12T09:07:19.700643Z",
+        "reader_observed": "2026-12-12T09:07:19.843258Z"
+      },
+      "elapsed_ms": {
+        "due_to_claim": 2901.041,
+        "claim_to_dispatch": 0.469,
+        "collection": 451.531,
+        "return_to_publication": 0.706,
+        "publication_to_frame": 2346.87,
+        "publication_to_observation": 2489.485
+      },
+      "poll_starts_after_commit_ms": [
+        2320.088
+      ],
+      "changed_rows": [
+        16
+      ],
+      "reader_status": "Collection failed · Esc",
+      "dispatches": 1,
+      "project_starts": 1,
+      "worker_interval_utc": [
+        "2026-12-12T09:07:11.928335+00:00",
+        "2026-12-12T09:07:25.444521+00:00"
+      ],
+      "verified_source": true,
+      "receipt_same_on_reopen": true
+    },
+    {
+      "build": "reader",
+      "case": "failure",
+      "viewport": [
+        95,
+        28
+      ],
+      "receipt_id": "7e2624d9f3544ff28c94aac41f1f1988",
+      "utc": {
+        "due": "2026-12-12T09:07:31.000000Z",
+        "claim": "2026-12-12T09:07:33.561490Z",
+        "dispatch": "2026-12-12T09:07:33.561849Z",
+        "source_return": "2026-12-12T09:07:34.015707Z",
+        "publication": "2026-12-12T09:07:34.016487Z",
+        "first_complete_frame": "2026-12-12T09:07:36.394121Z",
+        "reader_observed": "2026-12-12T09:07:36.568346Z"
+      },
+      "elapsed_ms": {
+        "due_to_claim": 2561.478,
+        "claim_to_dispatch": 0.358,
+        "collection": 453.856,
+        "return_to_publication": 0.78,
+        "publication_to_frame": 2377.623,
+        "publication_to_observation": 2551.847
+      },
+      "poll_starts_after_commit_ms": [
+        2325.122
+      ],
+      "changed_rows": [
+        26
+      ],
+      "reader_status": "Collection failed · Esc",
+      "dispatches": 1,
+      "project_starts": 1,
+      "worker_interval_utc": [
+        "2026-12-12T09:07:28.599910+00:00",
+        "2026-12-12T09:07:42.162601+00:00"
+      ],
+      "verified_source": true,
+      "receipt_same_on_reopen": true
+    },
+    {
+      "build": "filtered",
+      "case": "new",
+      "viewport": [
+        34,
+        18
+      ],
+      "receipt_id": "021931ab96ae4488bf2499b897276778",
+      "utc": {
+        "due": "2026-12-12T09:26:21.000000Z",
+        "claim": "2026-12-12T09:26:22.709019Z",
+        "dispatch": "2026-12-12T09:26:22.709946Z",
+        "source_return": "2026-12-12T09:26:23.170304Z",
+        "publication": "2026-12-12T09:26:23.174128Z",
+        "first_complete_frame": "2026-12-12T09:26:25.631923Z",
+        "reader_observed": "2026-12-12T09:26:25.678283Z"
+      },
+      "elapsed_ms": {
+        "due_to_claim": 1708.982,
+        "claim_to_dispatch": 0.926,
+        "collection": 460.353,
+        "return_to_publication": 3.824,
+        "publication_to_frame": 2457.759,
+        "publication_to_observation": 2504.118
+      },
+      "poll_starts_after_commit_ms": [
+        2434.866
+      ],
+      "changed_rows": [
+        16
+      ],
+      "reader_status": "1 new article · Esc to list",
+      "dispatches": 1,
+      "project_starts": 1,
+      "worker_interval_utc": [
+        "2026-12-12T09:26:17.810091+00:00",
+        "2026-12-12T09:26:31.353838+00:00"
+      ],
+      "verified_source": true,
+      "receipt_same_on_reopen": true,
+      "other_project_starts": 0
+    },
+    {
+      "build": "filtered",
+      "case": "new",
+      "viewport": [
+        95,
+        28
+      ],
+      "receipt_id": "3acd3277b9b14cc98216c8320249f4a7",
+      "utc": {
+        "due": "2026-12-12T09:26:21.000000Z",
+        "claim": "2026-12-12T09:26:23.140137Z",
+        "dispatch": "2026-12-12T09:26:23.141339Z",
+        "source_return": "2026-12-12T09:26:23.598344Z",
+        "publication": "2026-12-12T09:26:23.603547Z",
+        "first_complete_frame": "2026-12-12T09:26:26.151598Z",
+        "reader_observed": "2026-12-12T09:26:26.209371Z"
+      },
+      "elapsed_ms": {
+        "due_to_claim": 2140.1,
+        "claim_to_dispatch": 1.201,
+        "collection": 456.998,
+        "return_to_publication": 5.203,
+        "publication_to_frame": 2548.014,
+        "publication_to_observation": 2605.785
+      },
+      "poll_starts_after_commit_ms": [
+        2522.539
+      ],
+      "changed_rows": [
+        26
+      ],
+      "reader_status": "1 new article · Esc to list",
+      "dispatches": 1,
+      "project_starts": 1,
+      "worker_interval_utc": [
+        "2026-12-12T09:26:18.271706+00:00",
+        "2026-12-12T09:26:31.817491+00:00"
+      ],
+      "verified_source": true,
+      "receipt_same_on_reopen": true,
+      "other_project_starts": 0
+    }
+  ]
+}

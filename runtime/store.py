@@ -83,12 +83,31 @@ def submission_definition(name, config, snapshot, explicit=False):
     return kind, digest(encoded([name, config, snapshot, kind]))
 
 
-def submit(db, name, key, explicit, *, config=None, confirmation=None):
+def config_digest(name, config):
+    return digest(encoded([name, config]))
+
+
+def projects(db):
+    result = []
+    for row in db.execute("SELECT * FROM projects ORDER BY name"):
+        config = json.loads(row["config"])
+        result.append({**dict(row), "config": config, "config_digest": config_digest(row["name"], config)})
+    return result
+
+
+def registered_config(db, name, expected_config):
+    row = db.execute("SELECT config FROM projects WHERE name=?", (name,)).fetchone()
+    if row is None:
+        raise ValueError("Unknown project")
+    config = json.loads(row[0])
+    if expected_config is not None and config_digest(name, config) != expected_config:
+        raise ValueError("Project settings changed. Choose the project again.")
+    return config
+
+
+def submit(db, name, key, explicit, *, config=None, confirmation=None, expected_config=None):
     if confirmation is None:
-        row = db.execute("SELECT config FROM projects WHERE name=?", (name,)).fetchone()
-        if row is None:
-            raise ValueError("Unknown project")
-        config = json.loads(row[0])
+        config = registered_config(db, name, expected_config)
     try:
         snapshot, files = read_selection(config)
     except (ValueError, OSError) as error:
@@ -103,6 +122,9 @@ def submit(db, name, key, explicit, *, config=None, confirmation=None):
         receipt.update(files=list(files), task=config["task"])
     with db:
         db.execute("BEGIN IMMEDIATE")
+        # A second client can change the project while this client reads the selected files.
+        if expected_config is not None:
+            registered_config(db, name, expected_config)
         if key is not None:
             previous = db.execute("SELECT id,definition FROM runs WHERE reqkey=?", (key,)).fetchone()
             if previous:

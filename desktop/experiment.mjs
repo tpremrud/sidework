@@ -1,0 +1,314 @@
+import {randomUUID} from 'node:crypto';
+import {join} from 'node:path';
+import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {Box, Text, useInput, usePaste} from 'ink';
+import {root, runtime, visibleText} from './job-client.mjs';
+import {canResume, experimentView, reviewLiveResume} from './experiment-view.mjs';
+
+export {experimentResult} from './experiment-view.mjs';
+
+const h = React.createElement;
+const accent = '#89c7b6';
+const styles = {
+  accent: {color: accent, bold: true}, title: {bold: true}, quiet: {dimColor: true},
+  selected: {color: 'black', backgroundColor: accent, bold: true}, warning: {color: '#ffba80'},
+};
+const command = (...args) => runtime(['experiment', ...args]);
+const example = join(root, 'examples/experiments/sidework-experiment.yaml.example');
+const token = () => randomUUID().replaceAll('-', '');
+
+export function experimentHelp() {
+  return 'Esc Back';
+}
+
+function pathText(raw) {
+  const value = raw.trim().replace(/^(['"])(.*)\1$/, '$2').replaceAll('\\ ', ' ');
+  if (value.length > 2048 || /[\p{Cc}\p{Cf}]|(?:sk-|ghp_)[\w-]{8,}/u.test(value)) return '';
+  return value;
+}
+
+function line({text, role}, key) {
+  return h(Text, {key, ...styles[role], wrap: 'truncate-end'}, text || ' ');
+}
+
+export function Experiment({active, width, height, onClose, onEditingChange, onBadge, canHandleInput}) {
+  const [requestedPage, setPage] = useState('home');
+  const [history, setHistory] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [path, setPath] = useState('');
+  const [plan, setPlan] = useState(null);
+  const [run, setRun] = useState(null);
+  const [index, setIndex] = useState(0);
+  const [scroll, setScroll] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState('');
+  const pending = useRef(null);
+  const leaving = useRef(false);
+  const editedPath = useRef(false);
+  const activeNow = useRef(active);
+  const announced = useRef('');
+  const visibleRun = run?.id;
+  // A background check can invalidate the open prompt. Route keys to the visible screen.
+  const canCancel = run && !run.finished_at && !['damaged', 'publishing'].includes(run.status);
+  const stalePrompt = (requestedPage === 'cancel' && !canCancel)
+    || (requestedPage === 'restart' && !reviewLiveResume(run));
+  const page = run?.status === 'damaged' || stalePrompt ? 'grid' : requestedPage;
+
+  function ignoreRestOfBatch() {
+    leaving.current = true;
+    queueMicrotask(() => { leaving.current = !activeNow.current; });
+  }
+
+  function go(next) {
+    ignoreRestOfBatch();
+    onEditingChange(next === 'path');
+    setPage(next);
+    setScroll(0);
+    setNotice('');
+  }
+
+  useLayoutEffect(() => {
+    leaving.current = !active;
+    activeNow.current = active;
+    if (active) onBadge(false);
+    else setPage(page => page === 'authorize' ? 'preview' : page === 'restart' ? 'grid' : page);
+  }, [active, onBadge]);
+
+  useEffect(() => {
+    if (page !== 'home') return;
+    let stopped = false;
+    command('list').then(items => {
+      if (stopped) return;
+      setHistory(items);
+      setSelected(id => items.some(r => r.id === id) ? id : null);
+    }).catch(() => {
+      if (!stopped) {
+        setHistory([]);
+        setNotice('Could not read saved runs.');
+      }
+    });
+    return () => { stopped = true; };
+  }, [page]);
+
+  useEffect(() => {
+    if (!visibleRun || run.finished_at || run.status === 'damaged') return;
+    let stopped = false;
+    let timer;
+    async function refresh() {
+      try {
+        const next = await command('show', visibleRun);
+        if (stopped) return;
+        setRun(prev => prev?.id === visibleRun && (next.cursor >= prev.cursor || next.status === 'damaged') ? next : prev);
+        setNotice('');
+        if (next.finished_at || next.status === 'interrupted') {
+          const delivery = next.id + '-' + next.cursor;
+          if (!activeNow.current && announced.current !== delivery) onBadge(true);
+          announced.current = delivery;
+        }
+        if (next.finished_at || next.status === 'damaged') return;
+      } catch {
+        if (!stopped) setNotice('Update unavailable. Showing last known state.');
+      }
+      if (!stopped) timer = setTimeout(refresh, 750);
+    }
+    timer = setTimeout(refresh, 200);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [visibleRun, run?.finished_at, run?.status === 'damaged', onBadge]);
+
+  async function perform(message, task, success, onError, {canLeave = true} = {}) {
+    if (pending.current) return;
+    const ticket = {canLeave};
+    pending.current = ticket;
+    setBusy(message);
+    setNotice('');
+    try {
+      const result = await task();
+      if (ticket === pending.current) success(result);
+    } catch (error) {
+      if (ticket !== pending.current) return;
+      const safe = visibleText(error.message);
+      let reason;
+      try {
+        reason = visibleText(JSON.parse(safe).error) || 'Check the experiment runtime.';
+      } catch {
+        reason = 'Unable to read the experiment. Check the runtime.';
+      }
+      if (onError) onError(reason);
+      else setNotice(reason);
+    } finally {
+      if (ticket === pending.current) {
+        pending.current = null;
+        setBusy('');
+      }
+    }
+  }
+
+  function preview(file) {
+    if (!file) {
+      setNotice('Paste one local YAML path.');
+      return;
+    }
+    perform('Reading local inputs…', () => command('preview', file), value => {
+      setPlan({...value, key: token()});
+      go('preview');
+    });
+  }
+
+  function open(record) {
+    setRun(record);
+    setSelected(record.id);
+    setIndex(0);
+    go('grid');
+  }
+
+  function confirm() {
+    perform('Saving this run…', async () => {
+      const approval = plan.spec.compute.backend === 'archil-exec' ? ['--approve-live', plan.availability.approval] : [];
+      const request = await command('confirm', plan.reads[0], '--digest', plan.digest, '--key', plan.key, ...approval);
+      return command('show', request.id);
+    }, record => {
+      if (record.finished_at && !activeNow.current) onBadge(true);
+      open(record);
+    }, reason => {
+      if (/^(Inputs|Reservation) changed\./.test(reason)) {
+        go('stale');
+        return;
+      }
+      // A launch may have succeeded even when the reply was lost.
+      setHistory(null);
+      go('home');
+      setNotice('Check saved runs. ' + reason);
+    }, {canLeave: false});
+  }
+
+  function resume() {
+    ignoreRestOfBatch();
+    const observed = run.status + ':' + run.cursor;
+    perform('Checking saved work…', () => command('resume', run.id, '--if-current', observed), () => go('grid'), reason => {
+      go('grid');
+      setNotice(reason);
+    }, {canLeave: false});
+  }
+
+  function back() {
+    if (pending.current?.canLeave === false) return;
+    pending.current = null;
+    setBusy('');
+    if (page === 'home') return onClose();
+    if (page === 'grid') {
+      setRun(null);
+      setHistory(null);
+    }
+    const destination = {authorize: 'preview', files: 'preview', details: 'grid', cancel: 'grid', restart: 'grid', pair: 'grid', attempts: 'pair', source: 'pair'};
+    go(destination[page] || 'home');
+  }
+
+  function paste(text) {
+    if (!active || leaving.current || canHandleInput?.() === false || pending.current) return;
+    ignoreRestOfBatch();
+    if (!['home', 'path'].includes(page)) return;
+    const file = pathText(text);
+    go('path');
+    setPath(file);
+    if (!file) setNotice('Paste one local YAML path.');
+  }
+
+  const view = experimentView({page, history, selected, path, plan, run, index, width, height, scroll, notice, busy});
+  usePaste(paste, {isActive: active});
+
+  useInput((input, key) => {
+    if (!active || leaving.current || canHandleInput?.() === false || key.eventType === 'release') return;
+    if ((key.return || input === 'y') && key.eventType === 'repeat') return;
+    // Ink may deliver a second key before the next pane is mounted.
+    if (key.tab || key.escape || (page !== 'path' && input === 'q')) {
+      if (key.tab && page === 'path') return;
+      ignoreRestOfBatch();
+      if (key.escape) back();
+      return;
+    }
+    if (pending.current) return;
+    if (page === 'path') {
+      if (key.return) {
+        if (!editedPath.current) preview(pathText(path));
+        return;
+      }
+      // Keep every typed character but require a fresh Enter after editing the path.
+      if (!editedPath.current) {
+        editedPath.current = true;
+        queueMicrotask(() => { editedPath.current = false; });
+      }
+      if (key.backspace || key.delete) setPath(v => Array.from(v).slice(0, -1).join(''));
+      else if (key.ctrl && input === 'u') setPath('');
+      else if (!key.ctrl && !key.meta && input && !/[\p{Cc}\p{Cf}]/u.test(input)) {
+        setPath(previous => {
+          const next = previous + input;
+          return next.length <= 2048 && !/(?:sk-|ghp_)[\w-]{8,}/.test(next) ? next : '';
+        });
+      }
+      return;
+    }
+    if (key.ctrl || key.meta) return;
+    const delta = key.upArrow || input === 'k' ? -1 : key.downArrow || input === 'j' ? 1 : 0;
+    if (page === 'home') {
+      if (!history) return;
+      if (delta) {
+        ignoreRestOfBatch();
+        const ids = [null, ...history.map(r => r.id)];
+        setSelected(ids[Math.min(ids.length - 1, Math.max(0, ids.indexOf(selected) + delta))]);
+      } else if (input === 'n' || (!selected && key.return)) {
+        setPath('');
+        go('path');
+      } else if (!selected && input === 'e') preview(example);
+      else if (selected && key.return) perform('Opening evidence…', () => command('show', selected), open);
+      return;
+    }
+    if (page === 'stale') {
+      if (input === 'r') {
+        ignoreRestOfBatch();
+        preview(plan.reads[0]);
+      }
+    } else if (page === 'preview') {
+      if (!plan.inference && plan.spec.compute.backend === 'local' && (key.return || /^\r{2,}$/.test(input))) confirm();
+      if (plan.spec.compute.backend === 'archil-exec' && plan.availability?.ready && key.return) go('authorize');
+      if (input === 'd') go('files');
+    } else if (page === 'authorize') {
+      if (input === 'y' && !key.shift && plan.availability?.ready) {
+        ignoreRestOfBatch();
+        confirm();
+      }
+    } else if (page === 'restart') {
+      if (input === 'y' && !key.shift && reviewLiveResume(run)) resume();
+    } else if (page === 'grid') {
+      if (run.status === 'damaged') {
+        if (key.return) perform('Checking saved files…', () => command('show', run.id), open);
+        return;
+      }
+      if (key.return) go('pair');
+      else if (input === 'd') go('details');
+      else if (run.finished_at && input === 'r') preview(run.manifest.reads[0]);
+      else if (canCancel && input === 'x') go('cancel');
+      else if (canResume(run) && input === 'u') {
+        if (reviewLiveResume(run)) go('restart');
+        else resume();
+      }
+      else if (delta) {
+        ignoreRestOfBatch();
+        setIndex(i => Math.max(0, Math.min(run.cases.length - 1, i + delta)));
+      }
+      return;
+    } else if (page === 'cancel' && input === 'y') {
+      perform('Stopping queued work…', () => command('cancel', run.id), () => go('grid'));
+    } else if (page === 'pair') {
+      if (input === 's') go('source');
+      if (input === 'a') go('attempts');
+    }
+    if (delta) setScroll(s => Math.min(view.last, Math.max(0, s + delta)));
+    if (key.home) setScroll(0);
+    if (key.end) setScroll(view.last);
+  }, {isActive: active});
+
+  if (!active) return null;
+  return h(Box, {width, height, overflow: 'hidden', flexDirection: 'column'},
+    view.rows.map(line),
+    h(Box, {marginTop: 'auto', flexDirection: 'column'}, view.footer.map(line)));
+}

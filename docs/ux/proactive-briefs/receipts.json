@@ -1,0 +1,72 @@
+{
+  "reader_new": {
+    "id": "04a16d6cb6b14e53b1a1ccc96c6b0f49",
+    "topic": "night sky",
+    "slot": 1797066368,
+    "started": 1797066370,
+    "finished": 1797066370,
+    "status": "ready",
+    "note": null,
+    "artifact": null,
+    "count": 1,
+    "name": "Night sky",
+    "sequence": 2,
+    "new_urls": [
+      "https://example.org/atlas"
+    ],
+    "new_count": 1,
+    "delivery_total": 1
+  },
+  "reader_failure": {
+    "id": "5eefd370c5454328a3aa8470479c1f74",
+    "topic": "night sky",
+    "slot": 1797066434,
+    "started": 1797066436,
+    "finished": 1797066437,
+    "status": "failed",
+    "note": "Could not verify this collection",
+    "artifact": null,
+    "count": 0,
+    "name": "Night sky",
+    "sequence": 4,
+    "new_urls": null,
+    "new_count": null,
+    "delivery_total": 1,
+    "last_good": {
+      "id": "6a04f91f242341ff897457aa00b5e69f",
+      "topic": "night sky",
+      "slot": 1796980031,
+      "started": 1796980031,
+      "finished": 1796980031,
+      "status": "ready",
+      "note": null,
+      "artifact": null,
+      "count": 1,
+      "name": "Night sky",
+      "sequence": 2,
+      "new_urls": [
+        "https://example.org/earlier"
+      ],
+      "new_count": 1,
+      "delivery_total": 1
+    }
+  },
+  "filtered_new": {
+    "id": "021931ab96ae4488bf2499b897276778",
+    "topic": "night sky",
+    "slot": 1797067581,
+    "started": 1797067582,
+    "finished": 1797067583,
+    "status": "ready",
+    "note": null,
+    "artifact": null,
+    "count": 1,
+    "name": "Night sky",
+    "sequence": 2,
+    "new_urls": [
+      "https://example.org/atlas"
+    ],
+    "new_count": 1,
+    "delivery_total": 1
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "case_id": "2024-06-12",
+  "units": "USD millions",
+  "pdf_sha256": "17085603c58d1a39dfadba3dd954de42d39d11b26db3cedff437766b7441010e",
+  "rows": [
+    {
+      "id": "II_CBP",
+      "table": "II",
+      "side": "withdrawals",
+      "label": "DHS - Customs & Border Protection (CBP)",
+      "cells": {
+        "fytd": 7363,
+        "mtd": 270,
+        "today": 10
+      },
+      "source": {
+        "column_offset": 94,
+        "lines": [
+          57
+        ],
+        "page": 1
+      }
+    },
+    {
+      "id": "II_BUS_EFT",
+      "table": "II",
+      "side": "withdrawals",
+      "label": "Taxes - Business Tax Refunds (EFT)",
+      "cells": {
+        "fytd": 13729,
+        "mtd": 1249,
+        "today": 224
+      },
+      "source": {
+        "column_offset": 94,
+        "lines": [
+          84
+        ],
+        "page": 1
+      }
+    },
+    {
+      "id": "II_IND_EFT",
+      "table": "II",
+      "side": "withdrawals",
+      "label": "Taxes - Individual Tax Refunds (EFT)",
+      "cells": {
+        "fytd": 283137,
+        "mtd": 2983,
+        "today": 1066
+      },
+      "source": {
+        "column_offset": 94,
+        "lines": [
+          85
+        ],
+        "page": 1
+      }
+    },
+    {
+      "id": "II_SSA",
+      "table": "II",
+      "side": "withdrawals",
+      "label": "SSA - Benefits Payments",
+      "cells": {
+        "fytd": 908048,
+        "mtd": 54144,
+        "today": 28407
+      },
+      "source": {
+        "column_offset": 100,
+        "lines": [
+          39
+        ],
+        "page": 2
+      }
+    },
+    {
+      "id": "V_BUS_CHECK",
+      "table": "V",
+      "side": "",
+      "label": "Taxes - Business Tax Refunds (Checks)",
+      "cells": {
+        "fytd": 46212,
+        "mtd": 1967,
+        "today": 29
+      },
+      "source": {
+        "column_offset": 3,
+        "lines": [
+          66
+        ],
+        "page": 3
+      }
+    },
+    {
+      "id": "V_BUS_EFT",
+      "table": "V",
+      "side": "",
+      "label": "Taxes - Business Tax Refunds (EFT)",
+      "cells": {
+        "fytd": 13729,
+        "mtd": 1249,
+        "today": 224
+      },
+      "source": {
+        "column_offset": 3,
+        "lines": [
+          67
+        ],
+        "page": 3
+      }
+    },
+    {
+      "id": "V_IND_CHECK",
+      "table": "V",
+      "side": "",
+      "label": "Taxes - Individual Tax Refunds (Checks)",
+      "cells": {
+        "fytd": 51387,
+        "mtd": 1801,
+        "today": 37
+      },
+      "source": {
+        "column_offset": 3,
+        "lines": [
+          68
+        ],
+        "page": 3
+      }
+    },
+    {
+      "id": "V_IND_EFT",
+      "table": "V",
+      "side": "",
+      "label": "Taxes - Individual Tax Refunds (EFT)",
+      "cells": {
+        "fytd": 283137,
+        "mtd": 2983,
+        "today": 1066
+      },
+      "source": {
+        "column_offset": 3,
+        "lines": [
+          69
+        ],
+        "page": 3
+      }
+    }
+  ]
+}

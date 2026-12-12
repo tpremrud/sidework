@@ -52,6 +52,54 @@ class HandoffTests(unittest.TestCase):
         return ["Snake", str(self.root), "--file", "check.py", "--file", path,
                 "--check", "check.py", "--task", task, "--auto"]
 
+    def test_run_and_sync_only_use_the_project_selected_by_the_client(self):
+        args = self.selection_args("handoff.md", "Existing project")
+        self.cli("configure", *args)
+        shown = self.cli("projects")[0]["config_digest"]
+        self.cli("configure", *args, "--backend", "archil", "--region", "offline", "--disk", "fixture")
+        replacement = self.cli("projects")[0]["config_digest"]
+        self.assertNotEqual(shown, replacement)
+        for command in ("run", "sync"):
+            self.cli(command, "Snake", "--expect-config", shown, error="Project settings changed")
+        self.assertEqual(self.cli("runs"), [])
+        self.cli("configure", *args)
+        for command in ("run", "sync"):
+            receipt = self.cli(command, "Snake", "--expect-config", shown)
+            self.assertEqual(self.cli("show", receipt["id"])["backend"], "local")
+            self.assertIn("id", self.cli(command, "Snake"))
+
+    def test_stale_project_precondition_is_checked_before_read_and_under_write_lock(self):
+        from store import config_digest, save_project
+
+        peer = connect(self.home)
+        self.addCleanup(peer.close)
+        shown = config_digest("Snake", self.config)
+        replacement = dict(self.config, backend="archil", region="offline", disk="fixture")
+
+        def replace_project(config):
+            with peer:
+                save_project(peer, "Snake", config)
+
+        def change_during_read(config):
+            result = read_selection(config)
+            replace_project(replacement)
+            return result
+
+        for explicit in (True, False):
+            with self.subTest(explicit=explicit):
+                replace_project(replacement)
+                with patch("store.read_selection") as read:
+                    with self.assertRaisesRegex(ValueError, "Project settings changed"):
+                        submit(self.db, "Snake", None, explicit, expected_config=shown)
+                    read.assert_not_called()
+                replace_project(self.config)
+                with patch("store.read_selection", side_effect=change_during_read):
+                    with self.assertRaisesRegex(ValueError, "Project settings changed"):
+                        submit(self.db, "Snake", None, explicit, expected_config=shown)
+                for table in ("runs", "bundles", "latest_sync", "events"):
+                    self.assertEqual(self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
+                self.assertFalse(self.db.in_transaction)
+
     def test_confirming_two_previews_queues_each_selection_in_either_order(self):
         for order in [(0, 1), (1, 0)]:
             with self.subTest(order=order):

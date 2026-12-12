@@ -85,11 +85,19 @@ def check(app, library, width, height):
         press(b'\r', 'o open original')
         press(b'\x1b', 'Django compatibility', 'Esc back')
         press(b'\x1b', '› Django', 'Daily project brief')
-        press(b'\x1b[B', '› Set up Archil', 'Check local setup')
-        frame = press(b'\r', 'Account unchecked', 'Key source', 'Disk ID', 'Recheck local files')
-        assert 'TEST_PRIVATE' not in frame and 'Missing' in frame, frame
-        press(b'\r', 'Local settings rechecked.')
-        press(b'\x1b', '› Set up Archil')
+        press(b'\x1b[B', '› Connect to Archil', 'Choose a connection')
+        frame = press(b'\r', 'Account unchecked')
+        assert 'TEST_PRIVATE' not in frame, frame
+        if 'ArchilSetup' in (app / 'desktop/projects.mjs').read_text():
+            assert 'Use existing profile' in frame and 'Stay local' in frame, frame
+            press(b'j', '› Sign in with browser')
+            conflict = press(b'\r', 'Unset ARCHIL_API_KEY', 'Last Disk unchanged')
+            assert 'TEST_PRIVATE' not in conflict and 'Open browser' not in conflict, conflict
+            press(b'\r', 'Use private key')
+        else:
+            assert 'Key source' in frame and 'Disk ID' in frame and 'Recheck local files' in frame, frame
+            press(b'\r', 'Local settings rechecked.')
+        press(b'\x1b', '› Connect to Archil')
     with HELPERS['terminal'](app, library, width, height) as fd:
         screen('› Snake · Score 1 restored', 'Enter View restore result')
     trace.unlink()

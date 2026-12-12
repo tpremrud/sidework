@@ -1,6 +1,6 @@
 import {spawnSync} from 'node:child_process';
-import {randomInt} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {createHash, randomInt} from 'node:crypto';
+import {lstatSync, readFileSync} from 'node:fs';
 import React, {useEffect, useMemo, useState} from 'react';
 import {Box, Text, useApp, useIsScreenReaderEnabled, useStdout} from 'ink';
 
@@ -14,9 +14,20 @@ export function supportsGraphics(stdout) {
     env.TERM === 'xterm-rex' || env.TERM === 'xterm-kitty';
 }
 
-function loadPng(imagePath, id) {
+export function reviewedPng(reading) {
+  if (!reading?.imageHash) return null;
   try {
-    const png = readFileSync(imagePath);
+    const file = lstatSync(reading.imagePath);
+    if (!file.isFile() || file.size > 1024 * 1024) return null;
+    const png = readFileSync(reading.imagePath);
+    return createHash('sha256').update(png).digest('hex') === reading.imageHash ? png : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadPng(png, id) {
+  try {
     if (png.length < 24 || !png.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) return null;
     const width = png.readUInt32BE(16);
     const height = png.readUInt32BE(20);
@@ -54,13 +65,13 @@ function cellHeightToWidth(stdout) {
 
 // Ink owns the text frame. Write the still only after its frame flushes, then
 // restore the cursor that Ink uses as the origin of its next frame update.
-export function ArticleImage({imagePath, alt, width, height, top, left}) {
+export function ArticleImage({png, alt, width, height, top, left}) {
   const {stdout} = useStdout();
   const {waitUntilRenderFlush} = useApp();
   const screenReader = useIsScreenReaderEnabled();
   const [id] = useState(() => randomInt(1, 0xffffffff));
   const graphics = supportsGraphics(stdout) && !screenReader;
-  const image = useMemo(() => graphics ? loadPng(imagePath, id) : null, [graphics, imagePath, id]);
+  const image = useMemo(() => graphics && png ? loadPng(png, id) : null, [graphics, png, id]);
   const cellRatio = useMemo(() => image ? cellHeightToWidth(stdout) : 1,
     [image, stdout, stdout.columns, stdout.rows]);
   const columns = image ? Math.min(width, Math.floor(height * cellRatio * image.aspect)) : 0;
