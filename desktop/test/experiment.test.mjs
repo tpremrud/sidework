@@ -80,3 +80,52 @@ for (const width of [30, 91]) {
     assert.match(preview, /Run locally/);
   });
 }
+
+test('wide markers respond to execution events, independently of match or miss', () => {
+  const run = fixture(10);
+  const a = screen(run, 91);
+  assert.match(a, /😞/u);
+  assert.match(a, /🏃/u);
+  assert.match(a, /🔄/u);
+  assert.match(a, /❌/u);
+  for (const term of ['Queued', 'Running', 'Recovering', 'Failed', 'Saved']) assert.ok(a.includes(term));
+  for (const job of run.jobs) job.state = 'saved';
+  const b = screen(run, 91, {index: 9});
+  assert.ok((b.match(/🫡/gu) || []).length >= 21);
+  assert.ok(b.includes('› 2024-06-21'));
+  const slim = screen(run, 30);
+  assert.doesNotMatch(slim, /[😞🏃🔄❌🫡]/u);
+  assert.match(slim, /documents\s+Saved/);
+  run.finished_at = stamp;
+  run.status = 'complete';
+  run.graded = 20;
+  for (const job of run.jobs) Object.assign(job, {state: 'complete', passed: false});
+  for (const w of [30, 91]) assert.match(screen(run, w), /Done · Miss/);
+});
+
+for (const width of [30, 91]) {
+  test('checkpoint, verified worker and separate grades stay visible at ' + width, () => {
+    const run = fixture(1);
+    run.backend = 'archil-exec';
+    run.status = 'interrupted';
+    run.model_calls = 2;
+    run.events = [{state: 'paused_after_save'}];
+    for (const j of run.jobs) j.state = 'saved';
+    assert.match(screen(run, width), /u Verify saved/);
+    run.events.push({state: 'complete'});
+    run.status = 'complete';
+    run.finished_at = stamp;
+    run.graded = 2;
+    run.peak = 2;
+    for (const job of run.jobs) {
+      Object.assign(job, {state: 'complete', passed: false, numbers_ok: false, evidence_ok: true, correct_cells: 6,
+        worker: 'a'.repeat(64), verifier: 'b'.repeat(64), start_ns: 1e9, end_ns: 2e9,
+        answer: {count: 55}, reference: {count: 5}, citations: ['row · today · 1']});
+    }
+    const pair = screen(run, width, {page: 'pair'});
+    assert.match(pair, /Numbers ✗ · Evidence ✓/);
+    assert.match(pair, /55/);
+    assert.match(screen(run, width, {page: 'attempts'}), /Worker aaaaaa/);
+    assert.match(screen(run, width, {page: 'attempts'}), /Verifier bbbbbb/);
+  });
+}

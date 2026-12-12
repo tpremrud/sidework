@@ -165,12 +165,38 @@ function compare(add, run, index, width) {
     const grade = job.passed === true ? 'Match' : job.passed === false ? 'Miss' : label(job.state);
     add(fit(job.variant, width - 10) + ' · ' + grade, 'title');
     if (job.error) add(job.error, 'warning');
+    if (typeof job.numbers_ok === 'boolean') {
+      add('Numbers ' + (job.numbers_ok ? '✓' : '✗') + ' · Evidence ' + (job.evidence_ok ? '✓' : '✗'));
+      if (width >= 82) add(job.correct_cells + ' correct cells' + (job.citation_issues?.length ? ' · ' + job.citation_issues.join(', ') : ''), 'quiet');
+    }
     if (!job.answer || (reference && width >= 82)) continue;
     const fields = Object.entries(display.labels);
     add(fields.map(([key, title]) => title + ' ' + shown(job.answer[key])).join('   '));
   }
   add(display.scope, 'quiet');
   add(origin(run) + ' · ' + run.manifest.provenance, 'quiet');
+}
+
+const markers = {
+  queued: '😞', starting: '…', running: '🏃', saved: '🫡', recovering: '🔄', verifying: '◇',
+  failed: '❌', unknown: '?', complete: '✓', canceled: '×', interrupted: 'Ⅱ',
+};
+
+function band(add, run, names, width) {
+  const cells = names.map((name, i) => {
+    const row = run.jobs.filter((_, slot) => slot % 2 === i);
+    return fit(name, 14) + '  ' + row.map(job => markers[job.state] || '?').join('');
+  });
+  add(cells.join('     '), 'accent', true);
+  add('😞 Queued   🏃 Running   🫡 Saved   🔄 Recovering   ❌ Failed   ✓ Done', 'quiet', true);
+  const extra = ['starting', 'verifying', 'unknown', 'interrupted', 'canceled']
+    .filter(state => run.jobs.some(job => job.state === state))
+    .map(state => markers[state] + ' ' + label(state));
+  if (extra.length) add(extra.join('   '), 'quiet', true);
+}
+
+function savedPause(run) {
+  return run.status === 'interrupted' && run.events?.at(-1)?.state === 'paused_after_save';
 }
 
 function grid(add, run, index, width, available) {
@@ -192,16 +218,22 @@ function grid(add, run, index, width, available) {
     if (run.cancel_requested) add('Stopping queued work', 'warning');
   }
   const names = spec.variants.map(v => v.id);
+  const wide = width >= 80 && available >= 20;
+  if (wide) band(add, run, names, width);
+  if (wide && run.backend === 'archil-exec' && run.model_calls) {
+    add(run.model_calls + ' model calls confirmed · Peak overlap ' + run.peak
+      + (run.archil_sha ? ' · Verified on Archil' : ''), 'accent', true);
+  }
   const col = Math.max(7, Math.floor((width - 15) / 2));
   const narrow = width < 47;
   if (!narrow) add('  Case         ' + fit(names[0], col - 1).padEnd(col) + fit(names[1], col), 'quiet', true);
   const perPair = narrow ? 3 : 1;
-  const n = Math.max(1, Math.floor((available - 9) / perPair));
+  const n = Math.max(1, Math.floor((available - (wide ? 15 : 10)) / perPair));
   const start = Math.max(0, Math.min(index - Math.floor(n / 2), run.cases.length - n));
   for (let i = start; i < Math.min(run.cases.length, start + n); i++) {
     const pair = run.jobs.slice(2 * i, 2 * i + 2);
     const title = (i === index ? '› ' : '  ') + run.cases[i].case_id;
-    const state = job => job.state === 'complete' ? (job.passed ? 'Match' : 'Miss') : label(job.state);
+    const state = job => job.state === 'complete' ? (job.passed ? 'Done · Match' : 'Done · Miss') : label(job.state);
     if (narrow) {
       add(title + '  ' + (i + 1) + '/' + run.cases.length, i === index ? 'selected' : 'title', true);
       for (const job of pair) add(fit(job.variant, width - 13).padEnd(width - 12) + state(job), 'normal', true);
@@ -209,7 +241,8 @@ function grid(add, run, index, width, available) {
       add(fit(title, 14).padEnd(15) + state(pair[0]).padEnd(col) + state(pair[1]), i === index ? 'selected' : 'normal', true);
     }
   }
-  if (run.status === 'interrupted') add('u Check saved work', 'warning', true);
+  if (savedPause(run)) add('Saved · Paused before grading', 'warning', true);
+  else if (run.status === 'interrupted') add('u Check saved work', 'warning', true);
   else if (run.cases.length === 1) add(run.manifest.provenance, 'quiet');
   if (reference && width >= 82 && available >= 20 && run.cases.length <= 3) {
     add('');
@@ -229,7 +262,12 @@ function runDetails(add, run) {
   add('Finished  ' + time(run.finished_at));
   add('Elapsed ' + elapsed(run.elapsed_seconds));
   add(run.total + ' jobs · Peak ' + run.peak + ' running');
-  add(run.model_calls + ' model calls');
+  add(run.model_calls + (run.backend === 'archil-exec' ? ' confirmed model calls' : ' model calls'));
+  if (run.archil_sha) {
+    add(run.execs + ' Archil calls · ' + run.units + ' units');
+    add('Verified Disk receipt · SHA-256', 'accent');
+    add(run.archil_sha);
+  }
   add('Run ID', 'quiet');
   add(run.id);
   add('Receipt', 'accent');
@@ -252,6 +290,16 @@ function evidence(add, run, index) {
     if (item.source !== primary.url) add('Recorded task and answers', 'quiet');
   }
   if (item.source !== primary?.url) add(item.source);
+  if (primary?.pdf_sha256) {
+    add('Source PDF · SHA-256', 'quiet');
+    add(primary.pdf_sha256);
+  }
+  for (const job of pair) {
+    if (!job.citations) continue;
+    add(job.variant + ' · ' + job.correct_cells + ' correct cells', 'title');
+    for (const citation of job.citations) add(citation);
+    if (job.citation_issues.length) add(job.citation_issues.join(', '), 'warning');
+  }
   add(run.manifest.display.question);
 }
 
@@ -260,6 +308,12 @@ function attempts(add, run, index) {
   const pair = run.jobs.slice(index * 2, index * 2 + 2);
   for (const job of pair) {
     add(job.variant + ' · ' + label(job.state), 'accent');
+    if (job.worker) {
+      add('Worker ' + short(job.worker) + ' · ' + elapsed((job.end_ns - job.start_ns) / 1e9));
+      add('Started   ' + time(job.start_ns / 1e6));
+      add('Finished  ' + time(job.end_ns / 1e6));
+      if (job.verifier) add('Verifier ' + short(job.verifier), 'accent');
+    }
     for (const step of run.events.filter(e => e.slot === job.slot)) {
       add(time(step.at) + '  ' + step.attempt + '  ' + step.state);
       if (step.detail) add(step.detail);
@@ -337,6 +391,7 @@ export function experimentView({page, history, selected, path, plan, run, index,
     if (run.cases.length > 1) hint('↑↓ Select case');
     hint('Enter Inspect pair · d Details');
     if (run.finished_at) hint('r Review before rerun');
+    else if (savedPause(run)) hint('u Verify saved · x Cancel');
     else hint('x Cancel queued · u Resume');
   } else if (page === 'pair') {
     compare(add, run, index, width);
