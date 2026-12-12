@@ -64,7 +64,8 @@ def command(argv, home):
             run = read_runs(home, args.id)
             require(run["status"] != "damaged", "Restore the original evidence first")
             if (args.action == "resume" and run["backend"] == "archil-exec"
-                    and run["status"] == "queued" and not run["cancel_requested"]):
+                    and run["status"] in ("queued", "interrupted") and not run["cancel_requested"]
+                    and all(j["state"] == "queued" and not j["attempt"] for j in run["jobs"])):
                 # A crash can leave the queue committed but the grant unclaimed.
                 release = approved(run["manifest"])
                 with database(home) as db:

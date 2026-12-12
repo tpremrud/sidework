@@ -133,7 +133,8 @@ else:
         time.sleep(0.3)
         self.assertFalse(read_runs(self.home, self.run)["cancel_requested"])
         path.write_bytes(original)
-        self.show(b"\r", "1 of 4 graded", "Inspect pair")
+        recovered = self.show(b"\r", "Saved", "Inspect pair")
+        self.assertNotIn("Match", recovered)
         self.assertFalse(read_runs(self.home, self.run)["cancel_requested"])
 
 

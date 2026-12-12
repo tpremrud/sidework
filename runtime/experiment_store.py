@@ -269,7 +269,7 @@ def snapshot(db, row, publishing=False):
     report["cursor"] = report["events"][-1]["cursor"]
     if not publishing:
         check_publication(db, row, report)
-    if report["status"] in ("damaged", "publishing", "failed"):
+    if not publishing and (not row["receipt"] or report["status"] in ("damaged", "publishing", "failed")):
         report.update(graded=0, passed=0)
         # Retain attempt identity, never expose an unconfirmed verdict as a completed card.
         report["jobs"] = [{**{k: j[k] for k in ("slot", "case_index", "variant", "attempt", "error", "output_hash")},

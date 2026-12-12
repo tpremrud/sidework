@@ -369,6 +369,25 @@ class Confirmation(Approved):
             launch.assert_called_once_with(self.home, run)
             self.assertEqual(list(self.approval.read()["calls"]), ["stage"])
 
+    def test_early_work_before_claim_still_requires_the_original_confirmation(self):
+        from unittest.mock import patch
+        command, args = self.confirmed_request()
+        with patch("experiment_cli.launch") as launch, patch("experiment_remote.connection") as connect:
+            with patch("experiment_release.os.replace", side_effect=SystemExit(77)), self.assertRaises(SystemExit):
+                command(args, self.home)
+            run = command(["list"], self.home)[0]["id"]
+            command(["work", run], self.home)
+            failed = command(["show", run], self.home)
+            self.assertEqual(failed["status"], "interrupted")
+            self.assertTrue(all(j["state"] == "queued" and not j["attempt"] for j in failed["jobs"]))
+            self.assertEqual(self.approval.read()["phase"], "ready")
+            launch.assert_not_called()
+            connect.assert_not_called()
+            command(["resume", run], self.home)
+            self.assertEqual(self.approval.read().get("run"), run)
+            launch.assert_called_once_with(self.home, run)
+            self.assertEqual(list(self.approval.read()["calls"]), ["stage"])
+
     def test_cancel_during_interrupted_registration_starts_no_providers(self):
         from experiment_executor import work
         from unittest.mock import patch

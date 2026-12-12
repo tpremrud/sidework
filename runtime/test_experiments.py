@@ -290,6 +290,16 @@ class ExperimentTest(unittest.TestCase):
         self.assertEqual(sum(e["state"] == "started" for e in result["events"]), 1)
         self.assertEqual(files, {p: (p.stat().st_ino, p.read_bytes()) for p in files})
 
+    def test_interrupt_before_commit_hides_unconfirmed_matches(self):
+        run = self.interrupt_publication(before_intent=True, filename="customs.yml")
+        for result in (self.command("show", run), self.command("list")[0]):
+            self.assertEqual((result["status"], result["graded"], result["passed"]), ("interrupted", 0, 0))
+        for job in self.command("show", run)["jobs"]:
+            self.assertEqual(job["state"], "saved")
+            self.assertTrue({"grade", "passed", "reference", "answer"}.isdisjoint(job))
+        self.command("work", run)
+        self.assertEqual(self.command("show", run)["passed"], 4)
+
     def test_pending_save_detects_changed_job_and_peak(self):
         run = self.interrupt_publication()
         job = self.folder / "results" / run / "job-1-attempt-1.json"

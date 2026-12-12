@@ -1,8 +1,9 @@
 """Exercise the real queue, receipt and recovery using an isolated provider double."""
-from contextlib import nullcontext
+from contextlib import closing, nullcontext
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
+import sqlite3
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -144,7 +145,14 @@ class Workflow(Approved):
         self.assertEqual(self.log.count("producer-1"), 1)
         self.assertTrue(self.approval.read()["calls"]["producer-1"]["reconciled"])
 
-    def assert_terminal_failure(self, operation, crash=False):
+    def assert_terminal_failure(self, operation, crash=False, *, expired=False, restored=False):
+        library = self.home / "controller.sqlite"
+        if restored:
+            from experiment_store import database
+            with database(self.home) as db:
+                original = sqlite3.connect(":memory:")
+                self.addCleanup(original.close)
+                db.backup(original)
         self.advance()
         before = {p: p.read_bytes() for p in self.saved.glob("job-*")}
         self.assertEqual(len(before), 2)
@@ -169,8 +177,20 @@ class Workflow(Approved):
                 report = self.advance()
         calls = self.log[:]
         with patch("experiment_remote.connection", side_effect=AssertionError("Cannot dispatch again")):
+            if restored:
+                with closing(sqlite3.connect(":memory:")) as src, closing(sqlite3.connect(library)) as db:
+                    db.backup(src)
+                    original.backup(db)
+                    stale = self.advance()
+                    self.assertEqual(stale["status"], "interrupted")
+                    self.assertFalse((self.saved / "receipt.json").exists())
+                    src.backup(db)
             if crash:
-                report = self.advance()
+                if expired:
+                    with patch("experiment_release.expires", return_value=datetime.now(timezone.utc) - timedelta(hours=1)):
+                        report = self.advance()
+                else:
+                    report = self.advance()
             self.assertEqual((report["status"], report["graded"], report["passed"]), ("incomplete", 0, 0))
             self.assertEqual(self.advance(), report)
         self.assertIn("failed", report["jobs"][0]["error"].lower())
@@ -190,6 +210,19 @@ class Workflow(Approved):
 
     def test_crash_after_terminal_failure_does_not_repeat_verification(self):
         self.assert_terminal_failure("verify-0", crash=True)
+
+    def test_restoring_a_pre_dispatch_queue_cannot_erase_confirmed_calls(self):
+        self.assert_terminal_failure("verify-0", crash=True, restored=True)
+
+    def test_terminal_failure_can_finish_locally_after_expiry(self):
+        self.assert_terminal_failure("confirm-receipt", crash=True, expired=True)
+
+    def test_expired_grant_cannot_run_fresh_work(self):
+        with patch("experiment_release.expires", return_value=datetime.now(timezone.utc) - timedelta(hours=1)), \
+             patch("experiment_remote.connection") as connect:
+            self.assertEqual(self.advance()["status"], "interrupted")
+            connect.assert_not_called()
+        self.assertEqual(self.log, [])
 
     def test_verifier_disagreement_cannot_be_published_as_a_match(self):
         self.fault = "fabricated"

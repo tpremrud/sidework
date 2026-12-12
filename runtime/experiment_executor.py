@@ -90,6 +90,8 @@ def finish(db, run, manifest):
     with db:
         db.execute("BEGIN IMMEDIATE")
         entries = jobs(db, run)
+        require(entries and all(j["state"] in ("complete", "failed", "canceled") for j in entries),
+                "Check unfinished work before publishing")
         status = "complete" if all(j["state"] == "complete" for j in entries) else "incomplete"
         if any(j["state"] == "canceled" for j in entries):
             status = "canceled"

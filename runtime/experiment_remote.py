@@ -236,17 +236,25 @@ def finish_failed_check(db, release, run):
     if not failed:
         return False
     release.ensure_stopped()
+    entries = jobs(db, run)
+    for job in entries:
+        producer = state["calls"].get("producer-" + str(job["slot"]), {})
+        saved = (producer.get("status") == "completed" and job["output_hash"]
+                 and producer.get("output") == job["output_hash"]
+                 and job["state"] in ("saved", "verifying", "recovering", "failed"))
+        failed_worker = producer.get("status") == "failed" and job["state"] == "failed" and not job["output_hash"]
+        require(job["attempt"] == 1 and (saved or failed_worker), "Restore the queue matching the recorded calls")
     step = "Verification" if failed.startswith("verify-") else "Receipt confirmation"
-    for job in jobs(db, run):
+    for job in entries:
         if job["state"] in ("saved", "verifying", "recovering"):
             move(db, job, "failed", error=step + " failed. Answer preserved.")
     return True
 
 
 def execute(home, db, run, manifest, cases):
-    release = Release(manifest)
+    # Closed grants still permit a purely local receipt for already settled calls.
+    release = Release(manifest, cleanup=True)
     require(controller_hash() == manifest["hashes"]["controller"], "Restore the approved controller")
-    release.queue = (home, run)
     with release.update() as state:
         release.consistent(state)
     if get_run(db, run)["canceled"] and all(j["state"] == "queued" for j in jobs(db, run)):
@@ -265,6 +273,11 @@ def execute(home, db, run, manifest, cases):
         return True
     if finish_failed_check(db, release, run):
         return True
+    previous = release.binding
+    release = Release(manifest)  # Require a fresh grant before opening any provider connection.
+    require(release.binding == previous, "Reservation changed")
+    release.bound(home, run)
+    release.queue = (home, run)
     with connection(release) as (client, disk):
         vault = Vault(disk, release)
         with vault.session():
