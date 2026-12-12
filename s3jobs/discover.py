@@ -50,6 +50,7 @@ def parse(data):
         ):
             raise ValueError("Invalid discovery content")
         current = None
+        in_excerpt = False
         for line in block["text"].splitlines():
             field = re.match(
                 r"^\s*(?:[-#]+\s*|\*\s+)?(\*{0,2})(Title|URL|Published Date|Text)"
@@ -61,17 +62,19 @@ def parse(data):
             if key == "text":
                 if current is None or "url" not in current:
                     raise ValueError("Missing attribution before source excerpt")
+                in_excerpt = True
                 continue
             for wrapper in ("**", "*"):
                 if value.startswith(wrapper) and value.endswith(wrapper):
                     value = value[len(wrapper):-len(wrapper)].strip()
                     break
             if key == "title":
+                in_excerpt = False
                 current = {"title": clean(value)}
                 rows.append(current)
                 continue
             name = "url" if key == "url" else "published"
-            if current is None or name in current:
+            if current is None or in_excerpt or name in current:
                 raise ValueError("Ambiguous source attribution")
             if name == "url":
                 if value.startswith("<") and value.endswith(">"):

@@ -616,3 +616,30 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         current = feed.show(self.db)["briefs"][0]
         self.assertEqual(current["new_urls"], [STARS])
         self.assertNotIn("last_added", current)
+
+    def test_excerpt_cannot_set_a_publisher_date_or_poison_later_verified_coverage(self):
+        prior = feed.tick(self.db, 100, source(ATLAS))
+        unrelated = "Title: Another\nURL: " + STARS + "\nText: Another page."
+        headline = "Title: Original\nURL: " + ATLAS
+
+        def payload(*blocks):
+            return json.dumps({"id": 3, "result": {
+                "content": [{"type": "text", "text": block} for block in blocks],
+            }}).encode()
+
+        for day, label in enumerate(["Published Date:", "**Published Date:**"], 1):
+            excerpt = headline + "\nText: A quotation\n" + label + " 1970-01-01"
+            result = self.reply(100 + 3600 * day, payload(unrelated, excerpt))
+            self.assertEqual(result["status"], "failed")
+            state = feed.show(self.db)
+            self.assertEqual(state["briefs"][0]["last_good"]["id"], prior["id"])
+            self.assertEqual([row["published"] for row in state["articles"]], [None])
+
+        dated = headline + "\nPublished Date: 2026-12-07\nText: An excerpt."
+        for day, blocks in enumerate([(unrelated + "\n" + dated,), (unrelated, dated)], 3):
+            result = self.reply(100 + 3600 * day, payload(*blocks))
+            self.assertEqual((result["status"], result["count"]), ("ready", 2))
+            self.assertEqual(result["new_urls"], [STARS] if day == 3 else [])
+        with closing(feed.connect()) as reader:
+            dates = {row["url"]: row["published"] for row in feed.show(reader)["articles"]}
+        self.assertEqual(dates, {ATLAS: "2026-12-07", STARS: None})
