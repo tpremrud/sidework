@@ -197,10 +197,21 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const [draft,setDraft] = useState('');
   const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
-  const marking = useRef(new Set());
+  const changing = useRef(false);
+  const marking = useRef(new Map());
   const request = useRef(0);
+  const visible = useRef(active);
+  const [listReady, setListReady] = useState(false);
   const [listError, setListError] = useState('');
+  useLayoutEffect(() => {
+    visible.current = active;
+    if (!active) {
+      request.current++;
+      setListReady(false);
+    }
+  }, [active]);
   const refresh = useCallback(async () => {
+    if (!visible.current) return;
     const id = ++request.current;
     try {
       const data = await feed(['list']);
@@ -210,6 +221,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     } catch {
       if (request.current !== id) return;
       setListError('Could not refresh list.');
+    } finally {
+      if (request.current === id) setListReady(true);
     }
   }, []);
   useEffect(() => {
@@ -217,20 +230,29 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     let pending=false;
     setLegacy(readShelf());
     async function update() {
-      if (pending) return;
+      if (pending || changing.current) return;
       pending=true;
       await refresh();
       pending=false;
     }
     update();
     const timer=setInterval(update,3500);
-    return () => {request.current++; clearInterval(timer);};
+    return () => clearInterval(timer);
   },[active, refresh]);
   async function change(fn) {
-    if(busy)return;
+    if (changing.current) return;
+    changing.current = true;
     setBusy(true);
-    try { await fn(); await refresh(); } catch(e) { setNotice(e.message); }
-    finally { setBusy(false); }
+    try {
+      const done = await fn();
+      await refresh();
+      done?.();
+    } catch (error) {
+      setNotice(visibleText(error.message));
+    } finally {
+      changing.current = false;
+      setBusy(false);
+    }
   }
   const legacyRows=legacy.links.map(i=>{
     const url=new URL(i.url);
@@ -267,6 +289,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const subscription = storedTopic?.enabled ? storedTopic : null;
   async function feedback(action) {
     if(!selected)return;
+    if (action !== 'read') await marking.current.get(selected.url)?.catch(() => {});
     if(selected.url===article.url) {
       if(action==='save') {saveLink(article.url);setLegacy(readShelf());setNotice('Saved on this Mac.');}
       return;
@@ -277,10 +300,11 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   }
   async function markRead() {
     if (selected.url === article.url || selected.is_read || marking.current.has(selected.url)) return;
-    marking.current.add(selected.url);
+    const job = feedback('read');
+    marking.current.set(selected.url, job);
     try {
-      await feedback('read');
-      await refresh();
+      await job;
+      if (!changing.current) await refresh();
     } catch {
       setNotice('Could not mark as read.');
     } finally {
@@ -298,20 +322,25 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   usePaste(text=>{
     if(editing==='topic')setDraft(old=>(old+text).slice(0,120));
     else {if(!editing)setEditing('links'); setDraft(old=>((editing?old:'')+text).slice(0,340000));}
-  },{isActive:active&&!detail});
+  },{isActive:active&&!detail&&!busy});
   usePaneInput(active && !detail, !editing, (input,key)=>{
-    if(busy || (state===empty && !listError))return;
+    if(busy || !listReady)return;
     if(editing) {
       if(key.return) {
         const action=editing;
         change(async()=>{
+          let imported;
           if(action==='topic')await subscribe(draft.trim());
           else if(draft.trim()===article.url) {saveLink(article.url);setLegacy(readShelf());setNotice('Saved on this Mac.');}
           else {
-            const r=await feed(['import'],draft.trim());
-            setFilter('Saved');setChosen(r.url);setNotice(r.count+' saved · t to explore suggested topics');
+            imported = await feed(['import'],draft.trim());
           }
-          setEditing(false);setDraft('');
+          return () => {
+            if (imported) {
+              setFilter('Saved');setChosen(imported.url);setNotice(imported.count+' saved · t for topics');
+            }
+            setEditing(false);setDraft('');
+          };
         });
       } else if(key.backspace||key.delete) setDraft(old=>old.slice(0,-1));
       else if(key.ctrl&&input==='u')setDraft('');
@@ -347,12 +376,12 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   });
   if(detail&&opened)return h(Reader,{key:opened.url,active,articleRow:opened,delivery,width,height,top,left});
   if(!active)return null;
-  if(state===empty && !listError)return line('Loading reading list…','quiet');
+  if(!listReady)return line('Loading reading list…','quiet');
   if(editing)return h(Box,{width,height,flexDirection:'column'},
     line(editing==='topic'?'Follow a topic':'Save reading links','title'),
     line(editing==='topic'?'Edit the topic, then press Enter.':'One URL per line. Optionally add a tab and title.','quiet'),
     line('› '+visibleText(draft).slice(-Math.max(6,width-4)),'selected'),
-    line(notice || (busy?'Saving…':''),'quiet'));
+    line(busy?'Saving…':notice,'quiet'));
   const lines=[];let marker=0;
   const add=(text,kind)=>lines.push(line(rowText(text,width),kind,lines.length));
   const pick=(text,selected)=>{if(selected)marker=lines.length;add((selected?'› ':'  ')+text,selected?'selected':undefined);};
@@ -398,7 +427,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       marker=lines.length-1;
     }
   }
-  const msg=listError || notice || state.warning || legacy.warning;
+  const msg=busy ? 'Saving…' : listError || notice || state.warning || legacy.warning;
   const hints = [];
   if (screen === 'articles') {
     hints.push('a paste · x views · t topics');
