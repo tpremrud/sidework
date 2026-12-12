@@ -1,2 +1,3 @@
 # Keep the original statement and handoff bytes stable across Git checkout settings.
 desktop/receipts/*.json text eol=lf
+desktop/receipts/snake-restore.txt text eol=lf

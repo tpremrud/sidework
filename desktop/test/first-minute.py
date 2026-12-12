@@ -35,6 +35,16 @@ def check(app, library, width, height):
         game = press(b'\r', 'Enter Compare Treasury answers', '3 rounds matched')
         assert 'Sandbox stopped and restarted' in game
         assert game.count('Move 2 · Score 1') == 2 and 'move 3' in game, game
+        press(b'l', 'Original Snake trace', 'Game saved to Archil Disk')
+        press(b'\x1b', 'Enter Compare Treasury answers')
+        press(b'\x1b', '› Snake', 'Enter View restore trace')
+        trace = app / 'desktop/receipts/snake-restore.txt'
+        saved = trace.read_bytes()
+        trace.write_bytes(saved.replace(b'score 1', b'score 2'))
+        failed = press(b'\r', 'Trace unavailable', 'Retry reading trace')
+        assert '3 rounds matched' not in failed, failed
+        trace.write_bytes(saved)
+        press(b'\r', '3 rounds matched')
         press(b'\x1b', '› Snake', 'Enter View restore trace')
         press(b'\r', 'Enter Compare Treasury answers')
         press(b'\r', 'Enter Check both on this Mac', '$845.261B', '$711.354B')

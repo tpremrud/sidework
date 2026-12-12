@@ -10,7 +10,7 @@ import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,r
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
-import {recordedResults, recordedAction, recordedDetail, treasury} from './recorded-results.mjs';
+import {recordedResults, recordedAction, recordedDetail, readRestore, treasury} from './recorded-results.mjs';
 import {checkTreasury, readTreasury} from './treasury.mjs';
 import {wrapParagraph, rowText} from './text.mjs';
 
@@ -201,7 +201,7 @@ export function Projects(props) {
   const [sample,setSample]=useState(false);
   const [runs,setRuns]=useState([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
-  const [cashCheck, setCashCheck] = useState(null);
+  const [recording, setRecording] = useState(null);
   const [snake,setSnake]=useState(null);
   const [openingSnake,setOpeningSnake]=useState(false);
   const [liveHistory,setHistory]=useState({snapshots:[],results:[]});
@@ -413,7 +413,7 @@ export function Projects(props) {
   function openRecording(entry) {
     setPinnedDetail({entry});
     setChosen(entry.id);
-    setCashCheck(entry === treasury ? readTreasury() : null);
+    setRecording(entry === treasury ? readTreasury() : readRestore());
     setScroll(0);
     setNotice('');
     setDetail(true);
@@ -453,12 +453,17 @@ export function Projects(props) {
         return;
       }
       if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
-      if (key.return && current.kind === 'recorded') {
-        if (current === treasury) {
-          setCashCheck(checkTreasury());
+      if (current.kind === 'recorded') {
+        if (input === 'l' && current !== treasury && !recording.error) {
+          setPanel(panel === 'history' ? null : 'history');
           setScroll(0);
-        } else {
-          openRecording(treasury);
+        } else if (key.return && !panel) {
+          if (current === treasury) {
+            setRecording(checkTreasury());
+            setScroll(0);
+          } else {
+            openRecording(recording.error ? current : treasury);
+          }
         }
         return;
       }
@@ -527,7 +532,7 @@ export function Projects(props) {
         kind:i===chatIndex?'selected':undefined});
     }
   }else if(detail && current.kind === 'recorded'){
-    recordedDetail(add, current, cashCheck);
+    recordedDetail(add, current, recording, panel === 'history');
   }else if(detail && isApp){
     add(app?.name || 'App unavailable', 'title');
     if (panel === 'history') {
@@ -683,8 +688,9 @@ export function Projects(props) {
       feedback.push('Enter ' + action);
       feedback.push('a add app');
     }
-    if (detail && current.kind === 'recorded') {
-      feedback.push('Enter ' + recordedAction(current, cashCheck));
+    if (detail && current.kind === 'recorded' && !panel) {
+      feedback.push('Enter ' + recordedAction(current, recording));
+      if (current !== treasury && !recording.error) feedback.push('l Original run trace');
     }
     if(detail && canLink && !panel) {
       if (isApp && app && request?.id !== app.id) {

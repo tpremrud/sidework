@@ -1,23 +1,8 @@
-import {createHash} from 'node:crypto';
-import {closeSync, constants, fstatSync, openSync, readFileSync} from 'node:fs';
+import {readPinned} from './recorded-file.mjs';
 
 const receipts = new URL('./receipts/', import.meta.url);
 const inputHash = '0e4a8c891882e282c57f337b51275b88938a802e64d162b97fa751c75d6bebcc';
 const receiptHash = '653a0d57f7347c53c12d9f2400383070fb0b84a43678672000fd6e0f394ce408';
-
-// The two small bundled files are data. Never import, evaluate or follow a path from a receipt.
-function readPinned(file, hash) {
-  const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.size > 65536) throw new Error('Invalid file');
-    const bytes = readFileSync(fd);
-    if (createHash('sha256').update(bytes).digest('hex') !== hash) throw new Error('Changed file');
-    return JSON.parse(bytes);
-  } finally {
-    closeSync(fd);
-  }
-}
 
 function total(flow, kind) {
   const rows = flow.filter(row => row.account_type === 'Treasury General Account Total ' + kind);
@@ -52,9 +37,9 @@ export function reconcile(day, receipt) {
 export function readTreasury(directory = receipts) {
   let part = 'Worker receipt';
   try {
-    const receipt = readPinned(new URL('treasury-handoff.json', directory), receiptHash);
+    const receipt = JSON.parse(readPinned(new URL('treasury-handoff.json', directory), receiptHash));
     part = 'Daily inputs';
-    const day = readPinned(new URL('treasury-day.json', directory), inputHash);
+    const day = JSON.parse(readPinned(new URL('treasury-day.json', directory), inputHash));
     return {receipt, day};
   } catch (error) {
     const why = error.code === 'ENOENT' ? 'missing' : 'changed or unreadable';
