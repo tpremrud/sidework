@@ -185,12 +185,21 @@ def snapshot(db, row, publishing=False):
         start = datetime.fromisoformat(row["started_at"])
         end = datetime.fromisoformat(row["finished_at"] or now())
         report["elapsed_seconds"] = max(0, (end - start).total_seconds())
+    intervals = []
     for job in entries:
-        if job["state"] != "complete":
+        live = report["backend"] == "archil-exec"
+        if job["state"] != "complete" and not (live and job["output_hash"]):
             continue
         try:
             payload = checked_read(manifest, run, output_name(job), job["output_hash"])
-            job["answer"] = payload["answer"]
+            if live:
+                job.update({k: payload[k] for k in ("worker", "start_ns", "end_ns", "note_sha", "prompt_sha")})
+                report["model_calls"] += payload["model_calls"]
+                intervals.extend([(payload["start_ns"], 1), (payload["end_ns"], -1)])
+                if job["state"] != "complete":
+                    continue
+            else:
+                job["answer"] = payload["answer"]
             job.update(json.loads(job.pop("grade")))
             report["graded"] += 1
             report["passed"] += int(job["passed"])
@@ -199,6 +208,22 @@ def snapshot(db, row, publishing=False):
             report["status"] = "damaged"
     report["events"] = [dict(e) for e in db.execute("""SELECT cursor,at,slot,attempt,state,detail
         FROM experiment_events WHERE run=? ORDER BY cursor""", (run,))]
+    if report["backend"] == "archil-exec":
+        # Count overlap in recorded model intervals, never just the size of the pool.
+        live_count = 0
+        report["peak"] = 0
+        for _, delta in sorted(intervals):
+            live_count += delta
+            report["peak"] = max(live_count, report["peak"])
+        proofs = [e["detail"] for e in report["events"] if e["state"] == "archil_receipt"]
+        try:
+            require(len(proofs) == int(bool(proofs) or bool(report["graded"])), "Missing verification receipt")
+            if proofs:
+                remote = checked_read(manifest, run, "archil-receipt.json", proofs[0])
+                require(remote["run"] == run and remote["plan"] == manifest["digest"], "Wrong verification receipt")
+                report.update(archil_sha=proofs[0], execs=remote["execs"], units=remote["units"])
+        except (ValueError, OSError, KeyError):
+            report.update(status="damaged", error="Archil receipt missing or changed")
     require(report["events"], "Missing experiment history")
     report["cursor"] = report["events"][-1]["cursor"]
     if not publishing:

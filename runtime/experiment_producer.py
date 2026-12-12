@@ -68,7 +68,12 @@ def main():
         f.write(json.dumps(proof, sort_keys=True, ensure_ascii=True).encode())
         f.flush()
         os.fsync(f.fileno())
-    print(sha(target.read_bytes()))
+    checksum = sha(target.read_bytes())
+    with target.with_name("finished.sha256").open("xb") as f:
+        f.write(checksum.encode())
+        f.flush()
+        os.fsync(f.fileno())
+    print(checksum)
 
 
 if __name__ == "__main__":

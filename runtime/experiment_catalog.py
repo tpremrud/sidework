@@ -50,6 +50,13 @@ def parse_cost(value):
     return int(value.replace(".", ""))
 
 
+def controller_hash():
+    root = Path(__file__).resolve().parent
+    files = [*sorted(root.glob("experiment_*.py")), root / "worker.py",
+             root.parent / "desktop/parse-experiment.mjs"]
+    return digest(encoded({p.name: digest(p.read_bytes()) for p in files}))
+
+
 def prepare(root, location, raw, spec):
     require(spec["task"] == "daily-refunds-v1" and spec["grader"] == "refund-citations-v1",
             "Choose the registered live task and grader")
@@ -88,7 +95,7 @@ def prepare(root, location, raw, spec):
     paths = [str(root / location.name), str(root / CATALOG)]
     hashes = {"yaml": digest(raw), "data": CATALOG_HASH, "note": NOTE_HASH, "assets": digest(encoded(ASSETS)),
               "planner": digest(Path(__file__).read_bytes()), "grader": digest(VERIFIER.read_bytes()),
-              "runner": digest(PRODUCER.read_bytes())}
+              "runner": digest(PRODUCER.read_bytes()), "controller": controller_hash()}
     for row in registered[:count]:
         name = "treasury/" + row["file"]
         packet = json.loads(pinned(root, name, row["sha256"]))

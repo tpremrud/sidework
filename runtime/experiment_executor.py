@@ -29,6 +29,9 @@ def controller(home, run):
 
 def launch(home, run):
     env = {"SIDEWORK_DATA_DIR": str(home.parent), "PATH": os.environ.get("PATH", os.defpath)}
+    for name in ("SIDEWORK_EXPERIMENT_RELEASE", "SIDEWORK_ARCHIL_DISK_ID", "ARCHIL_REGION"):
+        if name in os.environ:
+            env[name] = os.environ[name]
     subprocess.Popen([sys.executable, "-B", str(Path(__file__).with_name("sidework.py")), "experiment", "work", run],
                      env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True, close_fds=True)
@@ -119,6 +122,18 @@ def work(home, run):
                 db.execute("""UPDATE experiments SET started_at=coalesce(started_at,?),status='running'
                               WHERE id=?""", (now(), run))
                 event(db, run, "started")
+            if manifest["spec"]["compute"]["backend"] == "archil-exec":
+                from experiment_remote import execute
+                try:
+                    if execute(home, db, run, manifest, cases):
+                        finish(db, run, manifest)
+                except Exception as error:
+                    # Do not destroy a pending publication or the last durable step on provider errors.
+                    with db:
+                        if not get_run(db, run)["finished_at"]:
+                            event(db, run, "interrupted", detail="Check the reservation and saved work · "
+                                  + type(error).__name__)
+                return
             try:
                 pending = [j for j in entries if j["state"] not in ("complete", "failed", "canceled")]
                 with ThreadPoolExecutor(max_workers=manifest["spec"]["compute"]["max_parallel"]) as pool:
