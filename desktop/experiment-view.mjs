@@ -190,7 +190,7 @@ function grid(add, run, index, width, available) {
     add('');
     add(display.scope, 'quiet');
   }
-  if (run.jobs.some(j => j.error)) add('Inspect pair for the last confirmed step', 'warning');
+  if (run.jobs.some(j => j.error && j.state === 'failed')) add('Inspect the failed job', 'warning', true);
 }
 
 function runDetails(add, run) {

@@ -50,6 +50,15 @@ for (const width of [30, 91]) {
     run.graded = 19;
     assert.match(screen(run, width), /Incomplete/);
     assert.equal(experimentResult(run).evidence, run.id);
+    const partial = fixture(1);
+    partial.finished_at = stamp;
+    partial.status = 'incomplete';
+    partial.graded = 1;
+    partial.jobs[0].state = 'failed';
+    partial.jobs[0].error = 'A conflicting file exists.';
+    partial.jobs[1].state = 'complete';
+    partial.jobs[1].reference = {count: 5};
+    assert.match(screen(partial, width), /Inspect the failed job/);
   });
   test('demo, empty, one and long Unicode input are bounded at width ' + width, () => {
     const run = fixture(1);
