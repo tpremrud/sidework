@@ -395,7 +395,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     }
     if(selected.old) await importInOrder(originalLink(selected));
     await feed(['mark',selected.url,action,...(selected.included ? ['--title', earthrise.title] : [])]);
-    if(action!=='read')setNotice(action==='dismiss'?'Dismissed. Press x to see dismissed stories.':'Reading state saved.');
+    if (action !== 'read') setNotice(action === 'dismiss' ? 'Dismissed · x cycles lists' : 'Reading state saved.');
   }
   async function markRead() {
     if (selected.url === article.url || selected.is_read || marking.current.has(selected.url)) return;

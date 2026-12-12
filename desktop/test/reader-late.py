@@ -58,8 +58,16 @@ def check(library, width, height, action):
             elif action == 'dismiss':
                 press(b'j', '› Why stars')
                 press(b'j', 'Payments news')
-                first = press(b'd', 'Dismissed.')
+                first = press(b'd', 'Dismissed')
                 assert 'Payments news' not in first, first
+                assert 'Dismissed · x cycles lists' in first, first
+                for name in ['Saved', 'Read', 'Dismissed']:
+                    listing = press(b'x', 'Reading list · ' + name)
+                    assert ('Payments news' in listing) == (name == 'Dismissed'), listing
+                assert 'd restore' in listing, listing
+                press(b'd', 'Reading state saved.')
+                inbox = press(b'x', 'Reading list · Inbox')
+                assert 'Payments news' in inbox, inbox
             elif action == 'paste':
                 press(b'a', 'Save reading links')
                 press(b'\x1b[200~https://example.org/new\tRiver delta\x1b[201~', 'River delta')
