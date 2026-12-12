@@ -192,10 +192,12 @@ test('same-total misses and same-name runs stay distinguishable when narrow', ()
     assert.match(pair, /1,244/);
     assert.match(pair, /112/);
     assert.match(pair, /1,254/);
+    Object.assign(run, {status: 'complete', graded: 2, finished_at: stamp});
     const history = [run, {...run, id: 'fedcba987', submitted_at: '2026-12-12T08:01:55.100Z'}];
     const view = screen(run, width, {page: 'home', history, selected: run.id});
     assert.match(view, /\d{2}:\d{2}:36/);
     assert.match(view, /\d{2}:\d{2}:55/);
+    assert.match(view, /2 of 2 graded · 0 matched\n› 123456/);
   }
 });
 

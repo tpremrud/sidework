@@ -75,6 +75,7 @@ function elapsed(seconds = 0) {
 
 function coverage(run) {
   if (run.status === 'damaged') return 'Evidence missing or changed';
+  if (run.status === 'publishing') return 'Receipt pending';
   const result = run.graded + ' of ' + run.total + ' graded';
   if (run.graded === run.total && !run.finished_at) return 'Saving checked result…';
   if (run.graded === run.total) return result + ' · ' + run.passed + ' matched';
@@ -334,8 +335,10 @@ function runDetails(add, run) {
   }
   add('Run ID', 'quiet');
   add(run.id);
-  add('Receipt', 'accent');
-  add(run.manifest.results + '/' + run.id + '/receipt.json');
+  if (run.finished_at && run.status !== 'failed') {
+    add('Receipt', 'accent');
+    add(run.manifest.results + '/' + run.id + '/receipt.json');
+  } else add(run.finished_at ? 'No receipt saved' : 'Receipt pending', 'warning');
   fileDetails(add, run.manifest);
 }
 
@@ -410,10 +413,11 @@ export function experimentView({page, history, selected, path, plan, run, index,
       add('Saved runs', 'quiet');
       for (const item of history) {
         const current = selected === item.id;
-        add((current ? '› ' : '  ') + short(item.id) + '  ' + item.name, current ? 'selected' : 'normal', true);
+        add(item.name, current ? 'title' : 'normal', true);
+        add(coverage(item), current ? 'accent' : 'normal');
         const when = date(item.submitted_at).slice(0, -6) + ' ' + time(item.submitted_at).slice(0, 8);
-        add(origin(item) + ' · ' + label(item.status) + ' · ' + when, 'quiet');
-        add(coverage(item));
+        add((current ? '› ' : '  ') + short(item.id) + '  ' + when, current ? 'selected' : 'quiet', true);
+        add(origin(item) + ' · ' + label(item.status), 'quiet', true);
       }
     }
     if (history.length) hint('↑↓ Select a saved run');
@@ -462,6 +466,7 @@ export function experimentView({page, history, selected, path, plan, run, index,
     if (run.cases.length > 1) hint('↑↓ Select case');
     hint('Enter Inspect pair · d Details');
     if (run.finished_at) hint('r Review before rerun');
+    else if (run.status === 'publishing') hint('u Save receipt');
     else if (savedPause(run)) hint('u Verify saved · x Cancel');
     else hint('x Cancel queued · u Resume');
   } else if (page === 'pair') {
@@ -485,7 +490,7 @@ export function experimentView({page, history, selected, path, plan, run, index,
   if (notice) footer.unshift(...wrap(notice, width).slice(0, 3).map(text => ({text, role: 'warning'})));
   const body = Math.max(1, height - footer.length);
   const focus = lines.findIndex(row => row.role === 'selected');
-  const offset = page === 'home' ? Math.max(0, focus + 4 - body)
+  const offset = page === 'home' ? Math.max(0, focus + 2 - body)
     : page === 'path' ? lines.length : scroll;
   const last = Math.max(0, lines.length - body);
   const start = Math.min(last, Math.max(0, offset));

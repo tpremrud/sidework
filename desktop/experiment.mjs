@@ -32,7 +32,7 @@ function line({text, role}, key) {
 }
 
 export function Experiment({active, width, height, onClose, onEditingChange, onBadge, canHandleInput}) {
-  const [page, setPage] = useState('home');
+  const [requestedPage, setPage] = useState('home');
   const [history, setHistory] = useState(null);
   const [selected, setSelected] = useState(null);
   const [path, setPath] = useState('');
@@ -48,6 +48,9 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const activeNow = useRef(active);
   const announced = useRef('');
   const visibleRun = run?.id;
+  // A background check can invalidate the open prompt. Route keys to the visible screen.
+  const canCancel = run && !run.finished_at && !['damaged', 'publishing'].includes(run.status);
+  const page = run?.status === 'damaged' || (requestedPage === 'cancel' && !canCancel) ? 'grid' : requestedPage;
 
   function ignoreRestOfBatch() {
     leaving.current = true;
@@ -110,9 +113,9 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     return () => { stopped = true; clearTimeout(timer); };
   }, [visibleRun, run?.finished_at, run?.status === 'damaged', onBadge]);
 
-  async function perform(message, task, success, onError) {
+  async function perform(message, task, success, onError, {canLeave = true} = {}) {
     if (pending.current) return;
-    const ticket = {message};
+    const ticket = {canLeave};
     pending.current = ticket;
     setBusy(message);
     setNotice('');
@@ -173,11 +176,11 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       setHistory(null);
       go('home');
       setNotice('Check saved runs. ' + reason);
-    });
+    }, {canLeave: false});
   }
 
   function back() {
-    if (pending.current?.message === 'Saving this run…') return;
+    if (pending.current?.canLeave === false) return;
     pending.current = null;
     setBusy('');
     if (page === 'home') return onClose();
@@ -270,7 +273,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       if (key.return) go('pair');
       else if (input === 'd') go('details');
       else if (run.finished_at && input === 'r') preview(run.manifest.reads[0]);
-      else if (!run.finished_at && input === 'x') go('cancel');
+      else if (canCancel && input === 'x') go('cancel');
       else if (!run.finished_at && input === 'u') perform('Checking saved work…', () => command('resume', run.id), () => go('grid'));
       else if (delta) {
         ignoreRestOfBatch();
