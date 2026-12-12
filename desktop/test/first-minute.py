@@ -91,8 +91,9 @@ def check(app, library, width, height):
         if 'ArchilSetup' in (app / 'desktop/projects.mjs').read_text():
             assert 'Use existing profile' in frame and 'Stay local' in frame, frame
             press(b'j', '› Sign in with browser')
-            press(b'\r', 'CLI default', 'Open browser')
-            press(b'\x1b', 'Use private key')
+            conflict = press(b'\r', 'Unset ARCHIL_API_KEY', 'Last Disk unchanged')
+            assert 'TEST_PRIVATE' not in conflict and 'Open browser' not in conflict, conflict
+            press(b'\r', 'Use private key')
         else:
             assert 'Key source' in frame and 'Disk ID' in frame and 'Recheck local files' in frame, frame
             press(b'\r', 'Local settings rechecked.')
