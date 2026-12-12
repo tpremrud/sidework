@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useApp, useInput} from 'ink';
 import {archilCli, displayName, SetupError} from './archil-cli.mjs';
 import {checkRunners, keySource, privateDisks} from './archil-runners.mjs';
@@ -80,14 +80,14 @@ function chooseDisk(disks, identity) {
   return {step:'disks', index, disks, ...identity};
 }
 
-function runnerSteps(runner) {
-  const common = ['Use a regional key in your shell. Never paste it here.', 'Set ARCHIL_REGION and'];
-  return runner === 'app' ? [
-    ...common, 'ARCHIL_DISK_ID for this Disk.', 'Use a private key file with', 'SIDEWORK_ARCHIL_KEY_FILE',
-    'Install the app runtime', 'npm ci --prefix apps', 'Restart from that shell.',
-  ] : [
-    ...common, 'SIDEWORK_ARCHIL_DISK_ID', 'Use the owner-only file', '~/.config/sidework/archil-api-key',
-    'Set SIDEWORK_PYTHON to Python with archil==0.26.0.', 'Restart from that shell.',
+function runnerSteps(runner, disk) {
+  const app = runner === 'app';
+  return [
+    'Set ARCHIL_REGION', disk?.region || 'Use your key’s region.',
+    app ? 'Set ARCHIL_DISK_ID' : 'Set SIDEWORK_ARCHIL_DISK_ID', disk?.id || 'Use the full Disk ID.',
+    ...(app ? ['Point SIDEWORK_ARCHIL_KEY_FILE', 'at a private regional key.', 'npm ci --prefix apps'] :
+      ['Use a private regional key at', '~/.config/sidework/', 'archil-api-key', 'Set SIDEWORK_PYTHON to Python', 'with archil==0.26.0.']),
+    'Restart from that shell.', 'Old projects keep their Disk.',
   ];
 }
 
@@ -142,31 +142,33 @@ function screen(page, width) {
     }
     case 'review':
       return {title:'Verify access', lines:[
-        rowText(disk.name || 'Configured Disk', width), diskTag(disk) + ' · ' + disk.region, '',
-        'Read Disk metadata with ' + (profile ? 'this profile and matching runner keys.' : 'matching runner keys.'),
-        'Save the Disk choice locally. Runner settings stay as they are.', 'No compute starts.',
-      ], footer:['Enter Verify access', back]};
+        rowText(disk.name || 'Configured Disk', width), disk.id, disk.region, '',
+        'Read Disk metadata with ' + (profile ? 'this profile and matching keys in this shell.' : 'matching keys in this shell.'),
+        'Save this choice locally.', 'Old projects keep their Disk.', 'No compute starts.',
+      ], footer:['v Verify access', back]};
     case 'result': {
       const {app, job} = page.runners;
       const count = [app, job].filter(x => x === 'Visible').length;
       return {title:profile || count ? 'Disk visible' : 'Disk not verified', lines:[
         ...(profile ? [rowText('CLI account · ' + account, width)] : ['Private key · No CLI login']),
-        rowText((disk.name || 'Disk') + ' ' + diskTag(disk), width), disk.region, '',
-        count === 2 ? '2 of 2 runners verified' : 'Incomplete · ' + count + ' of 2 verified',
+        rowText(disk.name || 'Disk', width - 10) + ' ' + diskTag(disk), disk.region,
+        'This shell · ' + count + ' of 2 can read',
         'App  ' + app, 'Job  ' + job,
         ...(count < 2 ? ['Runner setup required', 'CLI keys stay with the CLI.'] : []),
         'Compute untested.',
-        ...(page.saveFailed ? ['Choice could not be saved.'] : []),
+        ...(page.unsaved ? [page.unsaved] : []),
       ], footer:[steps, 'c Change · Esc Projects']};
     }
     case 'steps':
-      return {title:page.runner === 'app' ? 'App setup' : 'Job setup', lines:runnerSteps(page.runner), footer:[steps, back]};
+      return {title:page.runner === 'app' ? 'App setup' : 'Job setup', lines:runnerSteps(page.runner, page.previous.disk || page.previous.disks?.[page.previous.index]), footer:[steps, back]};
   }
 }
 
-export function ArchilSetup({width, height, onClose, onSwitch}) {
+export function ArchilSetup({width, height, onClose, onSwitch, active = true, canHandleInput = () => true}) {
   const [page, setPage] = useState(home);
   const pending = useRef(null);
+  const leaving = useRef(false);
+  useLayoutEffect(() => { leaving.current = false; }, [page]);
   const {exit} = useApp();
   const [cli] = useState(archilCli);
   useEffect(() => () => pending.current?.abort(), []);
@@ -179,9 +181,11 @@ export function ArchilSetup({width, height, onClose, onSwitch}) {
     try {
       const next = await action(controller.signal);
       controller.signal.throwIfAborted();
-      if (next.step === 'result' && (next.profile || Object.values(next.runners).includes('Visible'))) {
+      if (next.step === 'result' && Object.values(next.runners).includes('Timed out')) {
+        next.unsaved = 'Timed out. Last Disk unchanged';
+      } else if (next.step === 'result' && (next.profile || Object.values(next.runners).includes('Visible'))) {
         try { rememberDisk(next.disk); }
-        catch { next.saveFailed = true; }
+        catch { next.unsaved = 'Choice could not be saved.'; }
       }
       setPage(next);
     } catch (error) {
@@ -216,21 +220,25 @@ export function ArchilSetup({width, height, onClose, onSwitch}) {
     if (step === 'disks' && page.disks[index] && page.disks[index].available !== false) {
       return setPage({step:'review', disk:page.disks[index], previous:page, profile:page.profile});
     }
-    if (step === 'review') return request('Checking Disk access', async signal => {
+    if (step === 'error') setPage(home());
+  }
+
+  function verify() {
+    return request('Checking Disk access', async signal => {
       const {profile, disk, previous} = page;
       const target = profile ? await cli.verify(profile, disk, signal) : disk;
       const runners = await checkRunners(target, signal);
       return {step:'result', profile, account:previous.account, disk:target, runners};
     });
-    if (step === 'error') setPage(home());
   }
 
   const view = screen(page, width);
   const choices = view.choices || [];
   const small = width < 30 || height < 14;
   useInput((input, key) => {
-    if (key.eventType === 'release' || key.ctrl || key.meta) return;
+    if (!active || !canHandleInput() || leaving.current || key.eventType === 'release' || key.ctrl || key.meta) return;
     if (key.escape || key.tab || input === 'q') {
+      leaving.current = true;
       pending.current?.abort();
       if (key.tab) return (onSwitch || onClose)();
       if (input === 'q') return exit();
@@ -256,6 +264,7 @@ export function ArchilSetup({width, height, onClose, onSwitch}) {
         return browse(profile, signal);
       }, true);
     }
+    if (page.step === 'review' && input === 'v') return verify();
     if (key.return) select();
   });
 

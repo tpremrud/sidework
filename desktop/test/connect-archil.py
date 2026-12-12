@@ -92,6 +92,17 @@ def run(app, root, integrated, width, height, capture=None):
         view('Choose profile', 'work', key=ENTER)
         os.write(fd, ENTER)
 
+    # A second event in one input batch must not act on a pane we just left.
+    for batch in [b'\t\x1b[98u', b'\t\x1b[13u', b'\x1b[27u\x1b[98u']:
+        with patch.dict(os.environ, env, clear=True), terminal(app, library, width, height) as fd:
+            scenario.write_text('wait')
+            open_setup()
+            sign_in()
+            view('Reading list' if batch.startswith(b'\t') and integrated else
+                 '› Connect to Archil' if batch.startswith(b'\t') else 'Use existing profile', key=batch)
+            time.sleep(0.24)
+            assert not commands.exists(), ('Late action', batch, commands.read_text())
+
     with patch.dict(os.environ, env, clear=True), terminal(app, library, width, height) as fd:
         scenario.write_text('approval')
         open_setup()
@@ -100,16 +111,19 @@ def run(app, root, integrated, width, height, capture=None):
         view('Waiting for approval', key=b'b')
         view('Choose Disk', 'garden', 'market', 'demo', 'aws-us-east-1', label='disks')
         view('› market', key=DOWN)
-        view('Enter Verify access', 'market', 'No compute', key=ENTER, label='review')
-        assert not saved.exists()
-        result = view('Disk visible', 'Runner setup required', 'Compute untested', key=ENTER, label='verified')
+        os.write(fd, ENTER)
+        time.sleep(0.01)
+        view('v Verify access', 'market', 'No compute', 'Old projects', key=ENTER, label='review')
+        time.sleep(0.2)
+        assert not saved.exists() and 'disk get' not in commands.read_text()
+        result = view('Disk visible', 'Runner setup required', 'Compute untested', 'This shell', key=b'v', label='verified')
         assert '00005678' in result, result
         assert json.loads(saved.read_text()) == {'region':'aws-us-east-1', 'id':'dsk-0000000000005678'}
         assert saved.stat().st_mode & 0o777 == 0o600
         assert commands.read_text().count('login') == 1
         assert commands.read_text().count('disk get dsk-0000000000005678') == 1
-        view('App setup', 'ARCHIL_DISK_ID', 'SIDEWORK_ARCHIL_KEY_FILE', key=b'1', label='app')
-        view('Job setup', 'SIDEWORK_ARCHIL_DISK_ID', 'SIDEWORK_PYTHON', key=b'2', label='job')
+        view('App setup', 'ARCHIL_DISK_ID', 'dsk-0000000000005678', 'aws-us-east-1', 'SIDEWORK_ARCHIL_KEY_FILE', key=b'1', label='app')
+        view('Job setup', 'SIDEWORK_ARCHIL_DISK_ID', 'dsk-0000000000005678', 'aws-us-east-1', 'SIDEWORK_PYTHON', key=b'2', label='job')
         view('Disk visible', key=ESC)
         view('› Connect to Archil', key=ESC)
         previous = saved.read_bytes()
@@ -121,19 +135,32 @@ def run(app, root, integrated, width, height, capture=None):
         existing('expired')
         view('› market', 'Choose Disk')
         view('› garden', key=b'k')
-        view('Enter Verify access', key=ENTER)
-        view('Access denied', 'Last Disk unchanged', key=ENTER, label='denied')
+        view('v Verify access', key=ENTER)
+        view('Access denied', 'Last Disk unchanged', key=b'v', label='denied')
         assert saved.read_bytes() == previous
         view('Use existing profile', key=ENTER, label='recover')
         existing('single')
         view('› garden')
-        view('Enter Verify access', key=ENTER)
-        view('Disk visible', '00001234', key=ENTER, label='recovered')
+        view('v Verify access', key=ENTER)
+        view('Disk visible', '00001234', key=b'v', label='recovered')
         previous = saved.read_bytes()
         assert json.loads(previous)['id'] == 'dsk-0000000000001234'
-        for mode, error in [('empty', 'No Disks'), ('region','Wrong region'), ('revoked','Access denied')]:
-            view('Use existing profile', key=b'c' if mode == 'empty' else ENTER)
-            existing(mode)
+        view('Use existing profile', key=b'c')
+        existing('single')
+        view('› garden')
+        view('v Verify access', key=ENTER)
+        gets = commands.read_text().count('disk get')
+        scenario.write_text('swapped')
+        view('Profile changed', 'Last Disk unchanged', key=b'v')
+        assert saved.read_bytes() == previous and commands.read_text().count('disk get') == gets
+        for mode, error in [('empty', 'No Disks'), ('region','Wrong region'), ('revoked','Access denied'),
+                            ('none', 'No saved profiles'), ('old', 'CLI version mismatch')]:
+            view('Use existing profile', key=ENTER)
+            if mode in ('none', 'old'):
+                scenario.write_text(mode)
+                os.write(fd, ENTER)
+            else:
+                existing(mode)
             view(error, 'Last Disk unchanged')
             assert saved.read_bytes() == previous
         for mode, error in [('timeout','Timed out'), ('denied','Cancelled'), ('wait','Cancelled')]:
@@ -157,6 +184,30 @@ def run(app, root, integrated, width, height, capture=None):
         view('› Use private key', key=DOWN)
         view('› Stay local', key=DOWN)
         view('› Connect to Archil', key=ENTER)
+    if width == 34:
+        # Let a real child hit its timeout. The CLI read alone cannot replace the old choice.
+        sdk = app / 'apps/node_modules/disk/dist'
+        (sdk / 'index.mjs').write_text("""
+export class Archil {
+  disks = {get: async () => new Promise(resolve => setTimeout(resolve, 30_000))};
+}
+""")
+        (sdk / 'tunnel.mjs').write_text('export function forwardPort() {}')
+        keyfile = home / 'app-key'
+        keyfile.write_text('test')
+        keyfile.chmod(0o600)
+        env.update(ARCHIL_REGION='aws-us-east-1', ARCHIL_DISK_ID='dsk-0000000000005678',
+                   SIDEWORK_ARCHIL_KEY_FILE=str(keyfile))
+        with patch.dict(os.environ, env, clear=True), terminal(app, library, width, height) as fd:
+            open_setup()
+            existing('two')
+            view('› garden')
+            view('› market', key=DOWN)
+            view('v Verify access', key=ENTER)
+            view('Checking Disk access', key=b'v')
+            time.sleep(15)
+            view('App  Timed out', 'Last Disk unchanged')
+            assert saved.read_bytes() == previous
     print(f'PASS {width}×{height} · {"Projects" if integrated else "isolated view"} · simulated approval, exact Disk, restart, expiry, recovery, region, denial, timeout, cancellation')
 
 

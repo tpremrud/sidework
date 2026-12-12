@@ -34,7 +34,7 @@ else if (command === 'profile list -o json') {
 } else if (command === 'whoami') {
   if (mode === 'revoked') deny('Access denied (HTTP 403)');
   if (mode === 'approval' && profile !== readFileSync(file('approved'), 'utf8')) deny('Default changed');
-  console.error('\n  Account  demo\n  Profile  ' + profile + '\n  Region   ' + region + '\n  Key      …z9Z9');
+  console.error('\n  Account  ' + (mode === 'swapped' ? 'other' : 'demo') + '\n  Profile  ' + profile + '\n  Region   ' + region + '\n  Key      …z9Z9');
 } else if (command === 'disk list -o json') {
   if (mode === 'empty') json([]);
   else if (mode === 'single') json([disk]);
