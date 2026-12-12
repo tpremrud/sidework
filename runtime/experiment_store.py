@@ -1,6 +1,7 @@
 """Durable confirmation, attempts and verified receipts for the experiment queue."""
 from contextlib import contextmanager
 from datetime import datetime
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -213,9 +214,29 @@ def snapshot(db, row, publishing=False):
     return report
 
 
-def inspect_run(db, row):
+def controller_present(home, run):
+    require(re.fullmatch("[a-f0-9]{32}", run), "Invalid run ID")
     try:
-        return snapshot(db, row)
+        with (home / f"experiment-{run}.lock").open("rb") as stream:
+            try:
+                fcntl.flock(stream, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+    except FileNotFoundError:
+        pass
+    return False
+
+
+def inspect_run(home, db, row):
+    try:
+        report = snapshot(db, row)
+        if report["status"] == "running" and not controller_present(home, row["id"]):
+            # The process has gone away. Keep the durable last step for reconciliation.
+            report["status"] = "interrupted"
+            for job in report["jobs"]:
+                if job["state"] in ("running", "starting", "recovering", "verifying"):
+                    job["state"] = "unknown" if report["backend"] != "local" else "interrupted"
+        return report
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
         return {"id": row["id"], "name": "Unreadable experiment", "status": "damaged",
                 "submitted_at": row["submitted_at"], "started_at": None, "finished_at": row["finished_at"],
@@ -236,12 +257,12 @@ def cancel(home, run):
 def read_runs(home, run=None):
     with database(home) as db:
         if run is not None:
-            return inspect_run(db, get_run(db, run))
+            return inspect_run(home, db, get_run(db, run))
         if not db:
             return []
         summaries = []
         for row in db.execute("SELECT * FROM experiments ORDER BY rowid DESC LIMIT 100"):
-            record = inspect_run(db, row)
+            record = inspect_run(home, db, row)
             summaries.append({key: record[key] for key in (
                 "id", "name", "backend", "status", "submitted_at", "started_at", "finished_at",
                 "total", "graded", "passed", "peak", "cursor")})

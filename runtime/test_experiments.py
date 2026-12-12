@@ -264,6 +264,37 @@ work(home_path(), sys.argv[2])
         self.assertEqual(reopened, json.loads(receipt))
         self.assertEqual([job["attempt"] for job in reopened["jobs"]], [1, 1])
 
+    def test_interrupted_saved_answer_is_not_advertised_as_running(self):
+        run = self.confirm(None, None, "--queue-only")["id"]
+        interrupt = """
+import os, sys, threading
+sys.path.insert(0, sys.argv[1])
+from experiment_executor import work
+from sidework import home_path
+def crash(frame, event, arg):
+    if event == "return" and frame.f_code.co_name == "move" and frame.f_locals.get("state") == "saved":
+        os._exit(77)
+    return crash
+threading.settrace(crash)
+work(home_path(), sys.argv[2])
+"""
+        p = subprocess.run([sys.executable, "-B", "-c", interrupt, str(ROOT / "runtime"), run],
+                           env=self.env, timeout=15)
+        self.assertEqual(p.returncode, 77)
+        stopped = self.command("show", run)
+        self.assertEqual(stopped["status"], "interrupted")
+        self.assertNotIn("running", [j["state"] for j in stopped["jobs"]])
+        self.assertEqual(self.command("list")[0]["status"], "interrupted")
+        originals = {f: (f.stat().st_ino, f.read_bytes()) for f in
+                     (self.folder / "results" / run).glob("job-*.json")}
+        self.assertTrue(originals)
+        self.command("work", run)
+        resumed = self.command("show", run)
+        self.assertEqual(resumed["status"], "complete")
+        self.assertIn("recovering", [e["state"] for e in resumed["events"]])
+        self.assertEqual([j["attempt"] for j in resumed["jobs"]], [1, 1])
+        self.assertTrue(all((p.stat().st_ino, p.read_bytes()) == original for p, original in originals.items()))
+
     def test_unknown_user_path_is_a_safe_error(self):
         self.command("preview", "~sidework-no-user-012345/x.yaml", error="folder")
 

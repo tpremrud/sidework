@@ -183,7 +183,8 @@ function grid(add, run, index, width, available) {
       add(fit(title, 14).padEnd(15) + state(pair[0]).padEnd(col) + state(pair[1]), i === index ? 'selected' : 'normal', true);
     }
   }
-  if (run.cases.length === 1) add(run.manifest.provenance, 'quiet');
+  if (run.status === 'interrupted') add('u Check saved work', 'warning', true);
+  else if (run.cases.length === 1) add(run.manifest.provenance, 'quiet');
   if (reference && width >= 82 && available >= 20 && run.cases.length <= 3) {
     add('');
     comparisonTable(add, display, run.jobs.slice(2 * index, 2 * index + 2), reference);
