@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import select
 import shutil
 import tempfile
 import time
@@ -143,6 +144,55 @@ def damaged_files(home):
         see("› Garden")
 
 
+def chat_link(home, width, height):
+    app, library, binding = fixture(home, True)
+    tools, calls = home / "bin", library / "calls"
+    calls.touch()
+    # A delayed split must not restart on key repeat or update the next screen.
+    (tools / "rex").write_text(
+        '#!/bin/sh\necho "$1" >> "$SIDEWORK_DATA_DIR/calls"\nsleep .35\n')
+    link = json.loads(binding.read_text())
+    with patch.dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"],
+                    REX_BLOCK="fixture"), terminal(app, library, width, height) as fd:
+        def see(text):
+            frame = read_frame(fd, width, height, lambda f: text in f)
+            assert "PRIVATE" not in frame and "Opened linked" not in frame, frame
+
+        see("› Snake game")
+        for bad_folder in (home / "absent", tools):
+            binding.write_text(json.dumps(dict(link, cwd=str(bad_folder), label="PRIVATE_CHAT")))
+            os.write(fd, b"\r")
+            see("g relink")
+            os.write(fd, b"g")
+            see("m paste a chat link")
+            os.write(fd, b"\x1b")
+            see("g relink")
+            os.write(fd, b"\x1b")
+            see("› Snake game")
+        binding.write_text(json.dumps(link))
+        os.write(fd, b"\r")
+        see("Release notes")
+        binding.write_text(json.dumps(dict(link, cwd=str(tools))))
+        os.write(fd, b"g")
+        see("g relink")
+        assert "split" not in calls.read_text()
+        os.write(fd, b"\x1b")
+        see("› Snake game")
+        binding.write_text(json.dumps(link))
+        os.write(fd, b"\r")
+        see("Release notes")
+        os.write(fd, b"g")
+        time.sleep(.08)
+        os.write(fd, b"g")
+        os.write(fd, b"\x1b")
+        see("› Snake game")
+        time.sleep(.6)
+        while select.select([fd], [], [], .03)[0]:
+            assert b"Opened linked" not in os.read(fd, 65536)
+        assert calls.read_text().splitlines().count("split") == 1, calls.read_text()
+        print(f"PASS {width}×{height} · relink, stale target and delayed repeat")
+
+
 def fast_switch(home):
     app, library, _ = fixture(home, False)
     with terminal(app, library, 34, 18) as fd:
@@ -192,6 +242,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         fast_switch(Path(directory))
     for size in [(34, 18), (95, 28)]:
+        with tempfile.TemporaryDirectory() as directory:
+            chat_link(Path(directory), *size)
         for legacy in (False, True):
             with tempfile.TemporaryDirectory() as directory:
                 check(Path(directory), legacy, *size)

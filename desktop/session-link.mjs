@@ -41,7 +41,11 @@ async function checkCwd(cwd) {
   throw new Error('The linked project folder is unavailable.');
 }
 
-export async function getProjectSession(project) {
+function validLabel(label) {
+  return label == null || (typeof label === 'string' && !/\p{Cc}/u.test(label));
+}
+
+export async function getProjectSession(project, projectRoot) {
   const invalid = new Error('Chat link invalid. Relink this project.');
   let record;
   try {
@@ -52,10 +56,12 @@ export async function getProjectSession(project) {
   }
   const ref = parseSessionLink(record?.link);
   if (!ref || record.project !== project || typeof record.cwd !== 'string' || !isAbsolute(record.cwd) ||
-      /\p{Cc}/u.test(record.cwd) || (record.label != null && typeof record.label !== 'string')) {
+      /\p{Cc}/u.test(record.cwd) || !validLabel(record.label)) {
     throw invalid;
   }
-  return {ref, cwd: record.cwd, ...(record.label ? {label: record.label} : {})};
+  const cwd = await checkCwd(record.cwd);
+  if (projectRoot != null && cwd !== await checkCwd(projectRoot)) throw invalid;
+  return {ref, cwd, ...(record.label ? {label: record.label} : {})};
 }
 
 async function executable(name, fallback) {
@@ -122,6 +128,7 @@ export async function listProjectChats(cwd) {
       } catch {
         return;
       }
+      if (!reply || finished) return;
       if (reply.id === 1 && reply.result) {
         send({method:'initialized'});
         send({id:2, method:'thread/list', params:{cwd:folder, limit:30, sortKey:'updated_at', useStateDbOnly:true}});
@@ -133,7 +140,8 @@ export async function listProjectChats(cwd) {
     });
     send({id:1, method:'initialize', params:{clientInfo:{name:'sidework',version:'0.1.0'}}});
   });
-  return threads.filter(thread => thread.cwd === folder && uuid.test(thread.id))
+  return threads.filter(thread => thread?.cwd === folder && typeof thread.id === 'string' &&
+    uuid.test(thread.id) && validLabel(thread.name))
     .map(thread => {
       const updated = Number.isFinite(thread.updatedAt) ? new Date(thread.updatedAt * 1000).toLocaleString() : '';
       return {id:thread.id, label:thread.name?.trim() || ['Untitled chat',updated].filter(Boolean).join(' · ')};
@@ -142,7 +150,7 @@ export async function listProjectChats(cwd) {
 
 export async function bindProjectSession(project, cwd, link, label) {
   const ref = parseSessionLink(link);
-  if (!ref) throw new Error('Choose an existing chat.');
+  if (!ref || !validLabel(label)) throw new Error('Choose an existing chat.');
   const record = {project, cwd: await checkCwd(cwd), link, ...(label ? {label} : {})};
   const dest = projectFile(project);
   await mkdir(dirname(dest), {recursive: true, mode: 0o700});

@@ -423,10 +423,13 @@ export function Projects(props) {
     let alive=true;
     setBound(null);
     setInvalidBinding(false);
-    if(active&&detail&&currentProject)getProjectSession(currentProject).then(b=>{if(alive)setBound(b);})
+    if(active&&detail&&currentProject)getProjectSession(currentProject,projectRoot).then(b=>{if(alive)setBound(b);})
       .catch(()=>{if(alive)setInvalidBinding(true);});
     return ()=>{alive=false;};
-  },[active,detail,currentProject]);
+  },[active,detail,currentProject,projectRoot]);
+  useLayoutEffect(() => () => {
+    chatOperation.current = null;
+  }, [active, detail, panel, currentProject, projectRoot]);
   useEffect(() => {
     if (!active || panel !== 'chats' || !projectRoot) return;
     let alive = true;
@@ -538,7 +541,7 @@ export function Projects(props) {
     const operation = {};
     chatOperation.current=operation;
     bindProjectSession(currentProject,projectRoot,link,label)
-      .then(() => getProjectSession(currentProject))
+      .then(() => getProjectSession(currentProject, projectRoot))
       .then(binding => {
         if (chatOperation.current !== operation) return;
         setBound(binding);
@@ -551,6 +554,29 @@ export function Projects(props) {
       }).finally(() => {
         if (chatOperation.current === operation) chatOperation.current=null;
       });
+  }
+  async function resumeChat() {
+    if (chatOperation.current) return;
+    const operation = {};
+    chatOperation.current = operation;
+    try {
+      // The file may have changed since the user saw the target.
+      const saved = await getProjectSession(currentProject, projectRoot).catch(() => null);
+      if (chatOperation.current !== operation) return;
+      if (!saved || saved.cwd !== bound.cwd || saved.ref.provider !== bound.ref.provider ||
+          saved.ref.sessionId !== bound.ref.sessionId) {
+        setBound(null);
+        setInvalidBinding(true);
+        setNotice('');
+        return;
+      }
+      await openSessionLink(saved.ref, {cwd:saved.cwd});
+      if (chatOperation.current === operation) setNotice('Opened linked chat.');
+    } catch (error) {
+      if (chatOperation.current === operation) setNotice(error.message);
+    } finally {
+      if (chatOperation.current === operation) chatOperation.current = null;
+    }
   }
   const detailActions = [];
   if (detail && canLink && !panel) {
@@ -566,10 +592,7 @@ export function Projects(props) {
       setScroll(0);
     }});
     if (bound) {
-      detailActions.push({key:'g', label:'open linked '+bound.ref.provider+' chat', run:() => {
-        openSessionLink(bound.ref, {cwd:bound.cwd}).then(
-          () => setNotice('Opened linked chat.'), error => setNotice(error.message));
-      }});
+      detailActions.push({key:'g', label:'open linked '+bound.ref.provider+' chat', run:resumeChat});
     } else if (projectRoot) {
       detailActions.push({key:'g', label:invalidBinding ? 'relink a Codex chat' : 'link a Codex chat', run:() => {
         setNotice('');
