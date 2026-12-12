@@ -411,7 +411,9 @@ export function experimentView({page, history, selected, path, plan, run, index,
     for (const row of clip ? [fit(text, width)] : wrap(text, width)) lines.push({text: row, role});
   }
   const hint = text => actions.push(...wrap(text, width));
-  if (page === 'home' && !history) {
+  if (page === 'checking') {
+    add('Checking saved evidence…', 'quiet');
+  } else if (page === 'home' && !history) {
     add('Opening saved runs…', 'quiet');
   } else if (page === 'home') {
     add('Run experiment', 'title');

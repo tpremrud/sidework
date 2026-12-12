@@ -200,6 +200,66 @@ else:
         self.assertEqual(attempts.read_text().splitlines(), [self.run])
         self.assertEqual(read_runs(self.home, self.run)["status"], "queued")
 
+    def check_return(self, screen):
+        work(self.home, self.run)
+        path = self.data / "job-2-attempt-1.json"
+        original = path.read_bytes()
+        receipt = (self.data / "receipt.json").read_bytes()
+        self.open_run(self.width, self.height)
+        if screen == "history":
+            expected = ("› " + self.run[:6], "4 matched")
+            self.show(b"\x1b", *expected)
+        else:
+            expected = ("› 2025-04-16", "4 matched")
+            self.show(b"j", *expected)
+            if screen == "pair":
+                expected = ("2025-04-16", "Today 203", "· Match", "a Attempts")
+                self.show(b"\r", *expected)
+        self.show(b"\t", "Earthrise")
+        if screen == "pair":
+            path.unlink()
+        else:
+            path.write_bytes(original[:-3] + bytes([original[-3] ^ 1]) + original[-2:])
+        raw = bytearray()
+        read = os.read
+
+        def record(fd, size):
+            data = read(fd, size)
+            if fd == self.fd:
+                raw.extend(data)
+            return data
+
+        def changed(frame):
+            return ("Damaged" in frame or "Evidence unavailable" in frame
+                    or "matched" in frame or "· Match" in frame)
+
+        with patch("os.read", side_effect=record):
+            os.write(self.fd, b"\t")
+            frame = H["read_frame"](self.fd, self.width, self.height, changed)
+        # A later repaint cannot make an earlier stale grade safe.
+        self.assertNotIn(b"matched", raw)
+        self.assertNotIn(b"Match", raw)
+        self.assertIn("Damaged" if screen == "history" else "Evidence unavailable", frame)
+        if screen == "pair":
+            path.write_bytes(original)
+            self.show(b"\r", *expected)
+        else:
+            self.show(b"\t", "Earthrise")
+            path.write_bytes(original)
+            self.show(b"\t", *expected)
+        self.show(b"\t", "Earthrise")
+        self.show(b"\t", *expected)
+        self.assertEqual(receipt, (self.data / "receipt.json").read_bytes())
+
+    def test_recheck_history_before_returning(self):
+        self.check_return("history")
+
+    def test_recheck_grid_before_returning(self):
+        self.check_return("grid")
+
+    def test_recheck_pair_before_returning(self):
+        self.check_return("pair")
+
     def test_hidden_cancel_cannot_act_after_evidence_damage(self):
         with database(self.home) as db:
             first = jobs(db, self.run)[0]
@@ -224,6 +284,9 @@ if __name__ == "__main__":
     for w, h in [(34, 18), (95, 28)]:
         for name, saved in [("test_full_disk_or_lost_reply", True), ("test_full_disk_or_lost_reply", False),
                             ("test_hidden_cancel_cannot_act_after_evidence_damage", False),
+                            ("test_recheck_history_before_returning", False),
+                            ("test_recheck_grid_before_returning", False),
+                            ("test_recheck_pair_before_returning", False),
                             ("test_resize_withholds_paid_action_until_a_new_review", False),
                             ("test_controller_stopped_while_a_running_screen_is_visible", False),
                             ("test_starting_queued_live_work_requires_fresh_review", False)]:

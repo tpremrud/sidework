@@ -42,6 +42,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const [scroll, setScroll] = useState(0);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
+  const [rechecking, setRechecking] = useState(false);
   const pending = useRef(null);
   const leaving = useRef(false);
   const editedPath = useRef(false);
@@ -55,7 +56,8 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const canCancel = run && !run.finished_at && !['damaged', 'publishing'].includes(run.status);
   const stalePrompt = (requestedPage === 'cancel' && !canCancel)
     || (requestedPage === 'restart' && !reviewLiveResume(run));
-  const page = run?.status === 'damaged' || stalePrompt ? 'grid' : requestedPage;
+  const page = active && rechecking && visibleRun ? 'checking'
+    : run?.status === 'damaged' || stalePrompt ? 'grid' : requestedPage;
 
   function ignoreRestOfBatch() {
     leaving.current = true;
@@ -84,14 +86,23 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     leaving.current = !active;
     activeNow.current = active;
     if (active) onBadge(false);
-    else setPage(page => page === 'authorize' ? 'preview' : page === 'restart' ? 'grid' : page);
+    else {
+      // Invalidate before painting the first frame on return, including a selected history card.
+      if (pending.current?.canLeave) {
+        pending.current = null;
+        setBusy('');
+      }
+      setHistory(null);
+      setRechecking(true);
+      setPage(page => page === 'authorize' ? 'preview' : ['restart', 'cancel'].includes(page) ? 'grid' : page);
+    }
   }, [active, onBadge]);
 
   useEffect(() => {
-    if (page !== 'home') return;
+    if (!active || page !== 'home') return;
     let stopped = false;
     command('list').then(items => {
-      if (stopped) return;
+      if (stopped || !activeNow.current) return;
       setHistory(items);
       setSelected(id => items.some(r => r.id === id) ? id : null);
     }).catch(() => {
@@ -101,10 +112,32 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       }
     });
     return () => { stopped = true; };
-  }, [page]);
+  }, [page, active]);
 
   useEffect(() => {
-    if (!visibleRun || run.finished_at || run.status === 'damaged') return;
+    if (!active || !rechecking) return;
+    if (!visibleRun) {
+      setRechecking(false);
+      return;
+    }
+    let stopped = false;
+    command('show', visibleRun).then(record => {
+      if (stopped || !activeNow.current) return;
+      if (record.id !== visibleRun) throw new Error();
+      setRun(record);
+      setNotice('');
+    }).catch(() => {
+      if (stopped || !activeNow.current) return;
+      setRun({id: visibleRun, status: 'damaged'});
+      setNotice('Could not reopen this run.');
+    }).finally(() => {
+      if (!stopped && activeNow.current) setRechecking(false);
+    });
+    return () => { stopped = true; };
+  }, [active, rechecking, visibleRun]);
+
+  useEffect(() => {
+    if (!visibleRun || run.finished_at || run.status === 'damaged' || (active && rechecking)) return;
     let stopped = false;
     let timer;
     async function refresh() {
@@ -126,7 +159,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     }
     timer = setTimeout(refresh, 200);
     return () => { stopped = true; clearTimeout(timer); };
-  }, [visibleRun, run?.finished_at, run?.status === 'damaged', onBadge]);
+  }, [visibleRun, run?.finished_at, run?.status === 'damaged', onBadge, active, rechecking]);
 
   async function perform(message, task, success, onError, {canLeave = true} = {}) {
     if (pending.current) return;
@@ -208,7 +241,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     pending.current = null;
     setBusy('');
     if (page === 'home') return onClose();
-    if (page === 'grid') {
+    if (page === 'grid' || page === 'checking') {
       setRun(null);
       setHistory(null);
     }
@@ -239,7 +272,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       if (key.escape) back();
       return;
     }
-    if (pending.current) return;
+    if (pending.current || page === 'checking') return;
     if (page === 'path') {
       if (key.return) {
         if (!editedPath.current) preview(pathText(path));
@@ -295,7 +328,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       if (input === 'y' && !key.shift && mayPay && reviewed.current === run.cursor && reviewLiveResume(run)) resume();
     } else if (page === 'grid') {
       if (run.status === 'damaged') {
-        if (key.return) perform('Checking saved files…', () => command('show', run.id), open);
+        if (key.return) perform('Checking saved files…', () => command('show', run.id), setRun);
         return;
       }
       if (key.return) go('pair');
