@@ -70,6 +70,11 @@ def check(app, library, width, height):
         press(b'\r', 'o open original')
         press(b'\x1b', 'Django compatibility', 'Esc back')
         press(b'\x1b', '› Django', 'Daily project brief')
+        press(b'\x1b[B', '› Set up Archil', 'Check local setup')
+        frame = press(b'\r', 'Account not checked', 'Key source', 'Disk ID', 'Recheck local files')
+        assert 'TEST_PRIVATE' not in frame and 'Missing' in frame, frame
+        press(b'\r', 'Local settings rechecked.')
+        press(b'\x1b', '› Set up Archil')
     with HELPERS['terminal'](app, library, width, height) as fd:
         screen('› Snake · Score 1 restored', 'Enter View restore trace')
     print(f'PASS · {width}×{height} · restore trace, answers, local check, damage, retry, focus and relaunch')
@@ -86,6 +91,10 @@ def returning(app, library, width, height):
 
 
 if __name__ == '__main__':
+    for name in ('ARCHIL_REGION', 'ARCHIL_DISK_ID', 'SIDEWORK_ARCHIL_KEY_FILE'):
+        os.environ.pop(name, None)
+    os.environ['ARCHIL_API_KEY'] = 'TEST_PRIVATE'
+    os.environ['SIDEWORK_ARCHIL_MODULES'] = '/missing/TEST_PRIVATE'
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         copy_app(root / 'app')

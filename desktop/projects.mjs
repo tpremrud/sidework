@@ -11,6 +11,7 @@ import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink} f
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
 import {recordedResults, recordedAction, recordedDetail, readRestore, treasury} from './recorded-results.mjs';
+import {localSetup, setupDetail, setupEntry} from './archil-setup.mjs';
 import {checkTreasury, readTreasury} from './treasury.mjs';
 import {wrapParagraph, rowText} from './text.mjs';
 
@@ -203,6 +204,7 @@ export function Projects(props) {
   const [runs,setRuns]=useState([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [recording, setRecording] = useState(null);
+  const [setup, setSetup] = useState(null);
   const [snake,setSnake]=useState(null);
   const [openingSnake,setOpeningSnake]=useState(false);
   const [liveHistory,setHistory]=useState({snapshots:[],results:[]});
@@ -278,7 +280,7 @@ export function Projects(props) {
   const work = [...appRows, ...previews, ...live];
   if (liveResearch) work.push(researchRow);
   const rows = [...work, ...recordedResults,
-    {id: 'example', kind: 'example', headline: 'Django · Release walkthrough'}];
+    {id: 'example', kind: 'example', headline: 'Django · Release walkthrough'}, setupEntry];
   if (!liveResearch) rows.push(researchRow);
   // A poll that discovers an app must not turn "see recording" into "start sandbox".
   useEffect(() => {
@@ -478,6 +480,14 @@ export function Projects(props) {
         return;
       }
       if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
+      if (current.kind === 'setup') {
+        if (key.return) {
+          setSetup(localSetup());
+          setScroll(0);
+          setNotice('Local settings rechecked.');
+        }
+        return;
+      }
       if (current.kind === 'recorded') {
         if (input === 'l' && current !== treasury && !recording.error) {
           setPanel(panel === 'history' ? null : 'history');
@@ -531,6 +541,7 @@ export function Projects(props) {
     }
     else if(input==='v'||(key.return&&current.kind==='example')){setSample(true);setNotice('');}
     else if(key.return){
+      if (current.kind === 'setup') setSetup(localSetup());
       setPinnedDetail({entry:current,history:liveHistory,research:liveResearch});
       setChosen(current.id);setScroll(0);setSourceIndex(0);setOlder(false);setOpenedRun(null);setNotice('');setDetail(true);
       if (isApp && app) runApp('open', app);
@@ -556,6 +567,8 @@ export function Projects(props) {
       lines.push({text:rowText((i===chatIndex?'› ':'  ')+visibleText(chat.label),width),
         kind:i===chatIndex?'selected':undefined});
     }
+  }else if(detail && current.kind === 'setup'){
+    setupDetail(add, setup);
   }else if(detail && current.kind === 'recorded'){
     recordedDetail(add, current, recording, panel === 'history');
   }else if(detail && isApp){
@@ -652,7 +665,7 @@ export function Projects(props) {
         add('');
         add('Recorded on Archil', 'muted');
       }
-      if (entry === researchRow && !liveResearch) {
+      if (entry === setupEntry) {
         add('');
         add('Your workspace', 'muted');
       }
@@ -713,6 +726,7 @@ export function Projects(props) {
       feedback.push('Enter ' + action);
       feedback.push('a add app');
     }
+    if (detail && current.kind === 'setup') feedback.push('Enter Recheck local files');
     if (detail && current.kind === 'recorded' && !panel) {
       feedback.push('Enter ' + recordedAction(current, recording));
       if (current !== treasury && !recording.error) feedback.push('l Original run trace');
