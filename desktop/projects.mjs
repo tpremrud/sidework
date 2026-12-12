@@ -1,4 +1,4 @@
-import React, {useEffect,useRef,useState} from 'react';
+import React, {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
 import {execFile} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
@@ -221,6 +221,12 @@ export function Projects(props) {
   const [folder, setFolder] = useState('');
   const registering = useRef(null);
   const [adding, setAdding] = useState(false);
+  // The parent can close this form even while a resize has suspended Projects input.
+  useLayoutEffect(() => {
+    if (panel !== 'add-app' && registering.current) {
+      registering.current.inForm = false;
+    }
+  }, [panel]);
   const {apps, registryError, registryLoaded, request, run: runApp, addApp} = useAppPreviews(
     active && !sample, detail ? pinnedDetail?.entry?.appId : null, setNotice,
   );
@@ -473,7 +479,6 @@ export function Projects(props) {
     if (active && panel === 'add-app') {
       if (key.eventType === 'release' || key.tab || key.meta) return;
       if (key.escape) {
-        if (registering.current) registering.current.inForm = false;
         setNotice('');
         return;
       }
