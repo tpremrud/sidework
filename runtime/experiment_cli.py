@@ -68,8 +68,13 @@ def command(argv, home):
         if args.action == "work":
             work(home, args.id)
             return {"id": args.id}
-        manifest, cases = plan(args.path)
-        require(args.digest == manifest["digest"], "Inputs changed. Review the new preview.")
+        # A file can disappear or become malformed between preview and confirmation.
+        # This is a known pre-submission failure, distinct from a lost launch reply.
+        try:
+            manifest, cases = plan(args.path)
+        except (OSError, ValueError):
+            raise ValueError("Inputs changed. Refresh the preview to check the files.") from None
+        require(args.digest == manifest["digest"], "Inputs changed. Refresh the preview to check the files.")
         require("inference" not in manifest, "OpenAI is preview only. No paid request was sent.")
         approved_id = None
         if manifest["spec"]["compute"]["backend"] == "archil-exec":

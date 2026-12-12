@@ -130,6 +130,15 @@ exec python3 "$@"
         assert "Projects•" not in returned
         key(b"\t", None, receipt["id"][:6], "1,356")
         key(b"r", None, "Run locally")
+        answers = inputs / "refunds.jsonl"
+        before = answers.read_bytes()
+        answers.write_bytes(before + b"\n")
+        problem = key(b"\r", "invalid-confirm", "Inputs changed", "r Refresh preview")
+        assert "View result" not in problem
+        key(b"r", None, "Refresh preview", "JSONL")
+        answers.write_bytes(before)
+        key(b"r", None, "Run locally", "Recorded answers")
+        assert saved_runs() == 1
         yaml = path.read_text()
         changed = yaml.replace("Check two saved refund answers", "Changed check").replace("max_parallel: 2", "max_parallel: 1")
         path.write_text(changed)

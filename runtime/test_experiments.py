@@ -137,6 +137,16 @@ class ExperimentTest(unittest.TestCase):
         self.assertEqual(self.command("show", run["id"]), run)
         self.assertEqual(self.command("list")[0]["id"], run["id"])
 
+    def test_malformed_and_missing_files_after_preview_require_refresh(self):
+        preview = self.command("preview", self.path)
+        self.inputs.write_bytes(self.inputs.read_bytes() + b"\n")
+        self.confirm(preview, error="Inputs changed")
+        self.inputs.unlink()
+        self.confirm(preview, error="Inputs changed")
+        self.path.unlink()
+        self.confirm(preview, error="Inputs changed")
+        self.assertFalse(self.library.exists())
+
     def test_recheck_after_edit_and_rerun_on_exact_new_bytes(self):
         preview = self.command("preview", self.path)
         case = json.loads(self.inputs.read_text())
