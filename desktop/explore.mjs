@@ -58,7 +58,25 @@ function usePaneInput(active, onKey, onPaste) {
   }, {isActive: active});
 }
 
-function Reader({active, articleRow, delivery, width, height, top, left}) {
+function useReaderNotice(active, width, update, delivery) {
+  const [announced, setAnnounced] = useState('');
+  const both = update && delivery && update + ' · ' + delivery;
+  const sequential = active && both && both.length > width;
+  useEffect(() => {
+    if (!sequential) {
+      setAnnounced('');
+      return;
+    }
+    // At phone width give the article result one turn before restoring the brief.
+    const timer = setTimeout(() => setAnnounced(update), 3500);
+    return () => clearTimeout(timer);
+  }, [sequential, update]);
+  if (!both) return update || delivery;
+  if (both.length <= width) return both;
+  return announced === update ? delivery : update;
+}
+
+function Reader({active, articleRow, update, delivery, width, height, top, left}) {
   const {url} = articleRow;
   const savedAt = articleRow.first_seen * 1000;
   const {stdout} = useStdout();
@@ -70,6 +88,7 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   const [position, setPosition] = useState(() => bookmark.load());
   const cursor = useRef(position);
   const [openNote, setOpenNote] = useState(position?.warning || '');
+  const notice = useReaderNotice(active && !openNote, width, update, delivery);
   useEffect(() => {
     if (!openNote) return;
     const timer = setTimeout(() => setOpenNote(''), 2200);
@@ -171,7 +190,7 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   const label = start && reading && width > reading.title.length + progress.length + 3
     ? reading.title + ' · ' + progress : progress;
   screen.push(h(Box, {key: 'status', marginTop: 'auto'},
-    line(openNote || delivery || label, delivery && !openNote ? 'label' : 'quiet')));
+    line(openNote || notice || label, notice && !openNote ? 'label' : 'quiet')));
   return h(Box, {width, height, flexDirection: 'column', overflow: 'hidden'}, screen);
 }
 
@@ -514,7 +533,9 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
         else if (summaryState === 'failed') update = 'No summary · Esc to retry';
       }
     }
-    return h(Reader, {key: opened.url, active, articleRow: opened, delivery: delivery || update, width, height, top, left});
+    const pending = fetching.current || summaryState === 'pending';
+    return h(Reader, {key: opened.url, active, articleRow: opened,
+      update: delivery && pending ? '' : update, delivery, width, height, top, left});
   }
   if(!active)return null;
   if(!listReady)return line('Loading reading list…','quiet');

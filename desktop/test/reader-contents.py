@@ -20,7 +20,9 @@ import {appendFileSync, readFileSync, writeFileSync} from 'node:fs';
 import {syncBuiltinESMExports} from 'node:module';
 import childProcess from 'node:child_process';
 const library = process.env.SIDEWORK_DATA_DIR + '/';
+const localFetch = globalThis.fetch;
 globalThis.fetch = async (endpoint, options) => {
+  if (typeof endpoint === 'string' && endpoint.startsWith('data:')) return localFetch(endpoint, options);
   appendFileSync(library + 'requests', JSON.stringify([endpoint, JSON.parse(options.body).params]) + '\\n');
   return new Response(readFileSync(library + 'reply'));
 };
