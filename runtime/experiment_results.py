@@ -48,7 +48,9 @@ def compare(doc, outputs, response):
 
 def receipt(manifest, run, reports, results, calls):
     spec = manifest["spec"]
-    names = set(calls) | {"confirm-receipt"}
+    # A lost reply to the final read cannot change already published bytes.
+    # The local event log accounts for this optional extra read.
+    names = (set(calls) | {"confirm-receipt"}) - {"confirm-receipt-readback"}
     data = {
         "version": 1, "run": run, "plan": manifest["digest"], "hashes": manifest["hashes"],
         "case_ids": manifest["case_ids"], "source_sha256": [s["pdf_sha256"] for s in manifest["sources"]],

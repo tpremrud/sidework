@@ -229,7 +229,8 @@ def snapshot(db, row, publishing=False):
                 from experiment_results import validate_receipt
                 remote = checked_read(manifest, run, "archil-receipt.json", proofs[0])
                 validate_receipt(manifest, run, cases, original, outputs, remote)
-                report.update(archil_sha=proofs[0], execs=remote["execs"], units=remote["units"])
+                extra = int(any(e["state"] == "receipt_rechecked" for e in report["events"]))
+                report.update(archil_sha=proofs[0], execs=remote["execs"] + extra, units=remote["units"] + 2 * extra)
         except (ValueError, OSError, KeyError, TypeError, IndexError, RecursionError):
             report.update(status="damaged", error="Archil receipt missing or changed")
     require(report["events"], "Missing experiment history")

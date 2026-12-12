@@ -84,7 +84,7 @@ class Workflow(Approved):
                 result["entries"]["1"]["grade"]["passed"] = True
             response = encoded(result).decode()
         else:
-            self.assertEqual((name, paths), ("confirm-receipt", {"receipt": "receipt"}))
+            self.assertEqual((name.removesuffix("-readback"), paths), ("confirm-receipt", {"receipt": "receipt"}))
             response = digest(disk.files[path("receipt", "verified.json")])
         release.record(name, "completed", output=response)
         return response
@@ -242,3 +242,54 @@ class Workflow(Approved):
             self.approval.ensure_stopped()
         with self.assertRaises(ValueError):
             Vault(self.disk, self.approval).clean()
+
+    def test_lost_read_only_responses_need_per_event_reconciliation_and_count_twice(self):
+        from experiment_disk import Vault
+        from experiment_operator import authorize_readback
+        self.advance()
+        for operation in ("verify-0", "confirm-receipt"):
+            def once(*args):
+                name, release = args[3], args[2]
+                if name == operation:
+                    release.intent(name)
+                    self.log.append(name)
+                    release.record(name, "running")
+                    release.record(name, "unknown")
+                    raise Uncertain("lost reply")
+                return self.dispatch(*args)
+            with patch("experiment_remote.call", once):
+                self.advance()
+            n = len(self.log)
+            self.assertEqual(self.advance()["status"], "interrupted")
+            self.assertEqual(len(self.log), n)
+            event = self.approval.incident(operation)
+            with self.assertRaises(ValueError):
+                authorize_readback(self.approval, operation, event)
+            with self.approval.update() as state:
+                old = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+                state["calls"][operation].update(submitted=old, started=old, returned=old)
+            with self.assertRaises(ValueError):
+                authorize_readback(self.approval, operation, event)
+            with self.assertRaises(ValueError):
+                authorize_readback(self.approval, "producer-0", event)
+            self.assertEqual(self.advance()["status"], "interrupted")
+            self.assertEqual(len(self.log), n)
+            authorize_readback(self.approval, operation, self.approval.incident(operation))
+            self.assertEqual(len(self.log), n)
+        report = self.advance()
+        self.assertEqual((report["graded"], report["execs"], report["units"]), (2, 7, 14))
+        self.assertCountEqual(self.log, ["producer-0", "producer-1", "verify-0", "verify-0-readback",
+                                         "confirm-receipt", "confirm-receipt-readback"])
+        self.assertEqual(self.advance(), report)
+        self.assertEqual(Vault(self.disk, self.approval).clean(keep=True)["files"], 1)
+
+    def test_unconfirmed_start_is_never_eligible_for_another_read(self):
+        from experiment_operator import authorize_readback
+        self.advance()
+        self.approval.intent("verify-0")
+        self.approval.record("verify-0", "unknown")
+        with self.approval.update() as state:
+            old = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+            state["calls"]["verify-0"].update(submitted=old, returned=old)
+        with self.assertRaises(ValueError):
+            authorize_readback(self.approval, "verify-0", self.approval.incident("verify-0"))

@@ -1,5 +1,6 @@
 """Explicit operator setup and teardown. No staging from a YAML preview or UI launch."""
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -80,11 +81,30 @@ def recovery(expected):
     return release
 
 
+def authorize_readback(release, operation, reviewed):
+    """Operator action only after separate approval of this exact incident. Makes no provider calls."""
+    release.fresh()
+    require(len(release.manifest["case_ids"]) == 1 and operation in ("verify-0", "confirm-receipt"),
+            "This operation cannot be repeated")
+    with Vault(None, release).session(), release.update() as state:
+        release.consistent(state)
+        call = state["calls"].get(operation, {})
+        require(state["phase"] == "claimed" and call.get("started") and call["status"] in ("running", "unknown")
+                and operation + "-readback" not in state["calls"], "Check the confirmed start")
+        require(release.incident(operation) == reviewed, "Review this specific lost response")
+        last = datetime.fromisoformat(call.get("returned", call["started"]))
+        require((datetime.now(timezone.utc) - last).total_seconds() >= 310, "Wait for the enforced worker deadline")
+        call.update(prior=call["status"], status="expired-read", reviewed=reviewed)
+
+
 def summary(release):
     state = release.read()
     calls = state["calls"]
     return {"phase": state["phase"], "execs": len(calls), "units_reserved": 2 * len(calls),
             "status": {key: item["status"] for key, item in calls.items()},
+            "incidents": {k: release.incident(k) for k, c in calls.items()
+                          if c["status"] in ("running", "unknown") and c.get("started")
+                          and k in ("verify-0", "confirm-receipt")},
             "reserved_bytes": sum(item["max"] for item in state["objects"].values()),
             "readback_reserved": state["exports"], "retained_bytes": sum(state.get("retained", {}).values())}
 
@@ -92,12 +112,15 @@ def summary(release):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    for action in ("check", "stage", "status", "inventory", "clean"):
+    for action in ("check", "stage", "status", "inventory", "clean", "authorize-readback"):
         cmd = actions.add_parser(action)
         cmd.add_argument("--digest", required=True)
         if action in ("stage", "check"):
             cmd.add_argument("path")
             cmd.add_argument("--assets", type=Path, required=True)
+        if action == "authorize-readback":
+            cmd.add_argument("--operation", required=True)
+            cmd.add_argument("--reviewed-event", required=True)
         if action == "clean":
             cmd.add_argument("--keep-receipt", action="store_true")
     args = parser.parse_args()
@@ -112,6 +135,10 @@ def main():
     else:
         release = recovery(args.digest)
         if args.action == "status":
+            return summary(release)
+        if args.action == "authorize-readback":
+            release = Release(release.manifest)
+            authorize_readback(release, args.operation, args.reviewed_event)
             return summary(release)
     with connection(release) as (client, disk):
         vault = Vault(disk, release)

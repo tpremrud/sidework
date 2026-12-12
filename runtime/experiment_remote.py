@@ -108,7 +108,11 @@ def produce(home, client, vault, job, case):
 
 
 def cached_or_send(client, vault, name, command, mounts):
-    previous = vault.release.read()["calls"].get(name)
+    calls = vault.release.read()["calls"]
+    previous = calls.get(name)
+    if previous and previous["status"] == "expired-read":
+        name += "-readback"
+        previous = calls.get(name)
     if previous:
         require(previous["status"] == "completed", "Verify the previous read-only command before proceeding")
         return previous["output"]
@@ -144,7 +148,7 @@ def review(db, client, vault, run, case, index, pair):
     return compare(doc, outputs, response)
 
 
-def accept(db, run, results, checksum):
+def accept(db, run, results, checksum, calls):
     """A crash either leaves all grades pending or commits the checked set together."""
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -159,6 +163,8 @@ def accept(db, run, results, checksum):
                                  (state, grade, reason, run, job["slot"], job["output_hash"]))
             require(changed.rowcount == 1, "The verified job changed")
             event(db, run, state, job, reason)
+        if "confirm-receipt-readback" in calls:
+            event(db, run, "receipt_rechecked", detail="One additional read-only receipt confirmation")
         event(db, run, "archil_receipt", detail=checksum)
 
 
@@ -201,7 +207,7 @@ def verify_saved(db, client, vault, run, cases, entries):
     result = cached_or_send(client, vault, "confirm-receipt", command, {"receipt": "receipt"})
     require(result == checksum and vault.read(RECEIPT) == data, "Final read-only verification disagreed")
     save(manifest, run, "archil-receipt.json", data)
-    accept(db, run, results, checksum)
+    accept(db, run, results, checksum, release.read()["calls"])
     release.transition("claimed", "verified")
 
 
@@ -214,7 +220,9 @@ def execute(home, db, run, manifest, cases):
         release.consistent(state)
     proof = db.execute("SELECT detail FROM experiment_events WHERE run=? AND state='archil_receipt'", (run,)).fetchone()
     if proof:
-        require(proof["detail"] == release.read()["calls"]["confirm-receipt"]["output"], "Receipt changed")
+        calls = release.read()["calls"]
+        confirmation = calls.get("confirm-receipt-readback", calls["confirm-receipt"])
+        require(proof["detail"] == confirmation["output"], "Receipt changed")
         if release.read()["phase"] == "claimed":
             release.transition("claimed", "verified")
         return True

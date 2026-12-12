@@ -160,6 +160,10 @@ class Release:
         marks = {p.name.removeprefix("sent-") for p in self.root.glob("sent-*")}
         require(marks == set(state["calls"]), "Check the original dispatch records")
 
+    def incident(self, name):
+        call = self.read()["calls"][name]
+        return digest(encoded([self.binding, name, call]))
+
     def intent(self, operation):
         self.fresh()
         with self.scheduling(), self.update() as state:
@@ -167,6 +171,12 @@ class Release:
             allowed = {"producer-" + str(i) for i in range(self.manifest["jobs"])}
             allowed.update("verify-" + str(i) for i in range(len(self.manifest["case_ids"])))
             allowed.add("confirm-receipt")
+            if operation.endswith("-readback"):
+                original = operation.removesuffix("-readback")
+                require(original in allowed and not original.startswith("producer-")
+                        and state["calls"].get(original, {}).get("status") == "expired-read"
+                        and len(state["calls"]) + 1 < CAP["max_exec"], "Readback is not authorized")
+                allowed.add(operation)
             phase = state["phase"]
             require((phase == "staging" and operation == "stage") or (phase == "claimed" and operation in allowed),
                     "Operation outside the approved run")
@@ -192,7 +202,7 @@ class Release:
     def ensure_stopped(self):
         with self.update() as state:
             self.consistent(state)
-            require(all(c["status"] in ("completed", "failed") for c in state["calls"].values()),
+            require(all(c["status"] in ("completed", "failed", "expired-read") for c in state["calls"].values()),
                     "Check the prior call before continuing")
 
     def export(self, size):
