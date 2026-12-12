@@ -67,7 +67,7 @@ test('damaged, failed or incomplete attempts cannot borrow the last successful v
   assert.match(render([null], true), /Invalid event/i);
   const corrupted = trace();
   corrupted[4].sha256 = 'f'.repeat(64);
-  assert.match(render(corrupted, true), /Restore check incomplete/);
+  assert.match(render(corrupted, true), /Save hashes disagree/);
   assert.doesNotMatch(render(corrupted, true), /Saved file restored/);
 });
 
@@ -94,4 +94,25 @@ test('an untracked app cannot present a prior stop as a current save', () => {
   const lines = [];
   appDetail(line => lines.push(line), {name: 'Counter', status: 'stopped', events}, false);
   assert.doesNotMatch(lines.join('\n'), /Save found/);
+});
+
+test('an incomplete check reports coverage without presenting an unverified restore', () => {
+  for (const missing of [0, 1, 3, 4, 5, 6]) {
+    const partial = trace();
+    partial.splice(missing, 1);
+    const details = render(partial, true);
+    assert.match(details, /Incomplete · 5 of 6 events/);
+    assert.doesNotMatch(details, /Same save|Saved file restored/);
+  }
+  const missingId = trace();
+  delete missingId[5].sandboxId;
+  assert.match(render(missingId), /Incomplete · 5 of 6 events/);
+  assert.doesNotMatch(render(missingId, true), /Saved file restored/);
+  assert.match(render(trace(), false, 'stopped'), /Incomplete · 6 of 7 events/);
+  const unsigned = [...trace(), {...trace()[1], sandboxId: null, time: '2026-12-12T07:00:08.000Z'}];
+  assert.match(render(unsigned, true, 'stopped'), /Incomplete · 6 of 7 events/);
+  const mismatched = trace();
+  mismatched[4].sandboxId = oldId;
+  assert.match(render(mismatched), /Restore not verified/);
+  assert.doesNotMatch(render(mismatched), /Incomplete|Same save/);
 });

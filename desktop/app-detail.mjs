@@ -15,6 +15,38 @@ function validEvent(event) {
     (event.sha256 == null || (typeof event.sha256 === 'string' && sha256.test(event.sha256)));
 }
 
+function observedSave(event) {
+  return ['Save observed on Disk', 'Saved progress changed', 'Saved file restored'].includes(event.phase);
+}
+
+// Missing evidence and contradictory evidence call for different next steps.
+function failedCheck(events, start, status) {
+  const current = events.slice(Math.max(0, start));
+  const checked = current.find(event => event.phase === 'Save checked before launch');
+  const matched = current.find(event => event.phase === 'Saved file restored');
+  if (!checked && !matched) return;
+  if (status === 'starting') return 'Checking the save…';
+  const previous = events.slice(0, Math.max(0, start));
+  const hashes = [
+    previous.findLast(observedSave),
+    previous.findLast(event => event.phase === 'Sandbox stopped'),
+    checked, matched,
+  ];
+  const required = [
+    ...hashes.map(event => event?.sandboxId && event.sha256),
+    current.find(event => ['Sandbox launched', 'Sandbox restarted'].includes(event.phase))?.sandboxId,
+    current.find(event => event.phase === 'Private preview opened')?.sandboxId,
+  ];
+  if (status === 'stopped') {
+    const final = current.findLast(event => event.phase === 'Sandbox stopped');
+    required.push(final?.sandboxId && final.sha256);
+  }
+  const found = required.filter(Boolean).length;
+  if (found < required.length) return 'Incomplete · ' + found + ' of ' + required.length + ' events';
+  if (hashes.some(event => event.sha256 !== checked.sha256)) return 'Save hashes disagree.';
+  return 'Restore not verified.';
+}
+
 // Only the latest open can supply the verdict. A save match says nothing about a rendered board.
 function restore(app, events) {
   if (!app.saveFile || !['running', 'stopped'].includes(app.status)) return;
@@ -27,8 +59,7 @@ function restore(app, events) {
   const replaced = launch.sandboxId !== stop.sandboxId;
   if (launch.phase !== (replaced ? 'Sandbox launched' : 'Sandbox restarted')) return;
   const detail = app.saveFile + ' · SHA-256 ' + stop.sha256;
-  const observation = events.slice(0, start - 1).findLast(event =>
-    ['Save observed on Disk', 'Saved progress changed', 'Saved file restored'].includes(event.phase));
+  const observation = events.slice(0, start - 1).findLast(observedSave);
   if (!observation || observation.time > stop.time || observation.sandboxId !== stop.sandboxId ||
       observation.sha256 !== stop.sha256 || observation.detail !== detail) return;
   if ([check, match].some(event => event.sha256 !== stop.sha256 || event.detail !== detail)) return;
@@ -59,9 +90,8 @@ export function appDetail(add, app, historyOpen) {
     if (result.advanced) add('Progress saved again.');
   }
   const openIndex = events.findLastIndex(event => event.phase === 'Open requested');
-  const incomplete = !result && events.slice(Math.max(0, openIndex)).some(event =>
-    event.phase === 'Saved file restored' && event.sandboxId);
-  if (incomplete) add('Restore check incomplete.', 'label');
+  const problem = !result && failedCheck(events, openIndex, app.status);
+  if (problem) add(problem, 'label');
   if (!historyOpen) {
     add(labels[app.status] || 'Checking sandbox…', result ? 'muted' : 'label');
     if (app.status === 'error') {
@@ -70,7 +100,7 @@ export function appDetail(add, app, historyOpen) {
       if (error?.phase === 'Stop unconfirmed') add('Stop unconfirmed. Retry Stop app.');
       else if (error?.phase === 'Save lock held') add('Sandbox stopped. Retry Stop app to release the save.');
       else if (error?.phase === 'Preview unavailable' && error.detail) add(error.detail);
-    } else if (app.saveFile && app.status === 'stopped' && !result && !incomplete &&
+    } else if (app.saveFile && app.status === 'stopped' && !result && !problem &&
         events.at(-1)?.phase === 'Sandbox stopped' && events.at(-1).sha256) {
       add('Save found on Archil Disk.');
     }
@@ -90,7 +120,7 @@ export function appDetail(add, app, historyOpen) {
   }
   if (!events.length) add('No sandbox events recorded yet.');
   for (const [index, event] of events.entries()) {
-    const phase = incomplete && index >= openIndex && event.phase === 'Saved file restored'
+    const phase = problem && index >= openIndex && event.phase === 'Saved file restored'
       ? 'Restore not verified' : event.phase;
     add(phase + ' · ' + event.time.slice(11, 19) + ' UTC', 'label');
     if (event.detail) add(event.detail);
