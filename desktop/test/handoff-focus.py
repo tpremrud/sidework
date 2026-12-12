@@ -26,6 +26,10 @@ elif action == "show":
     print(json.dumps(next(row for row in state["runs"] if row["id"] == sys.argv[2])))
 else:
     assert action in ("run", "sync")
+    target = next(project for project in state["projects"] if project["name"] == sys.argv[2])
+    if sys.argv[3:] != ["--expect-config", target["config_digest"]]:
+        print(json.dumps({"error": "Project settings changed."}), file=sys.stderr)
+        sys.exit(1)
     with (data / "calls").open("a") as log:
         print(action, sys.argv[2], file=log)
     print(json.dumps({"id":action + "-receipt"}))
@@ -34,7 +38,8 @@ else:
     calls.touch()
 
     def publish(names, backend="local"):
-        projects = [dict(name=name, config=dict(backend=backend)) for name in names]
+        token = ("a" if backend == "archil" else "b") * 64
+        projects = [dict(name=name, config=dict(backend=backend), config_digest=token) for name in names]
         runs = [dict(project=name, id=name.lower(), kind="check", sequence=i,
                      task=name + " check", status="ready", result=name + " passed", attempt=1)
                 for i, name in enumerate(names, 1)]
@@ -70,7 +75,7 @@ else:
         assert calls.read_text().splitlines() == expected
         # A name can be reused with a different worker before the next timer tick.
         publish(["Arbor", "Garden", "Pond"], backend="archil")
-        press(b"r", "Project unavailable")
+        press(b"r", "Project unavailable", "Project settings changed")
         assert calls.read_text().splitlines() == expected
         press(b"p", "Project: Arbor", "Archil")
         press(b"s", "Submitted sync-receipt")

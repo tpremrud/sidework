@@ -23,7 +23,7 @@ function call(...args) {
 
 function clean(value) { return String(value || '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' '); }
 
-const projectKey = project => JSON.stringify([project.name, project.config]);
+const projectKey = project => JSON.stringify([project.name, project.config_digest]);
 const runKey = item => item.id;
 
 // Select the first arrival once. A lost selection stays unavailable until the reader moves.
@@ -65,6 +65,7 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
   const index = items.findIndex(item => item.id === selectedRun);
   const project = projects[projectIndex];
   const item = items[index];
+  const canSubmit = typeof project?.config_digest === 'string' && /^[a-f0-9]{64}$/.test(project.config_digest);
   const worker = project?.config?.backend;
   const backend = worker === 'archil' ? ' · Archil' : worker === 'local' ? ' · Local' : '';
   useEffect(() => {
@@ -116,16 +117,15 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
       }
       if (ch === 'i') { setAnswers([]); setInput(''); setMessage(''); }
       if (ch === 'd') setMessage('Controller launch requested. Log: ' + call('start').log);
-      if ((ch === 's' || ch === 'r') && project) {
-        // The runtime can replace a project's worker under the same name between refreshes.
-        const matches = call('projects').filter(row => row.name === project.name);
-        if (matches.length !== 1 || projectKey(matches[0]) !== selectedProject) {
+      if ((ch === 's' || ch === 'r') && canSubmit) {
+        try {
+          const receipt = call(ch === 's' ? 'sync' : 'run', project.name, '--expect-config', project.config_digest);
+          setMessage('Submitted ' + receipt.id);
+        } catch (error) {
           selectProject(null);
-          setMessage('');
-          refresh();
-          return;
+          setMessage(error.message.startsWith('Project settings changed') ?
+            'Project settings changed.' : 'No receipt. Check runs before retrying.');
         }
-        setMessage('Submitted ' + call(ch === 's' ? 'sync' : 'run', project.name).id);
         refresh();
       }
       if (ch === 'p' && projects.length) {
@@ -143,9 +143,10 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
   if (preview) return h(Box,{flexDirection:'column'},h(Text,null,'Import ' + clean(preview.project)), h(Text,null,preview.files.map(clean).join(' · ')),h(Text,null,'Enter sync selected files · Esc cancel'),h(Text,null,clean(message)));
   return h(Box,{flexDirection:'column',height,overflow:'hidden'},
     h(Text,{bold:true},'Project handoffs'),
-    h(Text,{dimColor:true},'i import · d start controller · p project' + (project ? ' · s sync · r run' : '')),
+    h(Text,{dimColor:true},'i import · d start controller · p project' + (canSubmit ? ' · s sync · r run' : '')),
     project ? h(Text,null,'Project: ' + middleText(clean(project.name), width - 9 - backend.length) + backend) :
       h(Text,null,selectedProject === null ? 'Project unavailable · p choose' : 'Project: none'),
+    project && !canSubmit && h(Text,null,'Update SideWork to run or sync.'),
     !project && projects.length > 0 && h(Text,null,projects.length + (projects.length === 1 ? ' project' : ' projects')),
     h(Text,null,row ? (index+1)+'/'+items.length+'  '+clean(row.project)+'  '+clean(row.status) :
       selectedRun === null ? 'Run unavailable · ↑↓ choose' : 'No submitted runs'),

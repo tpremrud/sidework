@@ -11,7 +11,7 @@ import sys
 import time
 
 from backend import Backend
-from store import connect, now, read_selection, reconcile, register, submission_definition, submit, view, work_one
+from store import connect, now, projects, read_selection, reconcile, register, submission_definition, submit, view, work_one
 from worker import safe_name
 
 HERE = Path(__file__).resolve()
@@ -112,6 +112,7 @@ def main():
         p = commands.add_parser(name)
         p.add_argument("project")
         p.add_argument("--key", help="Use the same key to retrieve the receipt for the same submission")
+        p.add_argument("--expect-config", help="Require the config_digest shown by projects")
     commands.add_parser("projects")
     p = commands.add_parser("runs")
     p.add_argument("--metadata-only", action="store_true", help="List recorded statuses without opening result files")
@@ -145,9 +146,9 @@ def main():
                 return submit(db, args.project, args.key, False, config=config, confirmation=args.preview)
             return register(db, args.project, config)
         if args.cmd in {"sync", "run"}:
-            return submit(db, args.project, args.key, args.cmd == "run")
+            return submit(db, args.project, args.key, args.cmd == "run", expected_config=args.expect_config)
         if args.cmd == "projects":
-            return [{**dict(r), "config": json.loads(r["config"])} for r in db.execute("SELECT * FROM projects ORDER BY name")]
+            return projects(db)
         if args.cmd == "runs":
             return [view(home, r, include_text=not args.metadata_only)
                     for r in db.execute("SELECT * FROM runs ORDER BY seq DESC")]
