@@ -2,6 +2,7 @@
 // and serve a real loopback app that persists one piece of user-visible state.
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {appendFile, readFile, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -50,6 +51,8 @@ class Sandbox {
 
   async run(command, {env}) {
     await log('run');
+    if (await flag('block-run')) throw new Error('command failed');
+    if (await flag('rewrite-on-run')) await writeFile(save, '0');
     assert.equal(command, 'node server.mjs');
     assert.equal(env.SIDEWORK_SAVE_DIR, '/mnt/app-data');
     server = createServer(async (req, res) => {
@@ -79,6 +82,15 @@ async function checksum() {
 
 export class Archil {
   disks = {get: async id => ({id, exec: async command => {
+    if (command.includes('.sidework-writer')) {
+      const prefix = '/mnt/archil/' + 'sidework/apps/';
+      const local = command.replaceAll(/\/mnt\/archil\/sidework\/apps\/[0-9a-f]{24}/g, process.env.TEST_CLOUD);
+      assert.ok(!local.includes(prefix));
+      try {
+        execFileSync('/bin/sh', ['-c', local], {stdio: 'ignore'});
+        return {exitCode: 0};
+      } catch { return {exitCode: 1}; }
+    }
     if (command.includes('sha256sum')) {
       assert.match(command, /\/mnt\/archil\/sidework\/apps\/[a-f0-9]{24}\/save.txt/);
       assert.equal(JSON.parse(await readFile(resource)).status, 'stopped');
@@ -94,6 +106,10 @@ export class Archil {
       const previous = await readIfPresent(resource);
       if (!previous) return [];
       const saved = JSON.parse(previous);
+      if (await flag('barrier')) {
+        await log('listed');
+        while (await flag('barrier')) await new Promise(resolve => setTimeout(resolve, 10));
+      }
       return (!name || saved.name === name) && saved.labels.sidework === labels.sidework ? [new Sandbox(saved)] : [];
     },
     create: async ({name, labels, mounts, memSizeMiB}) => {

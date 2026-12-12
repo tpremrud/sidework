@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createHash} from 'node:crypto';
 import {fork} from 'node:child_process';
-import {mkdtemp, mkdir, readFile, realpath, rm, writeFile} from 'node:fs/promises';
+import {cp, mkdtemp, mkdir, readFile, realpath, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
@@ -41,12 +41,12 @@ async function counter(t) {
     ARCHIL_API_KEY: 'fixture', SIDEWORK_ARCHIL_MODULES: sdk};
   const state = async () => JSON.parse(await readFile(join(app.dir, 'state.json')));
   const entrypoint = fileURLToPath(new URL('../archil.mjs', import.meta.url));
-  function invoke(action) {
-    const child = fork(entrypoint, [action, root], {env, silent: true, execArgv: []});
+  function invoke(action, library = env.SIDEWORK_DATA_DIR) {
+    const child = fork(entrypoint, [action, root], {env: {...env, SIDEWORK_DATA_DIR: library}, silent: true, execArgv: []});
     launched.add(child);
     const ended = new Promise(resolve => child.once('exit', code => {launched.delete(child); resolve(code);}));
     const ready = new Promise(resolve => child.once('message', resolve));
-    return {ended, ready};
+    return {ended, ready, child};
   }
   async function address(call) {
     const message = await Promise.race([call.ready, call.ended.then(() => null)]);
@@ -284,3 +284,64 @@ test('cancelling during directory creation keeps the exclusive reservation for r
   assert.equal(await next.ended, 0);
   assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop']);
 });
+
+test('two copied registrations racing after discovery cannot start two writers', {timeout: 15_000}, async t => {
+  const {tmp, root, invoke, address, toggle, operations} = await counter(t);
+  const first = invoke('open');
+  await address(first);
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 0);
+  const library = join(tmp, 'copy');
+  await cp(join(tmp, 'library'), library, {recursive: true});
+  const config = join(root, 'sidework-app.json');
+  const manifest = JSON.parse(await readFile(config));
+  await writeFile(config, JSON.stringify({...manifest, image: 'node:24-alpine'}));
+  await registerApp(root);
+  await toggle('barrier');
+  const copies = [join(tmp, 'library'), library];
+  const pair = copies.map(dir => invoke('open', dir));
+  for (let i = 0; i < 150; i++) {
+    if ((await operations()).filter(op => op === 'listed').length === 2) break;
+    await delay(20);
+  }
+  assert.equal((await operations()).filter(op => op === 'listed').length, 2);
+  await toggle('barrier', false);
+  const results = await Promise.all(pair.map(call => call.ready));
+  const winner = results.findIndex(reply => reply.type === 'preview-ready');
+  assert.equal(results.filter(reply => reply.type === 'preview-ready').length, 1);
+  assert.equal((await operations()).filter(op => op === 'run').length, 2);
+  await invoke('stop', copies[winner]).ended;
+  assert.equal(await pair[winner].ended, 0);
+  assert.equal(await pair[1 - winner].ended, 1);
+});
+
+test('standalone stop after a crash reads the quiescent save and allows a safe retry', {timeout: 15_000}, async t => {
+  const {invoke, address, state} = await counter(t);
+  const first = invoke('open');
+  await fetch(await address(first), {method: 'POST'});
+  first.child.kill('SIGKILL');
+  await first.ended;
+  assert.equal(await invoke('stop').ended, 0);
+  assert.equal((await state()).saveDigest, createHash('sha256').update('1').digest('hex'));
+  const retry = invoke('open');
+  assert.equal(await (await fetch(await address(retry))).text(), '1');
+  await invoke('stop').ended;
+  assert.equal(await retry.ended, 0);
+});
+
+for (const fault of ['block-run', 'rewrite-on-run']) {
+  test(fault + ' after a matching preflight cannot claim a restored preview', {timeout: 15_000}, async t => {
+    const {invoke, address, state, toggle, rejectOpen} = await counter(t);
+    const first = invoke('open');
+    await fetch(await address(first), {method: 'POST'});
+    await invoke('stop').ended;
+    assert.equal(await first.ended, 0);
+    const original = (await state()).saveDigest;
+    await toggle(fault);
+    await rejectOpen();
+    const failed = await state();
+    assert.equal(failed.saveDigest, original);
+    assert.ok(failed.events.some(event => event.phase === 'Save checked before launch'));
+    assert.ok(!failed.events.some(event => event.phase === 'Saved file restored'));
+  });
+}

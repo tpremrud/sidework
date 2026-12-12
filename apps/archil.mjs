@@ -121,6 +121,15 @@ async function run() {
     : 'sw-app-' + hash(state.owner + '\n' + app.image).slice(0, 20);
   const subdirectory = 'sidework/apps/' + hash(state.owner).slice(0, 24);
   const remoteSave = '/mnt/app-data';
+  const diskSave = '/mnt/archil/' + subdirectory;
+  const writer = diskSave + '/.sidework-writer';
+  async function releaseWriter() {
+    const token = state.writer.token;
+    assert.match(token, /^[0-9a-f-]{36}$/);
+    const result = await disk.exec('rmdir -- ' + quote(writer + '/' + token) + ' && rmdir -- ' + quote(writer));
+    assert.equal(result.exitCode, 0);
+    delete state.writer;
+  }
   const opts = {timeoutSeconds: 15};
   function verifySandbox(item, expectedId) {
     assert.ok(item && item.name === name && item.labels?.sidework === state.owner);
@@ -158,13 +167,13 @@ async function run() {
     assert.equal(result.exitCode, 0, 'Could not inspect saved file on Disk');
     if (!result.stdout.trim()) return;
     assert.match(result.stdout.trim(), /^[a-f0-9]{64}  -$/);
-    return result.stdout.slice(0, 64);
+    return result.stdout.trim().slice(0, 64);
   }
   async function observeSave(mode) {
     if (!app.saveFile) return;
     const restoring = mode === 'restore';
     const digest = mode === 'stopped'
-      ? await readDigest(disk, '/mnt/archil/' + subdirectory)
+      ? await readDigest(disk, diskSave)
       : await readDigest(sandbox, remoteSave);
     if (!digest) {
       assert.ok(!state.saveDigest, 'Previously verified save is missing');
@@ -204,6 +213,11 @@ async function run() {
     const existing = await findSandbox();
     if (action === 'stop') {
       assert.ok(existing, 'Could not confirm the recorded sandbox');
+      if (state.directoryReady) assert.ok(state.writer?.token, 'No writer to stop in this library');
+      if (state.writer?.token) {
+        disk = await archil.disks.get(ARCHIL_DISK_ID);
+        assert.equal(disk.id, ARCHIL_DISK_ID);
+      }
       sandbox = existing;
       return;
     }
@@ -211,28 +225,27 @@ async function run() {
     state.diskId = ARCHIL_DISK_ID;
     state.region = ARCHIL_REGION;
     if (stopRequested()) return;
-    if (!existing || app.saveFile) {
-      stage = 'prepare the app data directory';
-      disk = await archil.disks.get(ARCHIL_DISK_ID);
-      assert.equal(disk.id, ARCHIL_DISK_ID);
-      if (firstOpen && !state.directoryReady) {
-        assert.ok(!existing);
-        const made = await disk.exec('mkdir -p -- /mnt/archil/sidework/apps && mkdir -- ' +
-          quote('/mnt/archil/' + subdirectory));
-        assert.equal(made.exitCode, 0, 'Could not reserve a new Disk directory');
-        state.directoryReady = true;
-        await publish(statePath, state);
-      }
-    }
+    stage = 'prepare the app data directory';
+    disk = await archil.disks.get(ARCHIL_DISK_ID);
+    assert.equal(disk.id, ARCHIL_DISK_ID);
     assert.ok(!existing || !firstOpen);
+    if (firstOpen && !state.directoryReady) {
+      const made = await disk.exec('mkdir -p -- /mnt/archil/sidework/apps && mkdir -- ' + quote(diskSave));
+      assert.equal(made.exitCode, 0, 'Could not reserve a new Disk directory');
+      state.directoryReady = true;
+      await publish(statePath, state);
+    }
     if (stopRequested()) return;
-    // Leave a durable claim across a crash or an ambiguous create response.
+    // Copies of a library do not share SQLite locks. Only one mkdir can claim the save.
+    stage = 'reserve the save for one writer';
+    const claim = await disk.exec('mkdir -- ' + quote(writer) + ' && mkdir -- ' + quote(writer + '/' + generation));
+    assert.equal(claim.exitCode, 0, 'Another preview holds the save');
     state.sandboxName = name;
     state.sandboxId = existing?.id;
-    state.writer = true;
+    state.writer = {token: generation, saveFile: app.saveFile};
     await publish(statePath, state);
     if (stopRequested()) {
-      delete state.writer;
+      await releaseWriter();
       return;
     }
     if (existing) {
@@ -292,6 +305,7 @@ async function run() {
       if (stopRequested()) return;
       await record('Saved file restored', app.saveFile + ' · SHA-256 ' + restored, undefined, restored);
     }
+    state.writer.ready = true;
     state.url = tunnel.url;
     await record('Private preview opened', 'Ready for play through the local tunnel', 'running');
     notifyUI({type: 'preview-ready', url: state.url});
@@ -313,6 +327,7 @@ async function run() {
         error.message === 'Saved file receipt is inconsistent' ||
         error.message === 'Saved file changed while stopped' ||
         error.message === 'Previously verified save is missing') message = error.message + '.';
+    else if (stage === 'reserve the save for one writer') message = 'Save busy. Stop the original preview before retrying.';
     else if (error.message === 'A previous sandbox may still be running') message = 'Stop unconfirmed. Retry Stop app before opening.';
     else if (Number.isInteger(error.status)) message += ' Archil returned HTTP ' + error.status + '.';
     else if (error.code === 'ENOENT' || error.code === 'ERR_MODULE_NOT_FOUND') message += ' A required local file is missing.';
@@ -331,15 +346,24 @@ async function run() {
       }
       if (sandbox) {
         await stopSandbox();
-        delete state.writer;
-        const wasRunning = state.status === 'running';
+        const wasRunning = state.writer?.ready;
         if (wasRunning) {
           try {
+            assert.equal(state.writer.saveFile, app.saveFile);
             await observeSave('stopped');
           } catch {
             errored = true;
             process.exitCode = 1;
             await record('Preview unavailable', 'Could not verify the final save on Disk.', 'error');
+          }
+        }
+        if (state.writer?.token) {
+          try {
+            await releaseWriter();
+          } catch {
+            await record('Save lock held', 'Sandbox stopped. Retry Stop app to release the save.', 'error');
+            process.exitCode = 1;
+            return;
           }
         }
         await record('Sandbox stopped', 'Archil confirmed stopped', errored ? 'error' : 'stopped',
