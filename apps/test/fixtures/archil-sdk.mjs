@@ -89,6 +89,11 @@ export class Archil {
       try {
         execFileSync('/bin/sh', ['-c', local], {stdio: 'ignore'});
       } catch { return {exitCode: 1}; }
+      if (command.startsWith('mkdir') && await flag('hold-claim')) {
+        await log('reserved');
+        while (await flag('hold-claim')) await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      if (command.includes('rmdir') && await flag('lost-release')) throw new Error('lost response');
       if (command.startsWith('mkdir') && await flag('lost-claim')) throw new Error('lost response');
       return {exitCode: 0};
     }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -123,12 +123,14 @@ async function run() {
   const remoteSave = '/mnt/app-data';
   const diskSave = '/mnt/archil/' + subdirectory;
   const writer = diskSave + '/.sidework-writer';
+  const {dev, ino, birthtimeNs} = await stat(app.dir, {bigint: true});
+  const library = hash([app.dir, dev, ino, birthtimeNs].join('/'));
   async function releaseWriter() {
     const token = state.writer.token;
     assert.match(token, /^[0-9a-f-]{36}$/);
     const own = quote(writer + '/' + token);
     const release = 'rmdir -- ' + own + ' && rmdir -- ' + quote(writer);
-    const result = await disk.exec(state.writer.claiming ? 'if test -d ' + own + '; then ' + release + '; fi' : release);
+    const result = await disk.exec('if test -d ' + own + '; then ' + release + '; fi');
     assert.equal(result.exitCode, 0);
     delete state.writer;
   }
@@ -206,11 +208,20 @@ async function run() {
     if (state.diskId && (state.diskId !== ARCHIL_DISK_ID || state.region !== ARCHIL_REGION)) {
       throw new Error('Use the original Disk and region for this app');
     }
+    if (state.writer && state.writer.library !== library) throw new Error('Stop the preview from its original library');
     if (action === 'open' && state.writer) throw new Error('A previous sandbox may still be running');
     const previousId = state.sandboxId;
     const priorSave = state.events.findLast(event => event?.sha256);
     if (action === 'open' && priorSave && priorSave.sha256 !== state.saveDigest) {
       throw new Error('Saved file receipt is inconsistent');
+    }
+    if (action === 'stop' && state.writer?.releasing) {
+      disk = await archil.disks.get(ARCHIL_DISK_ID);
+      assert.equal(disk.id, ARCHIL_DISK_ID);
+      const failed = state.writer.releasing === 'error';
+      await releaseWriter();
+      await record('Save lock released', 'Sandbox already stopped', failed ? 'error' : 'stopped');
+      return;
     }
     const existing = await findSandbox();
     if (action === 'stop') {
@@ -247,7 +258,7 @@ async function run() {
     if (stopRequested()) return;
     // Copies of a library do not share SQLite locks. Only one mkdir can claim the save.
     stage = 'reserve the save for one writer';
-    state.writer = {token: generation, saveFile: app.saveFile, claiming: true};
+    state.writer = {token: generation, library, saveFile: app.saveFile, claiming: true};
     await publish(statePath, state);
     const claim = await disk.exec('mkdir -- ' + quote(writer) + ' && mkdir -- ' + quote(writer + '/' + generation));
     if (claim.exitCode !== 0) {
@@ -338,6 +349,7 @@ async function run() {
     state.url = null;
     let message = 'Could not ' + stage + '.';
     if (error.message === 'Use the original Disk and region for this app' ||
+        error.message === 'Stop the preview from its original library' ||
         error.message === 'Saved file receipt is inconsistent' ||
         error.message === 'Saved file changed while stopped' ||
         error.message === 'Previously verified save is missing') message = error.message + '.';
@@ -374,6 +386,8 @@ async function run() {
         }
         if (state.writer?.token) {
           try {
+            state.writer.releasing = errored ? 'error' : 'stopped';
+            await publish(statePath, state);
             await releaseWriter();
           } catch {
             await record('Save lock held', 'Sandbox stopped. Retry Stop app to release the save.', 'error');
@@ -383,7 +397,7 @@ async function run() {
         }
         await record('Sandbox stopped', 'Archil confirmed stopped', errored ? 'error' : 'stopped',
           wasRunning && !errored ? state.saveDigest : undefined);
-      } else if (!errored) {
+      } else if (!errored && state.status === 'starting') {
         await record('Open cancelled', 'No sandbox started', 'stopped');
       }
     } catch {

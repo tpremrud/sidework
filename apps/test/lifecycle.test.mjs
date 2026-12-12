@@ -366,3 +366,42 @@ test('a lost reply after reserving a save can release only its own reservation',
   await writeFile(join(foreign, 'intact'), 'untouched');
   assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop']);
 });
+
+test('an in-flight copy cannot release the reservation that the original launcher awaits', {timeout: 15_000}, async t => {
+  const {tmp, invoke, toggle, operations, address} = await counter(t);
+  await toggle('hold-claim');
+  const first = invoke('open');
+  for (let i = 0; i < 150; i++) {
+    if ((await operations().catch(() => [])).includes('reserved')) break;
+    await delay(20);
+  }
+  assert.equal((await operations()).at(-1), 'reserved');
+  const other = join(tmp, 'snapshot');
+  await cp(join(tmp, 'library'), other, {recursive: true});
+  assert.equal(await invoke('stop', other).ended, 1);
+  await toggle('hold-claim', false);
+  await address(first);
+  assert.equal(await invoke('stop', other).ended, 1);
+  assert.equal(await invoke('stop').ended, 0);
+  assert.equal(await first.ended, 0);
+  assert.equal((await operations()).filter(op => op === 'stop').length, 1);
+});
+
+test('retry after a lost release reply does not stop a newer writer or adopt later data', {timeout: 15_000}, async t => {
+  const {tmp, invoke, toggle, operations, address, state} = await counter(t);
+  await toggle('lost-release');
+  const first = invoke('open');
+  await fetch(await address(first), {method: 'POST'});
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 1);
+  assert.equal((await state()).events.at(-1).phase, 'Save lock held');
+  await toggle('lost-release', false);
+  const foreign = join(tmp, '.sidework-writer', 'other-library');
+  await mkdir(foreign, {recursive: true});
+  await writeFile(join(tmp, 'save.txt'), '2');
+  assert.equal(await invoke('stop').ended, 0);
+  assert.equal((await state()).saveDigest, createHash('sha256').update('1').digest('hex'));
+  assert.equal((await state()).status, 'stopped');
+  assert.equal((await operations()).filter(op => op === 'stop').length, 1);
+  await writeFile(join(foreign, 'intact'), 'untouched');
+});
