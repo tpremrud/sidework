@@ -14,6 +14,7 @@ import sqlite3
 import sys
 import time
 import unicodedata
+from urllib.error import URLError
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 import uuid
 
@@ -340,7 +341,8 @@ def tick(db, now, collector=None, requested=None):
                 db.execute("INSERT INTO mentions VALUES(?,?)", (ident, url))
             record_update(db, ident, new_urls)
     except Exception as exc:
-        if isinstance(exc, (TimeoutError, ConnectionError)):
+        reason = exc.reason if isinstance(exc, URLError) else exc
+        if isinstance(reason, (TimeoutError, ConnectionError)):
             status, note = "interrupted", "Source response unconfirmed"
         else:
             status, note = "failed", "Could not verify this collection"

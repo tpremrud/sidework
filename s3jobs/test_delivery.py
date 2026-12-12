@@ -458,3 +458,15 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         self.assertEqual((latest["topic"], latest["count"]), ("sea", 0))
         self.assertEqual(interrupted["status"], "interrupted")
         self.assertEqual(interrupted["last_good"]["id"], prior["id"])
+
+    def test_transport_wrapped_timeout_is_uncertain_without_a_second_dispatch(self):
+        from urllib.error import URLError
+
+        previous = feed.tick(self.db, 100, source(ATLAS))
+        with patch("discover.urlopen", side_effect=URLError(TimeoutError())) as request, \
+                patch.dict(os.environ, {"SIDEWORK_FEED_BACKEND": "local"}):
+            result = feed.tick(self.db, 3700)
+            self.assertEqual(feed.tick(self.db, 3701)["status"], "idle")
+        self.assertEqual(request.call_count, 1)
+        self.assertEqual(result["status"], "interrupted")
+        self.assertEqual(feed.show(self.db)["briefs"][0]["last_good"]["id"], previous["id"])
