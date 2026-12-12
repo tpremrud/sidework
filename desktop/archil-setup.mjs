@@ -85,14 +85,22 @@ function runnerSteps(runner, disk) {
   const {disk:variable} = runnerSettings[runner];
   const unset = runtimeOverrides(runner, process.env).map(key => 'Unset ' + key);
   return [
+    ...(!app ? [
+      'Ordinary jobs · archil==0.26.0',
+      'Run experiment (live) needs a separate Python 3.11+ env with archil==0.26.1.',
+    ] : []),
     ...unset,
     ...(process.env.ARCHIL_API_KEY ? ['Unset ARCHIL_API_KEY for files'] : []),
     disk ? 'ARCHIL_REGION=' + disk.region : 'Set ARCHIL_REGION.',
     'Set ' + variable, disk?.id || 'Use the full Disk ID.',
-    ...(app ? ['Point SIDEWORK_ARCHIL_KEY_FILE', 'at a private regional key.', 'npm ci --prefix apps'] :
-      ['Use a private regional key at', '~/.config/sidework/', 'archil-api-key', 'Set SIDEWORK_PYTHON to Python', 'with archil==0.26.0.']),
-    'Restart from that shell.',
-    ...(unset.length ? [] : ['Old projects keep their Disk.']),
+    ...(app ? [
+      'Point SIDEWORK_ARCHIL_KEY_FILE', 'at a private regional key.', 'npm ci --prefix apps',
+      'Restart from that shell.',
+      ...(unset.length ? [] : ['Old projects keep their Disk.']),
+    ] : [
+      'Use a private regional key at', '~/.config/sidework/', 'archil-api-key',
+      'Set SIDEWORK_PYTHON. Restart.',
+    ]),
   ];
 }
 
@@ -163,24 +171,26 @@ function screen(page, width) {
       ], footer:['v Verify access', back]};
     case 'result': {
       const {app, job} = page.runners;
+      const jobVisible = job === 'Visible';
       const {checked, visible} = page.summary;
       return {title:profile || visible ? 'Disk visible' : 'Disk not verified', lines:[
         ...(profile ? [rowText('CLI account · ' + account, width)] : ['Private key · No CLI login']),
         rowText(disk.name || 'Disk', width - 10) + ' ' + diskTag(disk), 'Disk region · ' + disk.region,
         ...(!page.unsaved ? [''] : []), 'This shell',
         (checked < 2 ? 'Incomplete · ' : '') + checked + ' of 2 checked',
-        'App  ' + app, 'Job  ' + job,
+        'App  ' + app, 'Job  ' + job + (jobVisible ? ' · Disk only' : ''),
         ...(visible < 2 ? ['Runner setup required'] : []),
         ...(profile && visible < 2 ? ['CLI keys stay with the CLI.'] : []),
-        'Compute untested.',
+        jobVisible ? 'Experiments & compute untested' : 'Compute untested.',
         ...(page.unsaved ? [page.unsaved] : []),
       ], footer:[steps, 'c Change · Esc Projects']};
     }
     case 'steps': {
       const source = page.previous;
       const selected = source.disk || source.disks?.[source.index];
-      return {title:page.runner === 'app' ? 'App setup' : 'Job setup',
-        lines:runnerSteps(page.runner, selected), footer:[steps, back]};
+      const app = page.runner === 'app';
+      return {title:app ? 'App setup' : 'Job setup · one env per shell',
+        lines:runnerSteps(page.runner, selected), footer:app ? [steps, back] : ['1 App steps · Esc Back']};
     }
   }
 }

@@ -100,13 +100,33 @@ export class Archil {
         press(b"2", "Unset ARCHIL_API_KEY", "SIDEWORK_ARCHIL_DISK_ID", "SIDEWORK_PYTHON", "Esc Back")
         press(ESC, "Private key")
         assert not commands.exists()
-    print(f"PASS {width}×{height} · conflicts, SDK timeout, ambiguous failure, denial, private key precedence")
+
+    # Simulate only the metadata response in this terminal's disposable copy.
+    (app / "desktop/archil-job-check.py").write_text('print("Visible")\n')
+    with launch(ARCHIL_REGION=options["ARCHIL_REGION"], ARCHIL_API_KEY="test-env",
+                SIDEWORK_ARCHIL_DISK_ID=options["ARCHIL_DISK_ID"]), terminal() as fd:
+        setup()
+        press(b"j", "› Sign in with browser")
+        press(b"j", "› Use private key")
+        press(ENTER, "› Job")
+        press(ENTER, "v Verify access")
+        result = press(b"v", "Job  Visible", "Incomplete", "1 of 2 checked")
+        assert "Job  Visible · Disk only" in result and "Experiments & compute untested" in result, result
+        guide = press(b"2", "Job setup", "Esc Back")
+        assert "Ordinary jobs · archil==0.26.0" in guide, guide
+        explanation = "Run experiment (live) needs a separate Python 3.11+ env with archil==0.26.1"
+        assert explanation in " ".join(guide.split()) and "one env per shell" in guide, guide
+        assert "SIDEWORK_PYTHON" in guide and "SIDEWORK_ARCHIL_DISK_ID" in guide, guide
+        assert "Scroll" not in guide and "Unset ARCHIL_API_KEY" in guide, guide
+        press(ESC, "Job  Visible · Disk only")
+        assert not commands.exists()
+    print(f"PASS {width}×{height} · conflicts, SDK timeout, ambiguous failure, denial, private key precedence, job and live experiment scopes")
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
-        app = root / "app"
-        integrated = flow["prepare"](app)
         for width, height in [(34, 18), (95, 28)]:
+            app = root / f"app-{width}"
+            integrated = flow["prepare"](app)
             run(root, app, integrated, width, height)
