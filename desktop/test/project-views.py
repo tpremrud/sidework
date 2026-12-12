@@ -14,12 +14,7 @@ read_frame = first["HELPERS"]["read_frame"]
 
 def check(app, library, width, height):
     with terminal(app, library, width, height) as fd:
-        def see(*words):
-            return read_frame(fd, width, height, lambda f: all(w in f for w in words))
-
-        def press(key, *words):
-            os.write(fd, key)
-            return see(*words)
+        see, press = first["HELPERS"]["controls"](fd, width, height)
 
         see("› Snake", "Enter View restore")
         for _ in range(2):

@@ -59,6 +59,18 @@ def read_frame(master, width, height, ready):
     raise AssertionError(f"Timed out waiting for the {width} × {height} viewport:\n{frame}")
 
 
+def controls(fd, width, height):
+    """Read whole Ink frames after a real key or a group of keys in one terminal write."""
+    def see(*words):
+        return read_frame(fd, width, height, lambda frame: all(word in frame for word in words))
+
+    def press(keys, *words):
+        os.write(fd, keys)
+        return see(*words)
+
+    return see, press
+
+
 @contextmanager
 def terminal(app, library, width, height, *, with_resize=False):
     master, slave = pty.openpty()

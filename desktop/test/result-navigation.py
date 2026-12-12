@@ -15,12 +15,7 @@ page_down, page_up = b"\x1b[6~", b"\x1b[5~"
 def check(library, width, height):
     replacement = ROOT / "snake/recovery/trial-3/trace.json"
     with helper["terminal"](ROOT, library, width, height) as fd:
-        def see(*words):
-            return helper["read_frame"](fd, width, height, lambda f: all(word in f for word in words))
-
-        def press(key, *words):
-            os.write(fd, key)
-            return see(*words)
+        see, press = helper["controls"](fd, width, height)
 
         see("› Snake", "Enter View restore")
         top = press(b"\r", "3 rounds matched", "Home/End")

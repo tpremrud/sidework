@@ -83,12 +83,7 @@ def check(home, legacy, width, height):
     with patch.dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"],
                     REX_BLOCK="fixture", SNAKE_PREVIEW_LAUNCHER=str(tools / "preview")), \
             terminal(app, library, width, height) as fd:
-        def see(*words):
-            return read_frame(fd, width, height, lambda f: all(w in f for w in words))
-
-        def press(key, *words):
-            os.write(fd, key)
-            return see(*words)
+        see, press = first["HELPERS"]["controls"](fd, width, height)
 
         def history(origin):
             screen = press(b"l", "Run history", "Fixture ready")
@@ -247,12 +242,7 @@ else:
     print(json.dumps({"id":"fixture", "log":"fixture"}))
 """)
     with terminal(app, library, width, height, with_resize=True) as (fd, resize):
-        def see(*words):
-            return read_frame(fd, width, height, lambda f: all(word in f for word in words))
-
-        def press(keys, *words):
-            os.write(fd, keys)
-            return see(*words)
+        see, press = first["HELPERS"]["controls"](fd, width, height)
 
         def shrink():
             resize(26, 7)
@@ -333,12 +323,7 @@ def overlapping_apps(home, width, height):
     (registry / "app.json").write_text(json.dumps(
         dict(name="Pond", root=str(pond.resolve()), id=app_id, version="b" * 64)))
     with terminal(app, library, width, height) as fd:
-        def see(*words):
-            return read_frame(fd, width, height, lambda f: all(w in f for w in words))
-
-        def press(keys, *words):
-            os.write(fd, keys)
-            return see(*words)
+        see, press = first["HELPERS"]["controls"](fd, width, height)
 
         see("› Garden")
         press(b"\r", "Opening private preview")
