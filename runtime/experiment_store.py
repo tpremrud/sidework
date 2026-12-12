@@ -1,0 +1,212 @@
+"""Durable confirmation, attempts and verified receipts for the experiment queue."""
+from contextlib import contextmanager
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+from uuid import uuid4
+
+from experiment_plan import directory, read_at, require
+from store import connect, now
+from worker import digest, encoded
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS experiments(
+    id TEXT PRIMARY KEY, confirmation TEXT UNIQUE NOT NULL, manifest TEXT NOT NULL,
+    cases TEXT NOT NULL, status TEXT NOT NULL, submitted_at TEXT NOT NULL,
+    started_at TEXT, finished_at TEXT, canceled INTEGER DEFAULT 0,
+    peak INTEGER DEFAULT 0, receipt TEXT);
+CREATE TABLE IF NOT EXISTS experiment_jobs(
+    run TEXT NOT NULL, slot INTEGER NOT NULL, case_index INTEGER NOT NULL,
+    variant TEXT NOT NULL, state TEXT NOT NULL, attempt INTEGER DEFAULT 0,
+    output_hash TEXT, grade TEXT, error TEXT, PRIMARY KEY(run, slot));
+CREATE TABLE IF NOT EXISTS experiment_events(
+    cursor INTEGER PRIMARY KEY, run TEXT NOT NULL, slot INTEGER, attempt INTEGER,
+    at TEXT NOT NULL, state TEXT NOT NULL, detail TEXT);
+CREATE INDEX IF NOT EXISTS experiment_history ON experiment_events(run, cursor);
+"""
+
+
+@contextmanager
+def database(home, create=False):
+    if create:
+        db = connect(home)
+        db.executescript(SCHEMA)
+    else:
+        file = home / "controller.sqlite"
+        if not file.exists():
+            yield None
+            return
+        db = sqlite3.connect(file.as_uri() + "?mode=ro", uri=True, timeout=5)
+        db.row_factory = sqlite3.Row
+        db.execute("BEGIN")
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='experiments'").fetchone():
+            db.close()
+            yield None
+            return
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def event(db, run, state, job=None, detail=None):
+    db.execute("INSERT INTO experiment_events(run,slot,attempt,at,state,detail) VALUES(?,?,?,?,?,?)",
+               (run, job["slot"] if job else None, job["attempt"] if job else None, now(), state, detail))
+
+
+def get_run(db, run):
+    row = db and db.execute("SELECT * FROM experiments WHERE id=?", (run,)).fetchone()
+    require(row is not None, "Unknown experiment")
+    return row
+
+
+def submit(home, manifest, cases, key):
+    require(re.fullmatch("[0-9a-f]{32}", key), "Use a new confirmation key")
+    with database(home, create=True) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        previous = db.execute("SELECT id,manifest FROM experiments WHERE confirmation=?", (key,)).fetchone()
+        if previous:
+            require(json.loads(previous["manifest"])["digest"] == manifest["digest"],
+                    "This confirmation already belongs to another plan")
+            return previous["id"], False
+        run = uuid4().hex
+        db.execute("""INSERT INTO experiments(id,confirmation,manifest,cases,status,submitted_at)
+                      VALUES(?,?,?,?,'queued',?)""",
+                   (run, key, json.dumps(manifest), json.dumps(cases), now()))
+        event(db, run, "submitted")
+        for index in range(len(cases)):
+            for arm, variant in enumerate(manifest["spec"]["variants"]):
+                slot = index * 2 + arm
+                db.execute("""INSERT INTO experiment_jobs(run,slot,case_index,variant,state)
+                              VALUES(?,?,?,?,'queued')""", (run, slot, index, variant["id"]))
+                event(db, run, "queued", {"slot": slot, "attempt": 0})
+        return run, True
+
+
+def jobs(db, run):
+    return [dict(r) for r in db.execute("SELECT * FROM experiment_jobs WHERE run=? ORDER BY slot", (run,))]
+
+
+def move(db, job, state, *, error=None, output_hash=None, grade=None):
+    """Only the active attempt can advance. Accepted jobs have no outgoing transition."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if state == "starting" and get_run(db, job["run"])["canceled"]:
+            state = "canceled"
+        changed = db.execute("""UPDATE experiment_jobs SET state=?,error=?,output_hash=coalesce(?,output_hash),
+                                grade=?,attempt=attempt+? WHERE run=? AND slot=? AND state=? AND attempt=?
+                                AND state NOT IN ('complete','canceled')""",
+                             (state, error, output_hash, json.dumps(grade) if grade else None,
+                              int(state == "starting"), job["run"], job["slot"], job["state"], job["attempt"]))
+        require(changed.rowcount == 1, "A newer attempt already owns this job")
+        job.update(state=state, attempt=job["attempt"] + int(state == "starting"))
+        event(db, job["run"], state, job, error)
+        if state == "running":
+            db.execute("""UPDATE experiments SET peak=max(peak,(SELECT count(*) FROM experiment_jobs
+                          WHERE run=experiments.id AND state='running')) WHERE id=?""", (job["run"],))
+
+
+def output_name(job):
+    return f"job-{job['slot'] + 1}-attempt-{job['attempt']}.json"
+
+
+@contextmanager
+def result_dir(manifest, run, create=False):
+    require(re.fullmatch("[a-f0-9]{32}", run), "Invalid run ID")
+    path = Path(manifest["results"]) / run
+    with directory(path.anchor, path.parts[1:], create) as fd:
+        yield fd
+
+
+def save(manifest, run, name, data):
+    """Publish completely written bytes without replacing any earlier output."""
+    with result_dir(manifest, run, True) as folder:
+        tmp = ".pending-" + uuid4().hex
+        fd = os.open(tmp, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600, dir_fd=folder)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            try:
+                os.link(tmp, name, src_dir_fd=folder, dst_dir_fd=folder)
+            except FileExistsError:
+                require(read_at(folder, name, len(data)) == data, "Saved bytes differ")
+        finally:
+            os.unlink(tmp, dir_fd=folder)
+    return digest(data)
+
+
+def checked_read(manifest, run, name, checksum):
+    with result_dir(manifest, run) as fd:
+        raw = read_at(fd, name, 4 * 1024 * 1024)
+    require(digest(raw) == checksum, "Saved bytes changed")
+    return json.loads(raw)
+
+
+def snapshot(db, row):
+    run, manifest, cases = row["id"], json.loads(row["manifest"]), json.loads(row["cases"])
+    entries = jobs(db, run)
+    report = {k: row[k] for k in ("id", "status", "submitted_at", "started_at", "finished_at", "peak")}
+    spec = manifest["spec"]
+    report["cancel_requested"] = bool(row["canceled"])
+    report.update(name=spec["name"], backend=spec["compute"]["backend"], total=manifest["jobs"],
+                  model_calls=0, manifest=manifest, jobs=entries, cases=cases, graded=0, passed=0)
+    if row["started_at"]:
+        start = datetime.fromisoformat(row["started_at"])
+        end = datetime.fromisoformat(row["finished_at"] or now())
+        report["elapsed_seconds"] = max(0, (end - start).total_seconds())
+    if row["receipt"]:
+        try:
+            checked_read(manifest, run, "receipt.json", row["receipt"])
+        except (ValueError, OSError):
+            report.update(status="damaged", error="Receipt missing or changed")
+    for job in entries:
+        if job["state"] != "complete":
+            continue
+        try:
+            payload = checked_read(manifest, run, output_name(job), job["output_hash"])
+            job["answer"] = payload["answer"]
+            job.update(json.loads(job.pop("grade")))
+            report["graded"] += 1
+            report["passed"] += int(job["passed"])
+        except (ValueError, OSError, KeyError):
+            job.update(state="damaged", error="Output missing or changed", grade=None)
+            report["status"] = "damaged"
+    if report["status"] == "damaged":
+        report.update(graded=0, passed=0)
+        for job in entries:
+            job.pop("passed", None)
+    report["events"] = [dict(e) for e in db.execute("""SELECT cursor,at,slot,attempt,state,detail
+        FROM experiment_events WHERE run=? ORDER BY cursor""", (run,))]
+    report["cursor"] = report["events"][-1]["cursor"]
+    return report
+
+
+def cancel(home, run):
+    with database(home, create=True) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = get_run(db, run)
+        if not row["finished_at"] and not row["canceled"]:
+            db.execute("UPDATE experiments SET canceled=1 WHERE id=?", (run,))
+            event(db, run, "cancel_requested")
+        return not row["finished_at"]
+
+
+def read_runs(home, run=None):
+    with database(home) as db:
+        if run:
+            return snapshot(db, get_run(db, run))
+        if not db:
+            return []
+        summaries = []
+        for row in db.execute("SELECT * FROM experiments ORDER BY rowid DESC LIMIT 100"):
+            record = snapshot(db, row)
+            summaries.append({key: record[key] for key in (
+                "id", "name", "backend", "status", "submitted_at", "started_at", "finished_at",
+                "total", "graded", "passed", "peak", "cursor")})
+        return summaries

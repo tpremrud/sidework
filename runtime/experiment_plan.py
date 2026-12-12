@@ -187,7 +187,8 @@ def plan(path):
     cases = saved_cases(data, count, variants)
     manifest = {
         "spec": spec, "reads": [str(root / location.name), str(root / name)], "results": str(root / results),
-        "hashes": {"yaml": digest(raw), "data": digest(data)},
+        "hashes": {"yaml": digest(raw), "data": digest(data),
+                   "grader": digest(Path(__file__).with_name("experiment_grader.py").read_bytes())},
         "case_ids": [c["case_id"] for c in cases], "jobs": jobs, "model_calls": 0, "cost_usd": "0.00",
     }
     return {**manifest, "digest": digest(encoded(manifest))}, cases

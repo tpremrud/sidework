@@ -1,4 +1,5 @@
 """Run the same experiment commands Projects uses against disposable files."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -6,6 +7,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from uuid import uuid4
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -98,3 +101,99 @@ class ExperimentTest(unittest.TestCase):
         self.inputs.symlink_to(outside)
         self.command("preview", self.path, error="input file")
         self.assertFalse(self.library.exists())
+
+    def confirm(self, preview=None, key=None, *options, error=None):
+        preview = preview or self.command("preview", self.path)
+        return self.command("confirm", self.path, "--digest", preview["digest"],
+                            "--key", key or uuid4().hex, *options, error=error)
+
+    def wait_for_run(self, run_id):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            run = self.command("show", run_id)
+            if run["finished_at"]:
+                return run
+            time.sleep(0.02)
+        self.fail(run)
+
+    def test_two_wrong_answers_can_finish_and_reopen(self):
+        request = self.confirm()
+        run = self.wait_for_run(request["id"])
+        self.assertEqual(run["status"], "complete")
+        self.assertEqual((run["graded"], run["passed"], run["total"]), (2, 0, 2))
+        self.assertEqual([j["answer"]["issued"] for j in run["jobs"]], [82265, 3260])
+        self.assertEqual(run["jobs"][0]["reference"], {"eft": 1290, "checks": 66, "issued": 1356})
+        self.assertEqual(run["model_calls"], 0)
+        self.assertLessEqual(run["submitted_at"], run["started_at"])
+        self.assertLessEqual(run["started_at"], run["finished_at"])
+        self.assertTrue(1 <= run["peak"] <= 2)
+        receipt = self.folder / "results" / run["id"] / "receipt.json"
+        self.assertEqual(json.loads(receipt.read_text())["id"], run["id"])
+        self.inputs.unlink()
+        self.path.unlink()
+        self.assertEqual(self.command("show", run["id"]), run)
+        self.assertEqual(self.command("list")[0]["id"], run["id"])
+
+    def test_recheck_after_edit_and_rerun_on_exact_new_bytes(self):
+        preview = self.command("preview", self.path)
+        case = json.loads(self.inputs.read_text())
+        case["saved_answers"]["documents"]["issued"] = 1356
+        case["saved_answers"]["with-note"] = dict(eft=1290, checks=66, issued=1356)
+        self.inputs.write_text(json.dumps(case))
+        self.confirm(preview, error="Inputs changed")
+        self.assertFalse(self.library.exists())
+        first = self.wait_for_run(self.confirm()["id"])
+        self.assertEqual((first["passed"], first["graded"]), (1, 2))
+        self.assertFalse(first["jobs"][0]["passed"])
+        second = self.wait_for_run(self.confirm()["id"])
+        self.assertNotEqual(first["id"], second["id"])
+        self.assertEqual(self.command("show", first["id"]), first)
+        self.assertEqual(len(list((self.folder / "results").iterdir())), 2)
+
+    def test_concurrent_confirmation_creates_one_run_and_one_attempt_each(self):
+        preview, key = self.command("preview", self.path), uuid4().hex
+        with ThreadPoolExecutor(2) as pool:
+            requests = list(pool.map(lambda _: self.confirm(preview, key), range(2)))
+        self.assertEqual(requests[0]["id"], requests[1]["id"])
+        self.assertEqual(sorted(r["created"] for r in requests), [False, True])
+        run = self.wait_for_run(requests[0]["id"])
+        self.assertEqual(len(self.command("list")), 1)
+        self.assertEqual([job["attempt"] for job in run["jobs"]], [1, 1])
+        self.assertEqual([event["state"] for event in run["events"]].count("started"), 1)
+        self.command("work", run["id"])
+        self.assertEqual(self.command("show", run["id"]), run)
+
+    def test_damage_clears_the_verdict_in_history_and_detail(self):
+        run = self.wait_for_run(self.confirm()["id"])
+        folder = self.folder / "results" / run["id"]
+        for path in [folder / "job-1-attempt-1.json", folder / "receipt.json"]:
+            saved = path.read_bytes()
+            path.write_bytes(saved + b" ")
+            self.assertEqual(self.command("list")[0]["status"], "damaged")
+            damaged = self.command("show", run["id"])
+            self.assertEqual(damaged["graded"], 0)
+            self.assertNotIn("passed", damaged["jobs"][0])
+            path.unlink()
+            self.assertEqual(self.command("show", run["id"])["status"], "damaged")
+            path.write_bytes(saved)
+            self.assertEqual(self.command("show", run["id"]), run)
+
+    def test_replaced_results_folder_cannot_redirect_writes(self):
+        receipt = self.confirm(None, None, "--queue-only")
+        (self.folder / "results").symlink_to(self.root)
+        self.command("work", receipt["id"])
+        run = self.command("show", receipt["id"])
+        self.assertEqual(run["status"], "failed")
+        self.assertFalse((self.root / run["id"]).exists())
+        self.assertEqual(run["graded"], 0)
+
+    def test_cancel_queued_work_only_changes_the_selected_run(self):
+        first = self.confirm(None, None, "--queue-only")["id"]
+        second = self.confirm(None, None, "--queue-only")["id"]
+        self.command("cancel", first)
+        stopped = self.wait_for_run(first)
+        self.assertEqual(stopped["status"], "canceled")
+        self.assertEqual([j["attempt"] for j in stopped["jobs"]], [0, 0])
+        self.assertEqual(self.command("show", second)["status"], "queued")
+        self.command("resume", second)
+        self.assertEqual(self.wait_for_run(second)["graded"], 2)
