@@ -168,3 +168,40 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(latest["last_good"]["finished"], first["finished"])
         self.assertEqual(latest["last_good"]["new_urls"], [ATLAS])
         self.assertLessEqual(len(state["briefs"]), 30)
+
+    def test_expired_worker_observes_interruption_and_cannot_replace_the_prior_brief(self):
+        first = feed.tick(self.db, 100, source(ATLAS))
+        dispatches = []
+
+        def delayed(topic):
+            dispatches.append(topic)
+            with closing(feed.connect()) as other:
+                self.assertEqual(feed.tick(other, 4001, delayed)["status"], "idle")
+            return source(STARS)(topic)
+
+        late = feed.tick(self.db, 3700, delayed)
+        self.assertEqual(late["status"], "interrupted")
+        with closing(feed.connect()) as reader:
+            self.assertEqual(feed.tick(reader, 4002, delayed)["status"], "idle")
+            state = feed.show(reader)
+        self.assertEqual(dispatches, ["Astronomy"])
+        self.assertEqual([b["status"] for b in state["briefs"]], ["interrupted", "ready"])
+        self.assertEqual(state["briefs"][0]["last_good"]["id"], first["id"])
+        self.assertEqual([a["url"] for a in state["articles"]], [ATLAS])
+
+    def test_response_lost_after_dispatch_is_never_retried_for_the_same_slot(self):
+        attempts = []
+
+        def uncertain(topic):
+            attempts.append(topic)
+            raise TimeoutError("A private source timed out")
+
+        result = feed.tick(self.db, 100, uncertain)
+        self.assertEqual(result["status"], "interrupted")
+        with closing(feed.connect()) as reopened:
+            self.assertEqual(feed.tick(reopened, 100, uncertain)["status"], "idle")
+            self.assertEqual(feed.tick(reopened, 3699, uncertain)["status"], "idle")
+            latest = feed.show(reopened)["briefs"][0]
+        self.assertEqual(latest["status"], "interrupted")
+        self.assertNotIn("private", latest["note"])
+        self.assertEqual(attempts, ["Astronomy"])

@@ -259,25 +259,25 @@ def tick(db, now, collector=None, requested=None):
                         db.execute("INSERT INTO article_anchors VALUES(?,?)", (url, fragment))
                 db.execute("INSERT INTO mentions VALUES(?,?)", (ident, url))
             record_update(db, ident, new_urls)
-        return {
-            "id": ident,
-            "status": "ready",
-            "topic": topic,
-            "count": len(by_url),
-            "new_count": len(new_urls),
-            "new_urls": new_urls,
-            "artifact": artifact,
-        }
     except Exception as exc:
-        note = clean(str(exc)) if isinstance(exc, ValueError) else type(exc).__name__
+        if isinstance(exc, (TimeoutError, ConnectionError)):
+            status, note = "interrupted", "Source response unconfirmed"
+        else:
+            status, note = "failed", "Could not verify this collection"
         with db:
             changed = db.execute(
-                "UPDATE briefs SET finished=?,status='failed',note=? WHERE id=? AND status='collecting'",
-                (int(time.time()), note, ident),
+                "UPDATE briefs SET finished=?,status=?,note=? WHERE id=? AND status='collecting'",
+                (int(time.time()), status, note, ident),
             )
             if changed.rowcount:
                 record_update(db, ident)
-        return {"id": ident, "status": "failed", "topic": topic, "error": note}
+
+    # A competing tick may already have closed this claim while the source was away.
+    result = receipt(db.execute(BRIEF_DETAILS + " WHERE b.id=?", (ident,)).fetchone())
+    result["topic"] = topic
+    if result["status"] != "ready":
+        result["error"] = result["note"]
+    return result
 
 
 def imported(db, value):
@@ -338,6 +338,11 @@ def show(db):
         db.execute("RELEASE reading_list")
 
 
+BRIEF_DETAILS = """SELECT b.*,t.name,u.sequence,u.new_urls
+                   FROM briefs b JOIN topics t ON t.id=b.topic
+                   LEFT JOIN brief_updates u ON u.brief=b.id"""
+
+
 def receipt(row):
     brief = dict(row)
     if brief["new_urls"] is not None:
@@ -349,14 +354,11 @@ def receipt(row):
 
 
 def recent_briefs(db):
-    details = """SELECT b.*,t.name,u.sequence,u.new_urls
-                 FROM briefs b JOIN topics t ON t.id=b.topic
-                 LEFT JOIN brief_updates u ON u.brief=b.id"""
     newest = " ORDER BY u.sequence DESC, b.started DESC, b.rowid DESC"
-    briefs = [receipt(row) for row in db.execute(details + newest + " LIMIT 30")]
+    briefs = [receipt(row) for row in db.execute(BRIEF_DETAILS + newest + " LIMIT 30")]
     if briefs and briefs[0]["status"] != "ready":
         last = db.execute(
-            details + " WHERE b.topic=? AND b.status='ready'" + newest + " LIMIT 1",
+            BRIEF_DETAILS + " WHERE b.topic=? AND b.status='ready'" + newest + " LIMIT 1",
             (briefs[0]["topic"],),
         ).fetchone()
         if last is not None:
@@ -437,7 +439,7 @@ def main():
         elif args.action == "mark":
             result = mark(db, args.url, args.feedback, args.title)
     print(json.dumps(result))
-    return int(result.get("status") == "failed")
+    return int(result.get("status") in ("failed", "interrupted"))
 
 
 if __name__ == "__main__":
