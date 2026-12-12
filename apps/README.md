@@ -40,3 +40,9 @@ Set `ARCHIL_REGION` and `ARCHIL_DISK_ID` to your existing regional Disk and set 
 5. Use **l** on the card to read the lifecycle and save trace. Use **g** to choose or open the project's existing Codex chat.
 
 The preview URL is local to the Mac. Run the owner walkthrough in a fresh browser session to verify that the app retrieves its state from the Disk. Loading a prepared app trusts it to read and write its own mounted save directory.
+
+## Check recovery
+
+A normal resume restarts the registered sandbox when it is still available. If the sandbox is gone, Open can create a new one and check the same save before starting the app. SideWork never deletes a user's sandbox during this flow. [Inspect three recorded replacements and verify them offline](../snake/recovery/README.md).
+
+Keep one writer per save. If Stop is unconfirmed or the final Disk read fails, retry **Stop app** from the original library. A separate copy of a library cannot release an in-flight writer. If a mismatch persists, keep the verified save and investigate before making more changes. A save check compares bytes. Check the application's own display in a clean browser to confirm where play actually resumes.
