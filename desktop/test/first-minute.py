@@ -33,7 +33,8 @@ def check(app, library, width, height):
             os.write(fd, key)
             return screen(*expected)
 
-        screen('› Snake · Score 1 restored', 'Enter View restore result', 'Recorded on Archil')
+        brief = screen('› Snake · Score 1 restored', 'Enter View restore result', 'Recorded on Archil')
+        assert 'Tab' in brief.splitlines()[0], brief
         press(b'v', 'Django compatibility')
         press(b'\r', 'RECORDED SOURCE')
         press(b'\x1b', 'Django compatibility')
@@ -77,7 +78,7 @@ def check(app, library, width, height):
         press(b'\r', 'Earthrise', 'Esc')
         press(b'\x1b', 'Reading list')
         press(b'\t', '› Treasury · Two answers')
-        press(b'\r', 'Check both on this Mac', 'without a model.')
+        press(b'\r', 'Check both on this Mac', 'Read-only verifier', 'A third worker', 'without a model.')
         press(b'\x1b', '› Treasury')
         press(b'\x1b[B', '› Django', 'Enter Open walkthrough')
         press(b'\r', 'Django compatibility', 'Esc back')

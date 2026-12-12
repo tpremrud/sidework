@@ -49,19 +49,23 @@ function SideWork() {
     ? (projectDetail ? '' : 'h handoffs · ') + projectsHelp({width, detail: projectDetail})
     : exploreHelp({width, detail: articleDetail, editing});
   const rule = () => h(Text, {dimColor: true, wrap: 'truncate-end'}, '─'.repeat(width));
+  const compact = width < 32;
+  const tabHint = width >= 49 ? 'Tab switch  ·  q quit'
+    : width >= 35 ? 'Tab ⇄  q'
+    : width >= 29 ? 'Tab' : '⇥';
   const tabLabel = name => h(Text, {
     key: name,
     bold: tab === name,
     color: tab === name ? 'black' : undefined,
     backgroundColor: tab === name ? accent : undefined,
-  }, ' ' + name + ' ');
+  }, compact ? name : ' ' + name + ' ');
 
   return h(Box, {width: columns, height: rows, flexDirection: 'column', paddingX: small ? 0 : 2},
-    small ? h(Text, null, 'Enlarge pane to 30×9 · q quit') : h(Box, {height: 1},
-      h(Text, {bold: true}, 'SideWork '),
+    small ? h(Text, null, 'Enlarge pane to 30×9 · q quit') : h(Box, {height: 1, columnGap: compact ? 1 : 0},
+      h(Text, {bold: true}, compact ? 'SideWork' : 'SideWork '),
       ['Projects', 'Explore'].map(tabLabel),
       h(Box, {marginLeft: 'auto'}, h(Text, {dimColor: true},
-        editing || projectPanel === 'add-app' ? '' : width >= 49 ? 'Tab switch  ·  q quit' : width >= 35 ? 'Tab ⇄  q' : '⇥'))),
+        handoffs || editing || projectPanel === 'add-app' ? '' : tabHint))),
     !small && rule(),
     h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},
       handoffs && h(Handoffs, {close: () => setHandoffs(false), height}),

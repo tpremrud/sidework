@@ -138,8 +138,8 @@ function cashCheck(add, {error, receipt, result}) {
   add('No guide         ' + billion(receipt.withoutRunbook));
   add('With guide       ' + billion(receipt.withRunbook));
   add('');
-  add('The guide on Archil Disk', 'label');
-  add('A fresh worker read the guide and recomputed the close without a model.');
+  add('Read-only verifier', 'label');
+  add('A third worker read the guide on Archil Disk and recomputed the close without a model.');
   if (result) {
     add('');
     add('How they differed', 'label');
