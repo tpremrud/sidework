@@ -57,6 +57,21 @@ test('a link cannot opt another source, edition or credential into retrieval', a
   assert.deepEqual(readdirSync(root), []);
 });
 
+test('only a status or Retry-After header can block another user request', async t => {
+  const root = library(t);
+  for (const response of [
+    new Response('', {status: 429}),
+    new Response('', {status: 503, headers: {'Retry-After': '120'}}),
+    new Response('', {headers: {'Retry-After': '60'}}),
+  ]) {
+    await assert.rejects(fetchContents(url, async () => response), {name: 'ExaRateLimit'});
+  }
+  await assert.rejects(fetchContents(url, async () => {
+    throw new Error('Exa limit · Link only.');
+  }), {message: 'Link only · Text unavailable.'});
+  assert.deepEqual(readdirSync(root), []);
+});
+
 test('a partial, oversized, rate-limited or failed reply never becomes an article', async t => {
   const root = library(t);
   const incomplete = '# Mutnovsky Volcano - NASA Science\nURL: ' + url +

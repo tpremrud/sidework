@@ -6,7 +6,12 @@ import {storedSummary} from './article-summary.mjs';
 import {dataRoot} from './job-client.mjs';
 
 const unavailable = 'Link only · Text unavailable.';
-const limited = 'Exa limit · Link only.';
+export class ExaRateLimit extends Error {
+  constructor() {
+    super('Exa limit · Link only.');
+    this.name = 'ExaRateLimit';
+  }
+}
 const endpoint = 'https://mcp.exa.ai/mcp';
 
 function matches(body) {
@@ -91,11 +96,12 @@ export async function fetchContents(url, request = fetch) {
         name: 'web_fetch_exa', arguments: {urls: [mutnovsky.url], maxCharacters: 20_000},
       }}),
     });
-    if (response.status === 429 || response.headers.has('retry-after')) throw new Error(limited);
+    if (response.status === 429 || response.headers.has('retry-after')) throw new ExaRateLimit();
     if (!response.ok) throw new Error(unavailable);
     body = await readReply(response);
   } catch (error) {
-    throw new Error(error.message === limited ? limited : unavailable);
+    if (error instanceof ExaRateLimit) throw error;
+    throw new Error(unavailable);
   }
   try {
     save(body);

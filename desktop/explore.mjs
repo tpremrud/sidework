@@ -3,8 +3,7 @@ import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from 'ink';
 import {article, earthrise, mutnovsky, readingFor, readingLines, usableSource} from './article.mjs';
 import {articleList, bookmarkFor, linkTitle, originalLink} from './article-list.mjs';
-import {fetchContents, storedContents} from './article-store.mjs';
-import {summarize} from './article-summary.mjs';
+import {useArticleRequests} from './article-requests.mjs';
 import {ArticleImage, reviewedPng, supportsGraphics} from './graphics.mjs';
 import {readLibrary, saveLink} from './library.mjs';
 import {feed, wakeCollector, visibleText} from './job-client.mjs';
@@ -234,11 +233,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const [filter,setFilter] = useState('Inbox');
   const [draft,setDraft] = useState('');
   const [notice,setNotice] = useState('');
-  const [contents, setContents] = useState();
-  const [fetchNote, setFetchNote] = useState('');
-  const fetching = useRef(false);
-  const [summaryState, setSummaryState] = useState('idle');
-  const summarizing = useRef(false);
+  const {contents, reload, readerUpdate, fetchNote, pending, canRequest,
+    summaryState, retrieve, makeSummary} = useArticleRequests();
   const [busy,setBusy] = useState(false);
   const changing = useRef(false);
   const marking = useRef(new Map());
@@ -265,7 +261,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       const data = await feed(['list']);
       if (request.current !== id) return;
       setState(snapshot(data));
-      setContents(storedContents(mutnovsky.url));
+      reload();
       setListError('');
       setWaitingForSave(false);
       return true;
@@ -275,16 +271,16 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     } finally {
       if (request.current === id) setListReady(true);
     }
-  }, []);
+  }, [reload]);
   useEffect(() => {
     if (!active) return;
-    let pending=false;
+    let polling = false;
     setLegacy(readShelf());
     async function update() {
-      if (pending || changing.current) return;
-      pending=true;
+      if (polling || changing.current) return;
+      polling = true;
       await refresh();
-      pending=false;
+      polling = false;
     }
     update();
     const timer=setInterval(update,3500);
@@ -341,35 +337,6 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const showPreview = active && !detail && !editing && listReady && screen === 'articles' && reading?.summary;
   const previewPng = useMemo(() => showPreview ? reviewedPng(reading) : null, [showPreview, reading?.imageHash]);
   const eligible = selected?.url === mutnovsky.url && !reading && filter !== 'Dismissed';
-  async function makeSummary() {
-    if (summarizing.current || !reading?.bodyHash || reading.summary || filter === 'Dismissed') return;
-    summarizing.current = true;
-    setSummaryState('pending');
-    try {
-      await summarize(reading);
-      setSummaryState('idle');
-    } catch {
-      setSummaryState('failed');
-    } finally {
-      setContents(storedContents(mutnovsky.url));
-      summarizing.current = false;
-    }
-  }
-  async function retrieve() {
-    if (!eligible || fetching.current || fetchNote.startsWith('Exa limit')) return;
-    fetching.current = true;
-    setNotice('');
-    setFetchNote('Getting text from Exa…');
-    try {
-      setContents(await fetchContents(selected.url));
-      setFetchNote('');
-      setSummaryState('idle');
-    } catch (error) {
-      setFetchNote(error.message);
-    } finally {
-      fetching.current = false;
-    }
-  }
   const articleIndex=entries.indexOf(selected);
   const savedNames = new Set(state.topics.map(t => t.name.toLowerCase()));
   const suggestions = [...new Set([...state.suggested, ...state.catalog])]
@@ -500,8 +467,11 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       setChosen(firstArrival || chosen);
       setNotice('');
     }
-    else if(input==='f')void retrieve();
-    else if(input==='m')void makeSummary();
+    else if (input === 'f' && eligible && canRequest) {
+      setNotice('');
+      void retrieve();
+    }
+    else if (input === 'm' && reading?.bodyHash && filter !== 'Dismissed') void makeSummary();
     else if(input==='o' && selected) {
       const attempt = ++openAttempt.current;
       const report = message => {
@@ -510,8 +480,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       openOriginal(target).then(() => report('Opened original.'), () => report('Could not open original.'));
     }
     else if(key.return&&selected){
-      const copy = selected.url === mutnovsky.url ? storedContents(selected.url) : reading;
-      if (selected.url === mutnovsky.url) setContents(copy);
+      const copy = selected.url === mutnovsky.url ? reload() : reading;
       setNotice('');
       setChosen(focused);
       setOpened({...selected, reading: copy});
@@ -526,16 +495,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     else {if(!editing)setEditing('links'); setDraft(old=>((editing?old:'')+text).slice(0,340000));}
   });
   if (detail && opened) {
-    let update = '';
-    if (opened.url === mutnovsky.url && focused === opened.url) {
-      if (!opened.reading) update = contents ? 'Text ready · Esc then Enter' : fetchNote;
-      else if (!opened.reading.summary) {
-        if (contents?.summary) update = 'Summary ready · Esc then Enter';
-        else if (summaryState === 'pending') update = 'Summary pending · Local';
-        else if (summaryState === 'failed') update = 'No summary · Esc to retry';
-      }
-    }
-    const pending = fetching.current || summaryState === 'pending';
+    const update = opened.url === focused ? readerUpdate(opened) : '';
     return h(Reader, {key: opened.url, active, articleRow: opened,
       update: delivery && pending ? '' : update, delivery, width, height, top, left});
   }
@@ -612,7 +572,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       const availability = reading === earthrise ? 'Included · Readable' : reading ? 'Contents saved' : 'Link only';
       const stage = item.is_read ? 'Read' : 'Unread';
       add(item.url === article.url ? 'Included sample · Readable' : availability+' · '+stage,'label');
-      if (!reading) add(eligible && !fetching.current && !fetchNote.startsWith('Exa limit')
+      if (!reading) add(eligible && canRequest
         ? 'o original · f text via Exa' : 'o original', 'quiet');
       if (reading?.bodyHash && !reading.summary) {
         if (summaryState === 'pending') add('Summary pending · Local', 'quiet');
