@@ -147,6 +147,26 @@ class ScoreTest(unittest.TestCase):
             self.assertEqual(bad.returncode, 1)
             self.assertEqual(set(json.loads(bad.stdout)), {"status", "error"})
 
+    def test_public_failure_fixture_has_only_two_contexts_and_unchanged_queue(self):
+        root = Path(__file__).resolve().parent
+        fixture_path = root / "fixtures/study-us-v2.json"
+        packet = json.loads(fixture_path.read_bytes())
+        digest = "8c5b2bb4a42d6e32c9ba1fad019ba143ca834e582352f39450596a8da7c43b36"
+        self.assertEqual(sha(fixture_path.read_bytes()), digest)
+        self.assertEqual([row["id"] for row in packet["queue"] if "query" in row], ["pair-117", "pair-148"])
+        view = root.parents[2] / "runtime/search_review.py"
+        for rule, catches in (("priority", 3), ("irrelevant", 2)):
+            result = subprocess.run([
+                sys.executable, "-IB", str(view), "study-verify", str(fixture_path),
+                "--sha256", digest, "--rule", rule, "--pin", "pair-148",
+            ], capture_output=True, check=True)
+            value = json.loads(result.stdout)
+            self.assertEqual(value["status"], "withheld")
+            self.assertFalse(value["recommend_second_trial"])
+            self.assertEqual(value["urgent_losses"], catches)
+            self.assertEqual(value["queue_sha256"], packet["queue_sha256"])
+            self.assertTrue(value["pin"]["has_context"])
+
     def test_pilot_does_not_grade(self):
         manifest, _, pilot, responses = fixture()
         manifest.pop("sample_counts")

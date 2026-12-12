@@ -206,16 +206,26 @@ def verify_study(path, expected_sha, rule, pin=None, inspect=None):
         manual = failed and index == 0
         risk = row["risk_floor"]
         valid_risk = risk is None if manual else type(risk) is int and 0 <= risk <= 10_000
-        if (not re.fullmatch(r"pair-[0-9]{3}", row["id"]) or type(row["query"]) is not str or not valid_risk):
+        if not re.fullmatch(r"pair-[0-9]{3}", row["id"]) or not valid_risk:
             raise ValueError("invalid queued case")
-        for product in (row["before"], row["after"]):
-            if (set(product) != FIELDS | {"label"} or product["label"] not in set(LABEL_ORDER)
-                    or any(type(value) is not str for value in product.values())):
-                raise ValueError("invalid queued product")
-        category = row["before"]["label"] + row["after"]["label"]
-        if row["transition"] != category:
-            raise ValueError("queued labels differ from the transition")
-        cases[row["id"]] = {**row, "in_filter": category in RULES[rule][0] | RULES[rule][1]}
+        category = row["transition"]
+        if type(category) is not str or len(category) != 2 or set(category) - set(LABEL_ORDER):
+            raise ValueError("invalid queued transition")
+        has_context = "query" in row
+        if has_context:
+            if type(row["query"]) is not str:
+                raise ValueError("invalid query context")
+            for product in (row["before"], row["after"]):
+                if (set(product) != FIELDS | {"label"} or product["label"] not in set(LABEL_ORDER)
+                        or any(type(value) is not str for value in product.values())):
+                    raise ValueError("invalid queued product")
+            if row["before"]["label"] + row["after"]["label"] != category:
+                raise ValueError("queued labels differ from the transition")
+        elif not failed or set(row) != {"id", "transition", "risk_floor", "inspection"}:
+            raise ValueError("missing or unexpected redacted fields")
+        cases[row["id"]] = {
+            **row, "has_context": has_context, "in_filter": category in RULES[rule][0] | RULES[rule][1],
+        }
     priority, reverse = RULES["priority"]
     qualifies = (not failed and sum(row["transition"] in priority for row in queue) >= 5
                  and not any(row["transition"] in reverse for row in queue))
@@ -227,8 +237,10 @@ def verify_study(path, expected_sha, rule, pin=None, inspect=None):
         "input_sha256": actual, "scorer_version": VERSION, "source": SOURCE,
         "provenance": provenance, "coverage": coverage, "sample": packet["sample"], "rule": rule,
         "recommend_second_trial": qualifies,
-        "queue_sha256": packet["queue_sha256"], "case_ids": ids, "queue": [
-            {key: case[key] for key in ("id", "query", "transition", "in_filter", "risk_floor")}
+        "queue_sha256": packet["queue_sha256"], "case_ids": ids,
+        "inspectable_ids": [case["id"] for case in cases.values() if case["has_context"]],
+        "queue": [
+            {key: case.get(key) for key in ("id", "query", "transition", "in_filter", "risk_floor", "has_context")}
             for case in cases.values()
         ],
         "urgent_losses": sum(row["transition"] in losses for row in queue),

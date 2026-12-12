@@ -112,6 +112,16 @@ def diagnostic(manifest_bytes, requests, responses, quarantine):
     }, strict
 
 
+def limit_context(packet, selected):
+    ids = {row["id"] for row in packet["queue"]}
+    if not set(selected) <= ids or len(set(selected)) > 3:
+        raise ValueError("select at most three queued contexts for the exported copy")
+    public_fields = ("id", "transition", "risk_floor", "inspection")
+    queue = [row if row["id"] in selected else {key: row[key] for key in public_fields}
+             for row in packet["queue"]]
+    return {**packet, "queue": queue}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("manifest", "requests", "responses", "output"):
@@ -119,11 +129,14 @@ def main():
     parser.add_argument("--manifest-sha256", required=True)
     parser.add_argument("--responses-sha256", required=True)
     parser.add_argument("--quarantine", required=True)
+    parser.add_argument("--include-context", action="append")
     args = parser.parse_args()
     manifest, requests, responses = (path.read_bytes() for path in (args.manifest, args.requests, args.responses))
     if sha(manifest) != args.manifest_sha256 or sha(responses) != args.responses_sha256:
         parser.error("diagnostic inputs differ from separately pinned evidence")
     packet, strict = diagnostic(manifest, requests, responses, args.quarantine)
+    if args.include_context is not None:
+        packet = limit_context(packet, args.include_context)
     data = json_line(packet)
     if len(data) > 65536:
         parser.error("compact failure packet exceeds 64 KiB")
