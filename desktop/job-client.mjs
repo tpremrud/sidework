@@ -8,7 +8,7 @@ export const root = fileURLToPath(new URL('..', import.meta.url));
 export function dataRoot() {
   return process.env.SIDEWORK_DATA_DIR || join(process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'sidework');
 }
-export function pythonJob(file, args = [], input = '') {
+export function pythonJob(file, args = [], input = '', signal) {
   return new Promise((resolve, reject) => {
     const child = execFile(process.env.SIDEWORK_PYTHON || 'python3', ['-B',join(root,file),...args],
       {timeout:150_000, maxBuffer:8*1024*1024}, (error, stdout, stderr) => {
@@ -19,6 +19,13 @@ export function pythonJob(file, args = [], input = '') {
           reject(new Error(message.slice(0,300)));
         } else resolve(result);
       });
+    if (signal) {
+      // Stop this read-only process even if it ignores the default termination signal.
+      const stop = () => child.kill('SIGKILL');
+      if (signal.aborted) stop();
+      else signal.addEventListener('abort', stop, {once: true});
+      child.once('close', () => signal.removeEventListener('abort', stop));
+    }
     child.stdin.on('error', () => {});
     child.stdin.end(input);
   });
