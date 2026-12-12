@@ -289,7 +289,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   }
   const {all, entries, firstArrival} = articleList(state.articles, legacy.links, state.briefs, filter);
   const latest = !listError && state.briefs[0];
-  const receipts = listError ? [] : briefLines(state.briefs);
+  const inboxRoute = Boolean(filter !== 'Inbox' && firstArrival);
+  const receipts = listError ? [] : briefLines(state.briefs, {width, compact: inboxRoute});
   const delivery = useBriefDelivery({briefs: state === empty ? null : state.briefs, active, detail});
   const quietBrief = latest?.status === 'ready' && (latest.new_count ?? latest.count) === 0;
   const savedPreview = filter === 'Inbox' && quietBrief
@@ -562,19 +563,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   }else{
     add('Reading list · '+filter,'title');
     for (const [index, text] of receipts.entries()) {
-      const route = filter !== 'Inbox' && index === 0 && firstArrival;
-      if (!route) {
-        add(text, 'quiet');
-        continue;
-      }
-      const prefix = 'i Inbox · ';
-      const outcome = prefix.length + text.length <= width ? text
-        : text.replace(/^Latest check · /, 'Latest · ').replace(/ new articles? · /, ' new · ');
-      if (prefix.length + outcome.length <= width) add(prefix + outcome, 'label');
-      else {
-        add('i Inbox', 'label');
-        add(text, 'quiet');
-      }
+      if (inboxRoute && index === 0) add('i Inbox · ' + text, 'label');
+      else add(text, 'quiet');
     }
     pinned = Math.min(lines.length, Math.max(0, count - 5));
     if (filter === 'Inbox' && quietBrief && receipts.length <= 2 && !savedPreview) add('No saved articles.', 'quiet');

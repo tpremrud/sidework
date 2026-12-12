@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import stringWidth from 'string-width';
 import {briefLines, deliveryBadge} from '../brief-delivery.mjs';
 
 const first = {id: 'first', name: 'Night sky', topic: 'night sky', status: 'ready',
@@ -82,7 +83,10 @@ test('unseen arrivals survive more than a full window of later checks', () => {
   const latest = {...first, id: 'latest', new_count: 0, delivery_total: 9, last_added: first};
   assert.equal(deliveryBadge(seen, [latest]), '1 new article · Esc to list');
   assert.equal(deliveryBadge([latest], [latest]), '');
-  assert.match(briefLines([latest]).join(' '), /Latest check.*2 known.*Earlier.*Night sky/);
+  assert.match(briefLines([latest], {width: 91}).join(' '), /Latest check.*2 known.*Earlier.*Night sky/);
+  const narrow = briefLines([latest], {width: 30});
+  assert.match(narrow[2], /^Earlier .* · 1\/2 new · Nig…$/);
+  assert.equal(stringWidth(narrow[2]), 30);
   assert.doesNotMatch(deliveryBadge([latest], [{...latest, id: 'known'}]), /1 new/);
 });
 
@@ -148,5 +152,60 @@ test('an unusable optional issue cannot replace a valid current receipt', () => 
     const latest = [{...first, unresolved}];
     assert.deepEqual(briefLines(latest), briefLines([first]));
     assert.equal(deliveryBadge([], latest), '1 new article · Esc to list');
+  }
+});
+
+test('both faults keep their own previous count and date on a narrow list', () => {
+  const last = {...first, finished: new Date(2026, 11, 11, 17, 59).getTime() / 1000};
+  const lost = {...pending, name: 'Satellite weather', status: 'interrupted', last_good: last};
+  const fog = {...pending, id: 'f', topic: 'fog', name: '沿岸地域の濃霧と気象警報', status: 'failed',
+    last_good: {...last, count: 1, finished: new Date(2026, 11, 9, 6).getTime() / 1000}};
+  const sea = {...first, id: 's', topic: 'sea', name: 'Sea', count: 0, new_count: 0};
+  for (const pair of [[lost, fog], [fog, lost]]) {
+    const narrow = briefLines([sea, ...pair], {width: 30});
+    assert.equal(narrow.length, 4);
+    assert.match(narrow.join('\n'), /Interrupted · Sa… · 2 on 12\/11/);
+    assert.match(narrow.join('\n'), /Failed · 沿.*… · 1 on 12\/9/);
+    const latest = briefLines(pair, {compact: true});
+    assert.equal(latest.length, 4);
+    assert.match(latest[2], pair[0] === lost ? /Last good 2 links, 12\/11/ : /Last good 1 link, 12\/9/);
+    assert.equal(latest[3], narrow[3]);
+    for (const line of [...narrow, ...latest]) assert.ok(stringWidth(line) <= 30, line);
+    const wide = briefLines([sea, ...pair], {width: 91}).join('\n');
+    assert.ok(wide.includes(lost.name) && wide.includes(fog.name));
+    assert.doesNotMatch(wide, /…/);
+  }
+});
+
+test('short labels make room for the filtered Inbox route only where necessary', () => {
+  const added = {...first, id: 'one', count: 1};
+  const quiet = {...first, id: 'empty', count: 0, new_count: 0};
+  for (const [checks, label] of [
+    [[quiet, first], 'Latest · 0 found'],
+    [[first], '1 new · 2 found'],
+    [[added], '1 new article'],
+    [[quiet], 'No new · 0 found'],
+    [[pending], 'Checking sources…'],
+    [[{...pending, status: 'failed'}], 'Collection failed'],
+    [[{...pending, status: 'interrupted'}], 'Check interrupted'],
+  ]) {
+    const full = briefLines(checks);
+    const compact = briefLines(checks, {width: 30, compact: true});
+    assert.equal(compact[0], label);
+    assert.deepEqual(compact.slice(1), full.slice(1));
+    assert.ok(stringWidth('i Inbox · ' + label) <= 30);
+    assert.equal(briefLines(checks, {width: 91, compact: true})[0], full[0]);
+  }
+});
+
+test('topic clipping respects emoji modifiers and combining marks before the prior date', () => {
+  const fog = {...pending, name: 'Mist', status: 'failed'};
+  const latest = {...first, topic: 'sea'};
+  for (const [name, expected] of [['👋🏽🌧️ Rain', '👋🏽…'], ['e\u0301e\u0301e\u0301 Weather', 'e\u0301e\u0301…']]) {
+    const lost = {...pending, id: 'x', topic: 'x', name, status: 'interrupted',
+      last_good: {...first, finished: new Date(2026, 11, 11, 17, 59).getTime() / 1000}};
+    const lines = briefLines([latest, fog, lost], {width: 30});
+    assert.equal(lines[3], 'Interrupted · ' + expected + ' · 2 on 12/11');
+    assert.equal(stringWidth(lines[3]), 30);
   }
 });
