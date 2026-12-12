@@ -1,0 +1,103 @@
+{
+  "source": "Archil",
+  "trial": 2,
+  "revision": "41d7414edfa28b5f71ad7946cef5e1990db8a5f4",
+  "times": {
+    "saved": "2026-12-12T08:29:53.874Z",
+    "stopRequested": "2026-12-12T08:29:54.082Z",
+    "stopped": "2026-12-12T08:29:54.923Z",
+    "retired": "2026-12-12T08:29:54.995Z",
+    "created": "2026-12-12T08:29:56.865Z",
+    "checked": "2026-12-12T08:29:57.202Z",
+    "opened": "2026-12-12T08:29:57.478Z",
+    "verified": "2026-12-12T08:29:58.539Z",
+    "advanced": "2026-12-12T08:29:58.878Z",
+    "stoppedAgain": "2026-12-12T08:29:59.816Z",
+    "cleaned": "2026-12-12T08:30:02.334Z"
+  },
+  "before": {
+    "browser": "e60413ae3bf6a929",
+    "emptyContext": true,
+    "sandbox": "5f10a09b57b67897",
+    "location": "04e735c51931c9534c95a4dd2ebd0c3a0033920c9c28e27d68740309f3f9a912",
+    "save": "dea1c0397200b54f6f824d4a3a91a0db7f28a76c714a2bf470f20a4799b8febc",
+    "canvas": "2786961091daabbeec4714408b845723982178838f163cc080d61695471f7021",
+    "game": {
+      "body": [
+        148,
+        166,
+        165,
+        164
+      ],
+      "direction": "up",
+      "food": 6,
+      "score": 1,
+      "moves": 2,
+      "phase": "playing",
+      "revision": 3
+    },
+    "control": "Resume",
+    "score": "Score 1",
+    "status": "Saved · moves 2",
+    "posts": 3
+  },
+  "stoppedDigest": "dea1c0397200b54f6f824d4a3a91a0db7f28a76c714a2bf470f20a4799b8febc",
+  "beforeLaunchDigest": "dea1c0397200b54f6f824d4a3a91a0db7f28a76c714a2bf470f20a4799b8febc",
+  "after": {
+    "browser": "b3d1ecf890b67a12",
+    "emptyContext": true,
+    "sandbox": "8afc68aeb793297c",
+    "location": "04e735c51931c9534c95a4dd2ebd0c3a0033920c9c28e27d68740309f3f9a912",
+    "save": "dea1c0397200b54f6f824d4a3a91a0db7f28a76c714a2bf470f20a4799b8febc",
+    "canvas": "2786961091daabbeec4714408b845723982178838f163cc080d61695471f7021",
+    "game": {
+      "body": [
+        148,
+        166,
+        165,
+        164
+      ],
+      "direction": "up",
+      "food": 6,
+      "score": 1,
+      "moves": 2,
+      "phase": "playing",
+      "revision": 3
+    },
+    "control": "Resume",
+    "score": "Score 1",
+    "status": "Restored · moves 2",
+    "posts": 0,
+    "stillCanvas": "2786961091daabbeec4714408b845723982178838f163cc080d61695471f7021",
+    "stillMs": 847
+  },
+  "elapsedMs": 4457,
+  "next": {
+    "browser": "b3d1ecf890b67a12",
+    "emptyContext": true,
+    "sandbox": "8afc68aeb793297c",
+    "location": "04e735c51931c9534c95a4dd2ebd0c3a0033920c9c28e27d68740309f3f9a912",
+    "save": "cd5cefb1bc4bfdfdb6d56b69f8bd16e0b7beb58a16ed2028d6f350ba6100c34f",
+    "canvas": "c343f233d98fb3f8b10003da7643bdfcc8408c8de368a4247049f1f6550bb984",
+    "game": {
+      "body": [
+        149,
+        148,
+        166,
+        165
+      ],
+      "direction": "right",
+      "food": 6,
+      "score": 1,
+      "moves": 3,
+      "phase": "playing",
+      "revision": 4
+    },
+    "control": "Resume",
+    "score": "Score 1",
+    "status": "Moves 3",
+    "posts": 1
+  },
+  "finalDigest": "cd5cefb1bc4bfdfdb6d56b69f8bd16e0b7beb58a16ed2028d6f350ba6100c34f",
+  "cleanup": "Both sandboxes and save directory removed"
+}
