@@ -54,7 +54,8 @@ def answer(home, argv):
             sys.exit(1)
         if mode == "slow":
             time.sleep(0.35)
-        return [json.loads((home / "saved/alpha").read_bytes())]
+        rows = ["beta", "alpha"] if (home / "arrival").exists() else ["alpha"]
+        return [json.loads((home / "saved" / name).read_bytes()) for name in rows]
     for name, identity in IDS.items():
         if args == ["experiment", "show", identity]:
             log(home, "show " + name)

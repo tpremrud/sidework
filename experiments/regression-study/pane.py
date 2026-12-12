@@ -19,6 +19,7 @@ import termios
 import time
 
 from fixture import CANARY, IDS, record
+from proposals import LIMIT, expected
 
 HERE = Path(__file__).resolve().parent
 VERSIONS = {
@@ -91,7 +92,9 @@ def observation(frame):
             focus = name
         if "Inspect pair" in frame and identity[:6] in frame:
             opened = name
-    return {"focus": focus, "marked": marked, "label": label, "opened": opened,
+    visible = sorted((frame.index(identity[:6]), name) for name, identity in IDS.items()
+                     if "Saved runs" in frame and identity[:6] in frame)
+    return {"rows": [name for _, name in visible], "focus": focus, "marked": marked, "label": label, "opened": opened,
             "warning": "Could not read saved runs." in frame, "frame": frame}
 
 
@@ -147,6 +150,8 @@ class Pane:
             if (len(rows) == self.height and rows[1].strip() == "─" * (self.width - 4)
                     and rows[-2].strip() == rows[1].strip() and ready(last)):
                 return last
+        if key in (KEYS["up"], KEYS["down"]) and len(self.raw) == start and self.child.poll() is None:
+            return self.frame
         raise RuntimeError(f"Incomplete viewport after {key!r}: {last[-1600:]}")
 
     def start(self):
@@ -164,8 +169,11 @@ class Pane:
         start = time.monotonic()
         if event in MODES:
             (self.home / "mode").write_text(event)
+        elif event == "arrive":
+            (self.home / "arrival").touch()
         else:
-            self.frame = self.screen(KEYS[event], settled)
+            limit = 0.75 if event in ("up", "down") else 6
+            self.frame = self.screen(KEYS[event], settled, limit)
         return {**observation(self.frame), "event": event, "reads": self.calls()[before:],
                 "ms": round((time.monotonic() - start) * 1000)}
 
@@ -191,8 +199,9 @@ def settled(frame):
 
 
 def replay(revision, width, events):
-    if len(events) > 16 or any(event not in KEYS and event not in MODES for event in events):
-        raise ValueError("Unknown or excessive events")
+    if not 1 <= len(events) <= LIMIT:
+        raise ValueError("Invalid event count")
+    expected(events)
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp).resolve()
         home = stage(folder, revision)

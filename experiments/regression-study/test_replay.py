@@ -30,7 +30,6 @@ class TerminalChecks(unittest.TestCase):
                     self.assertEqual(result["exit"], 0)
                     self.assertTrue(result["released"])
 
-
     def test_failed_list_drops_selection_and_recovery_clears_warning(self):
         steps = ["down", "new", "fail", "back", "enter", "back", "tab", "heal", "tab"]
         trace = replay("354d48e", 34, steps)
@@ -42,6 +41,17 @@ class TerminalChecks(unittest.TestCase):
         self.assertFalse(recovered["warning"])
         self.assertEqual(trace["blocked"], [])
         self.assertFalse(trace["leak"])
+
+    def test_newer_arrival_cannot_move_the_selected_target(self):
+        events = ["up", "down", "tab", "arrive", "tab", "down", "enter", "back", "up", "enter"]
+        steps = replay("354d48e", 34, events)["steps"]
+        self.assertEqual(steps[0]["focus"], "yaml")
+        self.assertEqual(steps[4]["rows"], ["beta", "alpha"])
+        self.assertEqual(steps[4]["focus"], "alpha")
+        self.assertEqual(steps[6]["reads"], ["show alpha"])
+        self.assertEqual(steps[6]["opened"], "alpha")
+        self.assertEqual(steps[-1]["reads"], ["show beta"])
+        self.assertEqual(steps[-1]["opened"], "beta")
 
     def test_returns_to_the_same_record(self):
         trace = replay("354d48e", 34, ["down", "enter", "back", "tab", "tab", "enter"])
