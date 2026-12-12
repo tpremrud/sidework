@@ -81,6 +81,16 @@ def test_date(date):
     assert (
         not invalid["complete"] and invalid["completed"] == 2 and invalid["graded"] == 1
     )
+    for token in ("NaN", "Infinity", "-Infinity"):
+        raw = json.dumps(original).replace(str(original["numbers"]["issued"]), token, 1)
+        case = inspect([perfect[0], dict(perfect[1], text=raw)])
+        assert case["graded"] == 1 and paired_outcome(case) == "incomplete"
+    # The envelope can contain JSON escaping for an unpaired surrogate.
+    lone = json.dumps(dict(perfect[1], text=chr(0xD800))).encode()
+    case = score(
+        ids, lone + b"\n" + lines([perfect[0]]), lambda _, t: grade_refund(date, t)
+    )
+    assert case["graded"] == 1 and case["entries"][0]["text_encoding_error"]
     for extra in [perfect[0], dict(perfect[0], id="unknown")]:
         try:
             inspect([*perfect, extra])

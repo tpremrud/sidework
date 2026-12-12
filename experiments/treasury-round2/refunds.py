@@ -38,6 +38,10 @@ def verified_modules():
     return task_text, check
 
 
+def reject_constant(token):
+    raise ValueError("Non-JSON numeric constant: " + token)
+
+
 def unique(pairs):
     value = dict(pairs)
     if len(value) != len(pairs):
@@ -82,7 +86,9 @@ def score(expected, data, grade):
     """An ambiguous exchange fails as a batch. An omitted attempt stays missing."""
     observed = {}
     for line in data.splitlines():
-        record = json.loads(line, object_pairs_hook=unique)
+        record = json.loads(
+            line, object_pairs_hook=unique, parse_constant=reject_constant
+        )
         if not isinstance(record, dict) or not isinstance(record.get("id"), str):
             raise ValueError("Invalid result envelope")
         key = record["id"]
@@ -104,7 +110,14 @@ def score(expected, data, grade):
             "grade": None,
         }
         if record:
-            row["text_sha256"] = digest(record["text"].encode())
+            try:
+                row["text_sha256"] = digest(record["text"].encode())
+            except UnicodeEncodeError:
+                row["text_encoding_error"] = True
+                if record["status"] == "completed":
+                    row["outcome"] = "invalid"
+                entries.append(row)
+                continue
         if record and record["status"] == "completed":
             try:
                 # A renderer can truncate text. Never repair incomplete or malformed JSON.
@@ -132,6 +145,7 @@ def score(expected, data, grade):
 def grade_refund(date, raw):
     _, check = verified_modules()
     case = packet(date)
+    alias = json.loads(raw, object_pairs_hook=unique, parse_constant=reject_constant)
     grade = check(case, raw)
     if (
         tuple(grade["reference"][k] for k in ("eft", "checks", "issued"))
@@ -140,7 +154,6 @@ def grade_refund(date, raw):
         raise RuntimeError("Independent reference disagrees with source-derived key")
     # Pre-results sensitivity check for the specific row_id alias found in seeded review.
     # Keep every original verdict. Never discard extra keys or coerce amounts or periods.
-    alias = json.loads(raw, object_pairs_hook=unique)
     changed = 0
     for cell in alias["evidence"]:
         if isinstance(cell, dict) and set(cell) == {"row_id", "column", "value"}:
