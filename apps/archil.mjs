@@ -53,17 +53,20 @@ async function healthy(url) {
 }
 
 async function reuseTunnel() {
-  if (!process.send) return;
+  if (!process.send && expectedVersion === undefined) return;
   const matches = state => expectedVersion === undefined || state.writer?.version === expectedVersion;
+  function unavailable(message) {
+    if (process.send) notifyUI({type: 'preview-error', message});
+    else console.error(message);
+    if (expectedVersion !== undefined) process.exitCode = 1;
+  }
   let observed = null;
   const deadline = Date.now() + 75_000;
-  while (Date.now() < deadline && process.connected) {
+  while (Date.now() < deadline && (!process.send || process.connected)) {
     const state = await readJson(statePath);
     if (state?.status === 'running' && state.stopVersion !== readVersion.get().version) break;
     if (state?.status === 'running' && !matches(state)) {
-      notifyUI({type: 'preview-error', message: 'App changed. Stop the previous preview before opening this version.'});
-      process.exitCode = 1;
-      return;
+      return unavailable('App changed. Stop the previous preview before opening this version.');
     }
     if (state?.status === 'running' && await healthy(state.url)) {
       const latest = await readJson(statePath);
@@ -73,11 +76,12 @@ async function reuseTunnel() {
         return;
       }
     }
+    if (!process.send) break;
     if (observed && state?.generation === observed && ['error', 'stopped'].includes(state.status)) break;
     observed = state?.generation;
     await delay(300);
   }
-  notifyUI({type: 'preview-error', message: 'The active private preview did not become available. Retry Open app.'});
+  unavailable('The active private preview did not become available. Retry Open app.');
 }
 
 // The counter makes Stop durable even when it arrives before the opening

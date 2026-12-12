@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createHash} from 'node:crypto';
-import {fork} from 'node:child_process';
+import {fork, spawnSync} from 'node:child_process';
 import {cp, mkdtemp, mkdir, readFile, readdir, realpath, rm, rmdir, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -41,6 +41,8 @@ async function counter(t, sharedLibrary) {
     ARCHIL_API_KEY: 'fixture', SIDEWORK_ARCHIL_MODULES: sdk};
   const state = async () => JSON.parse(await readFile(join(app.dir, 'state.json')));
   const entrypoint = fileURLToPath(new URL('../archil.mjs', import.meta.url));
+  const cli = (...expected) => spawnSync(process.execPath, [entrypoint, 'open', root, ...expected],
+    {env, encoding: 'utf8', timeout: 3000});
   function invoke(action, library = env.SIDEWORK_DATA_DIR, ...expected) {
     const child = fork(entrypoint, [action, root, ...expected], {env: {...env, SIDEWORK_DATA_DIR: library}, silent: true, execArgv: []});
     launched.add(child);
@@ -62,7 +64,7 @@ async function counter(t, sharedLibrary) {
     assert.equal(await call.ended, 1);
     assert.equal((await state()).status, 'error');
   }
-  return {version: app.version, root, tmp, library: env.SIDEWORK_DATA_DIR, dir: app.dir, invoke, address, state, toggle, operations, rejectOpen};
+  return {version: app.version, cli, root, tmp, library: env.SIDEWORK_DATA_DIR, dir: app.dir, invoke, address, state, toggle, operations, rejectOpen};
 }
 
 async function changeRegistration(root) {
@@ -136,6 +138,22 @@ test('a new registration cannot reuse the previous version’s tunnel', {timeout
   assert.equal(await invoke('stop').ended, 0);
   assert.equal(await next.ended, 0);
   assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop', 'start', 'run', 'stop']);
+});
+
+test('a direct CLI caller can detect a conflict without the Projects reply channel', {timeout: 15_000}, async t => {
+  const {root, version, cli, invoke, address, operations} = await counter(t);
+  const first = invoke('open');
+  await address(first);
+  assert.equal(cli(version).status, 0);
+  const newer = await changeRegistration(root);
+  assert.equal(cli().status, 0);
+  assert.equal(cli(version).status, 1);
+  const conflict = cli(newer.version);
+  assert.equal(conflict.status, 1);
+  assert.match(conflict.stderr, /Stop the previous preview/);
+  assert.deepEqual(await operations(), ['mkdir', 'create', 'run']);
+  assert.equal(await invoke('stop').ended, 0);
+  assert.equal(await first.ended, 0);
 });
 
 test('a guarded Open cannot assume the version of an older unmarked preview', {timeout: 15_000}, async t => {
