@@ -11,9 +11,13 @@ export function positionFor(url, reading) {
   const directory = join(dataRoot(), 'positions');
   const path = join(directory, digest(reading ? url : 'link\0' + url) + '.json');
   const version = digest(reading?.body?.join('\n\n') ?? url);
+  function checkDirectory() {
+    if (!lstatSync(directory).isDirectory()) throw new Error('Invalid positions directory');
+  }
   return {
     load() {
       try {
+        checkDirectory();
         const file = lstatSync(path);
         if (!file.isFile() || file.size > 1024) return null;
         const record = JSON.parse(readFileSync(path, 'utf8'));
@@ -26,6 +30,7 @@ export function positionFor(url, reading) {
     },
     save({block, offset}) {
       mkdirSync(directory, {recursive: true, mode: 0o700});
+      checkDirectory();
       const temp = join(directory, '.' + randomUUID());
       try {
         writeFileSync(temp, JSON.stringify({version, block, offset}), {flag: 'wx', mode: 0o600});

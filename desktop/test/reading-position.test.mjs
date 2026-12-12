@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
@@ -59,4 +59,20 @@ test('a corrupt bookmark can be replaced without surfacing its contents', t => {
   mark.save({block: 'p1', offset: 3});
   assert.equal(positionFor(url, reading).load().offset, 3);
   assert.equal(readdirSync(dir).length, 1);
+});
+
+test('a replaced positions directory cannot move a saved place outside this library', t => {
+  const dir = library(t);
+  const mark = positionFor(url, reading);
+  mark.save({block: 'p0', offset: 4});
+  const moved = dir + '-moved';
+  renameSync(dir, moved);
+  symlinkSync(moved, dir, 'dir');
+  assert.equal(mark.load()?.warning, 'Could not load position.');
+  assert.throws(() => mark.save({block: 'p1', offset: 9}));
+  unlinkSync(dir);
+  renameSync(moved, dir);
+  assert.equal(mark.load()?.offset, 4);
+  mark.save({block: 'p1', offset: 9});
+  assert.equal(mark.load()?.offset, 9);
 });

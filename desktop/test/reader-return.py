@@ -69,7 +69,36 @@ def check_return(library, width, height):
     print(f'PASS {width}×{height} · Tab, controlled arrival, relaunch, Home, reopen')
 
 
+def check_lost_storage(library, width, height):
+    def press(key, expected):
+        if key:
+            os.write(fd, key)
+        return PTY['read_frame'](fd, width, height, lambda frame: expected in frame)
+
+    marks = library / 'positions'
+    moved = library / 'previous'
+    with PTY['terminal'](ROOT, library, width, height) as fd:
+        press(b'', 'Daily project brief')
+        press(b'\t', 'Earthrise')
+        press(b'\r', 'SIDEWORK SUMMARY')
+        press(b'\x1b[F', 'ORIGINAL')
+        marks.rename(moved)
+        marks.symlink_to(moved, target_is_directory=True)
+        opening = press(b'\x1b[H', 'Position not saved.')
+        assert 'SIDEWORK SUMMARY' in opening, opening
+        press(b'\x1b', 'Reading list')
+        warning = press(b'\r', 'Could not load position.')
+        assert 'o original' in warning, warning
+        press(b'\x1b', 'Reading list')
+        marks.unlink()
+        moved.rename(marks)
+        resumed = press(b'\r', 'ORIGINAL')
+        assert 'under the clouds' in ' '.join(resumed.split()), resumed
+    print(f'PASS {width}×{height} · lost storage warns, reading continues, original position survives')
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
         for columns, rows in [(34, 18), (95, 28)]:
             check_return(Path(tmp) / str(columns), columns, rows)
+            check_lost_storage(Path(tmp) / f'local-{columns}', columns, rows)
