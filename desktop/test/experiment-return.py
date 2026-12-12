@@ -1,9 +1,15 @@
 """Exercise lost receipt acknowledgements and a visible change while cancel is open. No provider."""
+import fcntl
 import json
 import os
 from pathlib import Path
 import runpy
+import select
 import shutil
+import signal
+import struct
+import subprocess
+import termios
 import sys
 import time
 from tempfile import TemporaryDirectory
@@ -41,12 +47,32 @@ class Recovery(unittest.TestCase):
     def show(self, keys, *words):
         if keys:
             os.write(self.fd, keys)
-        return H["read_frame"](self.fd, self.width, self.height, lambda f: all(w in f for w in words))
+        ready = lambda frame: all(word in frame for word in words)
+        if self.width >= 34:
+            return H["read_frame"](self.fd, self.width, self.height, ready)
+        # Below 34 columns Ink omits a gap in the application header.
+        deadline = time.monotonic() + 6
+        received = bytearray()
+        while time.monotonic() < deadline:
+            if select.select([self.fd], [], [], 0.1)[0]:
+                received.extend(os.read(self.fd, 65536))
+                text = H["CSI"].sub(b"", received).decode(errors="replace").replace("\r", "")
+                frame = text[text.rfind("  SideWork"):].strip("\n")
+                if len(frame.splitlines()) == self.height and ready(frame):
+                    return frame
+        self.fail("Missing narrow frame " + repr(words))
 
     def open_run(self, width, height):
         self.width, self.height = width, height
         terminal = H["terminal"](ROOT, self.library, width, height)
-        self.fd = terminal.__enter__()
+        popen = subprocess.Popen
+
+        def watch(*args, **kwargs):
+            self.child = popen(*args, **kwargs)
+            return self.child
+
+        with patch("subprocess.Popen", side_effect=watch):
+            self.fd = terminal.__enter__()
         self.addCleanup(terminal.__exit__, None, None, None)
         self.show(None, "› Snake")
         for _ in range(3):
@@ -115,6 +141,32 @@ else:
         with patch.object(sys, "executable", str(shim)):
             return self.open_run(self.width, self.height)
 
+    def resize(self, width, height):
+        self.width, self.height = width, height
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
+        self.child.send_signal(signal.SIGWINCH)
+
+    def test_resize_withholds_paid_action_until_a_new_review(self):
+        size = self.width, self.height
+        self.open_intercepted_run()
+        self.show(b"u", "y Start queued", "$1.20", "2024-06-12")
+        for width in (34, 30):
+            self.resize(width, 9)
+            self.show(None, "u Review live")
+            frame = self.show(b"\x1b[117u\x1b[121u", "Enlarge", "Esc Back")
+            self.assertNotIn("y Start queued", frame)
+            os.write(self.fd, b"y")
+            time.sleep(0.21)
+            self.assertFalse(self.attempts.exists())
+            self.resize(*size)
+            self.show(None, "u Review live")
+            os.write(self.fd, b"y")
+            time.sleep(0.2)
+            self.assertFalse(self.attempts.exists())
+            self.show(b"u", "y Start queued", "$1.20", "documents", "with-note")
+        self.show(b"y", "u Review live")
+        self.assertEqual(self.attempts.read_text().splitlines(), [self.run])
+
     def test_controller_stopped_while_a_running_screen_is_visible(self):
         frame = self.open_intercepted_run(running=True)
         self.assertIn("Running", frame)
@@ -172,6 +224,7 @@ if __name__ == "__main__":
     for w, h in [(34, 18), (95, 28)]:
         for name, saved in [("test_full_disk_or_lost_reply", True), ("test_full_disk_or_lost_reply", False),
                             ("test_hidden_cancel_cannot_act_after_evidence_damage", False),
+                            ("test_resize_withholds_paid_action_until_a_new_review", False),
                             ("test_controller_stopped_while_a_running_screen_is_visible", False),
                             ("test_starting_queued_live_work_requires_fresh_review", False)]:
             check = Recovery(name)

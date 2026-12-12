@@ -315,7 +315,10 @@ function grid(add, run, index, width, available) {
       add(cell(title, idWidth) + cell(state(pair[0]), col) + state(pair[1]), i === index ? 'selected' : 'normal', true);
     }
   }
-  if (savedPause(run)) add('Saved · Paused before grading', 'warning', true);
+  if (savedPause(run)) {
+    add('Saved · Paused before grading', 'warning', true);
+    add('Paid check · $' + run.manifest.cost_usd + ' run limit', 'warning');
+  }
   else if (run.status === 'interrupted') add('u Check saved work', 'warning', true);
   else if (run.cases.length === 1) add(run.manifest.provenance, 'quiet');
   if (reference && width >= 82 && available >= 20 && run.cases.length <= 3) {
@@ -496,6 +499,9 @@ export function experimentView({page, history, selected, path, plan, run, index,
     add('Continue on Archil?', 'title');
     add('Run ' + short(run.id) + ' · ' + label(run.status));
     add(run.name, 'title', true);
+    add(run.manifest.case_ids.join(' · '), 'accent');
+    add('Disk · ' + run.manifest.spec.dataset.disk + ' · Qwen 2.5 7B');
+    for (const job of run.jobs) add(job.variant + ' · ' + label(job.state));
     add('Limit $' + run.manifest.cost_usd + ' including setup', 'warning');
     add('This can start paid work in the original run. Each worker has one attempt.');
     hint(run.status === 'queued' ? 'y Start queued · Esc Back' : 'y Continue · Esc Back');
@@ -506,11 +512,19 @@ export function experimentView({page, history, selected, path, plan, run, index,
   }
   const footer = busy ? [{text: busy, role: 'quiet'}] : actions.map(text => ({text, role: 'accent'}));
   if (notice) footer.unshift(...wrap(notice, width).slice(0, 3).map(text => ({text, role: 'warning'})));
+  const billable = page === 'authorize' || page === 'restart'
+    || (page === 'grid' && run?.backend === 'archil-exec' && savedPause(run));
+  // Never offer a paid key under a clipped warning, cost limit or job list.
+  if (billable && lines.length + footer.length > height) {
+    const rows = wrap('Enlarge the pane to review paid work.', width).map(text => ({text, role: 'warning'}));
+    return {rows: rows.slice(0, Math.max(0, height - 1)), footer: [{text: 'Esc Back', role: 'accent'}],
+      last: 0, start: 0, paidReady: false};
+  }
   const body = Math.max(1, height - footer.length);
   const focus = lines.findIndex(row => row.role === 'selected');
   const offset = page === 'home' ? Math.max(0, focus + 2 - body)
     : page === 'path' ? lines.length : scroll;
   const last = Math.max(0, lines.length - body);
   const start = Math.min(last, Math.max(0, offset));
-  return {rows: lines.slice(start, start + body), footer, last, start};
+  return {rows: lines.slice(start, start + body), footer, last, start, paidReady: billable && !busy};
 }

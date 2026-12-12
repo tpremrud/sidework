@@ -253,3 +253,41 @@ test('queued or interrupted live work is reviewed before starting a worker', () 
     assert.doesNotMatch(screen(run, width), /Review live|Cancel/);
   }
 });
+
+test('a paid action requires the complete warning and scope on screen', () => {
+  const run = fixture(1);
+  run.backend = 'archil-exec';
+  run.status = 'interrupted';
+  const plan = run.manifest;
+  plan.cost_usd = '1.20';
+  plan.spec.compute.backend = run.backend;
+  plan.spec.dataset.disk = 'demo';
+  plan.availability = {ready: true, checkpoint: true};
+  plan.model_calls = 2;
+  for (const page of ['restart', 'authorize', 'grid']) {
+    if (page === 'grid') {
+      run.events = [{state: 'paused_after_save'}];
+      for (const job of run.jobs) job.state = 'saved';
+    }
+    for (const [width, height] of [[26, 5], [30, 5], [30, 9], [34, 9], [30, 14], [91, 24]]) {
+      const settings = {page, width, height, run, plan, index: 0, scroll: 0};
+      const view = experimentView(settings);
+      const frame = [...view.rows, ...view.footer].map(r => r.text).join('\n');
+      assert.ok(view.rows.length + view.footer.length <= height);
+      if (height < 10) {
+        assert.doesNotMatch(frame, /y (Continue|Start queued|Run live)|u Verify saved/);
+        assert.match(frame, /Enlarge/);
+        assert.equal(view.paidReady, false);
+      } else {
+        assert.equal(view.paidReady, true);
+        assert.match(frame, /paid/i);
+        assert.match(frame, /\$1.20/);
+        assert.match(frame, /2024-06-12/);
+        if (page === 'restart') {
+          assert.match(frame, /documents.*Queued/);
+          assert.match(frame, /with-note.*Running/);
+        }
+      }
+    }
+  }
+});

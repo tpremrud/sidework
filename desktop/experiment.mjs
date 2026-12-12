@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {Box, Text, useInput, usePaste} from 'ink';
+import {Box, Text, useInput, usePaste, useStdout} from 'ink';
 import {root, runtime, visibleText} from './job-client.mjs';
 import {canResume, experimentView, reviewLiveResume} from './experiment-view.mjs';
 
@@ -48,6 +48,9 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const activeNow = useRef(active);
   const announced = useRef('');
   const visibleRun = run?.id;
+  const {stdout} = useStdout();
+  const drawnSize = [stdout.columns, stdout.rows];
+  const reviewed = useRef(null);
   // A background check can invalidate the open prompt. Route keys to the visible screen.
   const canCancel = run && !run.finished_at && !['damaged', 'publishing'].includes(run.status);
   const stalePrompt = (requestedPage === 'cancel' && !canCancel)
@@ -62,10 +65,20 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   function go(next) {
     ignoreRestOfBatch();
     onEditingChange(next === 'path');
+    reviewed.current = next === 'authorize' ? plan?.key : next === 'restart' ? run?.cursor : null;
     setPage(next);
     setScroll(0);
     setNotice('');
   }
+
+  useLayoutEffect(() => {
+    const resize = () => {
+      reviewed.current = null;
+      setPage(current => current === 'authorize' ? 'preview' : current === 'restart' ? 'grid' : current);
+    };
+    stdout.on('resize', resize);
+    return () => stdout.off('resize', resize);
+  }, [stdout]);
 
   useLayoutEffect(() => {
     leaving.current = !active;
@@ -248,6 +261,8 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       return;
     }
     if (key.ctrl || key.meta) return;
+    const sameSize = drawnSize[0] === stdout.columns && drawnSize[1] === stdout.rows;
+    const mayPay = view.paidReady && sameSize;
     const delta = key.upArrow || input === 'k' ? -1 : key.downArrow || input === 'j' ? 1 : 0;
     if (page === 'home') {
       if (!history) return;
@@ -272,12 +287,12 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       if (plan.spec.compute.backend === 'archil-exec' && plan.availability?.ready && key.return) go('authorize');
       if (input === 'd') go('files');
     } else if (page === 'authorize') {
-      if (input === 'y' && !key.shift && plan.availability?.ready) {
+      if (input === 'y' && !key.shift && mayPay && reviewed.current === plan.key && plan.availability?.ready) {
         ignoreRestOfBatch();
         confirm();
       }
     } else if (page === 'restart') {
-      if (input === 'y' && !key.shift && reviewLiveResume(run)) resume();
+      if (input === 'y' && !key.shift && mayPay && reviewed.current === run.cursor && reviewLiveResume(run)) resume();
     } else if (page === 'grid') {
       if (run.status === 'damaged') {
         if (key.return) perform('Checking saved files…', () => command('show', run.id), open);
@@ -289,7 +304,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       else if (canCancel && input === 'x') go('cancel');
       else if (canResume(run) && input === 'u') {
         if (reviewLiveResume(run)) go('restart');
-        else resume();
+        else if (run.backend !== 'archil-exec' || run.status === 'publishing' || run.cancel_requested || mayPay) resume();
       }
       else if (delta) {
         ignoreRestOfBatch();
