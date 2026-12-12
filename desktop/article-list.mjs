@@ -1,6 +1,12 @@
 import {article, earthrise, mutnovsky, readingFor, usableSource} from './article.mjs';
 
 const ownerLink = Symbol('ownerLink');
+const bookmark = Symbol('bookmark');
+
+export function bookmarkFor(row) {
+  return row?.[bookmark];
+}
+
 const isEarthrise = row => readingFor(row.url) === earthrise;
 
 export function originalLink(row) {
@@ -34,9 +40,30 @@ function reviewedRow(row, previous) {
   return row;
 }
 
+// The database tracks an article. Older Saved files may also name separate
+// places on that article, each with its own original address.
+function readingRows(all, bookmarks) {
+  const rows = [...all.values()];
+  if (bookmarks.length < 2) return rows;
+  const destinations = new Map();
+  for (const row of rows) {
+    if (isEarthrise(row)) destinations.set(originalLink(row), row);
+  }
+  for (const saved of bookmarks) {
+    const address = originalLink(saved);
+    if (destinations.has(address)) continue;
+    const existing = all.get(saved.url);
+    const link = existing ? {...existing, saved: 1, [ownerLink]: address} : saved;
+    destinations.set(address, link);
+  }
+  const places = [...destinations].map(([address, row]) => ({...row, [bookmark]: new URL(address)}));
+  return [...places, ...rows.filter(row => !isEarthrise(row))];
+}
+
 export function articleList(articles, links, briefs, filter) {
   const legacy = links.map(previousSave);
-  const prior = legacy.find(isEarthrise);
+  const bookmarks = legacy.filter(isEarthrise);
+  const [prior] = bookmarks;
   const stored = articles.find(row => row.saved && isEarthrise(row)) || articles.find(isEarthrise);
   const featured = stored || prior || {url: earthrise.url, title: earthrise.title, included: true};
   const all = new Map([[featured.url, featured]]);
@@ -54,7 +81,7 @@ export function articleList(articles, links, briefs, filter) {
     const fragment = row.fragment || (inherited ? older.fragment : '');
     all.set(row.url, {...row, ...(inherited ? {saved: 1, old: true} : {}), fragment});
   }
-  const entries = [...all.values()].filter(row => filter === 'Dismissed' ? row.dismissed
+  const entries = readingRows(all, bookmarks).filter(row => filter === 'Dismissed' ? row.dismissed
     : !row.dismissed && (filter === 'Inbox' || (filter === 'Saved' ? row.saved : row.is_read)));
 
   // Receipt order breaks ties when several topics publish in the same second.

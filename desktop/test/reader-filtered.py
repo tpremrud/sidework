@@ -60,6 +60,7 @@ def restored(root, w, h, variant):
         expected = old
     elif variant == 'invalid':
         row['recovered_original'] = EARTH + '?edition=different#owner'
+        row['bookmark'] = 'invalid metadata'
         expected = EARTH + '#owner'
     elif variant == 'explicit':
         row['url'] = explicit.split('#')[0]
@@ -79,10 +80,51 @@ def restored(root, w, h, variant):
     print(f'PASS {w}×{h} · {variant} original')
 
 
+def bookmarks(folder, w, h, same_page):
+    first = EARTH + '?utm_medium=mail#north'
+    second = (first.split('#')[0] if same_page else EARTH[:-1] + '?utm_source=list') + '#south'
+    (folder / 'saved').mkdir(parents=True)
+    for url, day in [(first, '12'), (second, '11')]:
+        path = folder / 'saved' / (sha256(url.encode()).hexdigest() + '.json')
+        path.write_text(json.dumps(dict(url=url, savedAt=f'2026-12-{day}T09:00:00Z')))
+    with explore(folder, w, h) as press:
+        listing = press(b'x', 'Reading list · Saved')
+        assert listing.count('Apollo 8’s') == 2, listing
+        press(b'o', 'Opened original.')
+        assert (folder / 'opened').read_text() == first
+        press(b'j', '› ★ #south')
+        press(b'o', 'Opened original.')
+        assert (folder / 'opened').read_text() == second
+        press(b'\r', 'SIDEWORK SUMMARY')
+        press(b'\x1b[F', 'ORIGINAL')
+        press(b'o', 'Opened original.')
+        assert (folder / 'opened').read_text() == second
+        press(b'\x1b', 'Reading list · Saved')
+        press(b'o', 'Opened original.')
+        assert (folder / 'opened').read_text() == second
+    with explore(folder, w, h) as press:
+        listing = press(b'x', 'Reading list · Saved')
+        assert listing.count('Apollo 8’s') == 2, listing
+        opened = set()
+        for index in range(2):
+            if index:
+                press(b'j', 'Reading list · Saved')
+            page = press(b'\r', 'o original')
+            assert 'under the clouds.' in ' '.join(page.split()), page
+            press(b'o', 'Opened original.')
+            opened.add((folder / 'opened').read_text())
+            press(b'\x1b', 'Reading list · Saved')
+        assert opened == {first, second}, opened
+        assert not (folder / 'requests').exists()
+    print(f'PASS {w}×{h} · two historical destinations with shared position, same URL={same_page}')
+
+
 if __name__ == '__main__':
     with TemporaryDirectory() as tmp:
         for width, height in [(34, 18), (95, 28)]:
             dismissed(Path(tmp) / f'{width}-hidden', width, height)
+            for same in (False, True):
+                bookmarks(Path(tmp) / f'{width}-pair-{same}', width, height, same)
             for older in (False, True):
                 route(Path(tmp) / f'{width}-{older}', width, height, older)
             for mode in ['explicit', 'recovered', 'invalid', 'projected']:

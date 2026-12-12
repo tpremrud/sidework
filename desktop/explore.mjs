@@ -2,7 +2,7 @@ import {existsSync} from 'node:fs';
 import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from 'ink';
 import {article, earthrise, mutnovsky, readingFor, readingLines, usableSource} from './article.mjs';
-import {articleList, linkTitle, originalLink} from './article-list.mjs';
+import {articleList, bookmarkFor, linkTitle, originalLink} from './article-list.mjs';
 import {fetchContents, storedContents} from './article-store.mjs';
 import {summarize} from './article-summary.mjs';
 import {ArticleImage, reviewedPng, supportsGraphics} from './graphics.mjs';
@@ -315,8 +315,9 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const savedPreview = filter === 'Inbox' && quietBrief
     ? entries.find(item => item.saved && readingFor(item.url, contents)) || entries.find(item => item.saved)
     : null;
-  const selected=entries.find(a=>a.url===chosen) || savedPreview || entries[0];
-  const focused = selected?.url;
+  const selected = entries.find(item => bookmarkFor(item)?.href === chosen)
+    || entries.find(item => item.url === chosen) || savedPreview || entries[0];
+  const focused = bookmarkFor(selected)?.href || selected?.url;
   const target = selected && originalLink(selected);
   const openAttempt = useRef(0);
   const [openFeedback, setOpenFeedback] = useState('');
@@ -488,7 +489,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       return;
     }
     if(step&&entries.length) {
-      setChosen(entries[Math.max(0,Math.min(entries.length-1,articleIndex+step))].url);
+      const next = entries[Math.max(0, Math.min(entries.length - 1, articleIndex + step))];
+      setChosen(bookmarkFor(next)?.href || next.url);
       setNotice('');
     }
     else if(input==='a')beginEdit('links');
@@ -511,7 +513,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       const copy = selected.url === mutnovsky.url ? storedContents(selected.url) : reading;
       if (selected.url === mutnovsky.url) setContents(copy);
       setNotice('');
-      setChosen(selected.url);
+      setChosen(focused);
       setOpened({...selected, reading: copy});
       setDetail(true);
       void markRead();
@@ -597,7 +599,9 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       const source = item.url === mutnovsky.url ? mutnovsky : readingFor(item.url);
       const title = source?.title || visibleText(item.title || linkTitle(item.url));
       const marks = [item.saved ? '★' : '', item.is_read ? '✓' : ''].filter(Boolean).join('');
-      const row = (marks ? marks+' ' : '')+title;
+      const place = bookmarkFor(item);
+      const location = place ? (place.hash || place.search || 'Original') + ' · ' : '';
+      const row = (marks ? marks + ' ' : '') + location + title;
       if (item !== selected) {
         pick(row, false);
         continue;
