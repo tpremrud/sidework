@@ -3,6 +3,7 @@ import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from 'ink';
 import {article, earthrise, mutnovsky, readingFor, usableSource} from './article.mjs';
 import {fetchContents, storedContents} from './article-store.mjs';
+import {summarize} from './article-summary.mjs';
 import {ArticleImage, reviewedPng, supportsGraphics} from './graphics.mjs';
 import {readLibrary, saveLink} from './library.mjs';
 import {feed, wakeCollector, visibleText} from './job-client.mjs';
@@ -102,7 +103,8 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   let imageRow, imageHeight = 0;
   if (reading) {
     if (reading.byline) add('author', reading.byline, 'quiet', measure);
-    if (reading.summary) add('summary-heading', 'SIDEWORK SUMMARY', 'label');
+    if (reading.summary) add('summary-heading', reading.origin
+      ? 'SUMMARY · ' + reading.origin.toUpperCase() + ' EXTRACT' : 'SIDEWORK SUMMARY', 'label');
     if (reading.summary || reading.excerpt) add('summary', reading.summary || reading.excerpt, undefined, measure);
     if (reading.body) {
       add('body-heading', 'NASA TEXT', 'label');
@@ -220,6 +222,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const [contents, setContents] = useState();
   const [fetchNote, setFetchNote] = useState('');
   const fetching = useRef(false);
+  const [summaryState, setSummaryState] = useState('idle');
+  const summarizing = useRef(false);
   const [busy,setBusy] = useState(false);
   const changing = useRef(false);
   const marking = useRef(new Map());
@@ -321,6 +325,20 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const selected=entries.find(a=>a.url===chosen) || savedPreview || entries[0];
   const reading = readingFor(selected?.url, contents);
   const eligible = selected?.url === mutnovsky.url && !reading && filter !== 'Dismissed';
+  async function makeSummary() {
+    if (summarizing.current || !reading?.bodyHash || reading.summary || filter === 'Dismissed') return;
+    summarizing.current = true;
+    setSummaryState('pending');
+    try {
+      await summarize(reading);
+      setSummaryState('idle');
+    } catch {
+      setSummaryState('failed');
+    } finally {
+      setContents(storedContents(mutnovsky.url));
+      summarizing.current = false;
+    }
+  }
   async function retrieve() {
     if (!eligible || fetching.current || fetchNote.startsWith('Exa limit')) return;
     fetching.current = true;
@@ -329,6 +347,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     try {
       setContents(await fetchContents(selected.url));
       setFetchNote('');
+      setSummaryState('idle');
     } catch (error) {
       setFetchNote(error.message);
     } finally {
@@ -444,6 +463,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     else if(input==='a')beginEdit('links');
     else if(input==='x') {const filters=['Inbox','Saved','Read','Dismissed'];setFilter(filters[(filters.indexOf(filter)+1)%filters.length]);setNotice('');}
     else if(input==='f')void retrieve();
+    else if(input==='m')void makeSummary();
     else if(input==='o' && selected) {
       openOriginal(originalLink(selected)).then(() => setNotice('Opened original.'), () => setNotice('Could not open original.'));
     }
@@ -522,9 +542,13 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       add(item.url === article.url ? 'Included sample · Readable' : availability+' · '+stage,'label');
       if (!reading) add(eligible && !fetching.current && !fetchNote.startsWith('Exa limit')
         ? 'o original · f text via Exa' : 'o original', 'quiet');
-      if (reading?.bodyHash && !reading.summary) add('No summary', 'quiet');
+      if (reading?.bodyHash && !reading.summary) {
+        if (summaryState === 'pending') add('Summary pending · Local', 'quiet');
+        else if (filter === 'Dismissed') add('No summary', 'quiet');
+        else add(summaryState === 'failed' ? 'No summary · m retry' : 'm make summary · Local', 'label');
+      }
       if (reading?.summary) {
-        add('Summary available','quiet');
+        add('Summary available' + (reading.origin ? ' · ' + reading.origin : ''),'quiet');
         const limit = Math.min(width, 64);
         const parts = wrapParagraph(visibleText(reading.summary), limit);
         const reserve = articleIndex < entries.length - 1 ? 1 : 0;

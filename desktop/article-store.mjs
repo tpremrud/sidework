@@ -2,6 +2,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import {lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {mutnovsky} from './article.mjs';
+import {storedSummary} from './article-summary.mjs';
 import {dataRoot} from './job-client.mjs';
 
 const unavailable = 'Link only · Text unavailable.';
@@ -28,7 +29,10 @@ export function storedContents(url) {
     const file = lstatSync(path());
     if (!file.isFile() || file.size > 32_768) return;
     const record = JSON.parse(readFileSync(path(), 'utf8'));
-    if (record.url === url && matches(record.body)) return {...mutnovsky, body: record.body};
+    if (record.url === url && matches(record.body)) {
+      const reading = {...mutnovsky, body: record.body};
+      return {...reading, ...storedSummary(reading)};
+    }
   } catch {
     // An unreadable snapshot is still a usable link.
   }
