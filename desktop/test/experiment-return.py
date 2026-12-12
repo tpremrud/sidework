@@ -290,6 +290,130 @@ else:
     def test_recheck_pair_before_returning(self):
         self.check_return("pair")
 
+    def test_inspect_reads_the_receipt_before_showing_a_pair(self):
+        self.manifest, cases = plan(self.parent / "input/sidework-experiment.yaml.example")
+        self.run, _ = submit(self.home, self.manifest, cases, "b" * 32)
+        work(self.home, self.run)
+        path = self.parent / "input/results" / self.run / "receipt.json"
+        raw = path.read_bytes()
+        self.open_run(self.width, self.height)
+        changed = raw.replace(b"82265", b"82266", 1)
+        self.assertNotEqual(changed, raw)
+        path.write_bytes(changed)
+        os.write(self.fd, b"\r")
+        frame = H["read_frame"](self.fd, self.width, self.height,
+                                lambda screen: "Evidence unavailable" in screen or "82,265" in screen)
+        self.assertIn("Evidence unavailable", frame)
+        self.assertNotIn("82,265", frame)
+        path.write_bytes(raw)
+        self.show(b"\r", "82,265", "1,356", "a Attempts")
+        self.assertEqual(read_runs(self.home, self.run), json.loads(raw))
+
+    def test_open_source_loses_a_changed_grade_without_leaving(self):
+        work(self.home, self.run)
+        original = read_runs(self.home, self.run)
+        path = self.data / "job-2-attempt-1.json"
+        raw = path.read_bytes()
+        self.open_run(self.width, self.height)
+        self.show(b"j", "› 2025-04-16", "4 matched")
+        self.show(b"\r", "Today 203", "a Attempts")
+        source = self.show(b"s", "Source ·", "203")
+        path.write_bytes(raw[:-3] + bytes([raw[-3] ^ 1]) + raw[-2:])
+        self.show(None, "Evidence unavailable", "Enter Check again")
+        path.write_bytes(raw)
+        self.assertEqual(self.show(b"\r", "Source ·", "203"), source)
+        self.show(b"\x1b", "Today 203", "a Attempts")
+        self.show(b"\x1b", "› 2025-04-16", "4 matched")
+        self.assertEqual(read_runs(self.home, self.run), original)
+
+    def delay_second_read(self, inspect=False):
+        work(self.home, self.run)
+        path = self.data / "receipt.json"
+        original = path.read_bytes()
+        # Hold a read after the real controller has already checked the files.
+        wrapper = self.parent / "watch"
+        wrapper.write_text("""#!/usr/bin/env python3
+from pathlib import Path
+import os, subprocess, sys, time
+home = Path.home()
+args = sys.argv[1:]
+if args[2:3] == ["experiment"]:
+    with (home / "calls").open("a") as stream:
+        print(args[3], file=stream)
+    if args[3] == "show" and (home / "calls").read_text().splitlines().count("show") == 2:
+        previous = subprocess.check_output([sys.executable, *args])
+        (home / "checked").touch()
+        for _ in range(160):
+            if (home / "release").exists():
+                break
+            time.sleep(0.05)
+        sys.stdout.buffer.write(previous)
+        sys.exit(0)
+os.execv(sys.executable, [sys.executable, *args])
+""")
+        wrapper.chmod(0o700)
+        with patch.object(sys, "executable", str(wrapper)):
+            self.open_run(self.width, self.height)
+        if inspect:
+            os.write(self.fd, b"\r")
+        for _ in range(100):
+            if (self.parent / "checked").exists():
+                break
+            time.sleep(0.05)
+        self.assertTrue((self.parent / "checked").exists())
+        path.write_bytes(original + b" ")
+        return path, original
+
+    def test_late_explicit_read_cannot_display_an_expired_match(self):
+        path, original = self.delay_second_read(inspect=True)
+        time.sleep(2.8)
+        (self.parent / "release").touch()
+        raw = bytearray()
+        deadline = time.monotonic() + 0.6
+        while time.monotonic() < deadline:
+            if select.select([self.fd], [], [], 0.05)[0]:
+                raw.extend(os.read(self.fd, 65536))
+        self.assertNotIn(b"Match", raw)
+        self.assertIn(b"Evidence unavailable", raw)
+        path.write_bytes(original)
+        self.show(b"\r", "a Attempts", "· Match")
+        self.assertEqual(read_runs(self.home, self.run), json.loads(original))
+
+    def test_late_read_cannot_revive_a_damaged_pair_or_poll_in_explore(self):
+        path, original = self.delay_second_read()
+        self.show(b"\r", "Evidence unavailable")
+        (self.parent / "release").touch()
+        time.sleep(0.3)
+        path.write_bytes(original)
+        self.show(b"\r", "a Attempts", "· Match")
+        self.show(b"\t", "Earthrise")
+        calls = self.parent / "calls"
+        prior = calls.read_text().splitlines()
+        self.assertEqual(set(prior), {"list", "show"})
+        time.sleep(2.5)
+        self.assertEqual(calls.read_text().splitlines(), prior)
+        self.show(b"\t", "a Attempts", "· Match")
+        self.assertEqual(calls.read_text().splitlines(), prior + ["show"])
+        self.assertEqual(read_runs(self.home, self.run), json.loads(original))
+
+    def test_selected_history_rechecks_only_the_original_run(self):
+        work(self.home, self.run)
+        self.open_run(self.width, self.height)
+        selected = "› " + self.run[:6]
+        self.show(b"\x1b", selected, "4 matched")
+        # A newer result must not take the place of the selected one.
+        other, _ = submit(self.home, self.manifest, self.cases, "c" * 32)
+        work(self.home, other)
+        path = self.data / "job-1-attempt-1.json"
+        original = path.read_bytes()
+        path.unlink()
+        frame = self.show(None, selected, "Local · Damaged")
+        self.assertNotIn("4 matched", frame)
+        self.assertNotIn(other[:6], frame)
+        path.write_bytes(original)
+        self.show(b"\r", self.run[:6], "4 matched", "Inspect pair")
+        self.assertEqual(read_runs(self.home, self.run)["passed"], 4)
+
     def check_interruption(self, reason, step):
         initial = self.open_run(self.width, self.height)
         self.assertIn(reason, initial)
@@ -336,6 +460,11 @@ if __name__ == "__main__":
     for w, h in [(34, 18), (95, 28)]:
         for name, saved in [("test_full_disk_or_lost_reply", True), ("test_full_disk_or_lost_reply", False),
                             ("test_hidden_cancel_cannot_act_after_evidence_damage", False),
+                            ("test_inspect_reads_the_receipt_before_showing_a_pair", False),
+                            ("test_open_source_loses_a_changed_grade_without_leaving", False),
+                            ("test_late_read_cannot_revive_a_damaged_pair_or_poll_in_explore", False),
+                            ("test_late_explicit_read_cannot_display_an_expired_match", False),
+                            ("test_selected_history_rechecks_only_the_original_run", False),
                             ("test_recheck_history_before_returning", False),
                             ("test_recheck_grid_before_returning", False),
                             ("test_recheck_pair_before_returning", False),

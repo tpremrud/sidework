@@ -14,8 +14,24 @@ const styles = {
   selected: {color: 'black', backgroundColor: accent, bold: true}, warning: {color: '#ffba80'},
 };
 const command = (...args) => runtime(['experiment', ...args]);
+const evidencePages = new Set(['grid', 'pair', 'details', 'source', 'attempts']);
 const example = join(root, 'examples/experiments/sidework-experiment.yaml.example');
 const token = () => randomUUID().replaceAll('-', '');
+
+// A late response may describe bytes that have since changed. Never display an expired read.
+async function readEvidence(id) {
+  let timer;
+  try {
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Evidence check expired')), 2500);
+    });
+    const data = await Promise.race([id ? command('show', id) : command('list'), deadline]);
+    if (id && data.id !== id) throw new Error('Unexpected run');
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function experimentHelp() {
   return 'Esc Back';
@@ -71,6 +87,8 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     ignoreRestOfBatch();
     onEditingChange(next === 'path');
     reviewed.current = next === 'authorize' ? plan?.key : next === 'restart' ? run?.cursor : null;
+    // An explicit inspection must read again, even when a periodic read is in flight.
+    if (run?.finished_at && evidencePages.has(page) && evidencePages.has(next)) setRechecking(true);
     setPage(next);
     setScroll(0);
     setNotice('');
@@ -115,7 +133,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   useEffect(() => {
     if (!active || page !== 'home') return;
     let stopped = false;
-    command('list').then(items => {
+    readEvidence().then(items => {
       if (stopped || !activeNow.current) return;
       setHistory(items);
       setSelected(id => items.some(r => r.id === id) ? id : null);
@@ -135,9 +153,8 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       return;
     }
     let stopped = false;
-    command('show', visibleRun).then(record => {
+    readEvidence(visibleRun).then(record => {
       if (stopped || !activeNow.current) return;
-      if (record.id !== visibleRun) throw new Error();
       setRun(record);
       setNotice('');
     }).catch(() => {
@@ -174,6 +191,42 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     timer = setTimeout(refresh, 200);
     return () => { stopped = true; clearTimeout(timer); };
   }, [visibleRun, run?.finished_at, run?.status === 'damaged', onBadge, active, rechecking]);
+
+  // Only re-read the finished record on screen. Never scan the full history on a timer.
+  const readingHistory = page === 'home';
+  const watched = readingHistory ? history?.find(item => item.id === selected)
+    : evidencePages.has(page) ? run : null;
+  useLayoutEffect(() => {
+    if (!active || busy || rechecking || !watched?.finished_at || watched.status === 'damaged') return;
+    let stopped = false;
+    let timer;
+    function withhold() {
+      if (stopped) return;
+      stopped = true;
+      clearTimeout(timer);
+      if (readingHistory) {
+        setHistory(items => items?.map(item => item === watched
+          ? {...item, status: 'damaged', graded: 0, passed: 0} : item));
+      } else {
+        setRun(previous => previous === watched ? {id: watched.id, status: 'damaged'} : previous);
+      }
+    }
+    async function verify() {
+      try {
+        const result = await readEvidence(watched.id);
+        if (stopped) return;
+        if (['cursor', 'finished_at', 'status', 'graded', 'passed'].some(k => result[k] !== watched[k])) {
+          withhold();
+          return;
+        }
+        timer = setTimeout(verify, 1500);
+      } catch {
+        withhold();
+      }
+    }
+    timer = setTimeout(verify, 1500);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [active, busy, rechecking, watched, readingHistory]);
 
   async function perform(message, task, success, onError, {canLeave = true} = {}) {
     if (pending.current) return;
@@ -273,7 +326,8 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     if (!file) setNotice('Paste one local YAML path.');
   }
 
-  const view = experimentView({page, history, selected, path, plan, run, index, width, height, scroll, notice, busy, resized});
+  const opening = page === 'home' && selected && busy;
+  const view = experimentView({page: opening ? 'checking' : page, history, selected, path, plan, run, index, width, height, scroll, notice, busy, resized});
   usePaste(paste, {isActive: active});
 
   useInput((input, key) => {
@@ -321,7 +375,10 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
         setPath('');
         go('path');
       } else if (!selected && input === 'e') preview(example);
-      else if (selected && key.return) perform('Opening evidence…', () => command('show', selected), open);
+      else if (selected && key.return) {
+        perform('Opening evidence…', () => readEvidence(selected), open,
+          () => open({id: selected, status: 'damaged'}));
+      }
       return;
     }
     if (page === 'stale') {
@@ -342,7 +399,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       if (input === 'y' && !key.shift && mayPay && reviewed.current === run.cursor && needsReview) resume();
     } else if (page === 'grid') {
       if (run.status === 'damaged') {
-        if (key.return) perform('Checking saved files…', () => command('show', run.id), setRun);
+        if (key.return) perform('Checking saved files…', () => readEvidence(run.id), setRun);
         return;
       }
       if (key.return) go('pair');
