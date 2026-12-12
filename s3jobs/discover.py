@@ -22,14 +22,27 @@ def parse(data):
         line[5:].strip() for line in data.splitlines() if line.startswith("data:")
     ]
     messages = [json.loads(frame) for frame in frames] if frames else [json.loads(data)]
-    message = next((m for m in messages if m.get("id") == 3), {})
-    result = message.get("result", {})
-    if "error" in message or result.get("isError") or "content" not in result:
+    replies = [m for m in messages if isinstance(m, dict) and m.get("id") == 3]
+    if len(replies) != 1 or "error" in replies[0]:
+        raise ValueError("The discovery service returned an error")
+    result = replies[0].get("result")
+    if (
+        not isinstance(result, dict)
+        or result.get("isError", False) is not False
+        or "error" in result
+        or not isinstance(result.get("content"), list)
+    ):
         raise ValueError("The discovery service returned an error")
     rows = []
     for block in result["content"]:
-        current = {}
-        for line in block.get("text", "").splitlines() + ["Title: "]:
+        if (
+            not isinstance(block, dict)
+            or block.get("type", "text") != "text"
+            or not isinstance(block.get("text"), str)
+        ):
+            raise ValueError("Invalid discovery content")
+        current = None
+        for line in block["text"].splitlines():
             field = re.match(
                 r"^\s*(?:[-#*\s]+)?(Title|URL|Published Date)\s*:\s*\**\s*(.*?)\s*$",
                 line,
@@ -41,19 +54,19 @@ def parse(data):
                     field.group(2).strip("* ").strip("<> "),
                 )
                 if key == "title":
-                    if current.get("url") and current.get("title"):
-                        rows.append(current)
                     current = {"title": clean(value)}
-                elif (
-                    key == "url"
-                    and urlsplit(value).scheme == "https"
-                    and len(value) <= 8192
-                ):
+                    rows.append(current)
+                elif key == "url" and current is not None:
+                    url = urlsplit(value)
+                    if url.scheme != "https" or not url.hostname or len(value) > 8192:
+                        raise ValueError("Invalid source URL")
                     current["url"] = value
-                elif key == "published date":
+                elif key == "published date" and current is not None:
                     current["published"] = clean(value, 40)
-    if not rows:
-        raise ValueError("The discovery service returned no attributable links")
+        if current is None:
+            raise ValueError("Missing source attribution")
+    if any(not row.get("url") or not row["title"] for row in rows):
+        raise ValueError("Incomplete source attribution")
     return rows[:3]
 
 

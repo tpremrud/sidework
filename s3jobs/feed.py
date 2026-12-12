@@ -184,6 +184,29 @@ def archil_brief(topic, ident):
     return brief, "sidework-feed/" + ident + ".json#sha256=" + checksum
 
 
+def source_links(brief, topic):
+    if (
+        not isinstance(brief, dict)
+        or brief.get("topic") != topic
+        or "error" in brief
+        or brief.get("isError", False) is not False
+        or not isinstance(brief.get("articles"), list)
+        or len(brief["articles"]) > 3
+    ):
+        raise ValueError("Invalid reading brief")
+    by_url = {}
+    for item in brief["articles"]:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("title"), str)
+            or not clean(item["title"])
+            or not isinstance(item.get("published"), (str, type(None)))
+        ):
+            raise ValueError("Invalid source metadata")
+        by_url.setdefault(link(item.get("url")), item)
+    return by_url
+
+
 def tick(db, now, collector=None, requested=None):
     work = claim(db, now, requested.casefold() if requested else None)
     if not work:
@@ -199,14 +222,7 @@ def tick(db, now, collector=None, requested=None):
             brief, artifact = collect(topic), None
         else:
             raise ValueError("Unknown discovery backend")
-        if brief["topic"] != topic:
-            raise ValueError("Unexpected topic from collector")
-        by_url = {}
-        for item in brief["articles"][:3]:
-            if clean(item.get("title", "")):
-                by_url.setdefault(link(item["url"]), item)
-        if not by_url:
-            raise ValueError("No usable source links")
+        by_url = source_links(brief, topic)
         with db:
             finished = int(time.time())
             cur = db.execute(

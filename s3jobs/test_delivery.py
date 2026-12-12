@@ -1,3 +1,5 @@
+from io import BytesIO
+import json
 from contextlib import closing
 import os
 from tempfile import TemporaryDirectory
@@ -47,3 +49,53 @@ class DeliveryTests(unittest.TestCase):
         articles = {a["url"]: a for a in state["articles"]}
         self.assertEqual(articles[ATLAS], {**initial, "topics": ["astronomy"]})
         self.assertEqual(articles[STARS]["fragment"], "map")
+
+    def test_explicit_empty_list_is_a_success_but_unusable_rows_are_not(self):
+        feed.tick(self.db, 100, source(ATLAS))
+        quiet = feed.tick(self.db, 3700, source())
+        self.assertEqual(quiet["status"], "ready")
+        self.assertEqual((quiet["count"], quiet["new_count"]), (0, 0))
+        previous = feed.show(self.db)
+        good = {"title": "Stars", "url": STARS}
+        for day, response in enumerate([
+            {}, {"articles": None}, {"articles": {}}, {"articles": ""},
+            {"articles": [], "error": "unavailable"},
+            {"articles": [], "topic": "Wrong topic"},
+            {"articles": [good, {"url": ATLAS, "title": "   "}]},
+            {"articles": [{**good, "title": None}]},
+            {"articles": [{**good, "title": {"value": "Bad"}}]},
+            {"articles": [{**good, "published": []}]},
+            {"articles": [{**good, "url": "file:///unsafe"}]},
+        ], start=2):
+            with self.subTest(response=response):
+                result = feed.tick(self.db, 100 + day * 3600,
+                                   lambda topic: {"topic": topic, **response})
+                self.assertEqual(result["status"], "failed")
+        with closing(feed.connect()) as reopened:
+            state = feed.show(reopened)
+        self.assertEqual(state["articles"], previous["articles"])
+        self.assertEqual(state["briefs"][-2:], previous["briefs"])
+
+    def test_source_protocol_distinguishes_no_results_from_invalid_content(self):
+        page = {"type": "text", "text": "Title: Sky\nURL: " + STARS}
+        cases = [
+            ({"content": []}, "ready"),
+            ({"content": [], "isError": True}, "failed"),
+            ({"content": ""}, "failed"),
+            ({"content": [{}]}, "failed"),
+            ({"content": [{"text": "Bad response"}]}, "failed"),
+            ({"content": [{**page, "type": "image"}]}, "failed"),
+            ({"content": [page, {"text": "Title: No URL"}]}, "failed"),
+            ({"content": [page, {"text": "Title: Bad\nURL: http://"}]}, "failed"),
+            ({"content": [page]}, "ready"),
+        ]
+        for index, (reply, status) in enumerate(cases):
+            response = json.dumps({"id": 3, "result": reply}).encode()
+            with self.subTest(reply=reply), patch("discover.urlopen", return_value=BytesIO(response)), \
+                    patch.dict(os.environ, {"SIDEWORK_FEED_BACKEND": "local"}):
+                result = feed.tick(self.db, 100 + index * 3600)
+                self.assertEqual(result["status"], status)
+        state = feed.show(self.db)
+        self.assertEqual(state["briefs"][-1]["new_count"], 0)
+        self.assertEqual(state["briefs"][0]["new_count"], 1)
+        self.assertEqual(len(state["articles"]), 1)
