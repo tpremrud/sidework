@@ -277,7 +277,9 @@ export function Projects(props) {
   }, [active, detail, sample]);
   const [setup, setSetup] = useState(null);
   const [snake,setSnake]=useState(null);
-  const [openingSnake,setOpeningSnake]=useState(false);
+  const snakeLauncher = useRef(null);
+  const snakeBrowser = useRef(null);
+  const foregroundSnake = useRef(null);
   const [liveHistory,setHistory]=useState({snapshots:[],results:[]});
   const [pinnedDetail,setPinnedDetail]=useState(null);
   const [chosen,setChosen]=useState(null);
@@ -306,6 +308,7 @@ export function Projects(props) {
     parseSessionLink(manualLink)?.provider === 'codex';
   const historyOpen=panel==='history' || panel==='list-history';
   const chatOperation=useRef(null);
+  const pendingSplits = useRef(new Set());
   const [chatIndex,setChatIndex]=useState(0);
   const [openedRun,setOpenedRun]=useState(null);
   const [sourceIndex,setSourceIndex]=useState(0);
@@ -398,40 +401,44 @@ export function Projects(props) {
   const currentProject = isApp ? current.id : isSnake ? snake?.project : row?.project;
   const projectRoot = isApp ? app?.root : isSnake ? snake?.root : row?.root;
   const canLink = current.kind === 'run' || isSnake || isApp;
-  useEffect(()=>{
-    if (!active || panel || !detail || !isSnake) {
-      setOpeningSnake(false);
-      return;
-    }
-    if (!openingSnake || !snake?.url) return;
-    setOpeningSnake(false);
-    openSnake(snake.url);
-  },[active,panel,detail,isSnake,openingSnake,snake?.url]);
+  useEffect(() => {
+    const launch = snakeLauncher.current;
+    if (launch && foregroundSnake.current === launch && snake?.url) openSnake(snake.url);
+  }, [snake?.url]);
 
-  function openSnake(address) {
+  async function openSnake(address) {
+    if (snakeBrowser.current) return;
+    const request = {};
+    snakeBrowser.current = foregroundSnake.current = request;
     try {
       const preview = new URL(address);
-      if (preview.protocol !== 'http:' || preview.hostname !== '127.0.0.1') {
-        throw new Error('Expected a private preview on this Mac.');
-      }
-      openOriginal(preview.href).then(()=>setNotice('Opened private Snake preview.'),e=>setNotice(e.message));
-    } catch (error) {
-      setNotice(error.message);
+      if (preview.protocol !== 'http:' || preview.hostname !== '127.0.0.1' || !preview.port ||
+          preview.username || preview.password) throw new Error();
+      await openOriginal(preview.href);
+      if (foregroundSnake.current === request) setNotice('Opened private Snake preview.');
+    } catch {
+      if (foregroundSnake.current === request) setNotice('Could not open the private preview on this Mac.');
+    } finally {
+      snakeBrowser.current = null;
+      if (foregroundSnake.current === request) foregroundSnake.current = null;
     }
   }
 
   function playSnake() {
     if (snake?.url) return openSnake(snake.url);
-    if (openingSnake) return;
+    if (!snake || snakeLauncher.current) return;
     if (!process.env.SNAKE_PREVIEW_LAUNCHER) {
       setNotice('Start the private preview with the Snake launcher.');
       return;
     }
-    setOpeningSnake(true);
+    const request = {};
+    snakeLauncher.current = foregroundSnake.current = request;
     setNotice('Starting the private preview…');
-    execFile(process.env.SNAKE_PREVIEW_LAUNCHER, ['play'], {timeout:340_000}, error=>{
-      setOpeningSnake(false);
-      if (error) setNotice('Could not open Snake. See run history.');
+    execFile(process.env.SNAKE_PREVIEW_LAUNCHER, ['play'], {timeout:340_000}, error => {
+      snakeLauncher.current = null;
+      if (foregroundSnake.current !== request) return;
+      foregroundSnake.current = null;
+      setNotice(error ? 'Could not open Snake. See run history.' : 'Private preview closed.');
     });
   }
 
@@ -466,8 +473,10 @@ export function Projects(props) {
       .catch(()=>{if(alive)setInvalidBinding(true);});
     return ()=>{alive=false;};
   },[active,detail,currentProject,projectRoot]);
+  // Leaving cancels presentation. The same launcher stays busy until its own reply.
   useLayoutEffect(() => () => {
     chatOperation.current = null;
+    foregroundSnake.current = null;
   }, [active, detail, panel, currentProject, projectRoot]);
   useEffect(() => {
     if (!active || panel !== 'chats' || !projectRoot) return;
@@ -606,7 +615,9 @@ export function Projects(props) {
       });
   }
   async function resumeChat() {
-    if (chatOperation.current) return;
+    const target = bound.ref.sessionId;
+    if (chatOperation.current || pendingSplits.current.has(target)) return;
+    pendingSplits.current.add(target);
     const operation = {};
     chatOperation.current = operation;
     try {
@@ -625,6 +636,7 @@ export function Projects(props) {
     } catch (error) {
       if (chatOperation.current === operation) setNotice(error.message);
     } finally {
+      pendingSplits.current.delete(target);
       if (chatOperation.current === operation) chatOperation.current = null;
     }
   }
@@ -649,7 +661,7 @@ export function Projects(props) {
         setPanel('chats');
       }});
     }
-    if (isSnake) detailActions.push({key:'p', label:'play Snake', run:playSnake});
+    if (isSnake && snake) detailActions.push({key:'p', label:'play Snake', run:playSnake});
   }
 
   useInput((input,key)=>{
@@ -699,7 +711,9 @@ export function Projects(props) {
     if(!active || loading)return;
     const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
     if (key.eventType === 'repeat' && !step) return;
-    if (key.return || step || ['a','c','g','l','m','n','p','r','s','v'].includes(input)) props.deferInput();
+    // Outside editors, one terminal read can invoke at most one local command.
+    // The parent owns handoffs and quit.
+    if (key.return || step || (input.length === 1 && input !== 'h' && input !== 'q')) props.deferInput();
     if(confirm){
       if(key.return)act(confirm);else if(input==='n')setConfirm(null);
       return;

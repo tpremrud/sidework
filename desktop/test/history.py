@@ -220,6 +220,57 @@ def chat_link(home, width, height):
         print(f"PASS {width}×{height} · relink, stale target and delayed repeat")
 
 
+def delayed_reentry(home, width, height):
+    app, library, _ = fixture(home, True)
+    calls, wait = library / "calls", library / "pending"
+    calls.touch()
+    tools = home / "bin"
+    for name in ("rex", "preview"):
+        (tools / name).write_text("""#!/bin/sh
+echo "$1" >> "$SIDEWORK_DATA_DIR/calls"
+n=0
+while [ -f "$SIDEWORK_DATA_DIR/pending" ] && [ "$n" -lt 150 ]; do
+  sleep .02
+  n=$((n+1))
+done
+echo "$1 done" >> "$SIDEWORK_DATA_DIR/calls"
+""")
+
+    def until(line):
+        deadline = time.monotonic() + 4
+        while line not in calls.read_text().splitlines():
+            assert time.monotonic() < deadline, calls.read_text()
+            time.sleep(.02)
+
+    with patch.dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"],
+                    REX_BLOCK="fixture", SNAKE_PREVIEW_LAUNCHER=str(tools / "preview")), \
+            terminal(app, library, width, height) as fd:
+        see, press = first["HELPERS"]["controls"](fd, width, height)
+        see("› Snake game")
+        press(b"\r", "Release notes", "p play")
+        for key, action in ((b"g", "split"), (b"p", "play")):
+            wait.touch()
+            try:
+                os.write(fd, key)
+                until(action)
+                press(b"l", "Run history")
+                press(b"\x1b", "Release notes")
+                os.write(fd, key)
+                time.sleep(.25)
+            finally:
+                wait.unlink()
+            until(action + " done")
+            time.sleep(.1)
+        assert calls.read_text().splitlines() == ["split", "split done", "play", "play done"], calls.read_text()
+        os.write(fd, b"g")
+        see("Opened linked chat.")
+        os.write(fd, b"p")
+        time.sleep(.3)
+        for action in ("split", "play"):
+            assert calls.read_text().splitlines().count(action) == 2, calls.read_text()
+        print(f"PASS {width}×{height} · pending split and play survive a history round trip")
+
+
 def input_batches(home, width, height):
     app, library, _ = fixture(home, False)
     calls = library / "calls"
@@ -385,6 +436,8 @@ if __name__ == "__main__":
             damaged_events(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             chat_link(Path(directory), *size)
+        with tempfile.TemporaryDirectory() as directory:
+            delayed_reentry(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             input_batches(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
