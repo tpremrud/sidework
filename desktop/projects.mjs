@@ -177,7 +177,7 @@ function Recording({width, height, active, detail, setDetail}) {
 
 export function projectsHelp({width,detail}) {
   if(detail)return '↑↓ scroll · Esc back';
-  return width<48?'↑↓ move · q quit':'↑↓ select · v Django walkthrough';
+  return width<29?'↑↓ move · q':width<48?'↑↓ move · q quit':'↑↓ select · v Django walkthrough';
 }
 function date(iso) {
   if(!iso)return '';
@@ -275,7 +275,7 @@ export function Projects(props) {
   const live=returnRows(runs,seen);
   const latest=liveHistory.results[0],snapshot=liveHistory.snapshots[0];
   const liveResearch=snapshot && (!latest || snapshot.observedAt>latest.completedAt)?snapshot:latest;
-  const researchRow={id:'research',kind:'research',headline:liveResearch?
+  const researchRow={id:'research',kind:'research',action:liveResearch ? 'View result' : 'View instructions',headline:liveResearch?
     (liveResearch.status==='ready'?(liveResearch.runId?'Django eligibility · '+eligible(liveResearch):'Django sources collected'):
       'Django · '+liveResearch.status+' · '+liveResearch.checked+' of '+liveResearch.total+' sources checked'):'Django · Collect sources'};
   const previews = snake ? [{id:'snake-preview',kind:'snake',headline:'Snake game · '+snake.status}] : [];
@@ -411,7 +411,7 @@ export function Projects(props) {
   const selectedSource=verifiedSources[Math.min(sourceIndex,verifiedSources.length-1)];
   function prepare(action) {
     if(current.kind!=='research') {
-      setNotice('Select Django release check to collect or replay its sources.');
+      setNotice('Select the Django project to collect or rerun sources.');
       return;
     }
     if(action==='collect') { setConfirm({kind:'collect'}); return; }
@@ -651,7 +651,7 @@ export function Projects(props) {
     }
   }else if(detail){
     add('Django release check','title');
-    if(!result)add('Collect the dated release notes with c from the daily brief. Then replay the saved bytes using r.');
+    if(!result)add('Press Esc, then c to collect the dated release notes. Use r to try another rule on the same saved notes.');
     else {
       add((older?'Previous complete result':'Current evidence')+' · '+result.status+' · '+date(result.completedAt||result.observedAt),'label');
       add(result.checked+' of '+result.total+' sources checked');
@@ -672,7 +672,7 @@ export function Projects(props) {
   }else{
     add('Daily project brief','title');
     const activeCount=live.filter(r=>r.changed).length;
-    if (live.length) {
+    if (live.length && !runtimeError) {
       add(activeCount?activeCount+' new project '+(activeCount===1?'result':'results'):'Up to date','muted');
     }
     if (pending) add('Still checking your projects…', 'muted');
@@ -681,11 +681,11 @@ export function Projects(props) {
     for(const entry of rows){
       if (entry === recordedResults[0]) {
         add('');
-        add('Recorded on Archil', 'muted');
+        add('Recorded on Archil', 'title');
       }
       if (entry === setupEntry) {
         add('');
-        add('Your workspace', 'muted');
+        add('Your workspace', 'title');
       }
       const selected = entry === current;
       const partial = entry.kind === 'research' && newestResearch?.status === 'incomplete';

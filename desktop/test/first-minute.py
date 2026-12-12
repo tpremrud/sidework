@@ -32,17 +32,17 @@ def check(app, library, width, height):
             os.write(fd, key)
             return screen(*expected)
 
-        screen('› Snake · Score 1 restored', 'Enter View restore trace', 'Recorded on Archil')
+        screen('› Snake · Score 1 restored', 'Enter View restore result', 'Recorded on Archil')
         press(b'v', 'Django compatibility')
         press(b'\r', 'RECORDED SOURCE')
         press(b'\x1b', 'Django compatibility')
-        press(b'\x1b', '› Snake', 'Enter View restore trace')
+        press(b'\x1b', '› Snake', 'Enter View restore result')
         game = press(b'\r', 'Enter Compare Treasury answers', '3 rounds matched')
         assert 'Sandbox stopped and restarted' in game
         assert game.count('Move 2 · Score 1') == 2 and 'move 3' in game, game
         press(b'l', 'Original Snake trace', 'Game saved to Archil Disk')
         press(b'\x1b', 'Enter Compare Treasury answers')
-        press(b'\x1b', '› Snake', 'Enter View restore trace')
+        press(b'\x1b', '› Snake', 'Enter View restore result')
         trace = app / 'desktop/receipts/snake-restore.txt'
         saved = trace.read_bytes()
         trace.write_bytes(saved.replace(b'score 1', b'score 2'))
@@ -50,7 +50,7 @@ def check(app, library, width, height):
         assert '3 rounds matched' not in failed, failed
         trace.write_bytes(saved)
         press(b'\r', '3 rounds matched')
-        press(b'\x1b', '› Snake', 'Enter View restore trace')
+        press(b'\x1b', '› Snake', 'Enter View restore result')
         press(b'\r', 'Enter Compare Treasury answers')
         press(b'\r', 'Enter Check both on this Mac', '$845.261B', '$711.354B')
         press(b'\r', 'Checked on this Mac', 'Exact match', '$133.907B high', '$711.354B')
@@ -76,12 +76,12 @@ def check(app, library, width, height):
         press(b'\x1b', 'Django compatibility', 'Esc back')
         press(b'\x1b', '› Django', 'Daily project brief')
         press(b'\x1b[B', '› Set up Archil', 'Check local setup')
-        frame = press(b'\r', 'Account not checked', 'Key source', 'Disk ID', 'Recheck local files')
+        frame = press(b'\r', 'Account unchecked', 'Key source', 'Disk ID', 'Recheck local files')
         assert 'TEST_PRIVATE' not in frame and 'Missing' in frame, frame
         press(b'\r', 'Local settings rechecked.')
         press(b'\x1b', '› Set up Archil')
     with HELPERS['terminal'](app, library, width, height) as fd:
-        screen('› Snake · Score 1 restored', 'Enter View restore trace')
+        screen('› Snake · Score 1 restored', 'Enter View restore result')
     print(f'PASS · {width}×{height} · restore trace, answers, local check, damage, retry, focus and relaunch')
 
 

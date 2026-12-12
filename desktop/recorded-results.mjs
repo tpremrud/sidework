@@ -14,7 +14,7 @@ export function readRestore() {
 const snake = {
   id: 'recorded-game-restore', kind: 'recorded',
   headline: 'Snake · Score 1 restored',
-  action: 'View restore trace',
+  action: 'View restore result',
 };
 export const treasury = {
   id: 'recorded-treasury-handoff', kind: 'recorded',
@@ -44,7 +44,7 @@ function restoreTrace(add, {events, error}, history) {
     return;
   }
   add('Snake · Score 1 restored', 'title');
-  add('Recorded on Archil · Dec 9', 'muted');
+  add('Recorded on Archil · Dec 9');
   add('');
   add('Before     Move 2 · Score 1', 'label');
   add('Saved to Archil Disk');
@@ -78,29 +78,30 @@ function cashCheck(add, {error, receipt, result}) {
   }
 
   if (result) {
-    add('Treasury · Checked on this Mac', 'title');
-    add('Dec 11, 2024 · Daily cash', 'muted');
+    add('Treasury · ' + billion(result.close), 'title');
+    add('Checked on this Mac');
+    add('With guide  ' + difference(result.runbookDifference), 'label');
+    add('No guide    ' + difference(result.baselineDifference));
     add('');
-    const amount = (label, v) => label.padEnd(17) + billion(v).padStart(10);
+    add('Dec 11, 2024 · Saved data', 'title');
+    const amount = (label, v) => label.padEnd(16) + billion(v).padStart(10);
     add(amount('Opening', result.opening));
     add(amount('+ Deposits', result.deposits));
     add(amount('− Withdrawals', result.withdrawals));
     add(amount('Closing', result.close), 'label');
     add('');
-    add('No guide     ' + difference(result.baselineDifference));
-    add('With guide   ' + difference(result.runbookDifference), 'title');
-    add('Matches statement and replay.', 'muted');
-    add('');
-    add('Based on saved files only.', 'muted');
+    add('Statement & replay agree.');
     add('');
   }
   add(result ? 'Recorded worker answers' : 'Treasury · Two answers', 'title');
-  add('Recorded on Archil', 'muted');
+  add('Recorded on Archil');
+  if (!result) {
+    add('');
+    add('Which worker got the Dec 11, 2024 cash close right?');
+  }
   add('');
-  if (!result) add('Which worker got the Dec 11, 2024 cash close right?');
-  add('');
-  add('No guide          ' + billion(receipt.withoutRunbook));
-  add('With guide        ' + billion(receipt.withRunbook));
+  add('No guide         ' + billion(receipt.withoutRunbook));
+  add('With guide       ' + billion(receipt.withRunbook));
   add('');
   add('The guide on Archil Disk', 'label');
   add('A fresh worker replayed its exact command without a model.');
@@ -108,8 +109,8 @@ function cashCheck(add, {error, receipt, result}) {
     add('');
     add('How they differed', 'label');
     add('The first worker used monthly details with the signs reversed. The guide specified daily totals, deposits minus withdrawals.');
-    add('Published close   ' + billion(receipt.publishedClose));
-    add('Read-only replay  ' + billion(receipt.verification.close));
+    add('Published close  ' + billion(receipt.publishedClose));
+    add('Read-only replay ' + billion(receipt.verification.close));
     add('Saved operation', 'label');
     add(receipt.verification.operation);
     add('Your check compares saved values. It cannot authenticate an earlier cloud run.', 'muted');

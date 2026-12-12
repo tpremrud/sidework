@@ -9,7 +9,7 @@ test('local setup reports missing fields, checks the same modules as the launche
   const root = mkdtempSync(join(tmpdir(), 'setup-'));
   t.after(() => rmSync(root, {recursive: true, force: true}));
   const env = {SIDEWORK_ARCHIL_MODULES: root};
-  assert.deepEqual(localSetup(env), {key: 'Missing', runtime: false, region: false, disk: false, complete: false});
+  assert.deepEqual(localSetup(env), {key: 'Missing', runtime: false, override: true, region: false, disk: false, complete: false});
   const dist = join(root, 'disk/dist');
   mkdirSync(dist, {recursive: true});
   writeFileSync(join(dist, 'index.mjs'), 'throw new Error("do not execute")');
@@ -28,13 +28,17 @@ test('local setup reports missing fields, checks the same modules as the launche
   symlinkSync(file, file + '-link');
   env.SIDEWORK_ARCHIL_KEY_FILE = file + '-link';
   assert.equal(localSetup(env).key, 'Check file');
+  env.ARCHIL_API_KEY = ' ';
+  const recovery = [];
+  setupDetail(line => recovery.push(line), localSetup(env));
+  assert.match(recovery.join(' '), /Unset ARCHIL_API_KEY/);
   env.ARCHIL_API_KEY = 'TEST_ENV_VALUE';
   const report = localSetup(env);
   assert.equal(report.key, 'Environment');
   assert.equal(report.complete, true);
   const lines = [];
   setupDetail(line => lines.push(line), report);
-  assert.match(lines.join(' '), /Account not checked/);
+  assert.match(lines.join(' '), /Account unchecked/);
   assert.doesNotMatch(JSON.stringify({report, lines}), /TEST_|setup-/);
   env.ARCHIL_REGION = ' ';
   assert.equal(localSetup(env).complete, false);
