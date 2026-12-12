@@ -1,0 +1,145 @@
+"""Drive real Projects input with disposable app, browser, Rex and preview handlers."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import tempfile
+import time
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+first = runpy.run_path(str(ROOT / "desktop/test/first-minute.py"))
+terminal = first["HELPERS"]["terminal"]
+read_frame = first["HELPERS"]["read_frame"]
+
+
+def fixture(home, legacy):
+    app, library, tools = home / "app", home / "library", home / "bin"
+    first["copy_app"](app)
+    (app / "apps").unlink()
+    (app / "apps").mkdir()
+    shutil.copyfile(ROOT / "apps/registry.mjs", app / "apps/registry.mjs")
+    (app / "desktop/app-detail.mjs").unlink(missing_ok=True)
+    (app / "apps/archil.mjs").write_text("""
+import {appendFile, access} from 'node:fs/promises';
+import {join} from 'node:path';
+const file = name => join(process.env.SIDEWORK_DATA_DIR, name);
+await appendFile(file('calls'), process.argv[2]+'\\n');
+if (process.argv[2] === 'open') {
+  for (let i=0; i<200; i++) {
+    try {await access(file('wait'));} catch {break;}
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  process.send({type:'preview-ready',url:'http://127.0.0.1:4567/'});
+}
+""")
+    (app / "desktop/open-original.mjs").write_text("""
+import {appendFile} from 'node:fs/promises';
+import {join} from 'node:path';
+export function openOriginal() {
+  return appendFile(join(process.env.SIDEWORK_DATA_DIR, 'calls'), 'browser\\n');
+}
+""")
+    tools.mkdir()
+    for name in ("rex", "codex", "preview"):
+        program = tools / name
+        program.write_text('#!/bin/sh\necho "$1" >> "$SIDEWORK_DATA_DIR/calls"\n')
+        program.chmod(0o700)
+
+    def digest(text):
+        return hashlib.sha256(text.encode()).hexdigest()
+
+    library.mkdir()
+    folder = str(home.resolve())
+    event = dict(time="2026-12-12T07:05:00Z", phase="Started", detail="Fixture ready")
+    if legacy:
+        project = "Snake"
+        (library / "snake-preview.json").write_text(json.dumps(
+            dict(project=project, status="Stopped", root=folder, events=[event])))
+    else:
+        app_id = digest(folder)
+        project = "app-" + app_id
+        registry = library / "apps" / app_id
+        registry.mkdir(parents=True)
+        (registry / "app.json").write_text(json.dumps(
+            dict(name="Garden", root=folder, id=app_id, version="a" * 64)))
+        (registry / "state.json").write_text(json.dumps(dict(status="running", events=[event])))
+    links = library / "session-links"
+    links.mkdir()
+    binding = links / (digest(project) + ".json")
+    binding.write_text(json.dumps(dict(project=project, cwd=folder, label="Release notes",
+                                       link="codex 00000000-0000-0000-0000-000000000000")))
+    return app, library, binding
+
+
+def check(home, legacy, width, height):
+    app, library, _ = fixture(home, legacy)
+    calls = library / "calls"
+    calls.touch()
+    tools = home / "bin"
+    title = "› Snake game" if legacy else "› Garden"
+    with patch.dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"],
+                    REX_BLOCK="fixture", SNAKE_PREVIEW_LAUNCHER=str(tools / "preview")), \
+            terminal(app, library, width, height) as fd:
+        def see(*words):
+            return read_frame(fd, width, height, lambda f: all(w in f for w in words))
+
+        def press(key, *words):
+            os.write(fd, key)
+            return see(*words)
+
+        def history(origin):
+            screen = press(b"l", "Run history", "Fixture ready")
+            assert "open linked" not in screen and "play Snake" not in screen
+            time.sleep(.2)
+            before = calls.read_text()
+            for key in (b"\r", b"g", b"p", b"s"):
+                os.write(fd, key)
+                time.sleep(.25)
+                assert calls.read_text() == before, (origin, key, calls.read_text())
+            print(f"PASS {width}×{height} {title} from {origin} · Enter g p s passive")
+
+        see(title, "l run history")
+        history("list")
+        press(b"\x1b", title)
+        press(b"\r", "Release notes", "p play" if legacy else "s Stop app")
+        if not legacy and "browser" not in calls.read_text():
+            see("Opened Garden.")
+        history("detail")
+        press(b"\x1b", "Release notes")
+        press(b"g", "Opened linked chat.")
+        os.write(fd, b"p" if legacy else b"s")
+        time.sleep(.35)
+        expected = ["split", "play"] if legacy else ["open", "browser", "split", "stop"]
+        assert calls.read_text().splitlines() == expected, calls.read_text()
+
+
+def delayed_open(home):
+    app, library, _ = fixture(home, False)
+    wait = library / "wait"
+    wait.touch()
+    with terminal(app, library, 34, 18) as fd:
+        def see(text):
+            return read_frame(fd, 34, 18, lambda frame: text in frame)
+
+        see("› Garden")
+        os.write(fd, b"\r")
+        see("Opening private preview")
+        os.write(fd, b"l")
+        see("Run history")
+        wait.unlink()
+        time.sleep(.5)
+        assert (library / "calls").read_text().splitlines() == ["open"]
+        os.write(fd, b"\x1b")
+        see("s Stop app")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as directory:
+        delayed_open(Path(directory))
+    for size in [(34, 18), (95, 28)]:
+        for legacy in (False, True):
+            with tempfile.TemporaryDirectory() as directory:
+                check(Path(directory), legacy, *size)

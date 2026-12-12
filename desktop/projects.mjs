@@ -246,7 +246,7 @@ export function Projects(props) {
     }
   }, [panel]);
   const {apps, registryError, registryLoaded, request, run: runApp, addApp} = useAppPreviews(
-    active && !sample, detail ? pinnedDetail?.entry?.appId : null, setNotice,
+    active && !sample, detail && !panel ? pinnedDetail?.entry?.appId : null, setNotice,
   );
   const [busy,setBusy]=useState(false);
   const [older,setOlder]=useState(false);
@@ -349,10 +349,14 @@ export function Projects(props) {
   const projectRoot = isApp ? app?.root : isSnake ? snake?.root : row?.root;
   const canLink = current.kind === 'run' || isSnake || isApp;
   useEffect(()=>{
-    if (!active || !openingSnake || !snake?.url) return;
+    if (!active || panel || !detail || !isSnake) {
+      setOpeningSnake(false);
+      return;
+    }
+    if (!openingSnake || !snake?.url) return;
     setOpeningSnake(false);
     openSnake(snake.url);
-  },[active,openingSnake,snake?.url]);
+  },[active,panel,detail,isSnake,openingSnake,snake?.url]);
 
   function openSnake(address) {
     try {
@@ -532,6 +536,33 @@ export function Projects(props) {
         if (chatOperation.current === operation) chatOperation.current=null;
       });
   }
+  const detailActions = [];
+  if (detail && canLink && !panel) {
+    if (app && request?.id !== app.id) {
+      detailActions.push({key:'Enter', label:appAction(app.status), run:() => runApp('open', app)});
+      if (['running','error'].includes(app.status)) {
+        detailActions.push({key:'s', label:'Stop app', run:() => runApp('stop', app)});
+      }
+    }
+    detailActions.push({key:'l', label:'run history', run:() => {
+      setNotice('');
+      setPanel('history');
+      setScroll(0);
+    }});
+    if (bound) {
+      detailActions.push({key:'g', label:'open linked '+bound.ref.provider+' chat', run:() => {
+        openSessionLink(bound.ref, {cwd:bound.cwd}).then(
+          () => setNotice('Opened linked chat.'), error => setNotice(error.message));
+      }});
+    } else if (projectRoot) {
+      detailActions.push({key:'g', label:'link a Codex chat', run:() => {
+        setNotice('');
+        setPanel('chats');
+      }});
+    }
+    if (isSnake) detailActions.push({key:'p', label:'play Snake', run:playSnake});
+  }
+
   useInput((input,key)=>{
     if (active && panel === 'add-app') {
       if (key.eventType === 'release' || key.tab || key.meta) return;
@@ -592,6 +623,18 @@ export function Projects(props) {
         return;
       }
       if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
+      if (historyOpen) {
+        if (input === 'l') {
+          if (panel === 'list-history') setDetail(false);
+          setPanel(null);
+          setScroll(0);
+        }
+        return;
+      }
+      if (canLink) {
+        detailActions.find(action => action.key === (key.return ? 'Enter' : input))?.run();
+        return;
+      }
       if (current.kind === 'setup') {
         if (key.return) {
           setSetup(localSetup());
@@ -604,7 +647,7 @@ export function Projects(props) {
         if (input === 'l' && current !== treasury && !recording.error) {
           const trace = readRestore();
           setRecording(trace);
-          setPanel(panel === 'history' || trace.error ? null : 'history');
+          setPanel(trace.error ? null : 'history');
           setScroll(0);
         } else if (key.return && !panel) {
           if (current === treasury) {
@@ -616,17 +659,6 @@ export function Projects(props) {
         }
         return;
       }
-      if(input==='l' && canLink) {
-        setNotice('');
-        if (panel==='list-history') setDetail(false);
-        setPanel(historyOpen ? null : 'history');
-        setScroll(0);
-      }
-      if (!panel && isApp && app) {
-        if (key.return) runApp('open', app);
-        if (input === 's' && ['running','error'].includes(app.status)) runApp('stop', app);
-      }
-      if(input==='p'&&isSnake) playSnake();
       if(input==='p'&&current.kind==='research'&&previousFull){setOlder(!older);setScroll(0);setSourceIndex(0);}
       if(current.kind==='research'&&verifiedSources.length>1&&(input==='['||input===']')){
         const increment=input===']'?1:-1;
@@ -634,11 +666,6 @@ export function Projects(props) {
       }
       if(current.kind==='research'&&input==='r'&&!busy)prepare('replay');
       if(input==='o'&&current.kind==='research'&&selectedSource)openOriginal(selectedSource.source).then(()=>setNotice('Opened publisher.'),e=>setNotice(e.message));
-      if(input==='g'&&bound)openSessionLink(bound.ref,{cwd:bound.cwd}).then(()=>setNotice('Opened linked chat.'),e=>setNotice(e.message));
-      else if (input==='g' && canLink && projectRoot && !panel) {
-        setNotice('');
-        setPanel('chats');
-      }
       return;
     }
     if (input === 'a') {
@@ -870,18 +897,9 @@ export function Projects(props) {
       feedback.push('Enter ' + recordedAction(current, recording));
       if (current !== treasury && !recording.error) feedback.push('l View the run trace');
     }
-    if(detail && canLink && !panel) {
-      if (isApp && app && request?.id !== app.id) {
-        feedback.push('Enter ' + appAction(app.status));
-        if (['running','error'].includes(app.status)) feedback.push('s Stop app');
-      }
-      feedback.push('l run history');
-      if(bound) {
-        feedback.push('g open linked '+bound.ref.provider+' chat');
-        if(bound.label) feedback.push(bound.label);
-      }
-      else if (projectRoot) feedback.push('g link a Codex chat');
-      if(isSnake) feedback.push('p play Snake');
+    for (const action of detailActions) {
+      feedback.push(action.key + ' ' + action.label);
+      if (action.key === 'g' && bound?.label) feedback.push(bound.label);
     }
     if(panel==='chats') {
       if (chats?.length > 1) feedback.push('↑↓ select a chat');

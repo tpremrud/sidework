@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {listApps, registerApp} from '../apps/registry.mjs';
 import {openOriginal} from './open-original.mjs';
 
@@ -96,7 +96,7 @@ export function useAppPreviews(active, viewingId, setNotice) {
     }
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!request) return;
     if (!active || viewingId !== request.id) {
       updateRequest(null);
