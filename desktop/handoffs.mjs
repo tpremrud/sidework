@@ -74,7 +74,8 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
   const project = projects[projectIndex];
   const item = items[index];
   const worker = project?.config?.backend;
-  const showControls = height >= 10;
+  // Five rows for a selected run, three for the project and its controls.
+  const showControls = !item || height >= 8;
   const canSubmit = (worker === 'local' || worker === 'archil') &&
     typeof project?.config_digest === 'string' && /^[a-f0-9]{64}$/.test(project.config_digest);
   const backend = worker === 'archil' ? ' · Archil' : worker === 'local' ? ' · Local' : '';
@@ -95,22 +96,28 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
     setDetail(checkedReport(item, value));
   }, [viewingRun, identity, item?.status, sameAttempt, inspectedItem]);
   const report = detail?.identity === identity && detail?.listedStatus === item?.status ? detail : null;
-  const available = report?.status === 'ready' && (item.kind === 'sync' || typeof report.result === 'string');
+  // A sync has a saved file list, never check output.
+  const result = report?.status === 'ready' && item.kind !== 'sync' ? report.result : null;
+  const available = report?.status === 'ready' && (item.kind === 'sync' || !!visibleText(result));
   const title = item && middleText(visibleText(item.task) || 'Project sync', width);
   const page = height - 2;
   const evidence = useMemo(() => {
     if (!inspection) return [];
-    if (!sameAttempt || (report && (!available || report.result !== inspection.result))) return ['Evidence unavailable.'];
+    if (!sameAttempt || (report && (!available || result !== inspection.result))) return ['Evidence unavailable.'];
     if (!report) return ['Checking saved evidence…'];
     const card = resultCard(item, report);
-    const lines = [title, ...(report.result || card.outcome).split(/\r?\n/)];
+    const lines = [title, ...(result?.trim() || card.outcome).split(/\r?\n/)];
     if (item.files?.length) {
       lines.push(item.kind === 'sync' ? 'Selected files' : 'Files checked');
-      for (const file of item.files) lines.push(file.startsWith('/') || file.split('/').includes('..') ? 'Path withheld' : file);
+      for (const raw of item.files) {
+        const file = visibleText(raw);
+        const unsafe = !file || file !== raw || /^(\/|[a-z]:)/i.test(file) || file.includes('\\') || file.split('/').includes('..');
+        lines.push(unsafe ? 'Path withheld' : file);
+      }
     }
     lines.push('Run ' + item.id, 'Attempt ' + (item.attempt ?? 'unknown') + ' · ' + card.provenance);
     return lines.flatMap(line => wrapParagraph(visibleText(line), width));
-  }, [inspection, sameAttempt, report, available, item, title, width]);
+  }, [inspection, sameAttempt, report, result, available, item, title, width]);
   const last = Math.max(0, evidence.length - page);
   const start = Math.min(scroll, last);
   usePaste(text => {
@@ -163,7 +170,7 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
         return;
       }
       if (key.return && available) {
-        setInspection({identity, result:report.result});
+        setInspection({identity, result});
         setDetail(null);
         setScroll(0);
         return;
@@ -210,24 +217,26 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
   // Bound each field before Ink lays out the column. A long task must never shrink the verdict.
   const runLabel = item && middleText(visibleText(item.project), width - position.length - status.length - 4);
   const outcome = status === 'invalid' ? 'The saved result could not be verified.' : card?.outcome;
-  const first = report?.status === 'ready' && report.result ? visibleText(report.result.split('\n', 1)[0]) : '';
+  const controls = showControls ? [
+    project ? line('Project: ' + middleText(visibleText(project.name), width - 9 - backend.length) + backend) :
+      line(selectedProject === null ? 'Project unavailable · p choose' : 'Project: none'),
+    line('p project' + (canSubmit ? ' · s sync · r run' : ''), muted),
+    line('i import · d start controller', muted),
+    message && line(clean(message)),
+    project && !canSubmit && line('Check project settings.'),
+    !project && projects.length > 0 && line(projects.length + (projects.length === 1 ? ' project' : ' projects')),
+    skipped && line('Unreadable checks skipped.'),
+  ].filter(Boolean) : [];
+  const limit = Math.max(1, Math.min(3, height - 4 - controls.length));
+  const first = visibleText(result?.trimStart().split('\n', 1)[0]);
   const summary = [
-    line('Project handoffs', {bold:true}),
+    line(showControls ? 'Project handoffs' : 'Project handoffs · enlarge', {bold:true}),
     item ? line(position + '  ' + runLabel + '  ' + status) :
       line(selectedRun === null ? 'Run unavailable · ↑↓ choose' : 'No submitted runs'),
     item && line(title, {bold:true}),
-    ...(item ? wrapParagraph(first || outcome, width, Math.min(3, showControls ? height - 8 : height - 4)).map(text => line(text)) : []),
+    ...(item ? wrapParagraph(first || outcome, width, limit).map(text => line(text)) : []),
     item && line((available ? 'Enter evidence' : 'No evidence') + ' · ↑↓ runs', muted),
-  ];
-  if (!showControls) return h(Box, {flexDirection:'column'}, ...summary);
+  ].filter(Boolean);
   return h(Box, {flexDirection:'column', height, overflow:'hidden'},
-    ...summary,
-    project ? line('Project: ' + middleText(visibleText(project.name), width - 9 - backend.length) + backend) :
-      line(selectedProject === null ? 'Project unavailable · p choose' : 'Project: none'),
-    project && !canSubmit && line('Check project settings.'),
-    !project && projects.length > 0 && line(projects.length + (projects.length === 1 ? ' project' : ' projects')),
-    line('p project' + (canSubmit ? ' · s sync · r run' : ''), muted),
-    line('i import · d start controller', muted),
-    skipped && line('Unreadable checks skipped.'),
-    message && line(clean(message)));
+    ...summary, ...controls.slice(0, height - summary.length));
 }
