@@ -49,3 +49,29 @@ test('an unavailable initial list is different from an empty inbox', () => {
   assert.equal(deliveryBadge([first], null), '');
   assert.equal(deliveryBadge([], [first]), '1 new article · Esc to list');
 });
+
+test('a second topic finishing empty cannot hide an interruption or its last good time', () => {
+  const lost = {...pending, status: 'interrupted', finished: pending.started + 4};
+  const sea = {...first, id: 'sea', name: 'Sea', topic: 'sea', count: 0, new_count: 0};
+  for (const pair of [[sea, lost], [lost, sea]]) {
+    assert.equal(deliveryBadge([first], [...pair, first]), 'Check interrupted · Esc');
+    const report = briefLines([...pair, first]).join('\n');
+    assert.match(report, /[Ii]nterrupted/);
+    assert.match(report, /Night sky/);
+    assert.match(report, /Last good/);
+    assert.doesNotMatch(report, /No new/);
+  }
+  const recovered = {...first, id: 'later'};
+  assert.doesNotMatch(briefLines([sea, recovered, lost, first]).join('\n'), /interrupted/i);
+});
+
+test('one compact badge reports new work alongside a failed check in either order', () => {
+  const failed = {...pending, status: 'failed', finished: pending.started + 4};
+  const added = {...first, id: 'sea', name: 'Sea', topic: 'sea'};
+  for (const pair of [[added, failed], [failed, added]]) {
+    assert.equal(deliveryBadge([first], [...pair, first]), '1 new · 1 failed · Esc');
+  }
+  const known = {...first, id: 'already', count: 1, new_count: 0};
+  assert.equal(deliveryBadge([], [known, added]), '1 new article · Esc to list');
+  assert.match(briefLines([known, added]).join('\n'), /1 known.*1 added.*Sea/s);
+});

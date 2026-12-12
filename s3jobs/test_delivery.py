@@ -436,3 +436,25 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         row, = feed.show(self.db)["articles"]
         self.assertTrue(row["saved"])
         self.assertIsNone(row["fragment"])
+
+    def test_other_topic_cannot_bury_the_last_good_receipt_on_timeout(self):
+        prior = feed.tick(self.db, 100, source(ATLAS))
+        for index in range(1, 32):
+            feed.tick(self.db, 100 + index * 3600, lambda topic: {})
+        now = 100 + 32 * 3600
+        feed.follow(self.db, "Sea", "daily", now)
+
+        def slow(topic):
+            with closing(feed.connect()) as writer:
+                feed.tick(writer, now, unavailable, "Astronomy")
+            return source()(topic)
+
+        def unavailable(topic):
+            raise TimeoutError()
+
+        feed.tick(self.db, now, slow, "Sea")
+        with closing(feed.connect()) as reader:
+            latest, interrupted, *_ = feed.show(reader)["briefs"]
+        self.assertEqual((latest["topic"], latest["count"]), ("sea", 0))
+        self.assertEqual(interrupted["status"], "interrupted")
+        self.assertEqual(interrupted["last_good"]["id"], prior["id"])

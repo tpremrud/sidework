@@ -442,13 +442,19 @@ def receipt(row):
 def recent_briefs(db):
     newest = " ORDER BY u.sequence DESC, b.started DESC, b.rowid DESC"
     briefs = [receipt(row) for row in db.execute(BRIEF_DETAILS + newest + " LIMIT 30")]
-    if briefs and briefs[0]["status"] != "ready":
+    seen = set()
+    for brief in briefs:
+        if brief["topic"] in seen:
+            continue
+        seen.add(brief["topic"])
+        if brief["status"] == "ready":
+            continue
         last = db.execute(
             BRIEF_DETAILS + " WHERE b.topic=? AND b.status='ready'" + newest + " LIMIT 1",
-            (briefs[0]["topic"],),
+            (brief["topic"],),
         ).fetchone()
         if last is not None:
-            briefs[0]["last_good"] = receipt(last)
+            brief["last_good"] = receipt(last)
     return briefs
 
 
