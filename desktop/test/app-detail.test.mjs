@@ -41,6 +41,9 @@ test('the outcome distinguishes replacement from restart and leaves IDs in histo
 
 test('damaged, failed or incomplete attempts cannot borrow the last successful verdict', () => {
   for (const breakTrace of [
+    events => { events[0].time = '2026-12-13T01:01:01.000Z'; },
+    events => { events[0].sha256 = '0'.repeat(64); },
+    events => { events[1].sandboxId = 'sbx-99999999'; },
     events => { events[1].sha256 = '0'.repeat(64); },
     events => { events[4].detail = 'game.json · SHA-256 ' + 'f'.repeat(64); },
     events => { events[5].sandboxId = oldId; },
@@ -77,6 +80,9 @@ test('a later stop keeps the earlier match separate from new progress', () => {
   const lines = render(events, false, 'stopped');
   assert.match(lines, /Same save · new sandbox/);
   assert.match(lines, /Progress saved again/);
+  const unchanged = trace();
+  unchanged.push({...unchanged[5], phase: 'Saved progress changed', time: events.at(-1).time});
+  assert.doesNotMatch(render(unchanged), /Progress saved again/);
   events.at(-1).sha256 = digest;
   assert.doesNotMatch(render(events, false, 'stopped'), /Same save/);
   events[4].sandboxId = [newId];

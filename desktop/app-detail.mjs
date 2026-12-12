@@ -27,13 +27,18 @@ function restore(app, events) {
   const replaced = launch.sandboxId !== stop.sandboxId;
   if (launch.phase !== (replaced ? 'Sandbox launched' : 'Sandbox restarted')) return;
   const detail = app.saveFile + ' · SHA-256 ' + stop.sha256;
+  const observation = events.slice(0, start - 1).findLast(event =>
+    ['Save observed on Disk', 'Saved progress changed', 'Saved file restored'].includes(event.phase));
+  if (!observation || observation.time > stop.time || observation.sandboxId !== stop.sandboxId ||
+      observation.sha256 !== stop.sha256 || observation.detail !== detail) return;
   if ([check, match].some(event => event.sha256 !== stop.sha256 || event.detail !== detail)) return;
   if ([check, match, ready, ...later].some(event => event.sandboxId !== launch.sandboxId)) return;
   if (events.slice(start).some((event, i) => event.time < events[start + i - 1].time)) return;
   const final = app.status === 'stopped' ? later.pop() : null;
   if (app.status === 'stopped' && (final?.phase !== 'Sandbox stopped' ||
       final.sha256 !== (later.at(-1)?.sha256 || check.sha256))) return;
-  if (later.some(event => event.phase !== 'Saved progress changed' || !event.sha256 ||
+  if (later.some((event, i) => event.phase !== 'Saved progress changed' || !event.sha256 ||
+      event.sha256 === (later[i - 1]?.sha256 || check.sha256) ||
       event.detail !== app.saveFile + ' · SHA-256 ' + event.sha256)) return;
   return {stop, check, replaced, advanced: later.length > 0};
 }
