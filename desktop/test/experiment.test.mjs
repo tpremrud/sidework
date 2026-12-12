@@ -300,3 +300,23 @@ test('a paid action requires the complete warning and scope on screen', () => {
     }
   }
 });
+
+test('show safe run-level interruption reasons before selected attempts', () => {
+  const run = fixture(1);
+  run.backend = 'archil-exec';
+  run.status = 'interrupted';
+  run.events = [{state: 'started', slot: null}, {state: 'interrupted', slot: null, detail: 'Reservation expired'}];
+  for (const [i, job] of run.jobs.entries()) Object.assign(job, {slot: i, state: 'saved', output_hash: 'e'.repeat(64)});
+  for (const width of [30, 91]) {
+    for (const page of ['grid', 'attempts']) {
+      const frame = screen(run, width, {page});
+      assert.match(frame, /Reservation expired/);
+      assert.match(frame, /Last · 2 answers saved/);
+    }
+    run.events.at(-1).detail = 'sensitive provider details';
+    const view = screen(run, width, {page: 'attempts'});
+    assert.doesNotMatch(view, /sensitive/);
+    assert.match(view, /Check reservation/);
+    run.events.at(-1).detail = 'Reservation expired';
+  }
+});

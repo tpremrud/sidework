@@ -257,6 +257,30 @@ export function reviewLiveResume(run, resized = false) {
     && ['queued', 'interrupted'].includes(run.status);
 }
 
+const interruptionLabels = new Set([
+  'Call unconfirmed. No retry.', 'Check storage and access', 'Reservation expired',
+  'Restore the original queue', 'Controller changed', 'Check reservation and files',
+]);
+
+function interruption(add, run) {
+  if (!['failed', 'interrupted'].includes(run.status) || savedPause(run)) return;
+  // A reason belongs to the run even when neither worker got as far as starting.
+  const events = run.events || [];
+  const latest = events.findLast(e => e.slot == null && ['started', 'interrupted', 'failed'].includes(e.state));
+  let reason = 'Controller stopped';
+  if (run.status === 'failed') reason = 'Receipt save failed';
+  else if (latest?.state === 'interrupted') {
+    reason = interruptionLabels.has(latest.detail) ? latest.detail : 'Check reservation and files';
+  } else if (run.jobs.some(j => j.state === 'unknown')) reason = 'Call unconfirmed. No retry.';
+  const saved = run.jobs.filter(j => j.output_hash).length;
+  let step = run.started_at ? 'Controller started' : 'Queue saved';
+  if (events.some(e => e.state === 'running')) step = 'Worker started';
+  if (saved) step = saved + (saved === 1 ? ' answer saved' : ' answers saved');
+  if (run.archil_sha) step = 'Archil receipt checked';
+  add(reason, 'warning');
+  add('Last · ' + step, 'quiet');
+}
+
 function grid(add, run, index, width, available) {
   const {display, spec} = run.manifest;
   const reference = run.jobs.find(j => j.case_index === index && j.reference)?.reference;
@@ -269,6 +293,7 @@ function grid(add, run, index, width, available) {
   add(coverage(run), run.finished_at && run.graded !== run.total ? 'warning' : 'title');
   const status = [origin(run), short(run.id), label(run.status)];
   add(status.join(stringWidth(status.join(' · ')) <= width ? ' · ' : ' '));
+  interruption(add, run);
   add(date(run.submitted_at) + ' · ' + elapsed(run.elapsed_seconds), 'quiet');
   if (run.started_at) add('Started   ' + time(run.started_at), 'quiet');
   if (run.finished_at) add('Finished  ' + time(run.finished_at), 'quiet');
@@ -319,8 +344,7 @@ function grid(add, run, index, width, available) {
     add(width < 29 ? 'Paused before grading' : 'Saved · Paused before grading', 'warning');
     add('Paid check · $' + run.manifest.cost_usd + ' run limit', 'warning');
   }
-  else if (run.status === 'interrupted') add('u Check saved work', 'warning', true);
-  else if (run.cases.length === 1) add(run.manifest.provenance, 'quiet');
+  else if (run.status !== 'interrupted' && run.cases.length === 1) add(run.manifest.provenance, 'quiet');
   if (reference && width >= 82 && available >= 20 && run.cases.length <= 3) {
     add('');
     comparisonTable(add, display, run.jobs.slice(2 * index, 2 * index + 2), reference);
@@ -333,6 +357,7 @@ function grid(add, run, index, width, available) {
 function runDetails(add, run) {
   add(run.name, 'title', true);
   add(origin(run) + ' · ' + run.manifest.provenance, 'accent');
+  interruption(add, run);
   add(date(run.submitted_at));
   add('Submitted ' + time(run.submitted_at));
   add('Started   ' + time(run.started_at));
@@ -384,6 +409,7 @@ function evidence(add, run, index) {
 
 function attempts(add, run, index) {
   add('Attempts · ' + short(run.id), 'title');
+  interruption(add, run);
   const pair = run.jobs.slice(index * 2, index * 2 + 2);
   for (const job of pair) {
     add(job.variant + ' · ' + label(job.state), 'accent');
@@ -393,7 +419,7 @@ function attempts(add, run, index) {
       add('Finished  ' + time(job.end_ns / 1e6));
       if (job.verifier) add('Verifier ' + short(job.verifier), 'accent');
     }
-    for (const step of run.events.filter(e => e.slot === job.slot)) {
+    for (const step of run.events.filter(e => e.slot != null && e.slot === job.slot)) {
       add(time(step.at) + '  ' + step.attempt + '  ' + step.state);
       if (step.detail) add(step.detail);
     }

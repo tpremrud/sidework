@@ -117,6 +117,23 @@ def publish(db, run, manifest):
         db.execute("DELETE FROM experiment_publications WHERE run=?", (run,))
 
 
+def interruption_reason(error):
+    """Record only approved descriptions. Provider errors can contain paths or connection details."""
+    from experiment_transport import Uncertain
+    if isinstance(error, Uncertain):
+        return "Call unconfirmed. No retry."
+    if isinstance(error, OSError):
+        return "Check storage and access"
+    if type(error) is ValueError:
+        if error.args == ("Archil reservation expired",):
+            return "Reservation expired"
+        if error.args == ("Restore the queue matching the recorded calls",):
+            return "Restore the original queue"
+        if error.args == ("Restore the approved controller",):
+            return "Controller changed"
+    return "Check reservation and files"
+
+
 def work(home, run):
     with database(home, create=True) as db:
         row = get_run(db, run)
@@ -140,8 +157,7 @@ def work(home, run):
                     # Do not destroy a pending publication or the last durable step on provider errors.
                     with db:
                         if not get_run(db, run)["finished_at"]:
-                            event(db, run, "interrupted", detail="Check the reservation and saved work · "
-                                  + type(error).__name__)
+                            event(db, run, "interrupted", detail=interruption_reason(error))
                 return
             try:
                 pending = [j for j in entries if j["state"] not in ("complete", "failed", "canceled")]

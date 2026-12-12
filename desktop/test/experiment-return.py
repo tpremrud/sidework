@@ -290,6 +290,28 @@ else:
     def test_recheck_pair_before_returning(self):
         self.check_return("pair")
 
+    def check_interruption(self, reason, step):
+        initial = self.open_run(self.width, self.height)
+        self.assertIn(reason, initial)
+        self.assertNotIn("matched", initial)
+        self.show(b"d", reason, step)
+        self.show(b"\x1b", "Inspect pair")
+        self.show(b"\r", "a Attempts")
+        self.show(b"a", reason, step)
+
+    def test_interruption_without_a_reservation_has_a_safe_reason(self):
+        self.manifest, cases = plan(self.parent / "input/refunds-archil.yaml")
+        self.run, _ = submit(self.home, self.manifest, cases, "b" * 32, approved_id="c" * 32)
+        with patch("experiment_remote.connection") as connect:
+            work(self.home, self.run)
+            connect.assert_not_called()
+        self.check_interruption("Check reservation", "Last · Controller started")
+
+    def test_interruption_after_local_answers_names_the_receipt(self):
+        with patch("experiment_executor.finish", side_effect=OSError("private folder")):
+            work(self.home, self.run)
+        self.check_interruption("Receipt save failed", "Last · 4 answers saved")
+
     def test_hidden_cancel_cannot_act_after_evidence_damage(self):
         with database(self.home) as db:
             first = jobs(db, self.run)[0]
@@ -317,6 +339,8 @@ if __name__ == "__main__":
                             ("test_recheck_history_before_returning", False),
                             ("test_recheck_grid_before_returning", False),
                             ("test_recheck_pair_before_returning", False),
+                            ("test_interruption_after_local_answers_names_the_receipt", False),
+                            ("test_interruption_without_a_reservation_has_a_safe_reason", False),
                             ("test_held_key_cannot_pay_after_a_resize", False),
                             ("test_resize_withholds_paid_action_until_a_new_review", False),
                             ("test_controller_stopped_while_a_running_screen_is_visible", False),
