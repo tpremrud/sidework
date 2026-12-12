@@ -56,6 +56,57 @@ export function readRecordedResults() {
   return [{...snake, headline: snakeHeadline(rounds), action}, treasury];
 }
 
+// Read fixed files only. The recording pins the digests of all three saves.
+function readReplacement() {
+  const folder = new URL('../snake/recovery/trial-3/', import.meta.url);
+  const read = (name, digest) => readPinned(new URL(name, folder), digest);
+  try {
+    const trace = JSON.parse(read('trace.json', 'da06c26a90244c9af938f9670dae7c57db2eae94bc717fd5fe4bdc3406498281'));
+    const rejected = JSON.parse(read('rejection.json', '163233b2385e2cf41ec8fcc78d827ae99e13bbe2055b3b4bad13b1936c920c1a'));
+    read('history.json', 'ddf55cf95d3384ea472f3baa8416a0d9cd294cc824b1fd7ce0ef7ff065fa9ef7');
+    read('operations.ndjson', 'b4a5a3dd3ebbddc1d309d38807ea356345c8a8f206b1d3ca02d52ae4b9a9c8ed');
+    const {before, after, next} = trace;
+    const saved = read('saved.json', before.save);
+    const resumed = read('restored.json', after.save);
+    read('next.json', next.save);
+    const changed = Buffer.from(read('rejected-copy.json', rejected.digest));
+    if (rejected.digest === before.save) return;
+    changed[rejected.index] ^= 1;
+    if (changed.toString() !== saved || saved !== resumed || before.sandbox === after.sandbox ||
+        before.save !== trace.beforeLaunchDigest || before.canvas !== after.canvas || after.posts !== 0) return;
+    return trace;
+  } catch {
+    return;
+  }
+}
+
+function replacementDetail(add, history) {
+  const trace = readReplacement();
+  add('');
+  if (!trace) {
+    add('Dec 12 check unavailable', 'label');
+    add('Check the original trial files in snake/recovery/trial-3.', 'muted');
+    return;
+  }
+  const {before, after, next, times} = trace;
+  add('Recorded on Archil · Dec 12', 'muted');
+  add('New sandbox · same save', 'title');
+  if (history) {
+    add('UTC · Sandbox fingerprints', 'muted');
+    add(times.stopped.slice(11, 19) + ' stopped ' + before.sandbox.slice(0, 8));
+    add(times.checked.slice(11, 19) + ' checked ' + after.sandbox.slice(0, 8));
+    add('Same SHA-256 before launch', 'label');
+    add(before.save);
+    add('After move ' + next.game.moves + ' · SHA-256', 'label');
+    add(next.save);
+    return;
+  }
+  add('Same paused board in ' + (trace.elapsedMs / 1000).toFixed(2) + ' s', 'label');
+  add('New browser · move ' + after.game.moves + ' · ' + after.score);
+  add('Move ' + next.game.moves + ' saved on Disk');
+  add('1 byte changed · copy rejected');
+}
+
 function restoreTrace(add, {events, rounds, error}, history) {
   if (!rounds?.length) {
     add(snakeHeadline(), 'title');
@@ -74,6 +125,7 @@ function restoreTrace(add, {events, rounds, error}, history) {
     add('Trace SHA-256', 'muted');
     add(traceHash, 'muted');
     add('Verifier revision 2e80e2b', 'muted');
+    replacementDetail(add, true);
     return;
   }
   const first = rounds[0];
@@ -89,9 +141,10 @@ function restoreTrace(add, {events, rounds, error}, history) {
   add('Same board · fresh context');
   add('Play continued to move ' + first.next);
   add('');
-  add('All ' + rounds.length + ' rounds matched', 'title');
+  add('All ' + rounds.length + ' rounds matched  ↓ Dec 12', 'title');
+  replacementDetail(add, false);
   add('');
-  add('How the save was tested', 'label');
+  add('How Dec 9 was tested', 'label');
   add('On Dec 9, 2026 the standalone Snake verifier compared the saved bytes with the file on Disk. After each restart, a new Chrome browser context loaded the exact board before the next move. Archil confirmed the final stop.');
   add('The trace preserves the comparison results. To play a separate game, follow the live app instructions.', 'muted');
 }

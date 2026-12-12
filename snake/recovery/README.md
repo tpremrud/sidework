@@ -6,6 +6,12 @@ Three Archil trials recovered the saved game in a **different sandbox** on Decem
 
 The silent video records a comparison page as the test ran. The images are captures from two independent Chrome processes. They stay on screen while the test checks Disk. At about 12 seconds compare the bent snake, the orange food and **Resume** on both sides. At 18 seconds the new save appears. At 22 seconds the comparison returns to the move 2 captures to test a damaged local copy.
 
+## See the check in Rex
+
+Follow the [no-key walkthrough](../../README.md#try-sidework-without-an-account) from this checkout. Choose **Snake · Score 1 restored** and press **Enter**. The first result covers the December 9 restart. Scroll down to **Recorded on Archil · Dec 12** to see the replacement. Press **l** and scroll past the original trace for the two sandbox fingerprints and the matching save hash. **Esc** returns to the result.
+
+Rex reads the eight pinned files from trial 3. If any are missing or changed, it withholds the December 12 result. Reopen the result after restoring the original files. The December 9 sample has its own evidence. Opening either recording reads local files only.
+
 ## Verify the recordings offline
 
 Use Node 24 from the repository root. No installation, credentials or cloud access are needed for this check.
