@@ -113,6 +113,15 @@ for (const width of [30, 91]) {
     run.events = [{state: 'paused_after_save'}];
     for (const j of run.jobs) j.state = 'saved';
     assert.match(screen(run, width), /u Verify saved/);
+    for (const narrow of [26, 27, 28]) {
+      const view = experimentView({page: 'grid', run, width: narrow, height: 16, index: 0, scroll: 0});
+      assert.ok(view.paidReady);
+      const text = view.rows.map(row => row.text).join(' ');
+      assert.match(text, /documents\s+Saved/);
+      assert.match(text, /with-note\s+Saved/);
+      assert.match(text, /Paused before grading/);
+      assert.match(text, /Paid check · \$0.00 run limit/);
+    }
     run.events.push({state: 'complete'});
     run.status = 'complete';
     run.finished_at = stamp;

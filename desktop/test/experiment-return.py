@@ -110,7 +110,7 @@ class Recovery(unittest.TestCase):
         if original:
             self.assertEqual(original, (path.stat().st_ino, path.read_bytes()))
 
-    def open_intercepted_run(self, running=False):
+    def open_intercepted_run(self, running=False, paused=False):
         manifest, cases = plan(self.parent / "input/refunds-archil.yaml")
         self.manifest = manifest
         self.run, _ = submit(self.home, manifest, cases, "b" * 32, approved_id="c" * 32)
@@ -122,6 +122,13 @@ class Recovery(unittest.TestCase):
                 with database(self.home, create=True) as db, db:
                     db.execute("UPDATE experiments SET status='running' WHERE id=?", (self.run,))
                 self.screen.write_text(json.dumps(read_runs(self.home, self.run)))
+        if paused:
+            record = read_runs(self.home, self.run)
+            record.update(status="interrupted", started_at=record["submitted_at"], model_calls=2)
+            for job in record["jobs"]:
+                job["state"] = "saved"
+            record["events"].append({"state": "paused_after_save"})
+            self.screen.write_text(json.dumps(record))
         shim = self.parent / "intercept"
         shim.write_text("""#!/usr/bin/env python3
 from pathlib import Path
@@ -164,6 +171,29 @@ else:
             time.sleep(0.2)
             self.assertFalse(self.attempts.exists())
             self.show(b"u", "y Start queued", "$1.20", "documents", "with-note")
+        self.show(b"y", "u Review live")
+        self.assertEqual(self.attempts.read_text().splitlines(), [self.run])
+
+    def test_held_key_cannot_pay_after_a_resize(self):
+        size = self.width, self.height
+        frame = self.open_intercepted_run(paused=True)
+        self.assertIn("u Verify saved", frame)
+        self.assertIn("Paid check", frame)
+        self.resize(34, 9)
+        self.show(None, "Enlarge")
+        os.write(self.fd, b"u")
+        time.sleep(0.2)
+        self.assertFalse(self.attempts.exists())
+        self.resize(*size)
+        self.show(None, "Paid check", "u Review live")
+        os.write(self.fd, b"\x1b[117;1:2u")
+        time.sleep(0.3)
+        self.assertFalse(self.attempts.exists(), "Held key tried to continue verification")
+        # Legacy terminals may report auto-repeat as a succession of plain key presses.
+        self.show(b"u", "Continue on Archil?", "y Continue", "documents", "with-note")
+        os.write(self.fd, b"u")
+        time.sleep(0.2)
+        self.assertFalse(self.attempts.exists())
         self.show(b"y", "u Review live")
         self.assertEqual(self.attempts.read_text().splitlines(), [self.run])
 
@@ -287,6 +317,7 @@ if __name__ == "__main__":
                             ("test_recheck_history_before_returning", False),
                             ("test_recheck_grid_before_returning", False),
                             ("test_recheck_pair_before_returning", False),
+                            ("test_held_key_cannot_pay_after_a_resize", False),
                             ("test_resize_withholds_paid_action_until_a_new_review", False),
                             ("test_controller_stopped_while_a_running_screen_is_visible", False),
                             ("test_starting_queued_live_work_requires_fresh_review", False)]:

@@ -252,8 +252,8 @@ export function canResume(run) {
   return !run.finished_at && !(run.backend === 'archil-exec' && run.status === 'running');
 }
 
-export function reviewLiveResume(run) {
-  return run?.backend === 'archil-exec' && !run.finished_at && !run.cancel_requested && !savedPause(run)
+export function reviewLiveResume(run, resized = false) {
+  return run?.backend === 'archil-exec' && !run.finished_at && !run.cancel_requested && (resized || !savedPause(run))
     && ['queued', 'interrupted'].includes(run.status);
 }
 
@@ -316,7 +316,7 @@ function grid(add, run, index, width, available) {
     }
   }
   if (savedPause(run)) {
-    add('Saved · Paused before grading', 'warning', true);
+    add(width < 29 ? 'Paused before grading' : 'Saved · Paused before grading', 'warning');
     add('Paid check · $' + run.manifest.cost_usd + ' run limit', 'warning');
   }
   else if (run.status === 'interrupted') add('u Check saved work', 'warning', true);
@@ -404,7 +404,7 @@ function attempts(add, run, index) {
   }
 }
 
-export function experimentView({page, history, selected, path, plan, run, index, width, height, scroll, notice, busy}) {
+export function experimentView({page, history, selected, path, plan, run, index, width, height, scroll, notice, busy, resized}) {
   const lines = [];
   const actions = [];
   function add(text, role = 'normal', clip = false) {
@@ -482,8 +482,8 @@ export function experimentView({page, history, selected, path, plan, run, index,
     if (run.finished_at) hint('r Review before rerun');
     else if (!canResume(run)) hint('x Cancel queued');
     else if (run.status === 'publishing') hint('u Save receipt');
+    else if (reviewLiveResume(run, resized)) hint('u Review live · x Cancel');
     else if (savedPause(run)) hint('u Verify saved · x Cancel');
-    else if (reviewLiveResume(run)) hint('u Review live · x Cancel');
     else hint('x Cancel queued · u Resume');
   } else if (page === 'pair') {
     compare(add, run, index, width);

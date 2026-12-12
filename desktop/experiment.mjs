@@ -52,10 +52,13 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const {stdout} = useStdout();
   const drawnSize = [stdout.columns, stdout.rows];
   const reviewed = useRef(null);
+  const [resizedRun, setResizedRun] = useState(null);
+  const resized = resizedRun === visibleRun;
+  const needsReview = reviewLiveResume(run, resized);
   // A background check can invalidate the open prompt. Route keys to the visible screen.
   const canCancel = run && !run.finished_at && !['damaged', 'publishing'].includes(run.status);
   const stalePrompt = (requestedPage === 'cancel' && !canCancel)
-    || (requestedPage === 'restart' && !reviewLiveResume(run));
+    || (requestedPage === 'restart' && !needsReview);
   const page = active && rechecking && visibleRun ? 'checking'
     : run?.status === 'damaged' || stalePrompt ? 'grid' : requestedPage;
 
@@ -76,11 +79,13 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   useLayoutEffect(() => {
     const resize = () => {
       reviewed.current = null;
+      // A held key can arrive as plain input on older terminals. Require a different key after resize.
+      setResizedRun(visibleRun);
       setPage(current => current === 'authorize' ? 'preview' : current === 'restart' ? 'grid' : current);
     };
     stdout.on('resize', resize);
     return () => stdout.off('resize', resize);
-  }, [stdout]);
+  }, [stdout, visibleRun]);
 
   useLayoutEffect(() => {
     leaving.current = !active;
@@ -259,12 +264,12 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     if (!file) setNotice('Paste one local YAML path.');
   }
 
-  const view = experimentView({page, history, selected, path, plan, run, index, width, height, scroll, notice, busy});
+  const view = experimentView({page, history, selected, path, plan, run, index, width, height, scroll, notice, busy, resized});
   usePaste(paste, {isActive: active});
 
   useInput((input, key) => {
     if (!active || leaving.current || canHandleInput?.() === false || key.eventType === 'release') return;
-    if ((key.return || input === 'y') && key.eventType === 'repeat') return;
+    if ((key.return || input === 'y' || (page === 'grid' && input === 'u')) && key.eventType === 'repeat') return;
     // Ink may deliver a second key before the next pane is mounted.
     if (key.tab || key.escape || (page !== 'path' && input === 'q')) {
       if (key.tab && page === 'path') return;
@@ -325,7 +330,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
         confirm();
       }
     } else if (page === 'restart') {
-      if (input === 'y' && !key.shift && mayPay && reviewed.current === run.cursor && reviewLiveResume(run)) resume();
+      if (input === 'y' && !key.shift && mayPay && reviewed.current === run.cursor && needsReview) resume();
     } else if (page === 'grid') {
       if (run.status === 'damaged') {
         if (key.return) perform('Checking saved files…', () => command('show', run.id), setRun);
@@ -336,7 +341,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       else if (run.finished_at && input === 'r') preview(run.manifest.reads[0]);
       else if (canCancel && input === 'x') go('cancel');
       else if (canResume(run) && input === 'u') {
-        if (reviewLiveResume(run)) go('restart');
+        if (needsReview) go('restart');
         else if (run.backend !== 'archil-exec' || run.status === 'publishing' || run.cancel_requested || mayPay) resume();
       }
       else if (delta) {
