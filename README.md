@@ -1,13 +1,13 @@
 # SideWork
 
-SideWork is a workspace in Rex for reading and coming back to project results. Projects can also run trusted apps in private Archil sandboxes. The bundled Snake game saves its board on an Archil Disk, so you can stop the sandbox and keep playing after it restarts.
+Come back to a project in Rex and see what survived after its compute stopped. In **Projects**, inspect a saved game or check two workers’ answers against the same records. In **Explore**, read while other work runs.
 
 ## Try SideWork without an account
 
-On a Mac with macOS 15 or later, install [Rex](https://www.superlogical.com/rex/docs/installation), Git, [Node.js 24](https://nodejs.org/en/download) with npm, and Python 3. Open a local terminal pane in Rex and run:
+Use a Mac with macOS 15 or later, [Rex](https://www.superlogical.com/rex/docs/installation), Git, [Node.js 24](https://nodejs.org/en/download) with npm and Python 3. Open a local Rex pane. This draft lives on `codex/rex-first-minute` and requires repository access while private. Use a fresh directory for the clone.
 
 ```sh
-git clone https://github.com/tpremrud/sidework.git
+git clone --branch codex/rex-first-minute --single-branch https://github.com/tpremrud/sidework.git
 cd sidework
 npm ci --prefix desktop
 export SIDEWORK_DATA_DIR="$(mktemp -d)"
@@ -15,7 +15,17 @@ test -d "$SIDEWORK_DATA_DIR" && env -u ARCHIL_API_KEY -u ARCHIL_REGION \
   -u ARCHIL_DISK_ID -u SIDEWORK_ARCHIL_KEY_FILE npm --prefix desktop start
 ```
 
-In **Projects**, use the arrow keys to select **Recorded · Snake score 1** or **Recorded · Treasury $711.354B**, then press **Enter**. Scroll to inspect the save and restart checks or the fresh worker's reconciliation. These are excerpts from earlier Archil runs. Opening them reads local files and makes zero Archil calls. Press **Esc** to return to Projects and **q** to quit. [Treasury's original statement](https://fiscaldata.treasury.gov/static-data/published-reports/dts/DailyTreasuryStatement_20241211.pdf)
+Wait for **Daily project brief**. A new library selects the recorded Snake result. If you already have work here, select **Snake · Score 1 restored** under **Recorded on Archil**.
+
+| In Rex | Press | What to look for |
+| --- | --- | --- |
+| Projects | **Enter** | Compare move 2 before and after the sandbox restart. The board and score matched, then play reached move 3. To inspect the original three rounds, press lowercase **l** and return with **Esc**. |
+| Snake result | **Enter** | Two workers reported different closing balances for the same Treasury statement. Which one was right? |
+| Treasury answers | **Enter** | This Mac reads the saved daily rows, calculates the close and compares both answers. Scroll for the procedure that a fresh Archil worker repeated after the first worker exited. |
+
+**Esc** returns to the selected row. **Tab** switches to Explore. Press **Enter** to read an included article, **Esc** to leave it, then **Tab** to return. Press **q** to quit.
+
+The recordings and calculation work offline after installation. They use no credits. The game trace comes from the standalone verifier. The local calculation checks the [saved inputs and receipts](desktop/receipts/README.md) against each other. Compare the amounts yourself with the [original Treasury statement](https://fiscaldata.treasury.gov/static-data/published-reports/dts/DailyTreasuryStatement_20241211.pdf). To try failure and recovery on disposable copies, run `python3 -B desktop/test/first-minute.py` from the repository root.
 
 ## Play and resume Snake on your Archil account
 
@@ -47,7 +57,7 @@ Start in the checkout after installing the desktop dependencies above.
      -u SIDEWORK_ARCHIL_MODULES -u SNAKE_ARCHIL_MODULES npm --prefix desktop start
    ```
 
-5. In **Projects**, press **a**. When **Add a prepared app** appears, paste the printed folder path, then press **Enter** to register **Snake**. With **Snake** selected, press **Enter** to start the sandbox and open the browser on this Mac. Opening the app uses your Archil account. [Archil pricing](https://docs.archil.com/administration/billing)
+5. In **Projects**, open **Set up Archil** with **Enter**. Look for the app runtime, key source, region and Disk ID. This checks local settings and file metadata only. Your account remains unchecked until you use it. To fix missing environment settings, quit and relaunch from the configured shell. Press **Esc** to return, then press **a**. When **Add a prepared app** appears, paste the printed folder path, then press **Enter** to register **Snake**. With **Snake** selected, press **Enter** to start the sandbox and open the browser on this Mac. Opening the app uses your Archil account. [Archil pricing](https://docs.archil.com/administration/billing)
 6. Click **Right** once and wait for **Score 1**. Click **Up** once and wait for **Moves 2**. Click **Save progress**, wait for **Saved · moves 2**, and note the board and score. Return to the Snake card in Rex, press **s**, and wait for **Sandbox stopped**. Press **l** and scroll to the last save SHA-256 before that stop. Press **Esc** to leave run history.
 7. Press **q**, then run the same start command from step 4. Select **Snake** and press **Enter** to resume. Copy the new preview address from the browser into a **new private window**. Compare the board and score with your save before touching the controls. Click **Right** once and check that the move count advances.
 8. Return to the Snake card, press **s**, and wait for **Sandbox stopped**. Press **l** and scroll to **Saved file restored**. Its SHA-256 should match the one you noted after the first stop.

@@ -115,7 +115,7 @@ const intervals = ['daily','weekly','hourly'];
 export function exploreHelp({width, detail, editing}) {
   if (editing) return 'Enter confirm · Esc cancel';
   if (detail) return width < 36 ? '↑↓ scroll  o open  Esc back' : '↑↓ scroll · o original · Esc back';
-  return width < 55 ? 't topics · a paste · s save · d dismiss' : '↑↓ select · ↵ read · a paste links · t topics · s save · d dismiss · x filter';
+  return width < 75 ? '↑↓ move · t topics · q' : '↑↓ select · ↵ read · a paste links · t topics · s save · d dismiss · x filter';
 }
 
 export function Explore({active, detail, setDetail, editing, setEditing, width, height, top=1, left=1}) {
@@ -265,7 +265,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     const latest=state.briefs[0];
     if(latest)add(latest.name+' · '+(latest.status==='ready'?latest.count+' sources':latest.status+(latest.note?' · '+latest.note:''))+
       ' · '+localDate.format(new Date(latest.started*1000)),'label');
-    else add('t follow an interest · a paste a reading list','quiet');
+    else if (width >= 75) add('t follow an interest · a paste a reading list','quiet');
+    if (width < 75) add('a paste links · x views','quiet');
     if(!entries.length)add('No articles here yet.','quiet');
     for(const a of entries){
       const title=readingFor(a.url)?.title || visibleText(a.title || linkTitle(a.url));
@@ -274,6 +275,10 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(selected){
       const reading=readingFor(selected.url);
       add(reading ? reading.publisher : new URL(selected.url).host+' · Link only','quiet');
+      if (width < 75) {
+        const action = filter === 'Dismissed' ? 'd restore' : selected.url === article.url ? 's save' : 's save · d hide';
+        add('↵ read · ' + action, 'label');
+      }
     }
   }
   const msg=notice || legacy.warning;
