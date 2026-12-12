@@ -97,7 +97,7 @@ function exampleLines(example, record) {
   return lines;
 }
 
-function Recording({width, height, active, detail, setDetail, canHandleInput}) {
+function Recording({width, height, active, detail, setDetail, canHandleInput, deferInput}) {
   const [{record, error}] = useState(loadRecord);
   const [selection, setSelection] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -168,6 +168,7 @@ function Recording({width, height, active, detail, setDetail, canHandleInput}) {
       }
       return;
     }
+    if (step || key.return) deferInput();
     if (step) setSelection(value => Math.max(0, Math.min(examples.length, value + step)));
     if (key.return) {
       setPrevious(false);
@@ -540,9 +541,20 @@ export function Projects(props) {
     setDetail(true);
   }
 
-  usePaste(appendFolder, {isActive: active && panel === 'add-app'});
-  usePaste(text => setManualLink(value => (value + text).slice(0,200)),
-    {isActive: active && panel === 'manual-chat'});
+  // Route text that arrives with the shortcut to the new field. Never submit an unseen form.
+  const pendingEditor = useRef(null);
+  useLayoutEffect(() => { pendingEditor.current = null; }, [active, panel]);
+  function openEditor(name) {
+    pendingEditor.current = name;
+    setPanel(name);
+  }
+  function pasteText(text) {
+    if (!pendingEditor.current && !props.canHandleInput()) return;
+    const field = pendingEditor.current || panel;
+    if (field === 'add-app') appendFolder(text);
+    if (field === 'manual-chat') setManualLink(value => (value + text).slice(0,200));
+  }
+  usePaste(pasteText, {isActive: active && !props.delegated && !sample});
   function openSelected(nextPanel = null) {
     setPinnedDetail({entry:current,history:liveHistory,research:liveResearch});
     setChosen(current);
@@ -621,9 +633,14 @@ export function Projects(props) {
   }
 
   useInput((input,key)=>{
-    if (!props.canHandleInput() && !key.tab) return;
+    if (key.eventType === 'release') return;
+    if (!props.canHandleInput() && !key.tab && !key.escape) {
+      if (pendingEditor.current && input && !key.ctrl && !key.meta && !key.return) pasteText(input);
+      return;
+    }
+    if (key.return && key.eventType === 'repeat') return;
     if (active && panel === 'add-app') {
-      if (key.eventType === 'release' || key.tab || key.meta) return;
+      if (key.tab || key.meta) return;
       if (key.escape) {
         setNotice('');
         return;
@@ -635,7 +652,7 @@ export function Projects(props) {
       else if (!key.ctrl && input) appendFolder(input);
       return;
     }
-    if(key.eventType==='release'||key.ctrl||key.meta)return;
+    if(key.ctrl||key.meta)return;
     if(key.escape || key.tab){
       chatOperation.current=null;
       if(key.escape) {
@@ -648,6 +665,7 @@ export function Projects(props) {
     }
     if (panel === 'manual-chat') {
       if (key.return) {
+        props.deferInput();
         if (validManualLink) linkChat(manualLink.trim());
         else setNotice('Paste a Codex chat link.');
       } else if (key.backspace || key.delete) {
@@ -658,12 +676,14 @@ export function Projects(props) {
       return;
     }
     if(sample){if(input==='v'&&!props.detail)setSample(false);return;}
+    if(!active || loading)return;
+    const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
+    if (key.eventType === 'repeat' && !step) return;
+    if (key.return || step || ['a','c','g','l','m','n','p','r','s','v'].includes(input)) props.deferInput();
     if(confirm){
       if(key.return)act(confirm);else if(input==='n')setConfirm(null);
       return;
     }
-    if(!active || loading)return;
-    const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
     if(detail){
       if (panel === 'chats') {
         if (step && chats?.length) {
@@ -672,7 +692,7 @@ export function Projects(props) {
         if (input==='m') {
           setNotice('');
           setManualLink('');
-          setPanel('manual-chat');
+          openEditor('manual-chat');
         }
         if (key.return && chats?.[chatIndex]) {
           const chat = chats[chatIndex];
@@ -690,7 +710,8 @@ export function Projects(props) {
         return;
       }
       if (canLink) {
-        detailActions.find(action => action.key === (key.return ? 'Enter' : input))?.run();
+        const pressed = key.return ? 'Enter' : input.length === 1 ? input : null;
+        detailActions.find(action => action.key === pressed)?.run();
         return;
       }
       if (current.kind === 'setup') {
@@ -729,7 +750,7 @@ export function Projects(props) {
     if (input === 'a') {
       setFolder('');
       setNotice('');
-      setPanel('add-app');
+      openEditor('add-app');
       return;
     }
     if (key.return && current.kind === 'recorded') {

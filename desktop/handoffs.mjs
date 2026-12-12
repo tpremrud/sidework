@@ -22,7 +22,7 @@ function call(...args) {
 
 function clean(value) { return String(value || '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' '); }
 
-export function Handoffs({close, height}) {
+export function Handoffs({active, close, height, canHandleInput, deferInput}) {
   const [items, setItems] = useState([]);
   const [detail, setDetail] = useState(null);
   const [projects, setProjects] = useState([]);
@@ -49,10 +49,12 @@ export function Handoffs({close, height}) {
   }, [item?.id, item?.attempt, item?.status]);
   const row = item && item.status === 'ready' && detail?.id === item.id && detail.attempt === item.attempt ? detail : item;
   usePaste(text => {
-    if (answers) setInput(value => value + text);
+    if (active && answers && canHandleInput()) setInput(value => value + text);
   });
   useInput((ch, key) => {
-    if (key.eventType === 'release') return;
+    if (!active || !canHandleInput() || key.eventType === 'release' || key.ctrl || key.meta || key.tab) return;
+    if (key.eventType === 'repeat' && (!answers || key.return)) return;
+    if (key.escape || key.return || (!answers && ['p', 'i', 's', 'r', 'd'].includes(ch))) deferInput();
     try {
       if (key.escape) {
         if (answers || preview) { setAnswers(null); setPreview(null); setInput(''); }
@@ -91,6 +93,7 @@ export function Handoffs({close, height}) {
       if (key.downArrow) setIndex(i => Math.min(Math.max(0, items.length - 1), i + 1));
     } catch (e) { setMessage(e.message); }
   });
+  if (!active) return null;
   if (answers) return h(Box,{flexDirection:'column'},h(Text,null,'Import existing work'), h(Text,null,fields[answers.length]),h(Text,null,'> ' + clean(input)),h(Text,{dimColor:true},'Enter next · Esc cancel'),h(Text,null,clean(message)));
   if (preview) return h(Box,{flexDirection:'column'},h(Text,null,'Import ' + clean(preview.project)), h(Text,null,preview.files.map(clean).join(' · ')),h(Text,null,'Enter sync selected files · Esc cancel'),h(Text,null,clean(message)));
   return h(Box,{flexDirection:'column',height,overflow:'hidden'},

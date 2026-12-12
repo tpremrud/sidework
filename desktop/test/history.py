@@ -22,7 +22,6 @@ def fixture(home, legacy):
     (app / "apps").unlink()
     (app / "apps").mkdir()
     shutil.copyfile(ROOT / "apps/registry.mjs", app / "apps/registry.mjs")
-    (app / "desktop/app-detail.mjs").unlink(missing_ok=True)
     (app / "apps/archil.mjs").write_text("""
 import {appendFile, access} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -54,7 +53,7 @@ export function openOriginal() {
 
     library.mkdir()
     folder = str(home.resolve())
-    event = dict(time="2026-12-12T07:05:00Z", phase="Started", detail="Fixture ready")
+    event = dict(time="2026-12-12T07:05:00.000Z", phase="Started", detail="Fixture ready")
     if legacy:
         project = "Snake"
         (library / "snake-preview.json").write_text(json.dumps(
@@ -193,6 +192,86 @@ def chat_link(home, width, height):
         print(f"PASS {width}×{height} · relink, stale target and delayed repeat")
 
 
+def input_batches(home, width, height):
+    app, library, _ = fixture(home, False)
+    calls = library / "calls"
+    calls.touch()
+    enter, escape, stop = b"\x1b[13u", b"\x1b[27u", b"\x1b[115u"
+    # Never send handoff shortcuts to a real controller.
+    (app / "runtime").unlink()
+    (app / "runtime").mkdir()
+    (app / "runtime/sidework.py").write_text("""
+import json, os, sys
+from pathlib import Path
+action = sys.argv[1]
+if action == "runs":
+    print("[]")
+elif action == "projects":
+    print(json.dumps([{"name":"Garden"}, {"name":"Pond"}]))
+else:
+    with (Path(os.environ["SIDEWORK_DATA_DIR"]) / "calls").open("a") as log:
+        print(action, file=log)
+    print(json.dumps({"id":"fixture", "log":"fixture"}))
+""")
+    with terminal(app, library, width, height, with_resize=True) as (fd, resize):
+        def see(*words):
+            return read_frame(fd, width, height, lambda f: all(word in f for word in words))
+
+        def press(keys, *words):
+            os.write(fd, keys)
+            return see(*words)
+
+        def shrink():
+            resize(26, 7)
+            frame = bytearray()
+            deadline = time.monotonic() + 3
+            while b"Enlarge pane" not in frame:
+                assert time.monotonic() < deadline
+                if select.select([fd], [], [], .05)[0]:
+                    frame.extend(os.read(fd, 65536))
+
+        see("› Garden")
+        press(b"l" + enter, "Run history")
+        press(escape + enter, "› Garden")
+        press(b"\x1b[B" + enter, "› Snake")
+        press(b"k", "› Garden")
+        press(b"a" + enter, "Add a prepared app")
+        press(escape, "› Garden")
+        press(b"a\x1b[113u", "Add a prepared app", "  q")
+        press(b"h", "qh")
+        press(escape, "› Garden")
+        press(b"h" + enter, "Project handoffs", "Project: Garden")
+        press(b"p\x1b[114u", "Project: Pond")
+        press(b"i", "Import existing work")
+        press(b"q", "> q")
+        shrink()
+        os.write(fd, b"r")
+        time.sleep(.1)
+        resize(width, height)
+        assert "> qr" not in see("> q")
+        press(b"h", "> qh")
+        press(escape, "Project handoffs")
+        shrink()
+        os.write(fd, b"s")
+        time.sleep(.1)
+        resize(width, height)
+        see("Project handoffs")
+        press(escape + stop, "› Garden")
+        assert not calls.read_text(), calls.read_text()
+
+        press(enter, "Opened Garden.", "s Stop app")
+        for text in (b"Enter", b"\x1b[13;1:2u", b"\x1b[200~s\x1b[201~"):
+            os.write(fd, text)
+            time.sleep(.1)
+        for following in (enter, stop):
+            press(b"l" + following, "Run history")
+            press(escape, "s Stop app")
+        press(escape + stop, "› Garden")
+        time.sleep(.25)
+        assert calls.read_text().splitlines() == ["open", "browser"], calls.read_text()
+        print(f"PASS {width}×{height} · rapid navigation, typing, resize and launcher counts")
+
+
 def fast_switch(home):
     app, library, _ = fixture(home, False)
     with terminal(app, library, 34, 18) as fd:
@@ -244,6 +323,8 @@ if __name__ == "__main__":
     for size in [(34, 18), (95, 28)]:
         with tempfile.TemporaryDirectory() as directory:
             chat_link(Path(directory), *size)
+        with tempfile.TemporaryDirectory() as directory:
+            input_batches(Path(directory), *size)
         for legacy in (False, True):
             with tempfile.TemporaryDirectory() as directory:
                 check(Path(directory), legacy, *size)

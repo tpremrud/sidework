@@ -22,14 +22,23 @@ function SideWork() {
   const inProjects = tab === 'Projects';
   const switching = useRef(false);
   const canHandleInput = useCallback(() => !switching.current, []);
+  // A single terminal read can deliver several keys before React changes the active view.
+  const deferInput = useCallback(() => {
+    switching.current = true;
+    queueMicrotask(() => { switching.current = false; });
+  }, []);
+  const changeEditor = useCallback(value => {
+    if (value) deferInput();
+    setProjectEditing(value);
+  }, [deferInput]);
   useLayoutEffect(() => { switching.current = false; }, [tab, handoffs]);
   function switchTab() {
-    // Ink may deliver another key in this same input batch before React commits the tab.
     switching.current = true;
     setTab(inProjects ? 'Explore' : 'Projects');
   }
   const delegated = projectPanel === 'experiment' || projectPanel === 'setup';
   function closeView() {
+    deferInput();
     setProjectEditing(false);
     setProjectPanel(null);
     setProjectDetail(false);
@@ -39,6 +48,7 @@ function SideWork() {
   const width = Math.max(1, columns - 4);
   const height = Math.max(1, rows - 4);
   const small = columns < 30 || rows < 9;
+  const textEntry = editing || projectInput || projectEditing;
 
   useInput((input, key) => {
     if (key.eventType === 'release' || handoffs || switching.current) return;
@@ -50,15 +60,19 @@ function SideWork() {
       return;
     }
     if (inProjects && projectInput) {
-      if (key.escape) setProjectPanel(null);
+      if (key.escape) {
+        deferInput();
+        setProjectPanel(null);
+      }
       return;
     }
     if (inProjects && !projectDetail && !key.ctrl && !key.meta && input === 'h' && !small) { switching.current = true; setHandoffs(true); return; }
     if (small) {
-      if (input === 'q') exit();
+      if (!textEntry && input === 'q' && !key.ctrl && !key.meta) exit();
       return;
     }
     if (key.escape) {
+      deferInput();
       if (editing) setEditing(false);
       else if (inProjects && projectPanel) {
         if (projectPanel === 'list-history') setProjectDetail(false);
@@ -92,16 +106,16 @@ function SideWork() {
   };
 
   return h(Box, {width: columns, height: rows, flexDirection: 'column', paddingX: small ? 0 : 2},
-    small ? h(Text, null, 'Enlarge pane to 30×9 · q quit') : h(Box, {height: 1, columnGap: compact ? 1 : 0},
+    small ? h(Text, null, textEntry || handoffs ? 'Enlarge pane to 30×9' : 'Enlarge pane to 30×9 · q quit') : h(Box, {height: 1, columnGap: compact ? 1 : 0},
       h(Text, {bold: true}, compact ? 'SideWork' : 'SideWork '),
       ['Projects', 'Explore'].map(tabLabel),
       h(Box, {marginLeft: 'auto'}, h(Text, {dimColor: true},
         handoffs || editing || projectInput || (inProjects && (projectEditing || projectPanel === 'setup')) ? '' : tabHint))),
     !small && rule(),
     h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},
-      handoffs && h(Handoffs, {close: () => setHandoffs(false), height}),
+      handoffs && h(Handoffs, {active:!small, close: () => setHandoffs(false), height, canHandleInput, deferInput}),
       h(Projects, {active: !handoffs && !small && inProjects, width, height, detail: projectDetail, setDetail: setProjectDetail, panel: projectPanel, setPanel: setProjectPanel,
-        delegated, canHandleInput, onClose:closeView, onEditingChange:setProjectEditing, onBadge:setBadge, onSwitch:switchTab}),
+        delegated, canHandleInput, deferInput, onClose:closeView, onEditingChange:changeEditor, onBadge:setBadge, onSwitch:switchTab}),
       h(Explore, {active: !small && !inProjects, width, height, top: 3, left: 3, detail: articleDetail, setDetail: setArticleDetail, editing, setEditing})),
     !small && rule(),
     !small && h(Text, {wrap: 'truncate-end'}, help));

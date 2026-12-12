@@ -8,6 +8,7 @@ from pathlib import Path
 import pty
 import re
 import select
+import signal
 import shutil
 import struct
 import subprocess
@@ -59,7 +60,7 @@ def read_frame(master, width, height, ready):
 
 
 @contextmanager
-def terminal(app, library, width, height):
+def terminal(app, library, width, height, *, with_resize=False):
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
     env = dict(os.environ, SIDEWORK_DATA_DIR=str(library), SIDEWORK_PYTHON=sys.executable,
@@ -67,8 +68,12 @@ def terminal(app, library, width, height):
     child = subprocess.Popen(["node", "desktop/main.mjs"], cwd=app, stdin=slave, stdout=slave,
                              stderr=slave, env=env, start_new_session=True)
     os.close(slave)
+    def resize(columns, rows):
+        fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+        child.send_signal(signal.SIGWINCH)
+
     try:
-        yield master
+        yield (master, resize) if with_resize else master
         os.write(master, b"q")
         # Ink flushes the final frame on exit. Keep draining the PTY so it can finish.
         deadline = time.monotonic() + 3
