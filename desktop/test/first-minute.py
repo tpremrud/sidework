@@ -5,6 +5,7 @@ import runpy
 import shutil
 import subprocess
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 HELPERS = runpy.run_path(str(ROOT / 'desktop/test/snake-card.py'))
@@ -108,6 +109,73 @@ def returning(app, library, width, height):
     print(f'PASS · {width}×{height} · damaged data, late app registration, stable selection, real work first')
 
 
+
+def delayed_registry(app):
+    """Hold a local registration until the test releases it, without starting an app."""
+    copy_app(app)
+    (app / 'apps').unlink()  # only the symlink in the temporary copy
+    (app / 'apps').mkdir()
+    original = (ROOT / 'apps/registry.mjs').as_uri()
+    (app / 'apps/registry.mjs').write_text("""
+import {existsSync, writeFileSync} from 'node:fs';
+import {setTimeout as delay} from 'node:timers/promises';
+import {registerApp as register} from 'ORIGINAL';
+export * from 'ORIGINAL';
+export async function registerApp(folder) {
+  writeFileSync('started', '');
+  while (!existsSync('release')) await delay(20);
+  return register(folder);
+}
+""".replace('ORIGINAL', original))
+
+
+def leave_registration(app, library):
+    delayed_registry(app)
+    with HELPERS['terminal'](app, library, 34, 18) as fd:
+        def frame(*words):
+            return HELPERS['read_frame'](fd, 34, 18, lambda f: all(w in f for w in words))
+        frame('› Snake · Score')
+        os.write(fd, b'a')
+        frame('Add a prepared app')
+        os.write(fd, b'\x1b[200~' + os.fsencode(ROOT / 'snake') + b'\x1b[201~')
+        HELPERS['read_frame'](fd, 34, 18, lambda f: '/snake' in ''.join(f.split()))
+        os.write(fd, b'\r')
+        for _ in range(100):
+            if (app / 'started').exists():
+                break
+            time.sleep(.02)
+        assert (app / 'started').exists()
+        os.write(fd, b'\x1b')
+        frame('Enter View restore result')
+        os.write(fd, b'j')
+        frame('› Treasury', 'Enter Compare the workers')
+        (app / 'release').touch()
+        result = frame('Snake · Open app')
+        assert '› Treasury' in result and 'Enter Compare the workers' in result, result
+    print('PASS · a local import that finishes after Escape leaves the new selection alone')
+
+
+def long_list(app, library):
+    links = ''.join(f'https://example.org/{i}\tArticle {i}\n' for i in range(12))
+    subprocess.run(['python3', '-B', 's3jobs/feed.py', 'import'], cwd=ROOT,
+                   env=dict(os.environ, SIDEWORK_DATA_DIR=str(library)), input=links.encode(),
+                   check=True, stdout=subprocess.DEVNULL)
+    for width, height in [(34, 18), (64, 14)]:
+        with HELPERS['terminal'](app, library, width, height) as fd:
+            def frame(*words):
+                return HELPERS['read_frame'](fd, width, height, lambda f: all(w in f for w in words))
+            frame('› Snake · Score')
+            os.write(fd, b'\t')
+            start = frame('› Apollo', 'Article ')
+            assert '↵ read' in start, start
+            os.write(fd, b'j')
+            assert '↵ read' in frame('› Why stars')
+            os.write(fd, b'j')
+            link = frame('› ★ Article')
+            assert 'Link only' in link and '↵' in link, link
+    print('PASS · long reading lists keep the selected article action and availability visible')
+
+
 if __name__ == '__main__':
     for name in ('ARCHIL_REGION', 'ARCHIL_DISK_ID', 'SIDEWORK_ARCHIL_KEY_FILE'):
         os.environ.pop(name, None)
@@ -119,3 +187,5 @@ if __name__ == '__main__':
         for size in [(34, 18), (95, 28)]:
             check(root / 'app', root / f'library-{size[0]}', *size)
             returning(root / 'app', root / f'returning-{size[0]}', *size)
+        long_list(root / 'app', root / 'reading')
+        leave_registration(root / 'delayed', root / 'projects')
