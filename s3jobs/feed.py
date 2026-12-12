@@ -42,6 +42,7 @@ TOPICS = {
 }
 CADENCES = {"hourly": 3600, "daily": 86400, "weekly": 604800}
 MAX_IMPORT = 40
+RECENT_BRIEFS = 30
 EARTHRISE = "https://science.nasa.gov/resource/apollo-8s-iconic-earthrise/"
 
 
@@ -445,7 +446,7 @@ def receipt(row):
 
 def recent_briefs(db):
     newest = " ORDER BY u.sequence DESC, b.started DESC, b.rowid DESC"
-    briefs = [receipt(row) for row in db.execute(BRIEF_DETAILS + newest + " LIMIT 30")]
+    briefs = [receipt(row) for row in db.execute(BRIEF_DETAILS + newest + " LIMIT ?", (RECENT_BRIEFS,))]
     if not briefs:
         return briefs
     # A reader may stay open longer than thirty checks. Count published links
@@ -459,8 +460,21 @@ def recent_briefs(db):
             BRIEF_DETAILS + " WHERE json_array_length(u.new_urls)>0" + newest + " LIMIT 1"
         ).fetchone()
         briefs[0]["last_added"] = receipt(last)
+    # One unresolved outcome per followed topic can outlive the recent window.
+    # Consult the indexed schedule slots, without replaying failed attempts.
+    unresolved = []
+    if len(briefs) == RECENT_BRIEFS:
+        recent_topics = {brief["topic"] for brief in briefs}
+        rows = db.execute(BRIEF_DETAILS + """
+            WHERE b.status IN ('failed', 'interrupted') AND b.id IN (
+                SELECT (SELECT id FROM briefs WHERE topic=active.id ORDER BY slot DESC LIMIT 1)
+                FROM topics active WHERE active.enabled=1)""" + newest)
+        unresolved = [receipt(row) for row in rows if row["topic"] not in recent_topics]
+        if unresolved:
+            briefs[0]["unresolved"] = unresolved
+
     seen = set()
-    for brief in briefs:
+    for brief in briefs + unresolved:
         if brief["topic"] in seen:
             continue
         seen.add(brief["topic"])

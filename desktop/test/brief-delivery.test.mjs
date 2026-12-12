@@ -112,3 +112,41 @@ test('previous coverage, date and time fit the 30-column content area', () => {
     assert.ok(lines[2].length <= 30);
   }
 });
+
+test('a quiet third topic cannot hide a failure and an interrupted check', () => {
+  const sea = {...first, id: 'recent', topic: 'sea', name: 'Sea', count: 0, new_count: 0};
+  const lost = {...pending, name: 'Sky', status: 'interrupted', last_good: first};
+  const failed = {...pending, id: 'sun', name: 'Sun', topic: 'sun', status: 'failed'};
+  for (const issues of [[failed, lost], [lost, failed]]) {
+    const buried = [{...sea, unresolved: issues}];
+    const recent = [sea, ...issues, first];
+    for (const checks of [recent, buried]) {
+      assert.equal(deliveryBadge([first], checks), 'Failed + interrupted · Esc');
+      const lines = briefLines(checks);
+      assert.equal(lines.length, 4);
+      assert.match(lines.join(' '), /Interrupted.*Sky/);
+      assert.match(lines.join(' '), /Failed.*Sun/);
+      assert.match(lines.join(' '), /Sky · 2 on 12\/1[12]/);
+      assert.ok(lines.every(line => line.length <= 30));
+    }
+    assert.equal(deliveryBadge(recent, buried), '');
+    assert.equal(deliveryBadge(buried, buried), '');
+    assert.doesNotMatch(deliveryBadge(buried, [{...sea, id: 'other', unresolved: issues}]), /interrupted|failed/i);
+  }
+});
+
+test('an older unresolved interruption keeps its prior coverage without another dispatch', () => {
+  const lost = {...pending, status: 'interrupted', last_good: first};
+  const quiet = {...first, id: 'sea', topic: 'sea', name: 'Sea', new_count: 0, unresolved: [lost]};
+  assert.equal(deliveryBadge([first], [quiet]), 'Check interrupted · Esc');
+  assert.match(briefLines([quiet]).join(' '), /Interrupted.*Night sky.*Last good 2 links/);
+  assert.doesNotMatch(briefLines([{...first, id: 'recovered'}, quiet]).join(' '), /Interrupted/);
+});
+
+test('an unusable optional issue cannot replace a valid current receipt', () => {
+  for (const unresolved of [[null], 'malformed', [{status: 'failed'}], [first]]) {
+    const latest = [{...first, unresolved}];
+    assert.deepEqual(briefLines(latest), briefLines([first]));
+    assert.equal(deliveryBadge([], latest), '1 new article · Esc to list');
+  }
+});

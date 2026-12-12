@@ -511,3 +511,31 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         text = "Title: Star\nURL: " + ATLAS + "\nText: Details about this image."
         raw = json.dumps({"id": 3, "result": {"content": [{"text": text}]}}).encode()
         self.assertEqual(self.reply(100, raw)["new_urls"], [ATLAS])
+
+    def test_current_problems_survive_other_topics_rotating_through_thirty_checks(self):
+        prior = feed.tick(self.db, 100, source(ATLAS))
+        feed.follow(self.db, "Weather", "daily", 3700)
+        feed.follow(self.db, "Tides", "hourly", 3700)
+
+        def uncertain(topic):
+            raise TimeoutError()
+
+        unknown = feed.tick(self.db, 3700, uncertain, "Astronomy")
+        failed = feed.tick(self.db, 3700, lambda topic: {}, "Weather")
+        for index in range(32):
+            now = 3700 + index * 3600
+            feed.tick(self.db, now, source(), "Tides")
+        with closing(feed.connect()) as reader:
+            recent = feed.show(reader)["briefs"]
+        self.assertEqual(len(recent), 30)
+        self.assertEqual({b["topic"] for b in recent}, {"tides"})
+        issues = recent[0].get("unresolved", [])
+        self.assertEqual([b["id"] for b in issues], [failed["id"], unknown["id"]])
+        self.assertEqual(issues[1]["last_good"]["id"], prior["id"])
+        self.assertEqual(issues[1]["last_good"]["new_urls"], [ATLAS])
+
+        feed.tick(self.db, now, source(), "Astronomy")
+        self.assertEqual([b["id"] for b in feed.show(self.db)["briefs"][0]["unresolved"]], [failed["id"]])
+        with self.db:
+            self.db.execute("UPDATE topics SET enabled=0 WHERE id='weather'")
+        self.assertNotIn("unresolved", feed.show(self.db)["briefs"][0])

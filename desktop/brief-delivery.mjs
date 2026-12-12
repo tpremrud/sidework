@@ -31,19 +31,34 @@ function outcome(brief) {
   return newArticles(added) + (count === added ? '' : ' · ' + count + ' found');
 }
 
+function history(briefs) {
+  const older = briefs[0]?.unresolved;
+  if (!Array.isArray(older)) return briefs;
+  return briefs.concat(older.filter(b => b?.id && b.topic && b.name && failed(b)));
+}
+
 function currentChecks(briefs) {
-  return briefs.filter((brief, index) => briefs.findIndex(b => b.topic === brief.topic) === index);
+  const latest = new Map();
+  for (const brief of briefs) {
+    if (!latest.has(brief.topic)) latest.set(brief.topic, brief);
+  }
+  return [...latest.values()];
 }
 
 function failed(brief) {
   return brief.status === 'failed' || brief.status === 'interrupted';
 }
 
+function issue(brief) {
+  const label = brief.status === 'failed' ? 'Failed' : 'Interrupted';
+  return label + ' · ' + visibleText(brief.name);
+}
+
 export function briefLines(briefs) {
   const latest = briefs[0];
   if (!latest) return [];
-  const current = currentChecks(briefs);
-  const problem = current.find(failed);
+  const current = currentChecks(history(briefs));
+  const [problem, other] = current.filter(failed);
   const quiet = latest.status === 'ready' && latest.new_count === 0;
   const earlier = latest.last_added ?? briefs.find(brief => brief.status === 'ready' && brief.new_count);
   const summary = quiet && (current.length > 1 || earlier)
@@ -51,7 +66,14 @@ export function briefLines(briefs) {
     : outcome(latest);
   const lines = [summary, date(latest) + ' · ' + visibleText(latest.name)];
   if (problem && problem !== latest) {
-    lines.push((problem.status === 'failed' ? 'Failed' : 'Interrupted') + ' · ' + visibleText(problem.name));
+    if (other) {
+      for (const check of [problem, other]) {
+        const last = check.last_good;
+        lines.push(issue(check) + (last ? ' · ' + last.count + ' on ' + date(last, day) : ''));
+      }
+      return lines;
+    }
+    lines.push(issue(problem));
   } else if (quiet && earlier) {
     const added = earlier.new_count === earlier.count
       ? earlier.new_count + ' new' : earlier.new_count + '/' + earlier.count + ' new';
@@ -65,17 +87,14 @@ export function briefLines(briefs) {
       lines.push('Last good ' + count + ', ' + date(last, day) + ' ' + date(last, time));
     }
   }
-  if (problem === latest) {
-    const other = current.find(brief => brief !== latest && failed(brief));
-    if (other) lines.push(outcome(other) + ' · ' + visibleText(other.name));
-  }
+  if (problem === latest && other) lines.push(issue(other));
   return lines;
 }
 
 export function deliveryBadge(viewed, briefs) {
   if (!viewed || !briefs) return '';
-  const seen = new Map(viewed.map(brief => [brief.id, brief.status]));
-  const changes = briefs.filter(brief => seen.get(brief.id) !== brief.status);
+  const seen = new Map(history(viewed).map(brief => [brief.id, brief.status]));
+  const changes = history(briefs).filter(brief => seen.get(brief.id) !== brief.status);
   const latest = changes[0];
   if (!latest) return '';
   const baseline = viewed.length ? viewed[0].delivery_total : 0;
