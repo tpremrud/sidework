@@ -1,0 +1,306 @@
+import stringWidth from 'string-width';
+import {visibleText} from './job-client.mjs';
+
+const characters = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+const clock = new Intl.DateTimeFormat('en-US', {
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short',
+});
+const day = new Intl.DateTimeFormat('en-US', {year: 'numeric', month: 'short', day: 'numeric'});
+const numeric = new Intl.NumberFormat('en-US');
+const shown = value => Number.isSafeInteger(value) ? numeric.format(value) : '—';
+const short = id => id.slice(0, 6);
+const label = state => state[0].toUpperCase() + state.slice(1);
+const origin = run => run.backend === 'local' ? 'Local' : run.backend === 'archil-exec' ? 'Live · Archil' : 'Unverified';
+
+export function fit(text, width) {
+  const safe = String(text).replace(/[\p{Cc}\p{Cf}]/gu, ' ');
+  if (stringWidth(safe) <= width) return safe;
+  let row = '';
+  for (const {segment} of characters.segment(safe)) {
+    if (stringWidth(row + segment) >= width) break;
+    row += segment;
+  }
+  return row + '…';
+}
+
+function wrap(text, width) {
+  const lines = [];
+  let row = '';
+  for (const {segment} of characters.segment(visibleText(text))) {
+    if (stringWidth(row + segment) > width) {
+      const end = row.lastIndexOf(' ');
+      lines.push(end > width / 2 ? row.slice(0, end) : row);
+      row = end > width / 2 ? row.slice(end + 1) : '';
+    }
+    row = (row + segment).trimStart();
+  }
+  return [...lines, row];
+}
+
+function date(value) {
+  const time = new Date(value);
+  return value && Number.isFinite(time.getTime()) ? day.format(time) : '—';
+}
+
+function time(value) {
+  const at = new Date(value);
+  return value && Number.isFinite(at.getTime()) ? clock.format(at) : '—';
+}
+
+function elapsed(seconds = 0) {
+  return seconds < 1 ? Math.round(seconds * 1000) + 'ms' : seconds.toFixed(1) + 's';
+}
+
+function coverage(run) {
+  if (run.status === 'damaged') return 'Evidence missing or changed';
+  const result = run.graded + ' of ' + run.total + ' graded';
+  if (run.graded === run.total) return result + ' · ' + run.passed + ' matched';
+  return (run.finished_at ? 'Incomplete · ' : '') + result;
+}
+
+export function experimentResult(run) {
+  return {
+    id: run.id, outcome: coverage(run), time: run.finished_at || run.submitted_at,
+    evidence: run.id, provenance: origin(run), action: {key: 'Enter', label: 'View result'},
+  };
+}
+
+function fileDetails(add, manifest) {
+  add('Reads', 'accent');
+  for (const file of manifest.reads) add(file);
+  add('Writes · new run folder', 'accent');
+  add(manifest.results);
+  add('Question', 'accent');
+  add(manifest.display.question);
+  add(manifest.display.scope);
+  add('Task · ' + manifest.spec.task);
+  add('Runner · ' + manifest.spec.runner);
+  add('Grader · ' + manifest.spec.grader);
+  for (const [key, hash] of Object.entries({...manifest.hashes, plan: manifest.digest})) {
+    add(key + ' · SHA-256', 'quiet');
+    add(hash);
+  }
+}
+
+function previewLines(add, plan) {
+  const {spec, provenance, case_ids: ids} = plan;
+  const {max_parallel: maximum, retries_per_job: retries, timeout_seconds: timeout} = spec.compute;
+  add(spec.name, 'title', true);
+  add('Local · ' + provenance, 'accent');
+  add(plan.jobs + ' jobs · ' + ids.length + (ids.length === 1 ? ' case' : ' cases') + ' · $' + plan.cost_usd);
+  add('0 model calls · No uploads');
+  add('Up to ' + Math.min(maximum, plan.jobs) + ' at once · ' + timeout + 's limit');
+  add(retries + ' retries per job');
+  add(spec.variants.map(x => x.id).join(' vs '), 'title');
+  add('Read  ' + spec.dataset.path);
+  add('Save  ' + spec.results.path + '/<run>');
+  add('Check · ' + spec.grader, 'quiet');
+  add('Run · ' + spec.runner, 'quiet');
+  add('Task · ' + spec.task, 'quiet');
+}
+
+function comparisonTable(add, display, pair, reference) {
+  const headers = ['Field', 'Reference', ...pair.map(j => fit(j.variant, 16))];
+  const rows = Object.entries(display.labels).map(([key, title]) =>
+    [title, shown(reference[key]), ...pair.map(job => shown(job.answer?.[key]))]);
+  const lens = headers.map((_, i) => Math.max(...[headers, ...rows].map(row => stringWidth(row[i]))));
+  const align = cells => cells.map((cell, i) => i === 0 ? cell.padEnd(lens[i]) : cell.padStart(lens[i])).join('    ');
+  add(align(headers), 'quiet', true);
+  for (const row of rows) add(align(row), 'normal', true);
+}
+
+function compare(add, run, index, width) {
+  const {display} = run.manifest;
+  const pair = run.jobs.slice(index * 2, index * 2 + 2);
+  const item = run.cases[index];
+  const reference = pair.find(job => job.reference)?.reference;
+  add(item.case_id + ' · ' + item.units, 'title', true);
+  if (reference) add('Reference · ' + display.labels[display.summary] + ' ' + shown(reference[display.summary]), 'accent');
+  if (reference && width >= 82) {
+    add('');
+    comparisonTable(add, display, pair, reference);
+    add('');
+  }
+  for (const job of pair) {
+    const grade = job.passed === true ? 'Match' : job.passed === false ? 'Miss' : label(job.state);
+    add(fit(job.variant, width - 10) + ' · ' + grade, 'title');
+    if (job.error) add(job.error, 'warning');
+    if (!job.answer || (reference && width >= 82)) continue;
+    const fields = Object.entries(display.labels);
+    add(fields.map(([key, title]) => title + ' ' + shown(job.answer[key])).join('   '));
+  }
+  add(display.scope, 'quiet');
+  add(origin(run) + ' · ' + run.manifest.provenance, 'quiet');
+}
+
+function grid(add, run, index, width, available) {
+  const {display, spec} = run.manifest;
+  const reference = run.jobs.find(j => j.case_index === index && j.reference)?.reference;
+  add(run.name, 'title', true);
+  if (reference) {
+    add(display.labels[display.summary] + ' ' + shown(reference[display.summary]) + ' ' + run.cases[index].units, 'accent');
+  }
+  add(coverage(run), run.finished_at && run.graded !== run.total ? 'warning' : 'title');
+  add(origin(run) + ' · ' + short(run.id) + ' · ' + label(run.status));
+  add(date(run.submitted_at) + ' · ' + elapsed(run.elapsed_seconds), 'quiet');
+  if (run.started_at) add('Started   ' + time(run.started_at), 'quiet');
+  if (run.finished_at) add('Finished  ' + time(run.finished_at), 'quiet');
+  const counts = {};
+  for (const {state} of run.jobs) counts[state] = (counts[state] || 0) + 1;
+  if (!run.finished_at) {
+    add(Object.entries(counts).map(([state, n]) => n + ' ' + state).join(' · '));
+    if (run.cancel_requested) add('Stopping queued work', 'warning');
+  }
+  const names = spec.variants.map(v => v.id);
+  const col = Math.max(7, Math.floor((width - 15) / 2));
+  const narrow = width < 47;
+  if (!narrow) add('  Case         ' + fit(names[0], col - 1).padEnd(col) + fit(names[1], col), 'quiet', true);
+  const perPair = narrow ? 3 : 1;
+  const n = Math.max(1, Math.floor((available - 9) / perPair));
+  const start = Math.max(0, Math.min(index - Math.floor(n / 2), run.cases.length - n));
+  for (let i = start; i < Math.min(run.cases.length, start + n); i++) {
+    const pair = run.jobs.slice(2 * i, 2 * i + 2);
+    const title = (i === index ? '› ' : '  ') + run.cases[i].case_id;
+    const state = job => job.state === 'complete' ? (job.passed ? 'Match' : 'Miss') : label(job.state);
+    if (narrow) {
+      add(title + '  ' + (i + 1) + '/' + run.cases.length, i === index ? 'selected' : 'title', true);
+      for (const job of pair) add(fit(job.variant, width - 13).padEnd(width - 12) + state(job), 'normal', true);
+    } else {
+      add(fit(title, 14).padEnd(15) + state(pair[0]).padEnd(col) + state(pair[1]), i === index ? 'selected' : 'normal', true);
+    }
+  }
+  if (run.cases.length === 1) add(run.manifest.provenance, 'quiet');
+  if (reference && width >= 82 && available >= 20 && run.cases.length <= 3) {
+    add('');
+    comparisonTable(add, display, run.jobs.slice(2 * index, 2 * index + 2), reference);
+    add('');
+    add(display.scope, 'quiet');
+  }
+  if (run.jobs.some(j => j.error)) add('Inspect pair for the last confirmed step', 'warning');
+}
+
+function runDetails(add, run) {
+  add(run.name, 'title', true);
+  add(origin(run) + ' · ' + run.manifest.provenance, 'accent');
+  add(date(run.submitted_at));
+  add('Submitted ' + time(run.submitted_at));
+  add('Started   ' + time(run.started_at));
+  add('Finished  ' + time(run.finished_at));
+  add('Elapsed ' + elapsed(run.elapsed_seconds));
+  add(run.total + ' jobs · Peak ' + run.peak + ' running');
+  add(run.model_calls + ' model calls');
+  add('Run ID', 'quiet');
+  add(run.id);
+  add('Receipt', 'accent');
+  add(run.manifest.results + '/' + run.id + '/receipt.json');
+  fileDetails(add, run.manifest);
+}
+
+function evidence(add, run, index) {
+  const item = run.cases[index];
+  const pair = run.jobs.slice(index * 2, index * 2 + 2);
+  add('Source · ' + item.case_id, 'title');
+  add(item.units + ' · ' + run.manifest.provenance, 'quiet');
+  for (const line of pair.find(j => j.evidence)?.evidence || ['Waiting for verification']) add(line, 'accent');
+  add(run.manifest.display.scope);
+  if (run.manifest.provenance === 'Custom data') add('Unverified source supplied by this file', 'warning');
+  add(item.source);
+  add(run.manifest.display.question);
+}
+
+function attempts(add, run, index) {
+  add('Attempts · ' + short(run.id), 'title');
+  const pair = run.jobs.slice(index * 2, index * 2 + 2);
+  for (const job of pair) {
+    add(job.variant + ' · ' + label(job.state), 'accent');
+    for (const step of run.events.filter(e => e.slot === job.slot)) {
+      add(time(step.at) + '  ' + step.attempt + '  ' + step.state);
+      if (step.detail) add(step.detail);
+    }
+    if (job.output_hash) {
+      add('Output SHA-256', 'quiet');
+      add(job.output_hash);
+    }
+  }
+}
+
+export function experimentView({page, history, selected, path, plan, run, index, width, height, scroll, notice, busy}) {
+  const lines = [];
+  const actions = [];
+  function add(text, role = 'normal', clip = false) {
+    for (const row of clip ? [fit(text, width)] : wrap(text, width)) lines.push({text: row, role});
+  }
+  const hint = text => actions.push(...wrap(text, width));
+  if (page === 'home' && !history) {
+    add('Opening saved runs…', 'quiet');
+  } else if (page === 'home') {
+    add('Run experiment', 'title');
+    add((selected ? '  ' : '› ') + 'Choose YAML', selected ? 'normal' : 'selected');
+    if (!history.length) {
+      add('Preview a local file first. Nothing runs until you confirm.', 'quiet');
+      add('');
+      add('Try the offline example', 'accent');
+      add('examples/experiments/sidework-experiment.yaml.example');
+    } else {
+      add('Saved runs', 'quiet');
+      for (const item of history) {
+        const current = selected === item.id;
+        add((current ? '› ' : '  ') + short(item.id) + '  ' + item.name, current ? 'selected' : 'normal', true);
+        add(origin(item) + ' · ' + label(item.status) + ' · ' + date(item.submitted_at).slice(0, -6), 'quiet');
+        add(coverage(item));
+      }
+    }
+    hint(selected ? 'Enter View result · n New' : 'Enter Choose YAML · e Example');
+  } else if (page === 'path') {
+    add('Choose YAML', 'title');
+    add('Paste the path to a local file');
+    add('');
+    const rows = wrap(path, width - 1);
+    for (const [i, row] of rows.entries()) add(row + (i === rows.length - 1 ? '▏' : ''), 'accent');
+    add('');
+    add('Preview only · $0', 'quiet');
+    hint('Enter Preview · Esc Cancel');
+  } else if (page === 'preview') {
+    previewLines(add, plan);
+    hint('Enter Run locally · d Details');
+  } else if (page === 'files') {
+    fileDetails(add, plan);
+    hint('↑↓ Scroll · Esc Preview');
+  } else if (run?.status === 'damaged') {
+    add('Evidence unavailable', 'warning');
+    add(coverage(run));
+    add('Restore the original receipt and outputs, then reopen.');
+    add('Run ' + short(run.id), 'quiet');
+    hint('Enter Check again');
+  } else if (page === 'grid') {
+    grid(add, run, index, width, height);
+    hint('Enter Inspect pair · d Details');
+    if (run.finished_at) hint('r Review before rerun');
+    else hint('x Cancel queued · u Resume');
+  } else if (page === 'pair') {
+    compare(add, run, index, width);
+    hint('s Source · a Attempts');
+  } else if (page === 'source') {
+    evidence(add, run, index);
+    hint('↑↓ Scroll · Esc Pair');
+  } else if (page === 'attempts') {
+    attempts(add, run, index);
+    hint('↑↓ Scroll · Esc Pair');
+  } else if (page === 'details') {
+    runDetails(add, run);
+    hint('↑↓ Scroll · Esc Result');
+  } else if (page === 'cancel') {
+    add('Cancel queued jobs?', 'title');
+    add('Keep saved answers. Active jobs can finish.');
+    hint('y Cancel jobs · Esc Back');
+  }
+  const footer = busy ? [{text: busy, role: 'quiet'}] : actions.map(text => ({text, role: 'accent'}));
+  if (notice) footer.unshift(...wrap(notice, width).slice(0, 3).map(text => ({text, role: 'warning'})));
+  const body = Math.max(1, height - footer.length);
+  const focus = lines.findIndex(row => row.role === 'selected');
+  const offset = page === 'home' ? Math.max(0, focus + 4 - body)
+    : page === 'path' ? lines.length : scroll;
+  const last = Math.max(0, lines.length - body);
+  const start = Math.min(last, Math.max(0, offset));
+  return {rows: lines.slice(start, start + body), footer, last, start};
+}

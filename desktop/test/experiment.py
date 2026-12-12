@@ -1,0 +1,82 @@
+"""Walk through the real Projects route in an integrated checkout at both terminal widths."""
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[2]
+H = runpy.run_path(str(ROOT / "desktop/test/snake-card.py"))
+
+
+def exercise(width, height, folder):
+    home = folder / "temporary home"
+    home.mkdir()
+    library = home / "independent library"
+    os.environ["HOME"] = str(home)
+    inputs = folder / "June historical qh records"
+    shutil.copytree(ROOT / "examples/experiments", inputs)
+    path = inputs / "sidework-experiment.yaml.example"
+
+    def wait(label, *words):
+        frame = H["read_frame"](fd, width, height, lambda f: all(w in f for w in words))
+        if label and "EXPERIMENT_FRAMES" in os.environ:
+            (Path(os.environ["EXPERIMENT_FRAMES"]) / f"{width}-{label}.txt").write_text(frame)
+        return frame
+
+    def key(key, label, *words):
+        os.write(fd, key)
+        return wait(label, *words)
+
+    def open_launcher():
+        wait("entry", "› Snake", "Enter View restore")
+        for _ in range(3):
+            key(b"j", None, "› ")
+        key(b"j", "selected", "› Run experiment")
+        key(b"\r", "choose", "Choose YAML")
+
+    with H["terminal"](ROOT, library, width, height) as fd:
+        open_launcher()
+        key(b"\r", "edit", "Paste")
+        key(b"\x1b[200~" + str(path).encode() + b"\x1b[201~", "pasted", ".example")
+        key(b"\r", "preview", "Run locally", "0 model calls")
+        key(b"d", "preview-files", "Reads")
+        key(b"\x1b", None, "Run locally")
+        key(b"\x1b", "cancel", "Choose YAML")
+        assert not list(library.rglob("experiment-*.lock"))
+        assert not (inputs / "results").exists()
+        key(b"\r", None, "Paste")
+        key(b"\x1b[200~" + str(path).encode() + b"\x1b[201~", None, ".example")
+        key(b"\r", None, "Run locally")
+        os.write(fd, b"\r\r")
+        wait("complete", "1,356", "2 of 2", "Inspect")
+        key(b"\r", "pair", "82,265", "3,260", "1,356")
+        key(b"s", "source", "224", "1,066", "29", "37")
+        key(b"\x1b", None, "82,265")
+        key(b"\x1b", None, "Inspect")
+        key(b"d", "details", "Started", "Finished")
+        key(b"\x1b", None, "Inspect")
+        key(b"\t", "explore", "Reading list")
+        key(b"\t", None, "Inspect")
+    files = list((inputs / "results").glob("*/receipt.json"))
+    assert len(files) == 1, files
+    receipt = json.loads(files[0].read_bytes())
+    assert receipt["model_calls"] == 0 and receipt["graded"] == 2 and receipt["passed"] == 0
+    assert [j["answer"]["issued"] for j in receipt["jobs"]] == [82265, 3260]
+    assert all(j["reference"] == {"eft": 1290, "checks": 66, "issued": 1356} for j in receipt["jobs"])
+    original = files[0].read_bytes()
+    with H["terminal"](ROOT, library, width, height) as fd:
+        open_launcher()
+        key(b"j", "history", "› " + receipt["id"][:6])
+        key(b"\r", "reopen", receipt["id"][:6], "1,356")
+        key(b"r", None, "Run locally")
+        key(b"\x1b", None, "Choose YAML")
+    assert list((inputs / "results").glob("*/receipt.json")) == files
+    assert files[0].read_bytes() == original
+    print("PASS", width, receipt["id"], "graded", receipt["graded"], "matched", receipt["passed"])
+
+
+for width, height in [(34, 18), (95, 28)]:
+    with TemporaryDirectory() as directory:
+        exercise(width, height, Path(directory).resolve())
