@@ -1,4 +1,5 @@
 """Read-only process double. No argument selects an executable or file."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -29,6 +30,18 @@ def log(home, action):
         print(action, file=out)
 
 
+ORIGINAL = b"12"
+
+
+def saved(home, name):
+    item = json.loads((home / "saved" / name).read_bytes())
+    proof = home / "answer"
+    if name == "alpha" and proof.exists():
+        if hashlib.sha256(proof.read_bytes()).hexdigest() != item["digest"]:
+            return {"id": item["id"], "status": "damaged"}
+    return item
+
+
 def answer(home, argv):
     flag, script, *args = argv
     target = Path(script).name
@@ -55,11 +68,18 @@ def answer(home, argv):
         if mode == "slow":
             time.sleep(0.35)
         rows = ["beta", "alpha"] if (home / "arrival").exists() else ["alpha"]
-        return [json.loads((home / "saved" / name).read_bytes()) for name in rows]
+        return [saved(home, name) for name in rows]
     for name, identity in IDS.items():
         if args == ["experiment", "show", identity]:
             log(home, "show " + name)
-            return json.loads((home / "saved" / name).read_bytes())
+            checked = saved(home, name)
+            if (home / "hold").exists():
+                with (home / "delayed").open("a") as delayed:
+                    print(os.getpid(), file=delayed)
+                deadline = time.monotonic() + 7
+                while (home / "hold").exists() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+            return checked
     raise ValueError
 
 

@@ -27,6 +27,11 @@ VERSIONS = {
     "bb4d7e1": "bb4d7e123983071f8a6237915fa1d76eb23d7d3d",
     "354d48e": "354d48e0e44dcc21c605b81a075b117cb636c8ff",
 }
+ARCHIVES = {
+    **VERSIONS,
+    "7784915": "7784915bcaeb3a1d7c2929882e532028ec2ec378",
+    "bdad918": "bdad91898d1b77f15e10128ce797bcd9cdb62f2e",
+}
 SIZES = {34: 18, 95: 28}
 KEYS = {"down": b"j", "up": b"k", "new": b"n", "enter": b"\r", "back": b"\x1b", "tab": b"\t"}
 MODES = {"fail", "timeout", "heal", "slow"}
@@ -36,7 +41,7 @@ HEADER = re.compile(r"  SideWork +Projects•? +Explore")
 
 def stage(folder, revision):
     archive = subprocess.check_output([
-        "git", "--no-replace-objects", "archive", VERSIONS[revision],
+        "git", "--no-replace-objects", "archive", ARCHIVES[revision],
         "desktop", "apps/registry.mjs", "spikes/project-example/observations.json",
         "spikes/archil/live-composition.json",
     ])
