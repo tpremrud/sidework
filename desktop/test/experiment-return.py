@@ -335,7 +335,7 @@ else:
         wrapper = self.parent / "watch"
         wrapper.write_text("""#!/usr/bin/env python3
 from pathlib import Path
-import os, subprocess, sys, time
+import os, signal, subprocess, sys, time
 home = Path.home()
 args = sys.argv[1:]
 if args[2:3] == ["experiment"]:
@@ -343,6 +343,7 @@ if args[2:3] == ["experiment"]:
         print(args[3], file=stream)
     if args[3] == "show" and (home / "armed").exists() and not (home / "checked").exists():
         previous = subprocess.check_output([sys.executable, *args])
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
         (home / "checked").write_text(str(os.getpid()))
         for _ in range(160):
             if (home / "release").exists():

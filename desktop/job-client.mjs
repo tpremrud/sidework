@@ -11,7 +11,7 @@ export function dataRoot() {
 export function pythonJob(file, args = [], input = '', signal) {
   return new Promise((resolve, reject) => {
     const child = execFile(process.env.SIDEWORK_PYTHON || 'python3', ['-B',join(root,file),...args],
-      {timeout:150_000, maxBuffer:8*1024*1024, ...(signal ? {signal, killSignal: 'SIGKILL'} : {})}, (error, stdout, stderr) => {
+      {timeout:150_000, maxBuffer:8*1024*1024}, (error, stdout, stderr) => {
         let result;
         try { result = JSON.parse(stdout); } catch { /* A process error may have only stderr. */ }
         if (error || result === undefined) {
@@ -19,6 +19,13 @@ export function pythonJob(file, args = [], input = '', signal) {
           reject(new Error(message.slice(0,300)));
         } else resolve(result);
       });
+    if (signal) {
+      // Stop this read-only process even if it ignores the default termination signal.
+      const stop = () => child.kill('SIGKILL');
+      if (signal.aborted) stop();
+      else signal.addEventListener('abort', stop, {once: true});
+      child.once('close', () => signal.removeEventListener('abort', stop));
+    }
     child.stdin.on('error', () => {});
     child.stdin.end(input);
   });
