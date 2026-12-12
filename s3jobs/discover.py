@@ -17,11 +17,18 @@ def clean(text, limit=300):
     )[:limit]
 
 
+def unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate fields in source response")
+    return fields
+
+
 def parse(data):
     frames = [
         line[5:].strip() for line in data.splitlines() if line.startswith("data:")
     ]
-    messages = [json.loads(frame) for frame in frames] if frames else [json.loads(data)]
+    messages = [json.loads(frame, object_pairs_hook=unique_fields) for frame in (frames or [data])]
     replies = [m for m in messages if isinstance(m, dict) and m.get("id") == 3]
     if len(replies) != 1 or "error" in replies[0]:
         raise ValueError("The discovery service returned an error")
@@ -45,12 +52,16 @@ def parse(data):
         current = None
         for line in block["text"].splitlines():
             field = re.match(
-                r"^\s*(?:[-#]+\s*|\*\s+)?(\*{0,2})(Title|URL|Published Date)"
+                r"^\s*(?:[-#]+\s*|\*\s+)?(\*{0,2})(Title|URL|Published Date|Text)"
                 r"(?:\1\s*:|\s*:\1)\s*(.*?)\s*$", line, re.I,
             )
             if not field:
                 continue
             key, value = field.group(2).lower(), field.group(3)
+            if key == "text":
+                if current is None or "url" not in current:
+                    raise ValueError("Missing attribution before source excerpt")
+                continue
             for wrapper in ("**", "*"):
                 if value.startswith(wrapper) and value.endswith(wrapper):
                     value = value[len(wrapper):-len(wrapper)].strip()

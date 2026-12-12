@@ -39,6 +39,11 @@ class DeliveryTests(unittest.TestCase):
         self.addCleanup(self.db.close)
         feed.follow(self.db, "Astronomy", "hourly", 100)
 
+    def reply(self, now, response):
+        with patch("discover.urlopen", return_value=BytesIO(response)), \
+                patch.dict(os.environ, {"SIDEWORK_FEED_BACKEND": "local"}):
+            return feed.tick(self.db, now)
+
     def test_receipt_counts_new_links_only_once_and_survives_reopen(self):
         feed.imported(self.db, ATLAS + "#old\tSaved atlas")
         feed.mark(self.db, ATLAS, "read")
@@ -98,9 +103,8 @@ class DeliveryTests(unittest.TestCase):
         ]
         for index, (reply, status) in enumerate(cases):
             response = json.dumps({"id": 3, "result": reply}).encode()
-            with self.subTest(reply=reply), patch("discover.urlopen", return_value=BytesIO(response)), \
-                    patch.dict(os.environ, {"SIDEWORK_FEED_BACKEND": "local"}):
-                result = feed.tick(self.db, 100 + index * 3600)
+            with self.subTest(reply=reply):
+                result = self.reply(100 + index * 3600, response)
                 self.assertEqual(result["status"], status)
         state = feed.show(self.db)
         self.assertEqual(state["briefs"][-1]["new_count"], 0)
@@ -384,9 +388,8 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         ]
         for index, text in enumerate(bad, 1):
             raw = json.dumps({"id": 3, "result": {"content": [{"text": text}]}}).encode()
-            with self.subTest(text=text), patch("discover.urlopen", return_value=BytesIO(raw)), \
-                    patch.dict(os.environ, {"SIDEWORK_FEED_BACKEND": "local"}):
-                self.assertEqual(feed.tick(self.db, 100 + index * 3600)["status"], "failed")
+            with self.subTest(text=text):
+                self.assertEqual(self.reply(100 + index * 3600, raw)["status"], "failed")
                 after = feed.show(self.db)
                 self.assertEqual(after["articles"], before)
                 self.assertEqual(after["briefs"][0]["last_good"]["id"], verified["id"])
@@ -396,9 +399,7 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
                 "**Title:** All\n**URL:** <" + ATLAS + "?q=>\n"
                 "- **Title**: **Moon**\n- **URL**: https://[2001:db8::1]/moon")
         raw = json.dumps({"id": 3, "result": {"content": [{"text": text}]}}).encode()
-        with patch("discover.urlopen", return_value=BytesIO(raw)), \
-                patch.dict(os.environ, {"SIDEWORK_FEED_BACKEND": "local"}):
-            result = feed.tick(self.db, 100)
+        result = self.reply(100, raw)
         self.assertEqual(result["new_urls"], [
             ATLAS + "?q=*", ATLAS + "?q=", "https://[2001:db8::1]/moon",
         ])
@@ -490,3 +491,23 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         self.assertTrue(all(b["new_count"] == 0 for b in recent))
         self.assertEqual(recent[0]["delivery_total"] - before["delivery_total"], 1)
         self.assertEqual(recent[0]["last_added"]["new_urls"], [STARS])
+
+    def test_conflicting_error_flags_and_a_url_inside_an_excerpt_are_not_sources(self):
+        prior = feed.tick(self.db, 100, source(ATLAS))
+        excerpt = "Title: Moon\nText: Read more\nURL: https://example.org/advertisement"
+        replies = [
+            b'{"id":3,"result":{"isError":true,"isError":false,"content":[]}}',
+            json.dumps({"id": 3, "result": {"content": [{"text": excerpt}]}}).encode(),
+        ]
+        for index, reply in enumerate(replies, 1):
+            with self.subTest(reply=reply):
+                self.assertEqual(self.reply(100 + index * 3600, reply)["status"], "failed")
+        with closing(feed.connect()) as reader:
+            after = feed.show(reader)
+        self.assertEqual(after["briefs"][0]["last_good"]["id"], prior["id"])
+        self.assertEqual([a["url"] for a in after["articles"]], [ATLAS])
+
+    def test_normal_excerpt_after_complete_attribution_is_allowed(self):
+        text = "Title: Star\nURL: " + ATLAS + "\nText: Details about this image."
+        raw = json.dumps({"id": 3, "result": {"content": [{"text": text}]}}).encode()
+        self.assertEqual(self.reply(100, raw)["new_urls"], [ATLAS])
