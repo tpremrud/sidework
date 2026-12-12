@@ -165,3 +165,17 @@ test('a graded job still awaiting publication is not announced as a saved result
     assert.doesNotMatch(screen(run, w), /2 of 2 graded/);
   }
 });
+
+test('hosted model preview discloses its own limit and cannot offer a run action', () => {
+  const run = fixture(1);
+  const plan = {...run.manifest, limits: {max_output_tokens: 8192},
+    inference: {max_openai_usd: '0.10', estimated_cents: 2, reason: 'Disabled'}};
+  for (const width of [30, 91]) {
+    const preview = screen(run, width, {page: 'preview', plan});
+    assert.match(preview, /OpenAI · Preview only/);
+    assert.match(preview, /Luna High/);
+    assert.match(preview, /0 model calls/);
+    assert.match(preview, /OpenAI limit \$0.10/);
+    assert.doesNotMatch(preview, /Run locally|Review live/);
+  }
+});

@@ -228,7 +228,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       return;
     }
     if (page === 'preview') {
-      if (plan.spec.compute.backend === 'local' && (key.return || /^\r{2,}$/.test(input))) confirm();
+      if (!plan.inference && plan.spec.compute.backend === 'local' && (key.return || /^\r{2,}$/.test(input))) confirm();
       if (plan.spec.compute.backend === 'archil-exec' && plan.availability?.ready && key.return) go('authorize');
       if (input === 'd') go('files');
     } else if (page === 'authorize') {

@@ -70,6 +70,7 @@ def command(argv, home):
             return {"id": args.id}
         manifest, cases = plan(args.path)
         require(args.digest == manifest["digest"], "Inputs changed. Review the new preview.")
+        require("inference" not in manifest, "OpenAI is preview only. No paid request was sent.")
         approved_id = None
         if manifest["spec"]["compute"]["backend"] == "archil-exec":
             require(args.approve_live and not args.queue_only, "Confirm the live reservation separately")

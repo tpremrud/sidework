@@ -67,6 +67,7 @@ def get_run(db, run):
 
 
 def submit(home, manifest, cases, key, *, approved_id=None):
+    require("inference" not in manifest, "OpenAI preview cannot be submitted")
     require(re.fullmatch("[0-9a-f]{32}", key), "Use a new confirmation key")
     with database(home, create=True) as db, db:
         db.execute("BEGIN IMMEDIATE")

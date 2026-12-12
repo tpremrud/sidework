@@ -20,7 +20,7 @@ def sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def render(request, note):
+def task_text(request, note):
     case = request["case"]
     rows = ["Row ID | Table and side | Label | USD millions"]
     for row in case["rows"]:
@@ -32,6 +32,11 @@ def render(request, note):
     task += ("\nReturn JSON with evidence first. Cite each distinct row once, using its row ID, column name and "
              "integer value. Then give numbers (eft, checks, issued). The mtd and fytd columns are cumulative. "
              "Check the sum. No prose.")
+    return task
+
+
+def render(request, note):
+    task = task_text(request, note)
     return ("<|im_start|>system\nUse the displayed records. Return a verifiable answer in JSON.<|im_end|>\n"
             "<|im_start|>user\n" + task + "<|im_end|>\n<|im_start|>assistant\n")
 

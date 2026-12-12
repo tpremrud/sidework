@@ -112,6 +112,19 @@ function previewLines(add, plan) {
   const {spec, provenance, case_ids: ids} = plan;
   const {max_parallel: maximum, retries_per_job: retries, timeout_seconds: timeout} = spec.compute;
   add(spec.name, 'title', true);
+  if (plan.inference) {
+    add('OpenAI · Preview only', 'warning');
+    add('Responses API · Luna High');
+    add('Local controller · $0 now');
+    add('0 model calls · No uploads');
+    add(plan.jobs + ' proposed requests');
+    add('OpenAI limit $' + plan.inference.max_openai_usd);
+    add('Est. $' + (plan.inference.estimated_cents / 100).toFixed(2) + ' · 0 retries');
+    add(plan.limits.max_output_tokens + ' output tokens incl. reasoning');
+    add('Would send public rows, task and optional note to OpenAI.');
+    add(plan.inference.reason, 'warning');
+    return;
+  }
   if (spec.compute.backend === 'archil-exec') {
     add('Live · Archil · ' + spec.dataset.disk, 'warning');
     add(plan.jobs + ' jobs · ' + ids.length + (ids.length === 1 ? ' case' : ' cases'));
@@ -393,7 +406,8 @@ export function experimentView({page, history, selected, path, plan, run, index,
     hint('Enter Preview · Ctrl+U Clear');
   } else if (page === 'preview') {
     previewLines(add, plan);
-    if (plan.spec.compute.backend === 'archil-exec') {
+    if (plan.inference) hint('d Details · Esc Back');
+    else if (plan.spec.compute.backend === 'archil-exec') {
       if (plan.availability?.ready) hint('Enter Review live · d Details');
       else hint('Needs reservation · d Details');
     } else hint('Enter Run locally · d Details');

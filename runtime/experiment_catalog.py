@@ -60,27 +60,31 @@ def controller_hash():
 def prepare(root, location, raw, spec):
     require(spec["task"] == "daily-refunds-v1" and spec["grader"] == "refund-citations-v1",
             "Choose the registered live task and grader")
-    require(spec["model"] == MODEL, "Unsupported model for this runner")
+    hosted = type(spec["model"]) is dict and spec["model"].get("provider") == "openai"
+    require(hosted or spec["model"] == MODEL, "Unsupported model for this runner")
     template(spec["prompt"])
     dataset, compute, limits = spec["dataset"], spec["compute"], spec["limits"]
-    fields(dataset, "disk manifest cases", "the prepared dataset")
-    require(dataset["disk"] == "demo", "Choose a registered Disk alias")
+    fields(dataset, "manifest cases" if hosted else "disk manifest cases", "the prepared dataset")
+    if not hosted:
+        require(dataset["disk"] == "demo", "Choose a registered Disk alias")
     require(dataset["manifest"] == CATALOG, "Choose the registered statement manifest")
     count = positive(dataset["cases"], 10, "cases")
     registered = json.loads(pinned(root, CATALOG, CATALOG_HASH))["cases"]
     require(count <= len(registered), "Too few prepared cases. Review the registered manifest.")
     fields(compute, "backend max_parallel timeout_seconds retries_per_job", "compute")
-    require(compute["backend"] == "archil-exec", "Use the registered Archil backend")
+    backend = "local" if hosted else "archil-exec"
+    require(compute["backend"] == backend, "Use the registered " + backend + " backend")
     positive(compute["max_parallel"], 2, "max_parallel")
     require(compute["timeout_seconds"] == 285, "Use the reviewed timeout of 285 seconds")
     require(type(compute["retries_per_job"]) is int and compute["retries_per_job"] == 0,
             "Use zero producer retries for this runtime")
     require(spec["variants"] == [{"id": "documents"}, {"id": "with-note", "note": "analyst-v1"}],
             "Choose the registered documents and with-note variants")
-    fields(limits, "max_jobs max_cost_usd", "limits")
+    fields(limits, "max_jobs max_openai_usd max_output_tokens" if hosted else "max_jobs max_cost_usd", "limits")
     jobs = 2 * count
     require(positive(limits["max_jobs"], 20, "max_jobs") >= jobs, "Job count exceeds max_jobs")
-    require(parse_cost(limits["max_cost_usd"]) >= COST_FLOOR_CENTS, "The complete run exceeds the cost limit")
+    if not hosted:
+        require(parse_cost(limits["max_cost_usd"]) >= COST_FLOOR_CENTS, "The complete run exceeds the cost limit")
     fields(spec["results"], "path", "results")
     dest = relative(spec["results"]["path"])
     require(Path(dest).parts[0] != "treasury", "Keep results separate from statement data")
@@ -93,7 +97,7 @@ def prepare(root, location, raw, spec):
         raise ValueError("Choose a results folder without links") from None
     cases, sources = [], []
     paths = [str(root / location.name), str(root / CATALOG)]
-    hashes = {"yaml": digest(raw), "data": CATALOG_HASH, "note": NOTE_HASH, "assets": digest(encoded(ASSETS)),
+    hashes = {"yaml": digest(raw), "data": CATALOG_HASH, "note": NOTE_HASH,
               "planner": digest(Path(__file__).read_bytes()), "grader": digest(VERIFIER.read_bytes()),
               "runner": digest(PRODUCER.read_bytes()), "controller": controller_hash()}
     for row in registered[:count]:
@@ -116,9 +120,15 @@ def prepare(root, location, raw, spec):
         "case_ids": [c["case_id"] for c in cases], "sources": sources, "hashes": hashes, "spec": spec,
         "display": {**TASKS[spec["task"]], "grader": spec["grader"],
                     "scope": "All three numbers and six unique daily cells. No explanation grade."},
-        "jobs": jobs, "model_calls": jobs, "cost_usd": limits["max_cost_usd"], "limits": CAP,
-        "assets": ASSETS, "decoding": DECODING, "order_seed": ORDER_SEED, "order": order,
+        "jobs": jobs, "order_seed": ORDER_SEED, "order": order,
     }
+    if hosted:
+        from experiment_responses import preview
+        preview(manifest, cases, root)
+    else:
+        hashes["assets"] = digest(encoded(ASSETS))
+        manifest.update(model_calls=jobs, cost_usd=limits["max_cost_usd"], limits=CAP,
+                        assets=ASSETS, decoding=DECODING)
     return {**manifest, "digest": digest(encoded(manifest))}, cases
 
 

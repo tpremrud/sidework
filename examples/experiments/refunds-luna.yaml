@@ -1,0 +1,34 @@
+# Offline preview only. No credential lookup, provider access or automatic fallback.
+version: 1
+name: Can an analyst note improve a refund check?
+task: daily-refunds-v1
+dataset:
+  manifest: treasury/development.json
+  cases: 1
+runner: paired-llm-v1
+prompt: |
+  For {{case_id}}, report today's business and individual tax refunds combined
+  by EFT, by checks and total issued in USD millions. Count repeated EFT
+  entries once. Cite each EFT component from both tables and both checks
+  from Table V. Use the Today column.
+  {{source_rows}}
+model:
+  provider: openai
+  id: gpt-6-luna
+  reasoning_effort: high
+variants:
+  - id: documents
+  - id: with-note
+    note: analyst-v1
+grader: refund-citations-v1
+compute:
+  backend: local
+  max_parallel: 2
+  timeout_seconds: 285
+  retries_per_job: 0
+results:
+  path: ./results
+limits:
+  max_jobs: 2
+  max_openai_usd: "0.10"
+  max_output_tokens: 8192

@@ -337,3 +337,44 @@ class Confirmation(Approved):
                 command(args, self.home)
             self.assertEqual(self.approval.read()["phase"], "ready")
             launch.assert_not_called()
+
+class Hosted(Offline):
+    def test_switching_to_luna_high_builds_only_controller_request_data(self):
+        from experiment_plan import plan
+        from experiment_responses import requests
+        from worker import digest, encoded
+        path = self.folder / "refunds-luna.yaml"
+        live, _ = plan(self.path)
+        hosted, cases = plan(path)
+        captured = requests(hosted["spec"], cases, path.parent)
+        self.assertEqual(len(captured), 2)
+        self.assertEqual(hosted["case_ids"], live["case_ids"])
+        self.assertEqual(hosted["hashes"]["cases"], live["hashes"]["cases"])
+        self.assertEqual(hosted["spec"]["compute"]["backend"], "local")
+        self.assertFalse(hosted["inference"]["enabled"])
+        self.assertEqual(hosted["inference"]["request_hashes"], [digest(encoded(r)) for r in captured])
+        for slot, item in enumerate(captured):
+            self.assertEqual((item["method"], item["url"]), ("POST", "https://api.openai.com/v1/responses"))
+            body = item["json"]
+            self.assertEqual(body["model"], "gpt-6-luna")
+            self.assertEqual(body["reasoning"], {"effort": "high"})
+            self.assertFalse(body["store"])
+            self.assertEqual(body["max_output_tokens"], 8192)
+            self.assertEqual("Earlier analyst note" in body["input"], slot == 1)
+            for forbidden in ("api_key", "Authorization", "reference", "saved_answers", "2025-04-16",
+                              "sha256", "temperature", "reasoning_effort", "<|im_start|>"):
+                self.assertNotIn(forbidden, json.dumps(item))
+        self.cli("confirm", path, "--digest", hosted["digest"], "--key", uuid4().hex, error="OpenAI")
+        self.assertFalse((self.folder / "results").exists())
+        self.assertFalse((self.root / "data/runtime/controller.sqlite").exists())
+
+    def test_hosted_caps_model_or_effort_cannot_fall_back(self):
+        path = self.folder / "refunds-luna.yaml"
+        text = path.read_text()
+        for old, new, reason in [('high', 'low', 'Luna'), ('gpt-6-luna', 'other', 'Luna'),
+                                 ('8192', '1000000', 'output'), ('"0.10"', '"20.01"', 'OpenAI'),
+                                 ('"0.10"', '"0.01"', 'OpenAI'), ('backend: local', 'backend: archil-exec', 'local'),
+                                 ('retries_per_job: 0', 'retries_per_job: 1', 'retries')]:
+            self.assertIn(old, text)
+            path.write_text(text.replace(old, new))
+            self.cli("preview", path, error=reason)
