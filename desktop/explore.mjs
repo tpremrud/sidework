@@ -1,11 +1,12 @@
 import {existsSync} from 'node:fs';
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from 'ink';
 import {article, earthrise, readingFor} from './article.mjs';
 import {ArticleImage, supportsGraphics} from './graphics.mjs';
 import {readLibrary, saveLink} from './library.mjs';
 import {feed, wakeCollector, visibleText} from './job-client.mjs';
 import {openOriginal} from './open-original.mjs';
+import {positionFor, resumeLine} from './reading-position.mjs';
 import {rowText, wrapParagraph} from './text.mjs';
 
 const h = React.createElement;
@@ -38,66 +39,86 @@ function line(text, kind, key) {
   return h(Text, {key, wrap: 'truncate-end', ...style[kind]}, text || ' ');
 }
 
-function Reader({url, savedAt, articleRow, width, height, top, left}) {
-  const [scroll, setScroll] = useState(0);
+function Reader({active, articleRow, width, height, top, left}) {
+  const {url} = articleRow;
+  const savedAt = articleRow.first_seen * 1000;
   const {stdout} = useStdout();
   const screenReader = useIsScreenReaderEnabled();
-  const [openNote, setOpenNote] = useState('');
   const reading = readingFor(url);
-  const original = articleRow?.fragment ? url + '#' + articleRow.fragment : reading?.url || url;
+  const bookmark = useMemo(() => positionFor(url, reading), [url, reading]);
+  const [position, setPosition] = useState(() => bookmark.load());
+  const cursor = useRef(position);
+  const [openNote, setOpenNote] = useState(position?.warning || '');
+  const original = articleRow.fragment ? url + '#' + articleRow.fragment : url;
   const lines = [];
-  function add(text, kind, measure = width) {
-    for (const part of wrapParagraph(text, measure)) lines.push({text: part, kind});
+  function add(block, text, kind, measure = width) {
+    let offset = 0;
+    for (const part of wrapParagraph(text, measure)) {
+      offset = text.indexOf(part, offset);
+      lines.push({text: part, kind, block, offset});
+      offset += part.length;
+    }
   }
-  add(reading ? reading.title : visibleText(articleRow?.title || new URL(url).host), 'title');
-  add(reading ? `${reading.publisher} · ${reading.publishedAt}` : new URL(url).host, 'quiet');
+  add('title', reading ? reading.title : visibleText(articleRow.title || new URL(url).host), 'title');
+  add('byline', reading ? `${reading.publisher} · ${reading.publishedAt}` : new URL(url).host, 'quiet');
   const measure = Math.min(width, 64);
   let imageRow, imageHeight = 0;
   if (reading) {
-    if (reading.summary) add('SIDEWORK SUMMARY', 'label');
-    add(reading.summary || reading.excerpt, undefined, measure);
+    if (reading.summary) add('summary-heading', 'SIDEWORK SUMMARY', 'label');
+    add('summary', reading.summary || reading.excerpt, undefined, measure);
     if (reading.body) {
-      add('NASA TEXT', 'label');
-      add(reading.body[0], undefined, measure);
+      add('body-heading', 'NASA TEXT', 'label');
+      add('p0', reading.body[0], undefined, measure);
     }
-    add('');
+    add('before-image', '');
     imageRow = lines.length;
     const hasImage = existsSync(reading.imagePath);
     const graphics = supportsGraphics(stdout) && !screenReader;
     imageHeight = graphics && hasImage ? Math.min(8, Math.max(0, height - 2)) : 0;
-    for (let i = 0; i < imageHeight; i++) lines.push({graphic: true});
-    if (!imageHeight) add((hasImage ? '' : 'Still unavailable. ') + reading.alt, 'quiet', measure);
-    add(reading.caption, undefined, measure);
-    add(reading.credit, 'quiet', measure);
+    for (let i = 0; i < imageHeight; i++) lines.push({graphic: true, block: 'image', offset: i});
+    if (!imageHeight) add('image', (hasImage ? '' : 'Still unavailable. ') + reading.alt, 'quiet', measure);
+    add('caption', reading.caption, undefined, measure);
+    add('credit', reading.credit, 'quiet', measure);
     if (reading.body) {
-      add('');
-      add('Original Caption', 'title');
-      add(reading.body[1], undefined, measure);
+      add('before-caption', '');
+      add('caption-heading', 'Original Caption', 'title');
+      add('p1', reading.body[1], undefined, measure);
     }
   } else {
-    add('LINK ONLY', 'label');
-    if (articleRow?.published) add('Published ' + visibleText(articleRow.published));
-    if (savedAt) add('Added ' + localDate.format(new Date(savedAt)));
-    if (articleRow?.topics?.length) add('Topics · ' + articleRow.topics.map(visibleText).join(', '));
-    add('Open the publisher to read the article.');
+    add('availability', 'LINK ONLY', 'label');
+    if (articleRow.published) add('published', 'Published ' + visibleText(articleRow.published));
+    if (savedAt) add('added', 'Added ' + localDate.format(new Date(savedAt)));
+    if (articleRow.topics?.length) add('topics', 'Topics · ' + articleRow.topics.map(visibleText).join(', '));
+    add('hint', 'Open the publisher to read the article.');
   }
-  add('');
-  add(reading === article ? 'ORIGINAL  ·  bundled article' : 'ORIGINAL', 'label');
-  add(original);
-  const visible = Math.max(1, height - (openNote ? 1 : 0));
+  add('before-original', '');
+  add('original-heading', reading === article ? 'ORIGINAL  ·  bundled article' : 'ORIGINAL', 'label');
+  add('original', original);
+  const visible = Math.max(1, height - 1);
   const last = Math.max(0, lines.length - visible);
-  const start = Math.min(scroll, last);
+  const start = Math.min(resumeLine(lines, position), last);
   useInput((input, key) => {
     if (key.ctrl || key.meta || key.eventType === 'release') return;
     const step = key.downArrow || input === 'j' ? 1 : key.upArrow || input === 'k' ? -1 : 0;
     const delta = key.pageDown ? visible : key.pageUp ? -visible : step;
-    if (delta) setScroll(value => Math.max(0, Math.min(last, Math.min(value, last) + delta)));
-    if (key.home) setScroll(0);
-    if (key.end) setScroll(last);
+    if (delta || key.home || key.end) {
+      const from = Math.min(resumeLine(lines, cursor.current), last);
+      const next = key.home ? 0 : key.end ? last : Math.max(0, Math.min(last, from + delta));
+      const {block, offset} = lines[next];
+      cursor.current = {block, offset};
+      setPosition(cursor.current);
+      try {
+        bookmark.save(cursor.current);
+        setOpenNote('');
+      } catch {
+        setOpenNote('Position not saved.');
+      }
+    }
     if (input === 'o') {
       openOriginal(original).then(() => setOpenNote('Opened original.'), () => setOpenNote('Could not open original. Use the link above.'));
     }
-  });
+  }, {isActive: active});
+  if (!active) return null;
   const screen = [];
   const imageStart = Math.max(start, imageRow ?? 0);
   const imageEnd = Math.min(start + visible, (imageRow ?? 0) + imageHeight);
@@ -109,7 +130,10 @@ function Reader({url, savedAt, articleRow, width, height, top, left}) {
       screen.push(line(lines[i].text, lines[i].kind, i));
     }
   }
-  if (openNote) screen.push(h(Box, {key: 'status', marginTop: 'auto'}, line(openNote, 'quiet')));
+  const progress = last ? `${start + 1}–${start + visible} of ${lines.length}` : '';
+  const label = start && reading && width > reading.title.length + progress.length + 3
+    ? reading.title + ' · ' + progress : progress;
+  screen.push(h(Box, {key: 'status', marginTop: 'auto'}, line(openNote || label, 'quiet')));
   return h(Box, {width, height, flexDirection: 'column', overflow: 'hidden'}, screen);
 }
 
@@ -127,6 +151,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const [legacy,setLegacy] = useState({links:[],warning:''});
   const [screen,setScreen] = useState('articles');
   const [chosen,setChosen] = useState('');
+  const [opened,setOpened] = useState(null);
   const [chosenTopic,setChosenTopic] = useState('');
   const [cadence,setCadence] = useState('daily');
   const [filter,setFilter] = useState('Inbox');
@@ -142,7 +167,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       if (pending) return;
       pending=true;
       try { const data=await feed(['list']); if(alive)setState(data); }
-      catch (e) { if(alive)setNotice(e.message); }
+      catch { if(alive) {setNotice('Reading list unavailable.');setState(value => value === empty ? {...empty} : value);} }
       finally { pending=false; }
     }
     update();
@@ -208,7 +233,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     else {if(!editing)setEditing('links'); setDraft(old=>((editing?old:'')+text).slice(0,340000));}
   },{isActive:active&&!detail});
   useInput((input,key)=>{
-    if(key.eventType==='release'||key.escape||key.tab||busy)return;
+    if(key.eventType==='release'||key.escape||key.tab||busy||state===empty)return;
     if(editing) {
       if(key.return) {
         const action=editing;
@@ -244,13 +269,18 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(step&&entries.length)setChosen(entries[Math.max(0,Math.min(entries.length-1,articleIndex+step))].url);
     else if(input==='a')beginEdit('links');
     else if(input==='x') {const filters=['Inbox','Saved','Read','Dismissed'];setFilter(filters[(filters.indexOf(filter)+1)%filters.length]);}
-    else if(key.return&&selected){setChosen(selected.url);setDetail(true);if(selected.url!==article.url)change(()=>feedback('read'));}
+    else if(key.return&&selected){
+      setChosen(selected.url);
+      setOpened(selected);
+      setDetail(true);
+      if(selected.url!==article.url && !selected.is_read) change(()=>feedback('read'));
+    }
     else if(input==='s')change(()=>feedback('save'));
     else if(input==='d')change(()=>feedback(filter==='Dismissed'?'restore':'dismiss'));
   },{isActive:active&&!detail});
+  if(detail&&opened)return h(Reader,{key:opened.url,active,articleRow:opened,width,height,top,left});
   if(!active)return null;
-  if(detail&&selected)return h(Reader,{key:selected.url,url:selected.url,articleRow:selected,
-    savedAt:selected.first_seen?selected.first_seen*1000:null,width,height,top,left});
+  if(state===empty)return line('Loading reading list…','quiet');
   if(editing)return h(Box,{width,height,flexDirection:'column'},
     line(editing==='topic'?'Follow a topic':'Save reading links','title'),
     line(editing==='topic'?'Edit the topic, then press Enter.':'One URL per line. Optionally add a tab and title.','quiet'),
@@ -289,8 +319,14 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       const reading = readingFor(item.url);
       const title = reading?.title || visibleText(item.title || linkTitle(item.url));
       const marks = [item.saved ? '★' : '', item.is_read ? '✓' : ''].filter(Boolean).join('');
-      pick((marks ? marks+' ' : '')+title,item.url===selected?.url);
-      if (item !== selected) continue;
+      const row = (marks ? marks+' ' : '')+title;
+      if (item !== selected) {
+        pick(row, false);
+        continue;
+      }
+      const [firstLine, nextLine, ...more] = wrapParagraph(row, width - 2);
+      pick(firstLine, true);
+      if (nextLine) add('  ' + nextLine + (more.length ? '…' : ''), 'selected');
       const availability = reading ? 'Ready to read' : 'Link only';
       const stage = item.is_read ? 'Read' : 'Unread';
       add(item.url === article.url ? 'Included sample · Readable' : availability+' · '+stage,'label');
