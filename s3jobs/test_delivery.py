@@ -589,3 +589,30 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
                     row, = feed.show(fresh)["articles"]
                 self.assertEqual((row["url"], row["fragment"]), (chosen, anchor[1:] or None))
                 self.assertNotIn("recovered_original", row)
+
+    def test_aged_arrival_keeps_its_route_during_a_pending_failed_or_interrupted_check(self):
+        earlier = feed.tick(self.db, 100, source(ATLAS))
+        feed.follow(self.db, "Tides", "hourly", 100)
+        for n in range(31):
+            feed.tick(self.db, 100 + n * 3600, source(), "Tides")
+        now = 100 + 31 * 3600
+
+        def check(status):
+            with self.subTest(status=status), closing(feed.connect()) as reader:
+                latest = feed.show(reader)["briefs"][0]
+                self.assertEqual(latest["status"], status)
+                self.assertEqual(latest.get("last_added", {}).get("id"), earlier["id"])
+                self.assertEqual(latest["last_added"]["new_urls"], [ATLAS])
+                self.assertEqual(latest["delivery_total"], 1)
+
+        check("ready")
+        feed.claim(self.db, now, "astronomy")
+        check("collecting")
+        self.assertEqual(feed.tick(self.db, now + 301, source(), "Astronomy")["status"], "idle")
+        check("interrupted")
+        feed.tick(self.db, now + 3600, lambda topic: {}, "Astronomy")
+        check("failed")
+        feed.tick(self.db, now + 7200, source(STARS), "Astronomy")
+        current = feed.show(self.db)["briefs"][0]
+        self.assertEqual(current["new_urls"], [STARS])
+        self.assertNotIn("last_added", current)

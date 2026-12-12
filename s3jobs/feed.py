@@ -463,7 +463,8 @@ def recent_briefs(db):
     for brief in briefs:
         brief["delivery_total"] = total
         total -= brief["new_count"] or 0
-    if total and not any(b["new_count"] for b in briefs) and briefs[0]["new_count"] == 0:
+    # A later pending or unsuccessful check still needs the previous Inbox target.
+    if total and not any(b["new_count"] for b in briefs):
         last = db.execute(
             BRIEF_DETAILS + " WHERE json_array_length(u.new_urls)>0" + newest + " LIMIT 1"
         ).fetchone()
