@@ -130,3 +130,107 @@ class ReferenceChecks(Offline):
             changed["rows"][1]["cells"]["today"] += 1
             with self.assertRaises(ValueError):
                 check(changed, json.dumps(good))
+
+
+class ReleaseChecks(Offline):
+    def setUp(self):
+        super().setUp()
+        import experiment_release as authorization
+        from unittest.mock import patch
+        from experiment_plan import plan
+        self.reservation = authorization.Release
+        self.policy = self.root / "private-operator"
+        self.policy.mkdir(mode=0o700)
+        self.grant = self.policy / "release.json"
+        self.env.update(SIDEWORK_EXPERIMENT_RELEASE=str(self.grant),
+                        ARCHIL_REGION="aws-us-east-1", SIDEWORK_ARCHIL_DISK_ID="isolated-fixture")
+        ctx = patch.dict(os.environ, self.env, clear=True)
+        ctx.start()
+        self.addCleanup(ctx.stop)
+        self.manifest, self.cases = plan(self.path)
+        self.document = {
+            "version": 1, "prefix": "offline-test-only-1234", "plan": self.manifest["digest"],
+            "target": authorization.target_digest(), "alias": "demo", "disk_name": "fixture",
+            "region": self.env["ARCHIL_REGION"], "max_cost_usd": "1.20",
+            "expires_at": "2099-01-01T00:00:00+00:00", "limits": self.manifest["limits"],
+            "checkpoint_after_save": True,
+        }
+        self.write_document()
+        self.home = self.root / "data/runtime"
+
+    def write_document(self, **changes):
+        self.grant.write_text(json.dumps({**self.document, **changes}))
+        self.grant.chmod(0o600)
+
+    def test_expiry_target_cost_and_tampering_fail_before_dispatch(self):
+        for change in (dict(max_cost_usd="1.19"), dict(expires_at="2000-01-01T00:00:00Z"),
+                       dict(plan="old"), dict(alias="other"), dict(target="other"),
+                       dict(prefix="../outside"), dict(limits={}), dict(region="aws-other")):
+            self.write_document(**change)
+            with self.assertRaises(ValueError):
+                self.reservation(self.manifest)
+        self.write_document()
+        self.grant.chmod(0o644)
+        with self.assertRaises(ValueError):
+            self.reservation(self.manifest)
+        self.write_document()
+        os.environ["SIDEWORK_ARCHIL_DISK_ID"] = "other"
+        with self.assertRaises(ValueError):
+            self.reservation(self.manifest)
+        self.assertFalse((self.policy / "ledger.json").exists())
+
+    def test_one_reservation_across_libraries_and_repeated_keys(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from experiment_store import submit
+        approval = self.reservation(self.manifest)
+        approval.initialize()
+        approval.transition("staging", "ready")
+        key = uuid4().hex
+
+        def confirm(target):
+            return approval.claim(target, key)
+
+        with ThreadPoolExecutor(2) as pool:
+            runs = list(pool.map(confirm, [self.home, self.home]))
+        self.assertEqual(runs[0], runs[1])
+        with self.assertRaises(ValueError):
+            confirm(self.root / "other/runtime")
+        with self.assertRaises(ValueError):
+            approval.claim(self.home, uuid4().hex)
+        first = submit(self.home, self.manifest, self.cases, key, approved_id=runs[0])
+        again = submit(self.home, self.manifest, self.cases, key, approved_id=runs[0])
+        self.assertEqual((first, again), ((runs[0], True), (runs[0], False)))
+        with self.assertRaises(ValueError):
+            approval.initialize()
+        self.write_document(prefix="another-namespace")
+        with self.assertRaises(ValueError):
+            self.reservation(self.manifest).read()
+
+    def test_missing_ledger_does_not_reopen_a_used_grant(self):
+        a = self.reservation(self.manifest)
+        a.initialize()
+        a.ledger.unlink()
+        with self.assertRaises(ValueError):
+            self.reservation(self.manifest).initialize()
+
+    def test_lost_acknowledgment_holds_the_slot_and_forbids_resend(self):
+        a = self.reservation(self.manifest)
+        a.initialize()
+        a.transition("staging", "ready")
+        run = a.claim(self.home, uuid4().hex)
+        a.bound(self.home, run)
+        a.intent("producer-0")
+        retry = self.reservation(self.manifest)
+        self.assertEqual(retry.read()["calls"]["producer-0"]["status"], "sending")
+        with self.assertRaises(ValueError):
+            retry.intent("producer-0")
+        with self.assertRaises(ValueError):
+            retry.bound(self.home, uuid4().hex)
+        with self.assertRaises(ValueError):
+            retry.intent("producer-2")
+        with self.assertRaises(ValueError):
+            retry.ensure_stopped()
+        retry.record("producer-0", "unknown")
+        with self.assertRaises(ValueError):
+            retry.intent("producer-0")
+        self.assertEqual(len(retry.read()["calls"]), 1)

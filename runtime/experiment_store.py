@@ -66,7 +66,7 @@ def get_run(db, run):
     return row
 
 
-def submit(home, manifest, cases, key):
+def submit(home, manifest, cases, key, *, approved_id=None):
     require(re.fullmatch("[0-9a-f]{32}", key), "Use a new confirmation key")
     with database(home, create=True) as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -74,8 +74,11 @@ def submit(home, manifest, cases, key):
         if previous:
             require(json.loads(previous["manifest"])["digest"] == manifest["digest"],
                     "This confirmation already belongs to another plan")
+            require(not approved_id or previous["id"] == approved_id, "Reservation mismatch")
             return previous["id"], False
-        run = uuid4().hex
+        live = manifest["spec"]["compute"]["backend"] == "archil-exec"
+        require(live == (approved_id is not None), "Missing or mismatched reservation")
+        run = approved_id or uuid4().hex
         db.execute("""INSERT INTO experiments(id,confirmation,manifest,cases,status,submitted_at)
                       VALUES(?,?,?,?,'queued',?)""",
                    (run, key, json.dumps(manifest), json.dumps(cases), now()))
