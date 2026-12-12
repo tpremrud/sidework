@@ -3,7 +3,7 @@ import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from 'ink';
 import {article, earthrise, mutnovsky, readingFor, usableSource} from './article.mjs';
 import {fetchContents, storedContents} from './article-store.mjs';
-import {ArticleImage, supportsGraphics} from './graphics.mjs';
+import {ArticleImage, reviewedPng, supportsGraphics} from './graphics.mjs';
 import {readLibrary, saveLink} from './library.mjs';
 import {feed, wakeCollector, visibleText} from './job-client.mjs';
 import {openOriginal} from './open-original.mjs';
@@ -74,6 +74,7 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   const {stdout} = useStdout();
   const screenReader = useIsScreenReaderEnabled();
   const {reading} = articleRow;
+  const png = useMemo(() => active ? reviewedPng(reading) : null, [active, reading]);
   const positionUrl = reading === earthrise ? earthrise.url : url;
   const bookmark = useMemo(() => positionFor(positionUrl, reading), [positionUrl, reading]);
   const [position, setPosition] = useState(() => bookmark.load());
@@ -109,11 +110,10 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
     }
     add('before-image', '');
     imageRow = lines.length;
-    const hasImage = existsSync(reading.imagePath);
     const graphics = supportsGraphics(stdout) && !screenReader;
-    imageHeight = graphics && hasImage ? Math.min(8, Math.max(0, height - 2)) : 0;
+    imageHeight = graphics && png ? Math.min(8, Math.max(0, height - 2)) : 0;
     for (let i = 0; i < imageHeight; i++) lines.push({graphic: true, block: 'image', offset: i});
-    if (!imageHeight) add('image', (hasImage ? '' : 'Still unavailable. ') + reading.alt, 'quiet', measure);
+    if (!imageHeight) add('image', (png ? '' : 'Still unavailable. ') + reading.alt, 'quiet', measure);
     add('caption', reading.caption, undefined, measure);
     add('credit', reading.credit, 'quiet', measure);
     for (let i = 1; i < (reading.body?.length ?? 0); i++) {
@@ -163,7 +163,7 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   const imageEnd = Math.min(start + visible, (imageRow ?? 0) + imageHeight);
   for (let i = start; i < Math.min(lines.length, start + visible); i++) {
     if (lines[i].graphic && i === imageStart) {
-      screen.push(h(ArticleImage, {key: 'still', imagePath: reading.imagePath, alt: reading.alt, width, height: imageEnd - imageStart, top: top + i - start, left}));
+      screen.push(h(ArticleImage, {key: 'still', png, alt: reading.alt, width, height: imageEnd - imageStart, top: top + i - start, left}));
       i = imageEnd - 1;
     } else {
       screen.push(line(lines[i].text, lines[i].kind, i));

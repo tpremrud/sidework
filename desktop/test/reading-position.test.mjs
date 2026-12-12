@@ -42,6 +42,14 @@ test('only the same article and body version resume at the saved word after refl
   assert.equal(resumeLine(lines, {block: 'gone', offset: 0}), 0);
 });
 
+test('paging through a temporary link-only fallback leaves the article bookmark intact', t => {
+  library(t);
+  positionFor(url, reading).save({block: 'p1', offset: 13});
+  positionFor(url).save({block: 'original', offset: 5});
+  assert.equal(positionFor(url, reading).load()?.offset, 13);
+  assert.equal(positionFor(url).load()?.offset, 5);
+});
+
 test('a corrupt bookmark can be replaced without surfacing its contents', t => {
   const dir = library(t);
   const mark = positionFor(url, reading);

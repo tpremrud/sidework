@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
+import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {fetchContents, storedContents} from '../article-store.mjs';
-import {mutnovsky, readingFor} from '../article.mjs';
+import {earthrise, mutnovsky, readingFor} from '../article.mjs';
+import {reviewedPng} from '../graphics.mjs';
 
 const url = 'https://science.nasa.gov/earth/earth-observatory/mutnovsky-volcano-154598/';
 
@@ -29,6 +30,18 @@ test('the separately credited lead is the reviewed JSC image', () => {
   assert.deepEqual([image.readUInt32BE(16), image.readUInt32BE(20)], [720, 480]);
   assert.equal(createHash('sha256').update(image).digest('hex'),
     '0077cc1d7c752b3e8d2509ab08ba38cab6e365b152d3e6eb9734251fcdaca1b5');
+});
+
+test('a substituted, damaged or missing photo cannot appear under a different credit', t => {
+  const imagePath = join(library(t), 'still.png');
+  const copy = {...mutnovsky, imagePath};
+  assert.equal(reviewedPng(copy), null);
+  assert.equal(reviewedPng({...mutnovsky, imagePath: earthrise.imagePath}), null);
+  const bytes = readFileSync(mutnovsky.imagePath);
+  writeFileSync(imagePath, bytes.subarray(0, 24));
+  assert.equal(reviewedPng(copy), null);
+  writeFileSync(imagePath, bytes);
+  assert.deepEqual(reviewedPng(copy), bytes);
 });
 
 test('a link cannot opt another source, edition or credential into retrieval', async t => {

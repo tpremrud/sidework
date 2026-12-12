@@ -9,6 +9,7 @@ export const article = {
   url: new URL('./articles/star-trails.html', import.meta.url).href,
   excerpt: 'Point a camera toward the north celestial pole and leave its shutter open. As Earth turns, stars trace arcs around a point that barely moves.',
   imagePath: fileURLToPath(new URL('./articles/star-trails.png', import.meta.url)),
+  imageHash: 'c52fc9eae00cc8afccd1f6a88214ae1b553689eccee43ff53fda93c847677796',
   alt: 'Pale star trails curve above three mountain ridges.',
   caption: 'Star trails circle the north celestial pole.',
   credit: 'Illustration by SideWork.',
@@ -18,11 +19,13 @@ export const article = {
 export const earthrise = {
   ...record,
   imagePath: fileURLToPath(new URL('./articles/earthrise.png', import.meta.url)),
+  imageHash: '4adf9feb2be906fca87ddb93d7a090dd7e42b436bc72de3f479b2e575901b988',
 };
 
 export const mutnovsky = {
   ...volcano,
   imagePath: fileURLToPath(new URL('./articles/mutnovsky.png', import.meta.url)),
+  imageHash: '0077cc1d7c752b3e8d2509ab08ba38cab6e365b152d3e6eb9734251fcdaca1b5',
 };
 
 export function usableSource(row) {
