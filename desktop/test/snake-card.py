@@ -54,7 +54,7 @@ def read_frame(master, width, height, ready):
         # Ink may leave the final help row empty. Only accept that case after the full rule.
         if len(rows) == height - 1 and rows[-1].strip() == '─' * (width - 4):
             rows.append('')
-        if len(rows) == height and all(len(row) <= width for row in rows) and ready(frame):
+        if len(rows) == height and all(len(row.replace("\u200d", "")) <= width for row in rows) and ready(frame):
             return frame
     raise AssertionError(f"Timed out waiting for the {width} × {height} viewport:\n{frame}")
 

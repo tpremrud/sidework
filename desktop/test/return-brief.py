@@ -177,18 +177,34 @@ def partial_evidence(home, width, height):
         print(f"PASS {width}×{height} · incomplete coverage and finished evidence")
 
 
-def wide_answer(home, width, height):
+def damaged_chat(home, width, height):
     app, library = home / "app", home / "library"
     fixture(app, library)
     path = library / "runs.json"
     row = json.loads(path.read_text())[6]
-    answer = "結果" * 8 + "通過"
+    answer = "北" * 15 + "合格"
+    path.write_text(json.dumps([dict(row, root=str(app), result=answer)]))
+    next((library / "session-links").glob("*.json")).write_text("PRIVATE_LINK")
+    with helpers["terminal"](app, library, width, height) as fd:
+        see, press = helpers["controls"](fd, width, height)
+        see("› Wall contact", "北", "Enter View result")
+        detail = press(b"\r", "北", "Chat link invalid", "l run history", "g relink")
+        assert answer in "".join(detail.split()) and "PRIVATE" not in detail, detail
+        press(b"l", "Run history")
+        print(f"PASS {width}×{height} · damaged chat leaves room for a wide verdict")
+
+
+def wide_answer(home, width, height, answer):
+    app, library = home / "app", home / "library"
+    fixture(app, library)
+    path = library / "runs.json"
+    row = json.loads(path.read_text())[6]
     path.write_text(json.dumps([dict(row, result=answer)]))
     with helpers["terminal"](app, library, width, height) as fd:
         see, press = helpers["controls"](fd, width, height)
-        summary = see("結果", "Enter View result")
+        summary = see(answer[0], "Enter View result")
         assert "› Wall contact" in summary and answer in "".join(summary.split()), summary
-        detail = press(b"\r", "結果", "l run history")
+        detail = press(b"\r", answer[0], "l run history")
         assert answer in "".join(detail.split()), detail
         if height >= 18:
             assert "release-candidate" in detail, detail
@@ -198,7 +214,10 @@ def wide_answer(home, width, height):
 if __name__ == "__main__":
     for size in [(34, 9), (34, 18), (95, 28)]:
         with tempfile.TemporaryDirectory() as directory:
-            wide_answer(Path(directory), *size)
+            damaged_chat(Path(directory), *size)
+        for answer in ("結果" * 8 + "通過", "👩‍💻" * 12 + "合格"):
+            with tempfile.TemporaryDirectory() as directory:
+                wide_answer(Path(directory), *size, answer)
     for size in [(34, 18), (95, 28)]:
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory), *size)

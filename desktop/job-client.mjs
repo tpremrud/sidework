@@ -33,4 +33,9 @@ export function wakeCollector(topic) {
 }
 export const hasRuntime = () => existsSync(join(root,'runtime/sidework.py'));
 export const runtime = (args) => pythonJob('runtime/sidework.py', args);
-export const visibleText = value => String(value ?? '').replace(/[\p{Cc}\p{Cf}]/gu,' ').trim();
+// Preserve emoji sequences such as 👩‍💻 while keeping other format and terminal controls out.
+const controls = /(?<=\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]?)(\u200d)(?=\p{Extended_Pictographic})|[\p{Cc}\p{Cf}]/gu;
+export function visibleText(value) {
+  if (typeof value === 'object') return '';
+  return String(value ?? '').replace(controls, (_, joiner) => joiner ?? ' ').trim();
+}

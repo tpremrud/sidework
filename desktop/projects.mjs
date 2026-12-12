@@ -910,8 +910,9 @@ export function Projects(props) {
     if (heading.fullTitle) add(heading.fullTitle);
     if (stringWidth(visibleText(row.project)) > width * 2) add(visibleText(row.project));
     if (historyOpen) {
-      add('Run history','label');
-      if (report?.invalidEvents) add('Invalid event skipped.', 'label');
+      add(report ? 'Run history' : 'Reading saved events…','label');
+      if (report?.status === 'unavailable') add('History unavailable.', 'muted');
+      else if (report?.invalidEvents) add('Invalid event skipped.', 'label');
       else if (report && !report.events.length) add('No attempt events recorded.','muted');
       let attempt;
       const phases = {'running':'Started', 'worker-start':'Check started', 'ready':'Completed',
@@ -1041,13 +1042,22 @@ export function Projects(props) {
       feedback.push('Enter ' + recordedAction(current, recording));
       if (current !== treasury && !recording.error) feedback.push('l View the run trace');
     }
+    const compactRun = height < 8 && detail && !panel && current.kind === 'run';
     if (invalidBinding && detail && !panel) {
-      feedback.push(projectRoot ? 'Chat link invalid.' : 'Chat link invalid. Relink this project.');
+      feedback.push(projectRoot || compactRun ? 'Chat link invalid.' : 'Chat link invalid. Relink this project.');
     }
     if (detail && appPending && !panel && !notice) feedback.push('Request in progress…');
-    for (const action of detailActions) {
-      feedback.push(action.key + ' ' + action.label);
-      if (action.key === 'g' && bound?.label && height >= 8) feedback.push(rowText(visibleText(bound.label), width));
+    if (compactRun) {
+      const actions = detailActions.map(({key, label}) => {
+        if (key !== 'g') return key + ' ' + label;
+        return bound ? 'g chat' : invalidBinding ? 'g relink' : 'g link';
+      });
+      feedback.push(actions.join(' · '));
+    } else {
+      for (const action of detailActions) {
+        feedback.push(action.key + ' ' + action.label);
+        if (action.key === 'g' && bound?.label && height >= 8) feedback.push(rowText(visibleText(bound.label), width));
+      }
     }
     if(panel==='chats') {
       if (chats?.length > 1) feedback.push('↑↓ select a chat');
@@ -1061,7 +1071,8 @@ export function Projects(props) {
       if(actions.length)feedback.push(actions.join(' · '));
     }
   }
-  const footer=feedback.flatMap(text=>wrapParagraph(visibleText(text),width)).slice(1-height);
+  const reserved = detail && !panel && current.kind === 'run' ? 3 : 1;
+  const footer = feedback.flatMap(text => wrapParagraph(visibleText(text), width)).slice(reserved - height);
   const space=height-footer.length;
   const last=Math.max(0,lines.length-space);
   // Keep the answer above its metadata even at the minimum supported height.

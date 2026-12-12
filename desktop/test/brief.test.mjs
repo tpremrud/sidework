@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import stringWidth from 'string-width';
 import {returnRows, selectedCard, resultCard} from '../brief-data.mjs';
 import {middleText, wrapParagraph} from '../text.mjs';
+import {visibleText} from '../job-client.mjs';
+
+test('keep emoji joiners only inside the symbol without allowing terminal controls', () => {
+  const answer = '👩‍💻'.repeat(12) + '合格';
+  assert.deepEqual(wrapParagraph(visibleText(answer), 30, 2), [answer]);
+  assert.equal(visibleText('x\u200dy\u202eZ\x1b'), 'x y Z');
+  assert.equal(visibleText({toString:null}), '');
+});
 
 test('word wrapping keeps complete terminal cells, including the final verdict', () => {
   for (const sample of ['結果'.repeat(8)+'通過', 'e\u0301'.repeat(34), '👩‍💻'.repeat(19), '✅'.repeat(32)]) {
