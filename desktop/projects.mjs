@@ -15,7 +15,8 @@ import {readProjectRecord} from './project-record.mjs';
 import {readRecordedResults, recordedAction, recordedDetail, readRestore, treasury} from './recorded-results.mjs';
 import * as setupView from './archil-setup.mjs';
 import {checkTreasury, readTreasury} from './treasury.mjs';
-import {wrapParagraph, rowText} from './text.mjs';
+import stringWidth from 'string-width';
+import {wrapParagraph, rowText, middleText} from './text.mjs';
 
 const {ArchilSetup, localSetup, setupDetail, setupEntry} = setupView;
 const experimentURL = new URL('./experiment.mjs', import.meta.url);
@@ -200,12 +201,28 @@ function date(iso) {
 }
 const resultTime = new Intl.DateTimeFormat(undefined, {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 
-function resultLine(card, project, width) {
-  const time = new Date(card.time);
-  const when = Number.isFinite(time.valueOf()) ? resultTime.format(time) : 'Time unknown';
+function resultHeading(entry, report, width, selected) {
+  const {run, state} = entry;
+  const title = run.kind === 'sync' ? 'Project sync' : visibleText(run.task);
+  const status = report && report.status !== run.status ? report.status : state;
+  const label = status === 'incomplete' ? 'Incomplete' : status;
+  const suffix = ' · ' + label;
+  const room = width - stringWidth(suffix);
+  if (selected && stringWidth(title) <= width && stringWidth(title) > room) {
+    return {text:title, extra:label};
+  }
+  const short = middleText(title, room);
+  return {text:short + suffix, fullTitle:short === title ? null : title};
+}
+
+function resultLines(card, project, width) {
+  const name = visibleText(project);
+  const time = typeof card.time === 'string' ? Date.parse(card.time) : NaN;
+  const when = Number.isFinite(time) ? resultTime.format(time) : 'Time unknown';
   const stamp = card.provenance + ' · ' + when;
-  const room = width - stamp.length - 3;
-  return room < 4 ? stamp : rowText(visibleText(project), room) + ' · ' + stamp;
+  const full = name + ' · ' + stamp;
+  if (stringWidth(full) <= width) return [full];
+  return [middleText(name, width), stamp];
 }
 
 function eligible(r) {
@@ -804,10 +821,11 @@ export function Projects(props) {
       add(snake?.events.findLast(event=>event.phase==='Play continued')?.detail || '');
     }
   }else if(detail&&current.kind==='run'){
-    const heading = report && report.status !== row.status ? row.task+' · '+report.status : current.headline;
-    add(rowText(visibleText(heading), width), 'title');
+    const heading = resultHeading(current, report, width);
+    add(heading.text, 'title');
     add(card.outcome);
-    add(resultLine(card, row.project, width), 'muted');
+    for (const line of resultLines(card, row.project, width)) add(line, 'muted');
+    if (heading.fullTitle) add(heading.fullTitle);
     if (historyOpen) {
       add('Run history','label');
       if (report?.invalidEvents) add('Invalid event skipped.', 'label');
@@ -880,15 +898,11 @@ export function Projects(props) {
       if (partial) {
         headline = 'Django · Incomplete' + (selected ? '' : ' · '+newestResearch.checked+'/'+newestResearch.total);
       }
-      if (selected && previewCheck) {
-        const task = visibleText(row.task);
-        if (report && report.status !== row.status) {
-          headline = task+' · '+report.status;
-        } else if (headline === task+' · ready' && headline.length + 2 > width) {
-          headline = task;
-        }
-      }
-      lines.push({text:rowText((selected?'› ':'  ')+(entry.changed&&!selected?'• ':'')+headline,width),kind:selected?'selected':undefined,ackIds:entry.changed?entry.ackIds:[]});
+      const prefix = selected ? '› ' : entry.changed ? '  • ' : '  ';
+      const result = entry.run && resultHeading(entry, selected ? report : null, width - prefix.length, selected);
+      const text = result?.text ?? headline;
+      lines.push({text:rowText(prefix+text,width),kind:selected?'selected':undefined,ackIds:entry.changed?entry.ackIds:[]});
+      if (result?.extra) add(result.extra, 'label');
       if (selected) {
         if (partial) {
           add(newestResearch.checked+' of '+newestResearch.total+' sources checked');
@@ -902,11 +916,12 @@ export function Projects(props) {
             lines.push({text:more ? preview[1].slice(0, width - 1).trimEnd()+'…' : preview[1]});
           }
         }
-        if (card) add(resultLine(card, row.project, width), 'muted');
-        selectedLine = lines.length - 1;
-      } else if (entry.run) {
-        add(resultLine(resultCard(entry.run), entry.run.project, width), 'muted');
       }
+      if (entry.run) {
+        const summary = selected ? card : resultCard(entry.run);
+        for (const line of resultLines(summary, entry.run.project, width)) add(line, 'muted');
+      }
+      if (selected) selectedLine = lines.length - 1;
     }
   }
   if(history.issues?.length && (!detail || current.kind==='research')){

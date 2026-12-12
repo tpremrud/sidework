@@ -51,31 +51,52 @@ export function returnRows(runs,seen) {
       const changed=!seen.has(outcomeKey(latest)) || recoveryIndex>=0;
       const title=run.kind==='sync'?'Project sync':visibleText(run.task);
       const state=recoveryIndex>=0?'recovered':changed||blocked.has(run.status)?run.status:'latest '+run.status;
-      rows.push({id:run.id,kind:'run',taskKey,run,previous,latest,changed,ackIds:
+      rows.push({id:run.id,kind:'run',taskKey,run,previous,latest,state,changed,ackIds:
         // Reading the summary covers this task's older changes as well.
         finished.filter(r=>r.sequence<=latest.sequence).map(outcomeKey),
         headline:title+' · '+state});
     }
     const running=group[0];
-    if (pending.has(running.status)) rows.push({id:running.id,kind:'run',taskKey,run:running,changed:false,
+    if (pending.has(running.status)) rows.push({id:running.id,kind:'run',taskKey,run:running,state:running.status,changed:false,
       headline:visibleText(running.task)+' · '+running.status});
   }
   return rows.sort((a,b)=>Number(blocked.has(b.run.status))-Number(blocked.has(a.run.status))
     || Number(b.changed)-Number(a.changed) || b.run.sequence-a.run.sequence);
 }
+
+function outcomeText(run, report, status) {
+  if (status === 'ready') {
+    if (run.kind === 'sync') return 'Project snapshot saved.';
+    if (!report) return 'Opening saved run…';
+    return visibleText(report.result) || 'No result text.';
+  }
+  const error = visibleText(report?.error || run.error);
+  if (status === 'incomplete') {
+    const {checked, total} = report ?? run;
+    if (Number.isInteger(checked) && Number.isInteger(total)) return checked+' of '+total+' sources checked';
+  }
+  if (status === 'invalid' && error.startsWith('Cannot verify accepted result:')) {
+    return 'The saved result could not be verified.';
+  }
+  if (pending.has(status)) return 'Awaiting a completed result.';
+  return error || 'Result unavailable.';
+}
+
+function executionSource(run, status) {
+  if (run.provenance === 'recorded') return run.backend === 'archil' ? 'Recorded · Archil' : 'Recorded';
+  if (run.backend === 'local') return 'Local';
+  if (run.backend !== 'archil') return 'Saved';
+  if (status === 'queued') return 'Queued · Archil';
+  return status === 'running' ? 'Live · Archil' : 'Saved · Archil';
+}
+
 export function resultCard(run, report) {
   const status = report?.status ?? run.status;
-  const complete = status === 'ready';
   const time = run.finished_at || run.started_at || run.submitted_at;
-  const outcome = complete
-    ? run.kind === 'sync' ? 'Project snapshot saved.' : report?.result || (report ? 'No result text.' : 'Opening saved run…')
-    : report?.error || run.error || (pending.has(status) ? 'Awaiting a completed result.' : 'Result unavailable.');
-  const provenance = run.backend === 'local' ? 'Local' : run.backend === 'archil'
-    ? (pending.has(status) ? 'Live · Archil' : 'Saved · Archil') : run.provenance === 'recorded' ? 'Recorded' : 'Saved';
   return {
-    id:run.id, outcome:visibleText(outcome), time, provenance,
+    id:run.id, outcome:outcomeText(run, report, status), time, provenance:executionSource(run, status),
     evidence:{attempt:run.attempt, source:run.source, artifact:run.artifact, snapshot:run.snapshot},
-    action:{key:'Enter', label:complete ? 'View result' : 'View details'},
+    action:{key:'Enter', label:status === 'ready' ? 'View result' : 'View details'},
   };
 }
 

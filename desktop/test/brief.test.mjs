@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {returnRows, selectedCard} from '../brief-data.mjs';
+import stringWidth from 'string-width';
+import {returnRows, selectedCard, resultCard} from '../brief-data.mjs';
+import {middleText} from '../text.mjs';
 function run(id,status,sequence,kind='check',task='Right-wall test') {
   return {id,status,sequence,kind,project:'Snake',task};
 }
@@ -56,4 +58,24 @@ test('selection tracks the task, keeps pending work distinct and never jumps to 
     assert.equal(selectedCard(returnRows([unrelated], new Set()), choice), undefined);
   }
   assert.equal(selectedCard(returnRows([done, later], new Set()), pending).id, 'later');
+});
+
+test('return metadata separates recorded, live and queued work, with partial coverage and private errors', () => {
+  const future = {...run('next','queued',2), backend:'archil'};
+  assert.equal(resultCard(future).provenance, 'Queued · Archil');
+  const active = {...future, status:'running'};
+  assert.equal(resultCard(active).provenance, 'Live · Archil');
+  assert.equal(resultCard({...active, provenance:'recorded'}).provenance, 'Recorded · Archil');
+  assert.equal(resultCard({...future, status:'incomplete', checked:1, total:2}).outcome, '1 of 2 sources checked');
+  const invalid = resultCard(future, {status:'invalid',error:'Cannot verify accepted result: PRIVATE_FILE'});
+  assert.equal(invalid.outcome, 'The saved result could not be verified.');
+  assert.equal(invalid.action.label, 'View details');
+});
+
+test('long names retain a readable suffix without splitting a wide character or a combining mark', () => {
+  for (const width of [15, 30, 91]) {
+    const label = middleText('北'.repeat(90) + ' cafe\u0301', width);
+    assert.ok(label.endsWith('cafe\u0301') && label.startsWith('北') && label.includes('…'));
+    assert.ok(stringWidth(label) <= width);
+  }
 });

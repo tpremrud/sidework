@@ -17,6 +17,19 @@ export function wrapParagraph(text, width) {
   return lines;
 }
 
+export function middleText(text, width) {
+  if (width < 3 || stringWidth(text) <= width) return rowText(text, width);
+  const cells = Array.from(graphemes.segment(text), part => part.segment);
+  // The last word or number often distinguishes otherwise identical tasks.
+  let tail = '', room = Math.floor((width - 1) / 2);
+  for (let i = cells.length - 1; i >= 0; i--) {
+    room -= stringWidth(cells[i]);
+    if (room < 0) break;
+    tail = cells[i] + tail;
+  }
+  return rowText(text, width - stringWidth(tail)) + tail.trimStart();
+}
+
 export function rowText(text, width) {
   if (width < 1) return '';
   if (stringWidth(text) <= width) return text;

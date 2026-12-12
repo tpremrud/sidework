@@ -97,7 +97,50 @@ def check(home, width, height):
         print(f"PASS {width}×{height} · same task, pinned and refreshed artifacts")
 
 
+def distinguish(home, width, height, by_project):
+    app, library = home / "app", home / "library"
+    fixture(app, library)
+    path = library / "runs.json"
+    failed = json.loads(path.read_text())[-1]
+    rows = []
+    for index, suffix in enumerate([*map(str, range(1, 10)), "ten", "eleven"], 1):
+        project = "Garden " + suffix if by_project else "Garden"
+        task = "Export" if by_project else "Verify photo export for release candidate " + suffix
+        rows.append(dict(failed, id="failed-" + suffix, sequence=index, project=project,
+                         task=task, backend="archil"))
+    path.write_text(json.dumps(rows))
+    with helpers["terminal"](app, library, width, height) as fd:
+        def see(*parts):
+            return helpers["read_frame"](fd, width, height, lambda f: all(p in f for p in parts))
+
+        see("11 new project results")
+        os.write(fd, b"j")
+        old = see("› ", "Image unavailable")
+        assert "ten" in old and "failed" in old, old
+        os.write(fd, b"\t")
+        see("Reading list")
+        for seq, target in enumerate(rows[-2:], 12):
+            rows.append(dict(target, id=target["id"].replace("failed", "updated"),
+                             sequence=seq, status="ready", error=None, result="Converted",
+                             finished_at="2026-12-12T07:12:00Z"))
+        path.write_text(json.dumps(rows))
+        os.write(fd, b"\t")
+        refreshed = see("Converted", "Enter View result")
+        assert "ten" in refreshed and "recovered" in refreshed and "Archil" in refreshed, refreshed
+        os.write(fd, b"\r")
+        detail = see("Converted", "Files checked")
+        identity = rows[-2]["project" if by_project else "task"]
+        assert identity in " ".join(detail.split()) and "recovered" in detail, detail
+        os.write(fd, b"l")
+        history = see("Run updated-ten")
+        assert "ten" in history and "recovered" in history, history
+        print(f"PASS {width}×{height} · 11 results, distinct {'projects' if by_project else 'tasks'}")
+
+
 if __name__ == "__main__":
     for size in [(34, 18), (95, 28)]:
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory), *size)
+        for by_project in (False, True):
+            with tempfile.TemporaryDirectory() as directory:
+                distinguish(Path(directory), *size, by_project)
