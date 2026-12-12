@@ -1,6 +1,8 @@
 import {useEffect, useState} from 'react';
+import stringWidth from 'string-width';
 import {visibleText} from './job-client.mjs';
 
+const graphemes = new Intl.Segmenter();
 const stamp = new Intl.DateTimeFormat('en-US', {
   month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 });
@@ -21,14 +23,15 @@ function newArticles(count) {
   return count + (count === 1 ? ' new article' : ' new articles');
 }
 
-function outcome(brief) {
+function outcome(brief, compact = false) {
   if (brief.status === 'collecting') return 'Checking sources…';
   if (brief.status === 'interrupted') return 'Check interrupted';
   if (brief.status !== 'ready') return 'Collection failed';
   const {count, new_count: added} = brief;
   if (added == null) return count + (count === 1 ? ' source returned' : ' sources returned');
-  if (!added) return 'No new articles · ' + quietCount(count);
-  return newArticles(added) + (count === added ? '' : ' · ' + count + ' found');
+  if (!added) return (compact ? 'No new · ' : 'No new articles · ') + quietCount(count);
+  if (count === added) return newArticles(added);
+  return (compact ? added + ' new' : newArticles(added)) + ' · ' + count + ' found';
 }
 
 function history(briefs) {
@@ -49,45 +52,60 @@ function failed(brief) {
   return brief.status === 'failed' || brief.status === 'interrupted';
 }
 
-function issue(brief) {
-  const label = brief.status === 'failed' ? 'Failed' : 'Interrupted';
-  return label + ' · ' + visibleText(brief.name);
+// Preserve the outcome and any previous coverage. Only the topic can shrink.
+function topicLine(prefix, brief, width, suffix = '') {
+  const name = visibleText(brief.name);
+  let room = width - stringWidth(prefix + suffix);
+  if (stringWidth(name) <= room) return prefix + name + suffix;
+  let shown = '';
+  for (const {segment} of graphemes.segment(name)) {
+    room -= stringWidth(segment);
+    if (room < 1) break;
+    shown += segment;
+  }
+  return prefix + shown.trimEnd() + '…' + suffix;
 }
 
-export function briefLines(briefs) {
+function issue(brief, width, last) {
+  const label = brief.status === 'failed' ? 'Failed' : 'Interrupted';
+  const prior = last ? ' · ' + last.count + ' on ' + date(last, day) : '';
+  return topicLine(label + ' · ', brief, width, prior);
+}
+
+export function briefLines(briefs, {width = 30, compact = false} = {}) {
   const latest = briefs[0];
   if (!latest) return [];
   const current = currentChecks(history(briefs));
   const [problem, other] = current.filter(failed);
+  const previous = check => check.last_good ?? briefs.find(b => b.topic === check.topic && b.status === 'ready');
   const quiet = latest.status === 'ready' && latest.new_count === 0;
   const earlier = latest.last_added ?? briefs.find(brief => brief.status === 'ready' && brief.new_count);
-  const summary = quiet && (current.length > 1 || earlier)
-    ? 'Latest check · ' + quietCount(latest.count)
-    : outcome(latest);
-  const lines = [summary, date(latest) + ' · ' + visibleText(latest.name)];
+  const summary = short => quiet && (current.length > 1 || earlier)
+    ? (short ? 'Latest · ' : 'Latest check · ') + quietCount(latest.count)
+    : outcome(latest, short);
+  const full = summary(false);
+  const shorten = compact && stringWidth('i Inbox · ' + full) > width;
+  const lines = [shorten ? summary(true) : full, topicLine(date(latest) + ' · ', latest, width)];
   if (problem && problem !== latest) {
     if (other) {
-      for (const check of [problem, other]) {
-        const last = check.last_good;
-        lines.push(issue(check) + (last ? ' · ' + last.count + ' on ' + date(last, day) : ''));
-      }
+      lines.push(issue(problem, width, previous(problem)), issue(other, width, previous(other)));
       return lines;
     }
-    lines.push(issue(problem));
+    lines.push(issue(problem, width));
   } else if (quiet && earlier) {
     const added = earlier.new_count === earlier.count
       ? earlier.new_count + ' new' : earlier.new_count + '/' + earlier.count + ' new';
-    lines.push('Earlier ' + date(earlier, day) + ' · ' + added + ' · ' + visibleText(earlier.name));
+    lines.push(topicLine('Earlier ' + date(earlier, day) + ' · ' + added + ' · ', earlier, width));
   }
   const incomplete = problem || (latest.status === 'collecting' && latest);
   if (incomplete) {
-    const last = incomplete.last_good ?? briefs.find(brief => brief.topic === incomplete.topic && brief.status === 'ready');
+    const last = previous(incomplete);
     if (last) {
       const count = last.count + (last.count === 1 ? ' link' : ' links');
       lines.push('Last good ' + count + ', ' + date(last, day) + ' ' + date(last, time));
     }
   }
-  if (problem === latest && other) lines.push(issue(other));
+  if (problem === latest && other) lines.push(issue(other, width, previous(other)));
   return lines;
 }
 
