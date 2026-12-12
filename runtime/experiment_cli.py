@@ -7,6 +7,35 @@ from experiment_plan import plan, require
 from experiment_store import cancel, read_runs, submit
 
 
+def approved(manifest, *, preview=False):
+    from experiment_release import Release
+    from experiment_transport import prerequisites
+    release = Release(manifest)
+    try:
+        state = release.read()
+        check = state["calls"].get("stage", {})
+        require(check.get("status") == "completed" and check.get("output") == "verified",
+                "Check the staged model and runtime")
+        require(state["phase"] == "ready" or (not preview and state.get("run")),
+                "Reservation in use. Open the saved run.")
+    except (OSError, KeyError, TypeError, AttributeError):
+        raise ValueError("Needs a staged Archil reservation") from None
+    try:
+        prerequisites()  # Local package and metadata only. Never reads the credential.
+    except (ImportError, OSError):
+        raise ValueError("Check the Archil SDK and private job credential") from None
+    return release
+
+
+def availability(manifest):
+    try:
+        release = approved(manifest, preview=True)
+        return {"ready": True, "approval": release.binding, "checkpoint": release.doc["checkpoint_after_save"]}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        reason = str(exc) if type(exc) is ValueError else "Check the local reservation"
+        return {"ready": False, "reason": reason}
+
+
 def command(argv, home):
     parser = argparse.ArgumentParser(prog="sidework.py experiment")
     commands = parser.add_subparsers(dest="action", required=True)
@@ -15,6 +44,7 @@ def command(argv, home):
     confirm.add_argument("path")
     confirm.add_argument("--digest", required=True)
     confirm.add_argument("--key", required=True)
+    confirm.add_argument("--approve-live")
     confirm.add_argument("--queue-only", action="store_true")
     commands.add_parser("list")
     for action in ("show", "work", "cancel", "resume"):
@@ -22,7 +52,10 @@ def command(argv, home):
     args = parser.parse_args(argv)
     try:
         if args.action == "preview":
-            return plan(args.path)[0]
+            manifest = plan(args.path)[0]
+            if manifest["spec"]["compute"]["backend"] == "archil-exec":
+                return {**manifest, "availability": availability(manifest)}
+            return manifest
         if args.action == "list":
             return read_runs(home)
         if args.action == "show":
@@ -37,8 +70,15 @@ def command(argv, home):
             return {"id": args.id}
         manifest, cases = plan(args.path)
         require(args.digest == manifest["digest"], "Inputs changed. Review the new preview.")
-        require(manifest["spec"]["compute"]["backend"] == "local", "Needs a staged Archil reservation")
-        run, created = submit(home, manifest, cases, args.key)
+        approved_id = None
+        if manifest["spec"]["compute"]["backend"] == "archil-exec":
+            require(args.approve_live and not args.queue_only, "Confirm the live reservation separately")
+            release = approved(manifest)
+            require(args.approve_live == release.binding, "Reservation changed. Review again.")
+            approved_id = release.claim(home, args.key)
+        else:
+            require(args.approve_live is None, "This file runs locally only")
+        run, created = submit(home, manifest, cases, args.key, approved_id=approved_id)
         if created and not args.queue_only:
             launch(home, run)
         return {"id": run, "created": created}

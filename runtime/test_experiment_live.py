@@ -274,3 +274,66 @@ class ProofChecks(Offline):
             batch(doc, outputs, "0" * 64)
         with self.assertRaises(ValueError):
             batch(doc, {**outputs, "1": encoded(dict(json.loads(outputs["1"]), worker="0" * 64))}, "a" * 64)
+
+
+class Confirmation(Approved):
+    def setUp(self):
+        super().setUp()
+        self.approval = self.reservation(self.manifest)
+        self.approval.initialize()
+        self.approval.intent("stage")
+        self.approval.record("stage", "completed", output="verified")
+        self.approval.transition("staging", "ready")
+
+    def test_live_confirmation_is_fresh_scoped_and_separate_from_preview(self):
+        from experiment_cli import command
+        from unittest.mock import patch
+        args = ["confirm", str(self.path), "--digest", self.manifest["digest"], "--key", uuid4().hex]
+        with patch("experiment_transport.prerequisites") as check, patch("experiment_cli.launch") as launch:
+            preview = command(["preview", str(self.path)], self.home)
+            self.assertEqual(preview["availability"]["approval"], self.approval.binding)
+            self.assertTrue(preview["availability"]["checkpoint"])
+            self.assertEqual(preview["digest"], self.manifest["digest"])
+            self.assertEqual(self.approval.read()["phase"], "ready")
+            with self.assertRaises(ValueError):
+                command(args, self.home)
+            with self.assertRaises(ValueError):
+                command(args + ["--approve-live", "old"], self.home)
+            with self.assertRaises(ValueError):
+                command(args + ["--approve-live", self.approval.binding, "--queue-only"], self.home)
+            check.side_effect = PermissionError()
+            self.assertFalse(command(["preview", str(self.path)], self.home)["availability"]["ready"])
+            with self.assertRaises(ValueError):
+                command(args + ["--approve-live", self.approval.binding], self.home)
+            self.assertFalse(self.home.exists())
+            launch.assert_not_called()
+            check.side_effect = None
+            approved = args + ["--approve-live", self.approval.binding]
+            first = command(approved, self.home)
+            second = command(approved, self.home)
+            self.assertEqual(first["id"], second["id"])
+            self.assertEqual((first["created"], second["created"]), (True, False))
+            launch.assert_called_once_with(self.home, first["id"])
+            self.assertFalse(command(["preview", str(self.path)], self.home)["availability"]["ready"])
+            with self.assertRaises(ValueError):
+                command([uuid4().hex if x == args[-1] else x for x in approved], self.home)
+            self.assertNotIn("availability", command(["show", first["id"]], self.home)["manifest"])
+
+    def test_changed_plan_or_unverified_staging_never_launches(self):
+        from experiment_cli import command
+        from unittest.mock import patch
+        args = ["confirm", str(self.path), "--digest", self.manifest["digest"], "--key", uuid4().hex,
+                "--approve-live", self.approval.binding]
+        with patch("experiment_transport.prerequisites"), patch("experiment_cli.launch") as launch:
+            with self.approval.update() as state:
+                state["calls"]["stage"]["output"] = "partial"
+            with self.assertRaises(ValueError):
+                command(args, self.home)
+            self.assertEqual(self.approval.read()["phase"], "ready")
+            with self.approval.update() as state:
+                state["calls"]["stage"]["output"] = "verified"
+            self.path.write_text(self.path.read_text().replace("Count repeated", "Count duplicate"))
+            with self.assertRaises(ValueError):
+                command(args, self.home)
+            self.assertEqual(self.approval.read()["phase"], "ready")
+            launch.assert_not_called()
