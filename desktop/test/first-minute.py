@@ -49,6 +49,12 @@ def check(app, library, width, height):
         trace.write_bytes(saved.replace(b'score 1', b'score 2'))
         failed = press(b'\r', 'Trace unavailable', 'Retry reading trace')
         assert '3 rounds matched' not in failed, failed
+        brief = press(b'\x1b', '› Snake · Trace unavailable', 'Retry reading trace')
+        assert 'Score 1 restored' not in brief, brief
+        trace.write_bytes(saved)
+        press(b'\r', '3 rounds matched')
+        trace.unlink()
+        press(b'l', 'Trace unavailable', 'Retry reading trace')
         trace.write_bytes(saved)
         press(b'\r', '3 rounds matched')
         press(b'\x1b', '› Snake', 'Enter View restore result')
@@ -85,6 +91,11 @@ def check(app, library, width, height):
         press(b'\x1b', '› Set up Archil')
     with HELPERS['terminal'](app, library, width, height) as fd:
         screen('› Snake · Score 1 restored', 'Enter View restore result')
+    trace.unlink()
+    with HELPERS['terminal'](app, library, width, height) as fd:
+        brief = screen('› Snake · Trace unavailable', 'Retry reading trace')
+        assert 'Score 1 restored' not in brief
+    trace.write_bytes(saved)
     print(f'PASS · {width}×{height} · restore trace, answers, local check, damage, retry, focus and relaunch')
 
 

@@ -2,10 +2,37 @@ import {readPinned} from './recorded-file.mjs';
 
 const traceHash = 'bd85ff0ff8224b90842c4a86e983176035c49de008cbd75c079ad05cace8f4a9';
 
+// The archived verifier wrote five events per round. Reject gaps or conflicting scores.
+function readRounds(events) {
+  if ((events.length - 2) % 5 !== 0 || !events[0]?.startsWith('Playable preview opened · ')) {
+    throw new Error('Incomplete restore trace');
+  }
+  const rounds = [];
+  for (let i = 1; i < events.length - 1; i += 5) {
+    const [, number, score, move] = events[i].match(
+      /^Game saved to Archil Disk · Round (\d+) · score (\d+) · move (\d+) · heading \w+$/,
+    ) || [];
+    const next = Number(move) + 1;
+    if (Number(number) !== rounds.length + 1 ||
+        events[i + 1] !== 'Sandbox stopped · Archil confirmed stopped' ||
+        events[i + 2] !== 'Sandbox restarted · Same sandbox · new game server' ||
+        events[i + 3] !== `Saved game restored · Round ${number} · score ${score} · exact board and revision matched` ||
+        events[i + 4] !== `Play continued · Round ${number} · move ${next} · score ${score}`) {
+      throw new Error('Inconsistent restore trace');
+    }
+    rounds.push({score, move, next});
+  }
+  if (!rounds.length || events.at(-1) !== 'Sandbox stopped · Sandbox is inactive') {
+    throw new Error('Incomplete restore trace');
+  }
+  return rounds;
+}
+
 export function readRestore() {
   try {
     const output = readPinned(new URL('./receipts/snake-restore.txt', import.meta.url), traceHash);
-    return {events: output.trimEnd().split('\n')};
+    const events = output.trimEnd().split('\n');
+    return {events, rounds: readRounds(events)};
   } catch {
     return {error: 'Save trace missing or changed'};
   }
@@ -13,20 +40,26 @@ export function readRestore() {
 
 const snake = {
   id: 'recorded-game-restore', kind: 'recorded',
-  headline: 'Snake · Score 1 restored',
-  action: 'View restore result',
 };
 export const treasury = {
   id: 'recorded-treasury-handoff', kind: 'recorded',
   headline: 'Treasury · Two answers',
   action: 'Compare the workers',
 };
-export const recordedResults = [snake, treasury];
+function snakeHeadline(rounds) {
+  return rounds?.length ? 'Snake · Score ' + rounds[0].score + ' restored' : 'Snake · Trace unavailable';
+}
 
-function restoreTrace(add, {events, error}, history) {
-  if (error) {
-    add('Snake · Trace unavailable', 'title');
-    add(error, 'label');
+export function readRecordedResults() {
+  const {rounds} = readRestore();
+  const action = rounds ? 'View restore result' : 'Retry reading trace';
+  return [{...snake, headline: snakeHeadline(rounds), action}, treasury];
+}
+
+function restoreTrace(add, {events, rounds, error}, history) {
+  if (!rounds?.length) {
+    add(snakeHeadline(), 'title');
+    add(error || 'Save trace incomplete', 'label');
     add('Restore the original snake-restore.txt in desktop/receipts, then retry.');
     return;
   }
@@ -43,22 +76,24 @@ function restoreTrace(add, {events, error}, history) {
     add('Verifier revision 2e80e2b', 'muted');
     return;
   }
-  add('Snake · Score 1 restored', 'title');
+  const first = rounds[0];
+  const state = `Move ${first.move} · Score ${first.score}`;
+  add(snakeHeadline(rounds), 'title');
   add('Recorded on Archil · Dec 9');
   add('');
-  add('Before     Move 2 · Score 1', 'label');
+  add('Before     ' + state, 'label');
   add('Saved to Archil Disk');
   add('Sandbox stopped and restarted');
   add('');
-  add('After      Move 2 · Score 1', 'label');
-  add('Same board in a fresh browser');
-  add('Play continued to move 3');
+  add('After      ' + state, 'label');
+  add('Same board · fresh context');
+  add('Play continued to move ' + first.next);
   add('');
-  add('All 3 rounds matched', 'title');
+  add('All ' + rounds.length + ' rounds matched', 'title');
   add('');
   add('How the save was tested', 'label');
-  add('On Dec 9, 2026 the standalone Snake verifier compared the saved bytes with the file on Disk. After each restart, a new Chrome session loaded the exact board before the next move. Archil confirmed the final stop.');
-  add('The trace records comparisons, not a playable board.', 'muted');
+  add('On Dec 9, 2026 the standalone Snake verifier compared the saved bytes with the file on Disk. After each restart, a new Chrome browser context loaded the exact board before the next move. Archil confirmed the final stop.');
+  add('The trace preserves the comparison results. To play a separate game, follow the live app instructions.', 'muted');
 }
 
 const billion = millions => '$' + (millions / 1000).toFixed(3) + 'B';

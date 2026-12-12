@@ -10,7 +10,7 @@ import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,r
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
-import {recordedResults, recordedAction, recordedDetail, readRestore, treasury} from './recorded-results.mjs';
+import {readRecordedResults, recordedAction, recordedDetail, readRestore, treasury} from './recorded-results.mjs';
 import {localSetup, setupDetail, setupEntry} from './archil-setup.mjs';
 import {checkTreasury, readTreasury} from './treasury.mjs';
 import {wrapParagraph, rowText} from './text.mjs';
@@ -210,6 +210,10 @@ export function Projects(props) {
   const [runs,setRuns]=useState([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [recording, setRecording] = useState(null);
+  const [recordedResults, setRecordedResults] = useState(readRecordedResults);
+  useLayoutEffect(() => {
+    if (active && !detail && !sample) setRecordedResults(readRecordedResults());
+  }, [active, detail, sample]);
   const [setup, setSetup] = useState(null);
   const [snake,setSnake]=useState(null);
   const [openingSnake,setOpeningSnake]=useState(false);
@@ -529,7 +533,9 @@ export function Projects(props) {
       }
       if (current.kind === 'recorded') {
         if (input === 'l' && current !== treasury && !recording.error) {
-          setPanel(panel === 'history' ? null : 'history');
+          const trace = readRestore();
+          setRecording(trace);
+          setPanel(panel === 'history' || trace.error ? null : 'history');
           setScroll(0);
         } else if (key.return && !panel) {
           if (current === treasury) {
