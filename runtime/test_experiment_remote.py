@@ -123,6 +123,18 @@ class Workflow(Approved):
         damaged = read_runs(self.home, self.run_id)
         self.assertEqual((damaged["status"], damaged["graded"]), ("damaged", 0))
 
+    def test_shutdown_during_preparation_has_no_recorded_dispatch(self):
+        with patch("experiment_remote.Vault.put", side_effect=SystemExit(77)), self.assertRaises(SystemExit):
+            self.advance()
+        report = read_runs(self.home, self.run_id)
+        self.assertEqual(report["status"], "interrupted")
+        self.assertEqual(report["model_calls"], 0)
+        self.assertIn("unknown", {j["state"] for j in report["jobs"]})
+        self.assertIn("starting", {e["state"] for e in report["events"]})
+        self.assertNotIn("unknown", {e["state"] for e in report["events"]})
+        self.assertEqual(set(self.approval.read()["calls"]), {"stage"})
+        self.assertFalse(self.log)
+
     def test_unknown_without_marker_never_replays_a_submission(self):
         self.fault = "missing"
         for _ in range(3):
@@ -217,10 +229,25 @@ class Workflow(Approved):
     def test_terminal_failure_can_finish_locally_after_expiry(self):
         self.assert_terminal_failure("confirm-receipt", crash=True, expired=True)
 
+    def test_interruption_omits_provider_error_text_and_untrusted_class_names(self):
+        self.assertEqual(self.advance()["model_calls"], 2)
+        error = type("UntrustedProviderException", (OSError,), {})
+        with patch("experiment_remote.connection", side_effect=error("private address")):
+            report = self.advance()
+        reason = report["events"][-1]
+        self.assertEqual((reason["slot"], reason["state"], reason["detail"]),
+                         (None, "interrupted", "Check storage and access"))
+        self.assertNotIn("UntrustedProviderException", json.dumps(report))
+        self.assertNotIn("private address", json.dumps(report))
+        self.assertEqual(report["graded"], 0)
+        self.assertEqual(len(self.log), 2)
+
     def test_expired_grant_cannot_run_fresh_work(self):
         with patch("experiment_release.expires", return_value=datetime.now(timezone.utc) - timedelta(hours=1)), \
              patch("experiment_remote.connection") as connect:
-            self.assertEqual(self.advance()["status"], "interrupted")
+            report = self.advance()
+            self.assertEqual(report["status"], "interrupted")
+            self.assertEqual(report["events"][-1]["detail"], "Reservation expired")
             connect.assert_not_called()
         self.assertEqual(self.log, [])
 

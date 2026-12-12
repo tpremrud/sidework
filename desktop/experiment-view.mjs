@@ -252,9 +252,36 @@ export function canResume(run) {
   return !run.finished_at && !(run.backend === 'archil-exec' && run.status === 'running');
 }
 
-export function reviewLiveResume(run) {
-  return run?.backend === 'archil-exec' && !run.finished_at && !run.cancel_requested && !savedPause(run)
+export function reviewLiveResume(run, resized = false) {
+  return run?.backend === 'archil-exec' && !run.finished_at && !run.cancel_requested && (resized || !savedPause(run))
     && ['queued', 'interrupted'].includes(run.status);
+}
+
+const interruptionLabels = new Set([
+  'Call unconfirmed. No retry.', 'Check storage and access', 'Reservation expired',
+  'Restore the original queue', 'Controller changed', 'Check reservation and files',
+]);
+
+function interruption(add, run) {
+  if (!['failed', 'interrupted'].includes(run.status) || savedPause(run)) return;
+  // A reason belongs to the run even when neither worker got as far as starting.
+  const events = run.events || [];
+  const latest = events.findLast(e => e.slot == null && ['started', 'interrupted', 'failed'].includes(e.state));
+  let reason = 'Controller stopped';
+  if (run.status === 'failed') reason = 'Receipt save failed';
+  else if (latest?.state === 'interrupted') {
+    reason = interruptionLabels.has(latest.detail) ? latest.detail : 'Check reservation and files';
+  } else if (run.jobs.some(j => j.state === 'unknown' &&
+    events.findLast(e => e.slot === j.slot && e.attempt === j.attempt)?.state === 'unknown')) {
+    reason = 'Call unconfirmed. No retry.';
+  }
+  const saved = run.jobs.filter(j => j.output_hash).length;
+  let step = run.started_at ? 'Controller started' : 'Queue saved';
+  if (events.some(e => e.state === 'running')) step = 'Worker started';
+  if (saved) step = saved + (saved === 1 ? ' answer saved' : ' answers saved');
+  if (run.archil_sha) step = 'Archil receipt checked';
+  add(reason, 'warning');
+  add('Last · ' + step, 'quiet');
 }
 
 function grid(add, run, index, width, available) {
@@ -269,6 +296,7 @@ function grid(add, run, index, width, available) {
   add(coverage(run), run.finished_at && run.graded !== run.total ? 'warning' : 'title');
   const status = [origin(run), short(run.id), label(run.status)];
   add(status.join(stringWidth(status.join(' · ')) <= width ? ' · ' : ' '));
+  interruption(add, run);
   add(date(run.submitted_at) + ' · ' + elapsed(run.elapsed_seconds), 'quiet');
   if (run.started_at) add('Started   ' + time(run.started_at), 'quiet');
   if (run.finished_at) add('Finished  ' + time(run.finished_at), 'quiet');
@@ -315,9 +343,11 @@ function grid(add, run, index, width, available) {
       add(cell(title, idWidth) + cell(state(pair[0]), col) + state(pair[1]), i === index ? 'selected' : 'normal', true);
     }
   }
-  if (savedPause(run)) add('Saved · Paused before grading', 'warning', true);
-  else if (run.status === 'interrupted') add('u Check saved work', 'warning', true);
-  else if (run.cases.length === 1) add(run.manifest.provenance, 'quiet');
+  if (savedPause(run)) {
+    add(width < 29 ? 'Paused before grading' : 'Saved · Paused before grading', 'warning');
+    add('Paid check · $' + run.manifest.cost_usd + ' run limit', 'warning');
+  }
+  else if (run.status !== 'interrupted' && run.cases.length === 1) add(run.manifest.provenance, 'quiet');
   if (reference && width >= 82 && available >= 20 && run.cases.length <= 3) {
     add('');
     comparisonTable(add, display, run.jobs.slice(2 * index, 2 * index + 2), reference);
@@ -330,6 +360,7 @@ function grid(add, run, index, width, available) {
 function runDetails(add, run) {
   add(run.name, 'title', true);
   add(origin(run) + ' · ' + run.manifest.provenance, 'accent');
+  interruption(add, run);
   add(date(run.submitted_at));
   add('Submitted ' + time(run.submitted_at));
   add('Started   ' + time(run.started_at));
@@ -381,6 +412,7 @@ function evidence(add, run, index) {
 
 function attempts(add, run, index) {
   add('Attempts · ' + short(run.id), 'title');
+  interruption(add, run);
   const pair = run.jobs.slice(index * 2, index * 2 + 2);
   for (const job of pair) {
     add(job.variant + ' · ' + label(job.state), 'accent');
@@ -390,7 +422,7 @@ function attempts(add, run, index) {
       add('Finished  ' + time(job.end_ns / 1e6));
       if (job.verifier) add('Verifier ' + short(job.verifier), 'accent');
     }
-    for (const step of run.events.filter(e => e.slot === job.slot)) {
+    for (const step of run.events.filter(e => e.slot != null && e.slot === job.slot)) {
       add(time(step.at) + '  ' + step.attempt + '  ' + step.state);
       if (step.detail) add(step.detail);
     }
@@ -401,14 +433,16 @@ function attempts(add, run, index) {
   }
 }
 
-export function experimentView({page, history, selected, path, plan, run, index, width, height, scroll, notice, busy}) {
+export function experimentView({page, history, selected, path, plan, run, index, width, height, scroll, notice, busy, resized}) {
   const lines = [];
   const actions = [];
   function add(text, role = 'normal', clip = false) {
     for (const row of clip ? [fit(text, width)] : wrap(text, width)) lines.push({text: row, role});
   }
   const hint = text => actions.push(...wrap(text, width));
-  if (page === 'home' && !history) {
+  if (page === 'checking') {
+    add('Checking saved evidence…', 'quiet');
+  } else if (page === 'home' && !history) {
     add('Opening saved runs…', 'quiet');
   } else if (page === 'home') {
     add('Run experiment', 'title');
@@ -477,8 +511,8 @@ export function experimentView({page, history, selected, path, plan, run, index,
     if (run.finished_at) hint('r Review before rerun');
     else if (!canResume(run)) hint('x Cancel queued');
     else if (run.status === 'publishing') hint('u Save receipt');
+    else if (reviewLiveResume(run, resized)) hint('u Review live · x Cancel');
     else if (savedPause(run)) hint('u Verify saved · x Cancel');
-    else if (reviewLiveResume(run)) hint('u Review live · x Cancel');
     else hint('x Cancel queued · u Resume');
   } else if (page === 'pair') {
     compare(add, run, index, width);
@@ -496,6 +530,9 @@ export function experimentView({page, history, selected, path, plan, run, index,
     add('Continue on Archil?', 'title');
     add('Run ' + short(run.id) + ' · ' + label(run.status));
     add(run.name, 'title', true);
+    add(run.manifest.case_ids.join(' · '), 'accent');
+    add('Disk · ' + run.manifest.spec.dataset.disk + ' · Qwen 2.5 7B');
+    for (const job of run.jobs) add(job.variant + ' · ' + label(job.state));
     add('Limit $' + run.manifest.cost_usd + ' including setup', 'warning');
     add('This can start paid work in the original run. Each worker has one attempt.');
     hint(run.status === 'queued' ? 'y Start queued · Esc Back' : 'y Continue · Esc Back');
@@ -506,11 +543,19 @@ export function experimentView({page, history, selected, path, plan, run, index,
   }
   const footer = busy ? [{text: busy, role: 'quiet'}] : actions.map(text => ({text, role: 'accent'}));
   if (notice) footer.unshift(...wrap(notice, width).slice(0, 3).map(text => ({text, role: 'warning'})));
+  const billable = page === 'authorize' || page === 'restart'
+    || (page === 'grid' && run?.backend === 'archil-exec' && savedPause(run));
+  // Never offer a paid key under a clipped warning, cost limit or job list.
+  if (billable && lines.length + footer.length > height) {
+    const rows = wrap('Enlarge the pane to review paid work.', width).map(text => ({text, role: 'warning'}));
+    return {rows: rows.slice(0, Math.max(0, height - 1)), footer: [{text: 'Esc Back', role: 'accent'}],
+      last: 0, start: 0, paidReady: false};
+  }
   const body = Math.max(1, height - footer.length);
   const focus = lines.findIndex(row => row.role === 'selected');
   const offset = page === 'home' ? Math.max(0, focus + 2 - body)
     : page === 'path' ? lines.length : scroll;
   const last = Math.max(0, lines.length - body);
   const start = Math.min(last, Math.max(0, offset));
-  return {rows: lines.slice(start, start + body), footer, last, start};
+  return {rows: lines.slice(start, start + body), footer, last, start, paidReady: billable && !busy};
 }

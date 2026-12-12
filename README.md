@@ -71,6 +71,8 @@ The launcher preserves `ARCHIL_PROFILE`, `ARCHIL_BASE_URL`, `ARCHIL_CONSOLE_URL`
 
 **Check each runner separately.** Choose the Disk, press **Enter** to review the full ID and region, then **v** to read Disk metadata. A CLI profile can see a Disk while **App** or **Job** still needs setup. Look for **Visible** beside the runner you want. **1** shows app setup. **2** shows [job setup](runtime/README.md#run-a-cloud-check). A saved selection remembers the ID and region. Existing projects keep their Disk. **Compute untested** means no workload ran. Disk access alone cannot authorize a live experiment.
 
+**Choose the right Python environment.** The regular project **Job** runner uses `archil==0.26.0`. A live [Run experiment on Archil](examples/experiments/archil.md#for-the-operator) requires Python 3.11+, `archil==0.26.1` and a separate, approved reservation. Set `SIDEWORK_PYTHON` to the matching interpreter before starting SideWork. **Visible** confirms Disk metadata access only. It does not prove the experiment is ready.
+
 ## Play and resume Snake on your Archil account
 
 Opening a prepared app uploads its listed files, runs its command on Archil and opens a private preview on this Mac. [Check pricing](https://docs.archil.com/administration/billing) before starting. Only register an app whose image, files and command you trust.

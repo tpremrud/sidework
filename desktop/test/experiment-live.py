@@ -1,8 +1,13 @@
 """Exercise the paid confirmation boundary with a real planner and an intercepted submit."""
+import fcntl
 import json
 import os
 from pathlib import Path
 import runpy
+import signal
+import struct
+import subprocess
+import termios
 import shutil
 import sys
 import time
@@ -66,7 +71,21 @@ def walk(home, width, height):
     def paste():
         send(b"\x1b[200~" + str(plan).encode() + b"\x1b[201~", ".yaml")
 
-    with patch.dict(os.environ, {"HOME": str(home), "PATH": os.environ["PATH"]}, clear=True), \
+    popen = subprocess.Popen
+    children = []
+
+    def watch(*args, **kwargs):
+        children.append(popen(*args, **kwargs))
+        return children[-1]
+
+    def resize(rows):
+        nonlocal height
+        height = rows
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
+        children[0].send_signal(signal.SIGWINCH)
+
+    with patch("subprocess.Popen", side_effect=watch), \
+            patch.dict(os.environ, {"HOME": str(home), "PATH": os.environ["PATH"]}, clear=True), \
             patch.object(sys, "executable", str(shim)), H["terminal"](ROOT, home / "data", width, height) as fd:
         send(None, "› Snake")
         for _ in range(3):
@@ -100,6 +119,18 @@ def walk(home, width, height):
         send(b"\r", "Enter Review live", "$1.20", "2 model calls")
         send(b"\x1b[13u\x1b[121u", "Run live on Archil", "y Run live", "2024-06-12")
         unused()
+        full_height = height
+        resize(9)
+        send(None, "Enter Review live")
+        frame = send(b"\x1b[13u\x1b[121u", "Enlarge", "Esc Back")
+        assert "y Run live" not in frame
+        os.write(fd, b"y")
+        unused()
+        resize(full_height)
+        send(None, "Enter Review live")
+        os.write(fd, b"y")
+        unused()
+        send(b"\r", "Run live on Archil", "y Run live", "2024-06-12")
         os.write(fd, b"\x1b[200~y\x1b[201~\x1b[13u")
         unused()
         os.write(fd, b"\r\r")
