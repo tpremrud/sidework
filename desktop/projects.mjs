@@ -8,7 +8,7 @@ import {homedir} from 'node:os';
 import {isAbsolute, join} from 'node:path';
 import {appAction, readEvents, useAppPreviews} from './prepared-previews.mjs';
 import {dataRoot,hasRuntime,runtime,visibleText} from './job-client.mjs';
-import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds} from './brief-data.mjs';
+import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds,selectedCard} from './brief-data.mjs';
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink,parseSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
@@ -329,14 +329,15 @@ export function Projects(props) {
     {id: 'example', kind: 'example', headline: 'Django · Release walkthrough'}, setupEntry];
   if (Experiment) rows.push(experimentEntry);
   if (!liveResearch) rows.push(researchRow);
-  // A refresh may reorder or remove rows. Never redirect a passive action to a paid launch.
-  const selected = rows.find(r => r.id === chosen) ||
-    (chosen ? rows.find(r => r.kind !== 'app') : rows[0]);
-  useEffect(() => {
-    if (!loading && chosen !== selected.id) {
-      setChosen(previous => previous === chosen ? selected.id : previous);
+  const selected = selectedCard(rows, chosen) ??
+    {kind:'missing', headline:'Selection unavailable'};
+  if (selected.kind === 'missing') rows.unshift(selected);
+  useLayoutEffect(() => {
+    if (loading || detail || selected.kind === 'missing') return;
+    if (chosen?.id !== selected.id || chosen?.run?.status !== selected.run?.status) {
+      setChosen(selected);
     }
-  }, [loading, chosen, selected.id]);
+  }, [loading, detail, chosen, selected]);
   const openDetail=detail ? pinnedDetail : null;
   const current=openDetail?.entry || selected;
   const history=openDetail?.history || liveHistory;
@@ -437,7 +438,7 @@ export function Projects(props) {
     setConfirm(null);setNotice(action.kind==='collect'?'Checking two publisher sources…':'Replaying the saved evidence…');
     try{
       const result=action.kind==='collect'?await refreshSources():await replaySnapshot(action.snapshot,action.rule);
-      setHistory(await researchHistory());setChosen('research');
+      setHistory(await researchHistory());
       setNotice(action.kind==='collect'?result.checked+' of '+result.total+' sources checked':
         'Replayed · '+result.sourceCalls+' new source calls');
     }catch(e){setNotice(e.message);}
@@ -483,7 +484,7 @@ export function Projects(props) {
       const prepared = await addApp(path);
       // Esc leaves the form. A completed import may add a row but must not redirect Enter.
       if (!registration.inForm) return;
-      setChosen('app-' + prepared.id);
+      setChosen({kind:'app', id:'app-' + prepared.id});
       setPanel(null);
       setNotice(prepared.name + ' added. Press Enter to open.');
     } catch (error) {
@@ -500,7 +501,7 @@ export function Projects(props) {
 
   function openRecording(entry) {
     setPinnedDetail({entry});
-    setChosen(entry.id);
+    setChosen(entry);
     setRecording(entry === treasury ? readTreasury() : readRestore());
     setScroll(0);
     setNotice('');
@@ -512,7 +513,7 @@ export function Projects(props) {
     {isActive: active && panel === 'manual-chat'});
   function openSelected(nextPanel = null) {
     setPinnedDetail({entry:current,history:liveHistory,research:liveResearch});
-    setChosen(current.id);
+    setChosen(current);
     setScroll(0);
     setSourceIndex(0);
     setOlder(false);
@@ -533,7 +534,7 @@ export function Projects(props) {
         setInvalidBinding(false);
         setPanel(null);
         setScroll(0);
-        setNotice(label ? 'Linked '+label+'.' : 'Codex chat linked.');
+        setNotice('Codex chat linked.');
       }, () => {
         if (chatOperation.current === operation) setNotice('Could not save the link. Try again.');
       }).finally(() => {
@@ -684,13 +685,13 @@ export function Projects(props) {
     }
     if (step) {
       setNotice('');
-      setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))].id);
+      setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))]);
     } else if (input==='v'||(key.return&&current.kind==='example')) {
       setSample(true);
       setNotice('');
     } else if (input==='l' && canLink) {
       openSelected('list-history');
-    } else if(key.return){
+    } else if(key.return && current.kind !== 'missing'){
       if (current.kind === 'experiment') return openSelected('experiment');
       if (current.kind === 'setup') {
         if (ArchilSetup) return openSelected('setup');
@@ -895,7 +896,7 @@ export function Projects(props) {
     if (!loading && !detail && !sample) {
       const action = current.action || (isApp && app ? appAction(app.status) :
         current.kind === 'example' ? 'Open walkthrough' : 'View result');
-      feedback.push('Enter ' + action);
+      feedback.push(current.kind === 'missing' ? '↑↓ select another project' : 'Enter ' + action);
       if (canLink) feedback.push('l run history');
       feedback.push('a add app');
     }
@@ -909,7 +910,7 @@ export function Projects(props) {
     }
     for (const action of detailActions) {
       feedback.push(action.key + ' ' + action.label);
-      if (action.key === 'g' && bound?.label) feedback.push(bound.label);
+      if (action.key === 'g' && bound?.label) feedback.push(rowText(visibleText(bound.label), width));
     }
     if(panel==='chats') {
       if (chats?.length > 1) feedback.push('↑↓ select a chat');

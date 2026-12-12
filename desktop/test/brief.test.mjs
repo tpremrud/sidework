@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {returnRows} from '../brief-data.mjs';
+import {returnRows, selectedCard} from '../brief-data.mjs';
 function run(id,status,sequence,kind='check',task='Right-wall test') {
   return {id,status,sequence,kind,project:'Snake',task};
 }
@@ -41,4 +41,19 @@ test('a successful retry of an acknowledged failure is shown as recovered once',
   const [next] = returnRows([recovered], new Set([...seen, ...success.ackIds]));
   assert.equal(next.headline, 'Right-wall test · latest ready');
   assert.equal(next.changed, false);
+});
+
+test('selection tracks the task, keeps pending work distinct and never jumps to a different project', () => {
+  const done = run('finished', 'ready', 1);
+  const started = run('next', 'running', 2);
+  const [pending, finished] = returnRows([done, started], new Set(['finished']));
+  const unrelated = {...run('other', 'failed', 4), project:'Archive'};
+  const next = {...started, status:'ready'};
+  const later = run('later', 'running', 3);
+  const rows = returnRows([next, unrelated, later], new Set());
+  for (const choice of [pending, finished]) {
+    assert.equal(selectedCard(rows, choice).id, 'next');
+    assert.equal(selectedCard(returnRows([unrelated], new Set()), choice), undefined);
+  }
+  assert.equal(selectedCard(returnRows([done, later], new Set()), pending).id, 'later');
 });

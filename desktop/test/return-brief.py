@@ -1,0 +1,103 @@
+"""Keep one task and its evidence selected through competing completions."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+helpers = runpy.run_path(str(ROOT / "desktop/test/snake-card.py"))
+
+
+def fixture(app, library):
+    app.mkdir()
+    helpers["stage_app"](app)
+    (app / "desktop/receipts").symlink_to(ROOT / "desktop/receipts")
+    runtime = app / "runtime/sidework.py"
+    runtime.unlink()
+    runtime.write_text("""
+from pathlib import Path
+import json, os, sys
+data = Path(os.environ['SIDEWORK_DATA_DIR'])
+runs = json.loads((data / 'runs.json').read_text())
+with (data / 'calls').open('a') as log:
+    print(' '.join(sys.argv[1:]), file=log)
+if sys.argv[1:] == ['runs','--metadata-only']:
+    print(json.dumps([{**r, 'result': None, 'events': []} for r in runs]))
+else:
+    assert sys.argv[1] == 'show'
+    print(json.dumps(next(r for r in runs if r['id'] == sys.argv[2])))
+""")
+    links = library / "session-links"
+    links.mkdir(parents=True)
+    binding = dict(project="Garden", cwd=str(app), label=("release-candidate " * 11).strip(),
+                   link="codex 00000000-0000-0000-0000-000000000000")
+    (links / (hashlib.sha256(b"Garden").hexdigest() + ".json")).write_text(json.dumps(binding))
+    rows = []
+    for index, (task, status) in enumerate([
+        ("Round trip", "ready"), ("Line count", "ready"), ("Parser", "ready"),
+        ("Sort order", "ready"), ("Cold start", "ready"), ("Cache hit", "ready"),
+        ("Wall contact", "ready"), ("Saved receipt", "invalid"),
+        ("Sources", "incomplete"), ("Photo export", "failed"),
+    ], 1):
+        rows.append(dict(id=f"run-{index}", sequence=index, project="Garden", task=task,
+                         kind="check", backend="local", status=status, attempt=1,
+                         finished_at=f"2026-12-12T07:{index:02}:00Z", snapshot="a"*64,
+                         files=["board.py"], events=[], result="Wall collision passed" if index == 7 else "Complete"))
+    rows[-1].update(result=None, error="Image unavailable")
+    rows[-2].update(result=None, error="1 of 2 sources checked")
+    rows[-3].update(result=None, error="Evidence changed")
+    (library / "runs.json").write_text(json.dumps(rows))
+
+
+def publish(library):
+    rows = json.loads((library / "runs.json").read_text())
+    rows.append(dict(rows[6], id="next-wall", sequence=11, result="New wall result",
+                     finished_at="2026-12-12T07:11:00Z"))
+    rows.append(dict(rows[-2], task="Backup", id="another-failure", sequence=12,
+                     finished_at="2026-12-12T07:12:00Z"))
+    new = library / "update"
+    new.write_text(json.dumps(rows))
+    new.replace(library / "runs.json")
+
+
+def check(home, width, height):
+    app, library = home / "app", home / "library"
+    fixture(app, library)
+    calls = library / "calls"
+    with helpers["terminal"](app, library, width, height) as fd:
+        def see(*words):
+            return helpers["read_frame"](fd, width, height, lambda f: all(w in " ".join(f.split()) for w in words))
+
+        def press(key, *words):
+            os.write(fd, key)
+            return see(*words)
+
+        see("10 new project results", "› Photo export")
+        press(b"j", "› Sources")
+        press(b"j", "› Saved receipt")
+        press(b"j", "› Wall contact", "Wall collision passed")
+        detail = press(b"\r", "release-candidate", "l run history", "Wall collision passed")
+        assert "Wall collision passed" in " ".join(detail.split()), detail
+        publish(library)
+        before = calls.read_text().count("runs ")
+        end = time.monotonic() + 9
+        while calls.read_text().count("runs ") <= before:
+            assert time.monotonic() < end
+            time.sleep(.05)
+        assert "show next-wall" not in calls.read_text()
+        press(b"l", "Run run-7", "Wall collision passed")
+        press(b"\x1b", "Wall collision passed", "l run history")
+        press(b"\x1b", "› Wall contact", "New wall result", "Enter View result")
+        press(b"\r", "New wall result", "release-candidate")
+        press(b"l", "Run next-wall")
+        assert "show another-failure" not in calls.read_text()
+        print(f"PASS {width}×{height} · same task, pinned and refreshed artifacts")
+
+
+if __name__ == "__main__":
+    for size in [(34, 18), (95, 28)]:
+        with tempfile.TemporaryDirectory() as directory:
+            check(Path(directory), *size)

@@ -38,7 +38,7 @@ export function returnRows(runs,seen) {
     groups.get(k).push(run);
   }
   const rows=[];
-  for (const group of groups.values()) {
+  for (const [taskKey, group] of groups) {
     const finished=group.filter(run=>!pending.has(run.status));
     const latest=finished[0];
     if (latest) {
@@ -51,18 +51,26 @@ export function returnRows(runs,seen) {
       const changed=!seen.has(outcomeKey(latest)) || recoveryIndex>=0;
       const title=run.kind==='sync'?'Project sync':visibleText(run.task);
       const state=recoveryIndex>=0?'recovered':changed||blocked.has(run.status)?run.status:'latest '+run.status;
-      rows.push({id:run.id,kind:'run',run,previous,latest,changed,ackIds:
+      rows.push({id:run.id,kind:'run',taskKey,run,previous,latest,changed,ackIds:
         // Reading the summary covers this task's older changes as well.
         finished.filter(r=>r.sequence<=latest.sequence).map(outcomeKey),
         headline:title+' · '+state});
     }
     const running=group[0];
-    if (pending.has(running.status)) rows.push({id:running.id,kind:'run',run:running,changed:false,
+    if (pending.has(running.status)) rows.push({id:running.id,kind:'run',taskKey,run:running,changed:false,
       headline:visibleText(running.task)+' · '+running.status});
   }
   return rows.sort((a,b)=>Number(blocked.has(b.run.status))-Number(blocked.has(a.run.status))
     || Number(b.changed)-Number(a.changed) || b.run.sequence-a.run.sequence);
 }
+export function selectedCard(rows, choice) {
+  if (!choice) return rows[0];
+  const exact = rows.find(row => row.kind === choice.kind && row.id === choice.id);
+  if (exact || choice.kind !== 'run') return exact;
+  const wasPending = pending.has(choice.run.status);
+  return rows.find(row => row.taskKey === choice.taskKey && pending.has(row.run.status) === wasPending);
+}
+
 const seenDir=()=>join(dataRoot(),'brief-seen');
 const marker=id=>createHash('sha256').update(id).digest('hex');
 export async function seenIds(runs) {
