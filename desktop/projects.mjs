@@ -860,7 +860,7 @@ export function Projects(props) {
         // Only the recovery renderer can establish a match across a complete sequence.
         const unverified = event.phase === 'Saved file restored';
         const phase = unverified ? 'Restore not verified' : event.phase;
-        add(phase + ' · ' + new Date(event.time).toLocaleTimeString(), 'label');
+        add(phase + ' · ' + new Date(event.time).toISOString().slice(11, 19) + ' UTC', 'label');
         if (!unverified && event.detail) add(event.detail);
       }
     } else if (app) {

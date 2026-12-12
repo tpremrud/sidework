@@ -159,7 +159,8 @@ def damaged_events(home, width, height):
         os.write(fd, b"l")
         see("Invalid event")
         os.write(fd, b"\x1b[F")
-        assert "Restore not verified" in see("End of log")
+        bottom = see("End of log")
+        assert "Restore not verified · 07:05:00 UTC" in " ".join(bottom.split()), bottom
         os.write(fd, b"\x1b[H")
         see("Invalid event")
         os.write(fd, b"\x1b")
