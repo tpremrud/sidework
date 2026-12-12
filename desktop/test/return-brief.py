@@ -162,7 +162,28 @@ def similar_regions(home, width, height):
         print(f"PASS {width}×{height} · project region remains readable")
 
 
+def wide_answer(home, width, height):
+    app, library = home / "app", home / "library"
+    fixture(app, library)
+    path = library / "runs.json"
+    row = json.loads(path.read_text())[6]
+    answer = "結果" * 8 + "通過"
+    path.write_text(json.dumps([dict(row, result=answer)]))
+    with helpers["terminal"](app, library, width, height) as fd:
+        see, press = helpers["controls"](fd, width, height)
+        summary = see("結果", "Enter View result")
+        assert "› Wall contact" in summary and answer in "".join(summary.split()), summary
+        detail = press(b"\r", "結果", "l run history")
+        assert answer in "".join(detail.split()), detail
+        if height >= 18:
+            assert "release-candidate" in detail, detail
+        print(f"PASS {width}×{height} · wide result stays complete beside a long chat")
+
+
 if __name__ == "__main__":
+    for size in [(34, 9), (34, 18), (95, 28)]:
+        with tempfile.TemporaryDirectory() as directory:
+            wide_answer(Path(directory), *size)
     for size in [(34, 18), (95, 28)]:
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory), *size)

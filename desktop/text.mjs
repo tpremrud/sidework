@@ -2,18 +2,31 @@ import stringWidth from 'string-width';
 
 const graphemes = new Intl.Segmenter();
 
-// Materialize lines before clipping so long URLs remain readable in a narrow pane.
-export function wrapParagraph(text, width) {
+// Ink can only clip what fits on one row. Split on terminal cells before handing it a row.
+export function wrapParagraph(text, width, limit = Infinity) {
   const columns = Math.max(1, width);
+  if (text.length <= columns && stringWidth(text) <= columns) return [text];
   const lines = [];
-  let rest = text;
-  while (rest.length > columns) {
-    const space = rest.lastIndexOf(' ', columns);
-    const end = space > 0 ? space : columns;
-    lines.push(rest.slice(0, end));
-    rest = rest.slice(end).trimStart();
+  let line = '', used = 0;
+  for (const {segment} of graphemes.segment(text)) {
+    const cells = stringWidth(segment);
+    if (line && used + cells > columns) {
+      const space = segment === ' ' ? line.length : line.lastIndexOf(' ');
+      const end = space > 0 ? space : line.length;
+      const full = line.slice(0, end);
+      if (lines.length + 1 === limit) {
+        lines.push(rowText(full.trimEnd() + '…', columns));
+        return lines;
+      }
+      lines.push(full);
+      line = line.slice(end).trimStart();
+      used = stringWidth(line);
+    }
+    if (!line && lines.length && !segment.trim()) continue;
+    line += segment;
+    used += cells;
   }
-  lines.push(rest);
+  if (line || !lines.length) lines.push(line);
   return lines;
 }
 

@@ -2,7 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import stringWidth from 'string-width';
 import {returnRows, selectedCard, resultCard} from '../brief-data.mjs';
-import {middleText} from '../text.mjs';
+import {middleText, wrapParagraph} from '../text.mjs';
+
+test('word wrapping keeps complete terminal cells, including the final verdict', () => {
+  for (const sample of ['結果'.repeat(8)+'通過', 'e\u0301'.repeat(34), '👩‍💻'.repeat(19), '✅'.repeat(32)]) {
+    for (const width of [7, 26, 30, 91]) {
+      const lines = wrapParagraph(sample, width);
+      assert.equal(lines.join(''), sample);
+      assert.ok(lines.every(line => stringWidth(line) <= width && !/^[\p{M}\u200d]|\u200d$/u.test(line)));
+      const preview = wrapParagraph(sample, width, 2);
+      assert.equal(preview.length, Math.min(2, lines.length));
+      if (lines.length > 2) assert.ok(preview[1].endsWith('…') && stringWidth(preview[1]) <= width);
+      else assert.deepEqual(preview, lines);
+    }
+  }
+  assert.deepEqual(wrapParagraph('one two three', 7), ['one two', 'three']);
+  assert.deepEqual(wrapParagraph('one two three', 4, 2), ['one', 'two…']);
+});
+
 function run(id,status,sequence,kind='check',task='Right-wall test') {
   return {id,status,sequence,kind,project:'Snake',task};
 }

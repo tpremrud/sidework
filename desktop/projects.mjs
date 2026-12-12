@@ -816,7 +816,8 @@ export function Projects(props) {
     }
     else if(!busy&&(input==='c'||input==='r'))prepare(input==='c'?'collect':'replay');
   },{isActive:active && !props.delegated});
-  const lines=[];let selectedLine=0;
+  const lines=[];
+  let selectedLine = 0, selectedStart = Infinity;
   const add=(v,kind)=>{for(const text of wrapParagraph(visibleText(v),Math.max(1,width)))lines.push({text,kind});};
   if (loading || props.delegated) {
     add('Opening projects…', 'muted');
@@ -965,7 +966,8 @@ export function Projects(props) {
         headline = 'Django · Incomplete' + (selected ? '' : ' · '+newestResearch.checked+'/'+newestResearch.total);
       }
       const prefix = selected ? '› ' : entry.changed ? '  • ' : '  ';
-      const result = entry.run && resultHeading(entry, selected ? report : null, width - prefix.length, selected);
+      const result = entry.run && resultHeading(entry, selected ? report : null, width - prefix.length, selected && height >= 8);
+      if (selected && result) selectedStart = lines.length;
       const text = result?.text ?? headline;
       lines.push({text:rowText(prefix+text,width),kind:selected?'selected':undefined,ackIds:entry.changed?entry.ackIds:[]});
       if (result?.extra) add(result.extra, 'label');
@@ -974,13 +976,7 @@ export function Projects(props) {
           add(newestResearch.checked+' of '+newestResearch.total+' sources checked');
         }
         if (card) {
-          const finding = card.outcome;
-          const preview = wrapParagraph(finding.slice(0, width * 2 + 1), width);
-          lines.push({text:preview[0]});
-          if (preview.length > 1) {
-            const more = preview.length > 2 || finding.length > width * 2 + 1;
-            lines.push({text:more ? preview[1].slice(0, width - 1).trimEnd()+'…' : preview[1]});
-          }
+          for (const text of wrapParagraph(card.outcome, width, 2)) lines.push({text});
         }
       }
       if (entry.run) {
@@ -1015,8 +1011,11 @@ export function Projects(props) {
       if (current.kind === 'missing') feedback.push('↑↓ select another project');
       else if (appPending) feedback.push('Enter View progress');
       else feedback.push((card?.action.key ?? 'Enter') + ' ' + action);
-      if (canLink) feedback.push('l run history');
-      feedback.push('a add app');
+      if (canLink && height < 8) feedback.push('l run history · a add app');
+      else {
+        if (canLink) feedback.push('l run history');
+        feedback.push('a add app');
+      }
     }
     if (detail && current.kind === 'setup') feedback.push('Enter Recheck local files');
     if (detail && current.kind === 'recorded' && !panel) {
@@ -1029,7 +1028,7 @@ export function Projects(props) {
     if (detail && appPending && !panel && !notice) feedback.push('Request in progress…');
     for (const action of detailActions) {
       feedback.push(action.key + ' ' + action.label);
-      if (action.key === 'g' && bound?.label) feedback.push(rowText(visibleText(bound.label), width));
+      if (action.key === 'g' && bound?.label && height >= 8) feedback.push(rowText(visibleText(bound.label), width));
     }
     if(panel==='chats') {
       if (chats?.length > 1) feedback.push('↑↓ select a chat');
@@ -1046,7 +1045,9 @@ export function Projects(props) {
   const footer=feedback.flatMap(text=>wrapParagraph(visibleText(text),width)).slice(1-height);
   const space=height-footer.length;
   const last=Math.max(0,lines.length-space);
-  const start=detail&&panel!=='chats'?Math.min(scroll,last):Math.max(0,selectedLine-space+1);
+  // Keep the answer above its metadata even at the minimum supported height.
+  const start = detail && panel !== 'chats' ? Math.min(scroll, last)
+    : Math.min(selectedStart, Math.max(0, selectedLine - space + 1));
   const shown=lines.slice(start,start+space);
   const shownIds=shown.flatMap(line=>line.ackIds||[]).join('|');
   useEffect(()=>{
