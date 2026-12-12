@@ -115,7 +115,7 @@ async function run() {
   }
   const {ARCHIL_REGION, ARCHIL_DISK_ID} = process.env;
   let stage = 'configure Archil credentials, region, Disk and SDK';
-  let sandbox, tunnel, archil, errored = false;
+  let sandbox, tunnel, archil, disk, errored = false;
   // Capture the recorded name even if the manifest changed since launch.
   const name = action === 'stop' && state.sandboxName ? state.sandboxName
     : 'sw-app-' + hash(state.owner + '\n' + app.image).slice(0, 20);
@@ -151,22 +151,30 @@ async function run() {
     verifySandbox(sandbox, state.sandboxId);
     assert.equal(sandbox.status, 'stopped');
   }
-  async function observeSave(restoring = false) {
-    if (!app.saveFile) return;
-    const file = quote(remoteSave + '/' + app.saveFile);
-    const result = await sandbox.exec('if test -f ' + file + '; then sha256sum -- ' + file + '; fi', opts);
+  async function readDigest(target, folder) {
+    const file = quote(folder + '/' + app.saveFile);
+    const result = await target.exec('if test -f ' + file + '; then test "$(realpath -- ' +
+      file + ')" = ' + file + ' && sha256sum < ' + file + '; fi', target === sandbox ? opts : undefined);
     assert.equal(result.exitCode, 0, 'Could not inspect saved file on Disk');
-    const digest = result.stdout.trim().split(/\s+/)[0];
+    if (!result.stdout.trim()) return;
+    assert.match(result.stdout.trim(), /^[a-f0-9]{64}  -$/);
+    return result.stdout.slice(0, 64);
+  }
+  async function observeSave(mode) {
+    if (!app.saveFile) return;
+    const restoring = mode === 'restore';
+    const digest = mode === 'stopped'
+      ? await readDigest(disk, '/mnt/archil/' + subdirectory)
+      : await readDigest(sandbox, remoteSave);
     if (!digest) {
       assert.ok(!state.saveDigest, 'Previously verified save is missing');
       return;
     }
-    assert.match(digest, /^[a-f0-9]{64}$/);
     const prior = state.saveDigest;
-    if (restoring && prior && prior !== digest) throw new Error('Saved file changed while stopped');
+    if (restoring && prior !== digest) throw new Error('Saved file changed while stopped');
     if (prior === digest && !restoring) return;
     const detail = app.saveFile + ' · SHA-256 ' + digest;
-    if (restoring && prior) {
+    if (restoring) {
       await record('Save checked before launch', detail, undefined, digest);
       return digest;
     }
@@ -188,6 +196,11 @@ async function run() {
       throw new Error('Use the original Disk and region for this app');
     }
     if (action === 'open' && state.writer) throw new Error('A previous sandbox may still be running');
+    const previousId = state.sandboxId;
+    const priorSave = state.events.findLast(event => event?.sha256);
+    if (action === 'open' && priorSave && priorSave.sha256 !== state.saveDigest) {
+      throw new Error('Saved file receipt is inconsistent');
+    }
     const existing = await findSandbox();
     if (action === 'stop') {
       assert.ok(existing, 'Could not confirm the recorded sandbox');
@@ -198,19 +211,20 @@ async function run() {
     state.diskId = ARCHIL_DISK_ID;
     state.region = ARCHIL_REGION;
     if (stopRequested()) return;
-    let disk;
-    if (!existing) {
+    if (!existing || app.saveFile) {
       stage = 'prepare the app data directory';
       disk = await archil.disks.get(ARCHIL_DISK_ID);
       assert.equal(disk.id, ARCHIL_DISK_ID);
-      if (firstOpen) {
+      if (firstOpen && !state.directoryReady) {
+        assert.ok(!existing);
         const made = await disk.exec('mkdir -p -- /mnt/archil/sidework/apps && mkdir -- ' +
           quote('/mnt/archil/' + subdirectory));
         assert.equal(made.exitCode, 0, 'Could not reserve a new Disk directory');
+        state.directoryReady = true;
+        await publish(statePath, state);
       }
-    } else {
-      assert.ok(!firstOpen);
     }
+    assert.ok(!existing || !firstOpen);
     if (stopRequested()) return;
     // Leave a durable claim across a crash or an ambiguous create response.
     state.sandboxName = name;
@@ -226,6 +240,7 @@ async function run() {
       sandbox = existing;
       await sandbox.start();
       verifySandbox(sandbox, state.sandboxId);
+      assert.equal(sandbox.status, 'running');
       await record('Sandbox restarted', 'Same sandbox and app data directory');
     } else {
       stage = 'create the private sandbox';
@@ -236,6 +251,8 @@ async function run() {
       });
       sandbox = verifySandbox(created);
       state.sandboxId = sandbox.id;
+      assert.notEqual(sandbox.id, previousId);
+      assert.equal(sandbox.status, 'running');
       await record('Sandbox launched', 'Private sandbox ' + name + ' with a project-scoped Disk mount');
     }
     if (stopRequested()) return;
@@ -249,7 +266,7 @@ async function run() {
     }
     if (stopRequested()) return;
     stage = 'check the save on the mounted Disk';
-    const restored = await observeSave(true);
+    const restored = await observeSave('restore');
     if (stopRequested()) return;
     stage = 'start the app and reach its declared port';
     await sandbox.run(app.command, {
@@ -269,7 +286,12 @@ async function run() {
     }
     assert.ok(ready, 'App did not respond through the private tunnel');
     if (stopRequested()) return;
-    if (restored) await record('Saved file restored', app.saveFile + ' · SHA-256 ' + restored, undefined, restored);
+    if (restored) {
+      stage = 'confirm the save after startup';
+      assert.equal(await readDigest(sandbox, remoteSave), restored);
+      if (stopRequested()) return;
+      await record('Saved file restored', app.saveFile + ' · SHA-256 ' + restored, undefined, restored);
+    }
     state.url = tunnel.url;
     await record('Private preview opened', 'Ready for play through the local tunnel', 'running');
     notifyUI({type: 'preview-ready', url: state.url});
@@ -283,12 +305,12 @@ async function run() {
       }
       await delay(300);
     }
-    await observeSave();
   } catch (error) {
     errored = true;
     state.url = null;
     let message = 'Could not ' + stage + '.';
     if (error.message === 'Use the original Disk and region for this app' ||
+        error.message === 'Saved file receipt is inconsistent' ||
         error.message === 'Saved file changed while stopped' ||
         error.message === 'Previously verified save is missing') message = error.message + '.';
     else if (error.message === 'A previous sandbox may still be running') message = 'Stop unconfirmed. Retry Stop app before opening.';
@@ -310,8 +332,18 @@ async function run() {
       if (sandbox) {
         await stopSandbox();
         delete state.writer;
+        const wasRunning = state.status === 'running';
+        if (wasRunning) {
+          try {
+            await observeSave('stopped');
+          } catch {
+            errored = true;
+            process.exitCode = 1;
+            await record('Preview unavailable', 'Could not verify the final save on Disk.', 'error');
+          }
+        }
         await record('Sandbox stopped', 'Archil confirmed stopped', errored ? 'error' : 'stopped',
-          !errored && action === 'open' ? state.saveDigest : undefined);
+          wasRunning && !errored ? state.saveDigest : undefined);
       } else if (!errored) {
         await record('Open cancelled', 'No sandbox started', 'stopped');
       }

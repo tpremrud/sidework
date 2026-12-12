@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
+import {createHash} from 'node:crypto';
 import {fork} from 'node:child_process';
 import {mkdtemp, mkdir, readFile, realpath, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -61,7 +62,7 @@ async function counter(t) {
     assert.equal(await call.ended, 1);
     assert.equal((await state()).status, 'error');
   }
-  return {root, tmp, invoke, address, state, toggle, operations, rejectOpen};
+  return {root, tmp, dir: app.dir, invoke, address, state, toggle, operations, rejectOpen};
 }
 
 test('reuse a running preview, stop it, and resume the saved app in another process', {timeout: 30_000}, async t => {
@@ -215,4 +216,71 @@ test('a new sandbox checks the stopped save before launch and keeps both IDs', {
   assert.equal(await second.ended, 0);
   assert.notEqual((await state()).saveDigest, before.sha256);
   assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop', 'create', 'run', 'stop']);
+});
+
+test('a dropped digest cannot turn a changed save into a first save', {timeout: 15_000}, async t => {
+  const {tmp, dir, invoke, address, state, rejectOpen, operations} = await counter(t);
+  const first = invoke('open');
+  await fetch(await address(first), {method: 'POST'});
+  await invoke('stop').ended;
+  await first.ended;
+  const damaged = await state();
+  delete damaged.saveDigest;
+  await writeFile(join(dir, 'state.json'), JSON.stringify(damaged));
+  await writeFile(join(tmp, 'save.txt'), '0');
+  await rejectOpen();
+  assert.equal((await operations()).filter(op => op === 'run').length, 1);
+});
+
+test('the stopped digest covers a write completed during shutdown', {timeout: 15_000}, async t => {
+  const {invoke, address, state, toggle} = await counter(t);
+  await toggle('write-on-stop');
+  const first = invoke('open');
+  await fetch(await address(first), {method: 'POST'});
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 0);
+  assert.equal((await state()).saveDigest, createHash('sha256').update('2').digest('hex'));
+  const second = invoke('open');
+  assert.equal(await (await fetch(await address(second))).text(), '2');
+  await invoke('stop').ended;
+  assert.equal(await second.ended, 0);
+});
+
+test('a failed sandbox reply cannot start the app', {timeout: 15_000}, async t => {
+  const {toggle, rejectOpen, operations} = await counter(t);
+  await toggle('failed');
+  await rejectOpen();
+  assert.ok(!(await operations()).includes('run'));
+});
+
+test('a create reply reusing the retired ID is rejected', {timeout: 15_000}, async t => {
+  const {tmp, invoke, address, state, rejectOpen, operations} = await counter(t);
+  const first = invoke('open');
+  await address(first);
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 0);
+  await rm(join(tmp, 'resource.json'));
+  await writeFile(join(tmp, 'repeated-id'), (await state()).sandboxId);
+  await rejectOpen();
+  assert.equal((await operations()).filter(op => op === 'run').length, 1);
+});
+
+test('cancelling during directory creation keeps the exclusive reservation for retry', {timeout: 15_000}, async t => {
+  const {invoke, address, toggle, operations} = await counter(t);
+  await toggle('hold-mkdir');
+  const opening = invoke('open');
+  for (let i = 0; i < 100; i++) {
+    await delay(20);
+    if ((await operations().catch(() => [])).includes('mkdir')) break;
+  }
+  assert.equal((await operations()).at(-1), 'mkdir');
+  await invoke('stop').ended;
+  await toggle('hold-mkdir', false);
+  assert.equal(await opening.ended, 0);
+  await toggle('occupied');
+  const next = invoke('open');
+  await address(next);
+  await invoke('stop').ended;
+  assert.equal(await next.ended, 0);
+  assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop']);
 });

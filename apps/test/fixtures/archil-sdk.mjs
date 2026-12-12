@@ -44,6 +44,7 @@ class Sandbox {
     server = null;
     await log('stop');
     if (await flag('block-stop')) throw new Error('stop failed');
+    if (await flag('write-on-stop')) await writeFile(save, '2');
     await this.persist('stopped');
   }
 
@@ -66,15 +67,25 @@ class Sandbox {
       await log('reading');
       while (await flag('hold-read')) await new Promise(resolve => setTimeout(resolve, 10));
     }
-    const data = await readIfPresent(save);
-    const stdout = data === null ? '' : createHash('sha256').update(data).digest('hex') + ' save.txt';
-    return {exitCode: 0, stdout};
+    return checksum();
   }
+}
+
+async function checksum() {
+  const data = await readIfPresent(save);
+  const stdout = data === null ? '' : createHash('sha256').update(data).digest('hex') + '  -';
+  return {exitCode: 0, stdout};
 }
 
 export class Archil {
   disks = {get: async id => ({id, exec: async command => {
+    if (command.includes('sha256sum')) {
+      assert.match(command, /\/mnt\/archil\/sidework\/apps\/[a-f0-9]{24}\/save.txt/);
+      assert.equal(JSON.parse(await readFile(resource)).status, 'stopped');
+      return checksum();
+    }
     await log('mkdir');
+    while (await flag('hold-mkdir')) await new Promise(resolve => setTimeout(resolve, 10));
     const exclusive = /mkdir -- /.test(command);
     return {exitCode: exclusive && await flag('occupied') ? 1 : 0};
   }})};
@@ -89,9 +100,10 @@ export class Archil {
       await log('create');
       if (await flag('lost-create')) throw new Error('unknown disposition');
       assert.match(mounts[0].subdirectory, /^sidework\/apps\/[a-f0-9]+$/);
-      const sandbox = new Sandbox({id: 'sbx-' + randomUUID(), name, labels, memSizeMiB,
+      const sandbox = new Sandbox({id: await flag('repeated-id') || 'sbx-' + randomUUID(), name, labels, memSizeMiB,
         mounts: mounts.map(({disk, ...mount}) => ({...mount, diskId: disk.id, readOnly: false}))});
-      await sandbox.persist('running');
+      assert.equal(memSizeMiB, 1024);
+      await sandbox.persist(await flag('failed') ? 'failed' : 'running');
       return sandbox;
     },
   };
