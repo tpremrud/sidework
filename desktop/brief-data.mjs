@@ -107,6 +107,7 @@ export function selectedCard(rows, choice) {
   if (!choice) return rows[0];
   const exact = rows.find(row => row.kind === choice.kind && row.id === choice.id);
   if (choice.kind === 'app' && exact?.version !== choice.version) return;
+  if (choice.kind === 'snake' && exact?.root !== choice.root) return;
   if (exact || choice.kind !== 'run') return exact;
   const wasPending = pending.has(choice.run.status);
   return rows.find(row => row.taskKey === choice.taskKey && pending.has(row.run.status) === wasPending);

@@ -254,6 +254,7 @@ async function snakePreview() {
   try {
     const record = JSON.parse(await readFile(join(dataRoot(), 'snake-preview.json'), 'utf8'));
     if (record?.project !== 'Snake' || typeof record.status !== 'string' ||
+        typeof record.root !== 'string' || !isAbsolute(record.root) ||
         readEvents(record.events, 'time').invalidEvents) {
       throw new Error('Invalid preview');
     }
@@ -361,7 +362,7 @@ export function Projects(props) {
   const researchRow={id:'research',kind:'research',action:liveResearch ? 'View result' : 'View instructions',headline:liveResearch?
     (liveResearch.status==='ready'?(liveResearch.runId?'Django eligibility · '+eligible(liveResearch):'Django sources collected'):
       'Django · '+liveResearch.status+' · '+liveResearch.checked+' of '+liveResearch.total+' sources checked'):'Django · Collect sources'};
-  const previews = snake ? [{id:'snake-preview',kind:'snake',headline:'Snake game · '+snake.status}] : [];
+  const previews = snake ? [{id:'snake-preview',kind:'snake',root:snake.root,headline:'Snake game · '+snake.status}] : [];
   const appRows = apps.map(app => {
     const status = {stopped:'Stopped', starting:'Starting', running:'Running',
       error:'Unavailable', ready:'Ready'}[app.status] || 'Checking';
@@ -403,17 +404,18 @@ export function Projects(props) {
   const index=rows.indexOf(selected);
   const row=current?.run;
   const isSnake = current.kind === 'snake';
+  const sameSnake = isSnake && selected.kind !== 'missing' && snake && current.root === snake.root;
   const isApp = current.kind === 'app';
   const app = isApp ? apps.find(item => item.id === current.appId) : null;
   const changedRegistration = isApp && (!app || selected.kind === 'missing' || current.version !== app.version);
   const appPending = app && pendingIds.has(app.id);
-  const currentProject = isApp && !changedRegistration ? current.id : isSnake ? snake?.project : row?.project;
-  const projectRoot = isApp ? app?.root : isSnake ? snake?.root : row?.root;
-  const canLink = current.kind === 'run' || isSnake || isApp;
+  const currentProject = isApp && !changedRegistration ? current.id : sameSnake ? snake.project : row?.project;
+  const projectRoot = isApp ? app?.root : sameSnake ? snake.root : row?.root;
+  const canLink = current.kind === 'run' || sameSnake || isApp;
   useEffect(() => {
     const launch = snakeLauncher.current;
-    if (launch && foregroundSnake.current === launch && snake?.url) openSnake(snake.url);
-  }, [snake?.url]);
+    if (sameSnake && launch && foregroundSnake.current === launch && snake.url) openSnake(snake.url);
+  }, [sameSnake, snake?.url]);
 
   async function openSnake(address) {
     if (snakeBrowser.current) return;
@@ -433,15 +435,25 @@ export function Projects(props) {
     }
   }
 
-  function playSnake() {
-    if (snake?.url) return openSnake(snake.url);
-    if (!snake || snakeLauncher.current) return;
+  async function playSnake() {
+    if (!sameSnake || snakeBrowser.current || (snakeLauncher.current && !snake.url)) return;
+    const request = {};
+    foregroundSnake.current = request;
+    const saved = await snakePreview().catch(() => null);
+    if (foregroundSnake.current !== request) return;
+    if (!saved || saved.root !== current.root || saved.url !== snake.url) {
+      foregroundSnake.current = null;
+      setSnake(saved);
+      setNotice('Preview changed. Check the current game.');
+      return;
+    }
+    if (saved.url) return openSnake(saved.url);
     if (!process.env.SNAKE_PREVIEW_LAUNCHER) {
+      foregroundSnake.current = null;
       setNotice('Start the private preview with the Snake launcher.');
       return;
     }
-    const request = {};
-    snakeLauncher.current = foregroundSnake.current = request;
+    snakeLauncher.current = request;
     setNotice('Starting the private preview…');
     execFile(process.env.SNAKE_PREVIEW_LAUNCHER, ['play'], {timeout:340_000}, error => {
       snakeLauncher.current = null;
@@ -674,7 +686,7 @@ export function Projects(props) {
         setPanel('chats');
       }});
     }
-    if (isSnake && snake) detailActions.push({key:'p', label:'play Snake', run:playSnake});
+    if (sameSnake) detailActions.push({key:'p', label:'play Snake', run:playSnake});
   }
 
   useInput((input,key)=>{
@@ -893,6 +905,9 @@ export function Projects(props) {
         add(lastEvent.detail || lastEvent.phase);
       }
     }
+  }else if (detail && isSnake && !sameSnake) {
+    add('Preview unavailable', 'title');
+    add(snake ? 'Choose Snake again in Projects.' : 'Esc to choose a project.');
   }else if(detail&&isSnake){
     add('Snake game','title');
     add(snake?.status || 'Preparing the preview','label');

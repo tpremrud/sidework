@@ -352,6 +352,39 @@ echo "$1 done" >> "$SIDEWORK_DATA_DIR/calls"
         print(f"PASS {width}×{height} · pending split and play survive a history round trip")
 
 
+def replaced_preview(home, width, height):
+    app, library, _ = fixture(home, True)
+    path, calls = library / "snake-preview.json", library / "calls"
+    calls.touch()
+    original = json.loads(path.read_text())
+    other = home / "other"
+    other.mkdir()
+    replacement = dict(original, root=str(other), status="Playable", url="http://127.0.0.1:4567/")
+    with terminal(app, library, width, height) as fd:
+        see, press = first["HELPERS"]["controls"](fd, width, height)
+        see("› Snake game")
+        press(b"\r", "p play Snake", "Release notes")
+        path.unlink()
+        see("Preview unavailable")
+        path.write_text(json.dumps(replacement))
+        stale = see("Preview unavailable", "Choose Snake again")
+        assert "p play" not in stale and "g link" not in stale
+        os.write(fd, b"p")
+        time.sleep(.3)
+        assert not calls.read_text(), calls.read_text()
+        press(b"\x1b", "› Selection unavailable", "Snake game")
+        press(b"j", "› Snake game")
+        press(b"\r", "p play Snake", "Playable")
+        press(b"p", "Opened private Snake preview.")
+        assert calls.read_text().splitlines() == ["browser"]
+        path.write_text(json.dumps(original))
+        see("Preview unavailable")
+        os.write(fd, b"p")
+        time.sleep(.2)
+        assert calls.read_text().splitlines() == ["browser"]
+        print(f"PASS {width}×{height} · removed and replaced legacy preview requires reselection")
+
+
 def grouped_edits(home, width, height):
     app, library, binding = fixture(home, False)
     binding.unlink()
@@ -577,6 +610,8 @@ if __name__ == "__main__":
             chat_link(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             delayed_reentry(Path(directory), *size)
+        with tempfile.TemporaryDirectory() as directory:
+            replaced_preview(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             grouped_edits(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
