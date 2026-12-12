@@ -5,7 +5,7 @@ import stat
 
 
 def check():
-    from archil import Archil
+    from archil import Archil, ExecMountSpec
 
     region = os.environ["ARCHIL_REGION"]
     disk_id = os.environ["SIDEWORK_ARCHIL_DISK_ID"]
@@ -20,8 +20,9 @@ def check():
             key = file.read().strip()
     if not key or any(c.isspace() for c in key):
         return "Check key"
+    mount = ExecMountSpec(disk_id, read_only=True)
     with Archil(api_key=key, region=region, timeout=15, max_throttle_wait=0) as client:
-        disk = client.disks.get(disk_id)
+        disk = client.disks.get(mount.disk)
         provider = disk.provider.lower() + "-"
         if (disk.id != disk_id or not region.startswith(provider)
                 or region not in (disk.region, provider + disk.region)):

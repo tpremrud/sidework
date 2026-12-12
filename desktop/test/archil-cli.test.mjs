@@ -47,6 +47,7 @@ test('after browser approval pin the new profile, then check the exact regional 
     ['--profile', profile.name, 'login'],
     ['--profile', profile.name, 'whoami'],
     ['--profile', profile.name, 'disk', 'list', '-o', 'json'],
+    ['--profile', profile.name, 'whoami'],
     ['--profile', profile.name, 'disk', 'get', disk.id, '-o', 'json'],
   ]);
 });
@@ -99,5 +100,17 @@ test('keep duplicate names distinct and reject a changed or unavailable Disk on 
     const {disks} = await cli.browse(personal);
     assert.deepEqual(disks.map(d=>d.id), ['dsk-abcd',disk.id]);
     await assert.rejects(cli.verify(personal, disks[1]), /Disk|region/);
+  }
+});
+
+test('stop before a shared Disk read if the same profile changes account or key after browsing', async () => {
+  for (const [label, suffix] of [['other', 'abcd'], ['demo', 'efgh'], ['demo', '']]) {
+    const replies = {};
+    const {cli, seen} = fixture(replies);
+    const {disks} = await cli.browse(personal);
+    replies.whoami = {stderr: '\n  Account  ' + label + '\n  Profile  personal\n  Region   ' + region +
+      (suffix ? '\n  Key      …' + suffix : '') + '\n'};
+    await assert.rejects(cli.verify(personal, disks[0]), /changed|reply/);
+    assert.ok(!seen.flat().includes('get'));
   }
 });

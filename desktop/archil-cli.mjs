@@ -1,5 +1,5 @@
 import {execFile} from 'node:child_process';
-import {randomBytes} from 'node:crypto';
+import {createHash, randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
 const cli = fileURLToPath(new URL('../apps/node_modules/disk/dist/archil-cli.mjs', import.meta.url));
@@ -67,10 +67,16 @@ function identity(stderr, profile) {
   if (fields.get('Profile') !== profile.name || fields.get('Region') !== profile.region) {
     throw new SetupError('Profile or region changed. Choose again.');
   }
-  return displayName(fields.get('Account'), 'Label unavailable');
+  if (!/^…\S{4}$/u.test(fields.get('Key'))) throw new SetupError('Unexpected key reply. Check the profile.');
+  return {
+    account: displayName(fields.get('Account'), 'Label unavailable'),
+    fingerprint: createHash('sha256').update(stderr.trimEnd()).digest('hex'),
+  };
 }
 
 export function archilCli({env = process.env, run = (args, signal) => invoke(env, args, signal)} = {}) {
+  const identities = new WeakMap();
+
   async function profiles(signal) {
     const conflict = ['ARCHIL_API_KEY', 'ARCHIL_PROFILE', 'ARCHIL_BASE_URL', 'ARCHIL_CONSOLE_URL',
       'ARCHIL_DISK_CONFIG_DIR'].find(key => env[key] !== undefined);
@@ -114,16 +120,19 @@ export function archilCli({env = process.env, run = (args, signal) => invoke(env
     },
     async browse(profile, signal) {
       const command = await checked(profile, signal);
-      const account = identity((await command('whoami')).stderr, profile);
+      const {account, fingerprint} = identity((await command('whoami')).stderr, profile);
       const rows = json((await command('disk', 'list', '-o', 'json')).stdout);
       if (!Array.isArray(rows)) throw new SetupError('Unreadable Disk list. Try again.');
       const disks = rows.map(raw => readDisk(raw, profile.region));
       if (new Set(disks.map(d => d.id)).size !== disks.length) throw new SetupError('Duplicate Disk IDs. Refresh the list.');
+      for (const disk of disks) identities.set(disk, fingerprint);
       return {account, disks};
     },
     async verify(profile, disk, signal) {
       if (!isDiskId(disk.id) || !disk.available) throw new SetupError('Choose an available Disk.');
       const command = await checked(profile, signal);
+      const {fingerprint} = identity((await command('whoami')).stderr, profile);
+      if (identities.get(disk) !== fingerprint) throw new SetupError('Profile changed. Choose again.');
       const result = await command('disk', 'get', disk.id, '-o', 'json');
       const found = readDisk(json(result.stdout), profile.region);
       if (found.id !== disk.id || found.region !== disk.region || found.organization !== disk.organization || !found.available) {

@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Box, Text, useApp, useInput} from 'ink';
-import {archilCli, displayName, regions, SetupError} from './archil-cli.mjs';
+import {archilCli, displayName, SetupError} from './archil-cli.mjs';
 import {checkRunners, keySource, privateDisks} from './archil-runners.mjs';
 import {lastDisk, rememberDisk} from './archil-selection.mjs';
 import {rowText, wrapParagraph} from './text.mjs';
@@ -168,7 +168,7 @@ export function ArchilSetup({width, height, onClose, onSwitch}) {
   const [page, setPage] = useState(home);
   const pending = useRef(null);
   const {exit} = useApp();
-  const cli = archilCli();
+  const [cli] = useState(archilCli);
   useEffect(() => () => pending.current?.abort(), []);
 
   async function request(title, action, browser = false) {

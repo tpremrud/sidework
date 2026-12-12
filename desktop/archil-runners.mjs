@@ -78,7 +78,8 @@ async function checkApp() {
   }
   if (!apiKey || /\s/.test(apiKey)) return 'Check key';
   const {Archil} = await import('../apps/node_modules/disk/dist/index.mjs');
-  await import('../apps/node_modules/disk/dist/tunnel.mjs');
+  const {forwardPort} = await import('../apps/node_modules/disk/dist/tunnel.mjs');
+  if (typeof Archil !== 'function' || typeof forwardPort !== 'function') return 'Missing SDK';
   const client = new Archil({apiKey, region:ARCHIL_REGION});
   const disk = readDisk(await client.disks.get(ARCHIL_DISK_ID), ARCHIL_REGION);
   if (disk.id !== ARCHIL_DISK_ID) return 'Wrong Disk';

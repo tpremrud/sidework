@@ -50,14 +50,16 @@ test('each real controller probe uses its own file and passes only matching meta
     copyFileSync(new URL('../' + file, import.meta.url), join(desktop,file));
   }
   const {checkRunners: check} = await import(pathToFileURL(join(desktop,'archil-runners.mjs')));
-  writeFileSync(join(sdk,'tunnel.mjs'), '');
+  const tunnel = join(sdk,'tunnel.mjs');
+  writeFileSync(tunnel, 'export function forwardPort() {}');
   writeFileSync(join(sdk,'index.mjs'), [
     'export class Archil { constructor({apiKey,region}) {',
     '  if (apiKey !== "app-test" || process.env.SIDEWORK_ARCHIL_DISK_ID) throw new Error("wrong key");',
     '  this.disks = {get: id => ({id,organization:"demo",region,provider:"aws",status:"available"})};',
     '} }',
   ].join('\n'));
-  writeFileSync(join(home, 'archil.py'), [
+  const archil = join(home, 'archil.py');
+  const client = [
     'import os, types',
     'class Archil:',
     '    def __init__(self, api_key, region, **opts):',
@@ -68,13 +70,21 @@ test('each real controller probe uses its own file and passes only matching meta
     '    def __exit__(self, *args): pass',
     '    def get(self, disk):',
     '        return types.SimpleNamespace(id=disk, provider="aws", region=self.region, status="available")',
-  ].join('\n'));
+  ].join('\n');
+  const mount = '\nclass ExecMountSpec:\n    def __init__(self, disk, read_only):\n        assert read_only\n        self.disk = disk\n';
+  writeFileSync(archil, client + mount);
   const env = {HOME: home, PATH:process.env.PATH, ARCHIL_DISK_ID:id, SIDEWORK_ARCHIL_DISK_ID:id,
     ARCHIL_REGION:region, SIDEWORK_ARCHIL_KEY_FILE:join(home,'app-key'), SIDEWORK_PYTHON:join(home,'python')};
   writeFileSync(env.SIDEWORK_PYTHON, '#!/bin/sh\nexec python3 -IB -c \'import runpy,sys,os; sys.path.insert(0,os.environ["HOME"]); runpy.run_path(sys.argv[1],run_name="__main__")\' "$2"\n', {mode:0o700});
   writeFileSync(env.SIDEWORK_ARCHIL_KEY_FILE,'app-test\n',{mode:0o600});
   writeFileSync(join(jobDir,'archil-api-key'),'job-test\n',{mode:0o600});
   assert.deepEqual(await check({id,region},undefined,env), {app:'Visible',job:'Visible'});
+  writeFileSync(archil, client);
+  assert.deepEqual(await check({id,region},undefined,env), {app:'Visible',job:'Missing SDK'});
+  writeFileSync(archil, client + mount);
+  writeFileSync(tunnel, '');
+  assert.deepEqual(await check({id,region},undefined,env), {app:'Missing SDK',job:'Visible'});
+  writeFileSync(tunnel, 'export function forwardPort() {}');
   writeFileSync(env.SIDEWORK_ARCHIL_KEY_FILE,'job-test');
   assert.deepEqual(await check({id,region},undefined,env), {app:'Check failed',job:'Visible'});
   const stop = AbortSignal.abort();
