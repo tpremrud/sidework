@@ -90,6 +90,9 @@ def serve(db, home, once, interval):
 
 
 def main():
+    if sys.argv[1:2] == ["experiment"]:
+        from experiment_cli import command
+        return command(sys.argv[2:], home_path())
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="cmd", required=True)
     for name in ["preview", "configure", "confirm"]:
