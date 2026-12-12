@@ -137,10 +137,37 @@ def distinguish(home, width, height, by_project):
         print(f"PASS {width}×{height} · 11 results, distinct {'projects' if by_project else 'tasks'}")
 
 
+def similar_regions(home, width, height):
+    app, library = home / "app", home / "library"
+    fixture(app, library)
+    path = library / "runs.json"
+    run = json.loads(path.read_text())[6]
+    projects = ["photo-processing-east-production-v2", "photo-processing-west-production-v2"]
+    path.write_text(json.dumps([dict(run, project=name, task="Export", id=f"export-{i}",
+                                     sequence=i, result="Converted", backend="archil")
+                                for i, name in enumerate(projects)]))
+    with helpers["terminal"](app, library, width, height) as fd:
+        def see(marker, project):
+            screen = helpers["read_frame"](fd, width, height, lambda f: marker in f and "Converted" in f)
+            selected = screen.split("› ", 1)[-1].split("• ", 1)[0]
+            assert project in "".join(selected.split()), screen
+
+        see("› Export", projects[1])
+        os.write(fd, b"j")
+        see("› Export", projects[0])
+        os.write(fd, b"\r")
+        see("Files checked", projects[0])
+        os.write(fd, b"l")
+        see("Run export-0", projects[0])
+        print(f"PASS {width}×{height} · project region remains readable")
+
+
 if __name__ == "__main__":
     for size in [(34, 18), (95, 28)]:
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory), *size)
+        with tempfile.TemporaryDirectory() as directory:
+            similar_regions(Path(directory), *size)
         for by_project in (False, True):
             with tempfile.TemporaryDirectory() as directory:
                 distinguish(Path(directory), *size, by_project)

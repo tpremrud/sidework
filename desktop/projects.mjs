@@ -222,7 +222,8 @@ function resultLines(card, project, width) {
   const stamp = card.provenance + ' · ' + when;
   const full = name + ' · ' + stamp;
   if (stringWidth(full) <= width) return [full];
-  return [middleText(name, width), stamp];
+  const projectName = stringWidth(name) <= width * 2 ? name : middleText(name, width);
+  return [projectName, stamp];
 }
 
 function eligible(r) {
@@ -826,6 +827,7 @@ export function Projects(props) {
     add(card.outcome);
     for (const line of resultLines(card, row.project, width)) add(line, 'muted');
     if (heading.fullTitle) add(heading.fullTitle);
+    if (stringWidth(visibleText(row.project)) > width * 2) add(visibleText(row.project));
     if (historyOpen) {
       add('Run history','label');
       if (report?.invalidEvents) add('Invalid event skipped.', 'label');
