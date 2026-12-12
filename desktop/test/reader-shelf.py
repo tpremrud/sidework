@@ -30,9 +30,34 @@ def explore(folder, w, h, hook=reader['HOOK']):
             if key:
                 os.write(fd, key)
             return reader['PTY']['read_frame'](fd, w, h, lambda frame: text in frame)
-        press(b'', 'Daily project brief')
-        press(b'\t', 'Reading list')
+        press(b'', 'h handoffs' if h == 9 else 'Daily project brief')
+        press(b'\t', 't topics' if h == 9 else 'Reading list')
         yield press
+
+
+def short_list(folder, w, h):
+    with explore(folder, w, h) as press:
+        press(b'j', 'Why stars')
+        listing = press(b'k', '› Apollo')
+        saved = press(b's', 'Reading state saved.')
+        assert '› ★ Apollo' in saved and 'o original' in saved, saved
+        for part in ('Reading list · Inbox', 'o original', 'd dismiss', 't topics'):
+            assert part in listing, listing
+        current = press(b'x', 'Reading list · Saved')
+        assert '› ★ Apollo' in current, current
+        opened = press(b'o', 'Opened original.')
+        assert '› ★ Apollo' in opened and (folder / 'opened').read_text() == EARTH, opened
+        press(b'd', 'Dismissed · x cycles lists')
+        press(b'x', 'Reading list · Read')
+        hidden = press(b'x', 'Reading list · Dismissed')
+        assert 'Apollo' in hidden and 'd restore' in hidden, hidden
+        press(b'd', 'Reading state saved.')
+        restored = press(b'x', 'Reading list · Inbox')
+        assert 'Apollo' in restored, restored
+        choices = press(b't', 'Followed interests')
+        assert 'daily' in choices and 't back' in choices, choices
+        press(b't', 'Reading list · Inbox')
+    print(f'PASS {w}×{h} · visible selection during save, open, dismiss, restore and topic switch')
 
 
 def compact(folder, w, h):
@@ -140,6 +165,8 @@ def wide_characters(folder, w, h):
 if __name__ == '__main__':
     errors = []
     with TemporaryDirectory() as tmp:
+        for w in (31, 34):
+            short_list(Path(tmp) / f'short-{w}', w, 9)
         for w in (31, 32, 33, 34):
             compact(Path(tmp) / f'compact-{w}', w, 12)
         for w, h in [(34, 18), (95, 28)]:

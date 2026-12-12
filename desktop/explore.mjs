@@ -559,7 +559,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     add('Followed interests','title');
     const action = subscription ? 'apply' : storedTopic ? 'resume' : 'follow';
     const shortcut = subscription ? 'u pause · ' : storedTopic ? '' : 'e edit · ';
-    add('↵ ' + action + ' · c cadence (' + cadence + ')', 'label');
+    const schedule = width < 29 ? 'c ' + cadence : 'c cadence (' + cadence + ')';
+    add('↵ ' + action + ' · ' + schedule, 'label');
     add(shortcut + 'a new · t back', 'quiet');
     pinned = Math.min(lines.length, Math.max(0, count - 1));
     for(const name of names){
@@ -568,16 +569,17 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     }
     if(subscription)add('Next collection '+new Date(subscription.due*1000).toLocaleString(),'quiet');
   }else{
-    add('Reading list · '+filter,'title');
+    const compact = count < 4 && Boolean(selected);
+    add(compact && inboxRoute ? filter + ' · i Inbox' : 'Reading list · ' + filter, 'title');
     for (const [index, text] of receipts.entries()) {
       if (inboxRoute && index === 0) add('i Inbox · ' + text, 'label');
       else add(text, 'quiet');
     }
-    pinned = Math.min(lines.length, Math.max(0, count - 3));
+    pinned = Math.min(lines.length, Math.max(0, count - (compact ? 2 : 3)));
     if (filter === 'Inbox' && quietBrief && receipts.length <= 2 && !savedPreview) add('No saved articles.', 'quiet');
     if (!entries.length) {
       add(filter === 'Saved' ? 'No saved articles.' : 'No articles here yet.','quiet');
-      add('Paste a link to start reading.','quiet');
+      add(width < 30 ? 'Paste a link to start.' : 'Paste a link to start reading.','quiet');
     }
     for (const item of entries) {
       const source = item.url === mutnovsky.url ? mutnovsky : readingFor(item.url);
@@ -597,6 +599,18 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       const included = width < 28 ? 'Readable' : 'Included · Readable';
       const availability = reading === earthrise ? included : reading ? 'Contents saved' : 'Link only';
       const stage = item.is_read ? 'Read' : 'Unread';
+      if (compact) {
+        // Leave the title in place when feedback takes the third row.
+        let status = reading ? stage : 'Link only';
+        if (item.url === article.url) status = 'Sample';
+        if (eligible && canRequest) status = 'f via Exa';
+        if (reading?.bodyHash && !reading.summary && filter !== 'Dismissed') {
+          status = summaryState === 'pending' ? 'Summarizing' : 'm summary';
+        }
+        if (count > 1) add(status + ' · o original', 'label');
+        marker = lines.length - 1;
+        continue;
+      }
       add(item.url === article.url ? 'Included sample · Readable' : availability+' · '+stage,'label');
       if (!reading) {
         const request = width < 28 ? 'o original · f via Exa' : 'o original · f text via Exa';
