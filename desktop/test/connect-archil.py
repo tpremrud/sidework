@@ -92,6 +92,16 @@ def run(app, root, integrated, width, height, capture=None):
         view('Choose profile', 'work', key=ENTER)
         os.write(fd, ENTER)
 
+    with patch.dict(os.environ, env, clear=True), terminal(app, library, width, height) as fd:
+        scenario.write_text('single')
+        open_setup()
+        os.write(fd, b'\x1b[200~\r\x1b[201~')
+        time.sleep(0.16)
+        assert not commands.exists()
+        view('› Sign in with browser', key=DOWN + b'\x1b[13u')
+        time.sleep(0.16)
+        assert not commands.exists(), 'Batched movement acted on a stale profile'
+
     # A second event in one input batch must not act on a pane we just left.
     for batch in [b'\t\x1b[98u', b'\t\x1b[13u', b'\x1b[27u\x1b[98u']:
         with patch.dict(os.environ, env, clear=True), terminal(app, library, width, height) as fd:
@@ -115,7 +125,7 @@ def run(app, root, integrated, width, height, capture=None):
         assert not commands.exists() and not saved.exists()
         view('Waiting for approval', key=b'b')
         view('Choose Disk', 'garden', 'market', 'demo', 'aws-us-east-1', label='disks')
-        view('› market', key=DOWN)
+        view('› market', key=DOWN + b'\x1b[13u')
         os.write(fd, ENTER)
         time.sleep(0.01)
         view('v Verify access', 'market', 'No compute', 'Old projects', key=ENTER, label='review')

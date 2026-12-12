@@ -94,6 +94,9 @@ test('each real controller probe uses its own file and passes only matching meta
   for (const variable of ['PYTHONHOME', 'PYTHONPATH']) {
     assert.deepEqual(await check({id,region},undefined,{...env,[variable]:home}), {app:'Timed out',job:'Runtime override'});
   }
+  for (const [value, app] of [['invalid','Runtime override'], ['0','Timed out']]) {
+    assert.deepEqual(await check({id,region},undefined,{...env,ARCHIL_MAX_THROTTLE_WAIT:value}), {app,job:'Timed out'});
+  }
   const stop = AbortSignal.abort();
   await assert.rejects(check({id,region},stop,env), {name:'AbortError'});
 });

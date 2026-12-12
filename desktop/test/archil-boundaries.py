@@ -65,6 +65,18 @@ export class Archil {
             press(ENTER, key, "Last Disk unchanged")
             assert not commands.exists() and saved.read_bytes() == before
 
+    cli = sdk / "archil-cli.mjs"
+    missing = cli.rename(sdk / "absent")
+    try:
+        with launch(), terminal() as fd:
+            setup()
+            press(b"j", "› Sign in with browser")
+            press(ENTER, "b Open browser")
+            frame = press(b"b", "npm ci --prefix apps", "Last Disk unchanged")
+            assert "If you approved" not in frame and not commands.exists()
+    finally:
+        missing.rename(cli)
+
     keyfile = home / "app-key"
     options = dict(ARCHIL_REGION="aws-us-east-1", ARCHIL_DISK_ID="dsk-0000000000001234",
                    SIDEWORK_ARCHIL_KEY_FILE=str(keyfile), SIDEWORK_ARCHIL_DISK_ID="dsk-ffff")

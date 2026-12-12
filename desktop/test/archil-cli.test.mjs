@@ -48,6 +48,7 @@ test('after browser approval pin the new profile, then check the exact regional 
     ['--profile', profile.name, 'whoami'],
     ['--profile', profile.name, 'disk', 'list', '-o', 'json'],
     ['--profile', profile.name, 'whoami'],
+    ['--profile', profile.name, 'whoami'],
     ['--profile', profile.name, 'disk', 'get', disk.id, '-o', 'json'],
     ['--profile', profile.name, 'whoami'],
   ]);
@@ -131,4 +132,19 @@ test('do not declare success if the profile changes during the exact read', asyn
   const {cli} = fixture(replies);
   const {disks} = await cli.browse(personal);
   await assert.rejects(cli.verify(personal, disks[0]), /changed/);
+});
+
+test('do not show another account’s Disk list or let an unrelated profile block login', async () => {
+  const replies = {
+    'profile list -o json': {stdout:JSON.stringify([personal, {name:'team@local',region},{name:'--unsafe',region}])},
+    'disk list -o json': () => {
+      replies.whoami = {stderr:'  Account  other\n  Profile  personal\n  Region   ' + region + '\n  Key      …abcd\n'};
+      return {stdout:JSON.stringify([disk])};
+    },
+  };
+  const {cli} = fixture(replies);
+  assert.deepEqual((await cli.profiles()).map(p => p.name), ['personal','team@local']);
+  await assert.rejects(cli.browse(personal), /Profile changed/);
+  delete replies['profile list -o json'];
+  assert.ok((await cli.login()).name.startsWith('sidework-'));
 });

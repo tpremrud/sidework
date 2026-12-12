@@ -31,6 +31,14 @@ export function summarizeRunners(runners) {
   };
 }
 
+export function runtimeOverrides(runner, env) {
+  const overrides = runnerSettings[runner].overrides.filter(key => env[key]);
+  if (runner === 'app' && env.ARCHIL_MAX_THROTTLE_WAIT && !Number.isFinite(Number(env.ARCHIL_MAX_THROTTLE_WAIT))) {
+    overrides.push('ARCHIL_MAX_THROTTLE_WAIT');
+  }
+  return overrides;
+}
+
 export function privateDisks(env = process.env) {
   const region = env.ARCHIL_REGION;
   if (!regions.includes(region)) return [];
@@ -56,14 +64,14 @@ export function keySource(env, runner = 'app') {
 function probe(runner, target, signal, env) {
   if (!env.ARCHIL_REGION) return 'Set region';
   if (env.ARCHIL_REGION !== target.region || !regions.includes(target.region)) return 'Wrong region';
-  const {disk:variable, overrides} = runnerSettings[runner];
+  const {disk:variable} = runnerSettings[runner];
   if (!isDiskId(env[variable])) return 'Set Disk ID';
   if (env[variable] !== target.id) return 'Different Disk';
   const key = keySource(env, runner);
   if (key === 'Missing') return 'Key missing';
   if (key !== 'Private file' && key !== 'Environment') return key;
   const app = runner === 'app';
-  if (overrides.some(key => env[key])) return 'Runtime override';
+  if (runtimeOverrides(runner, env).length) return 'Runtime override';
   const childEnv = {HOME:env.HOME, PATH:env.PATH, ARCHIL_REGION:target.region, [variable]:target.id};
   if (key === 'Environment') childEnv.ARCHIL_API_KEY = env.ARCHIL_API_KEY;
   else if (app) childEnv.SIDEWORK_ARCHIL_KEY_FILE = env.SIDEWORK_ARCHIL_KEY_FILE;

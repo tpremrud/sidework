@@ -1,7 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useApp, useInput, usePaste} from 'ink';
 import {archilCli, displayName, regions, SetupError} from './archil-cli.mjs';
-import {checkRunners, keySource, privateDisks, runnerSettings, summarizeRunners} from './archil-runners.mjs';
+import {checkRunners, keySource, privateDisks, runnerSettings, runtimeOverrides, summarizeRunners} from './archil-runners.mjs';
 import {lastDisk, rememberDisk} from './archil-selection.mjs';
 import {rowText, wrapParagraph} from './text.mjs';
 import {statSync} from 'node:fs';
@@ -82,8 +82,8 @@ function chooseDisk(disks, identity) {
 
 function runnerSteps(runner, disk) {
   const app = runner === 'app';
-  const {disk:variable, overrides} = runnerSettings[runner];
-  const unset = overrides.filter(key => process.env[key]).map(key => 'Unset ' + key);
+  const {disk:variable} = runnerSettings[runner];
+  const unset = runtimeOverrides(runner, process.env).map(key => 'Unset ' + key);
   return [
     ...unset,
     ...(process.env.ARCHIL_API_KEY ? ['Unset ARCHIL_API_KEY for files'] : []),
@@ -291,6 +291,7 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
     if (small || pending.current || page.step === 'pending') return;
     if ((page.step === 'result' || page.step === 'steps' || (page.step === 'disks' && !page.profile)) &&
         (input === '1' || input === '2')) {
+      leaving.current = true;
       return setPage({step:'steps', runner:input === '1' ? 'app' : 'job', previous:page.previous || page});
     }
     if (input === 'c' && page.step === 'result') return setPage(home());
@@ -299,6 +300,8 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
       return setPage(p => ({...p, top:Math.max(0, Math.min(overflow, (p.top || 0) + step))}));
     }
     if (step && choices.length) {
+      // One input batch can contain movement and Enter before React commits the new choice.
+      leaving.current = true;
       return setPage(p => ({...p, index:Math.max(0, Math.min(choices.length - 1, p.index + step))}));
     }
     if (key.eventType === 'repeat' || key.shift) return;

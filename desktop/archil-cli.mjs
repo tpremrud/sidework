@@ -93,12 +93,12 @@ export function archilCli({env = process.env, run = (args, signal) => invoke(env
       throw new SetupError('CLI version mismatch. Run npm ci --prefix apps');
     }
     const rows = json((await run(['profile', 'list', '-o', 'json'], signal)).stdout);
-    if (!Array.isArray(rows) || rows.some(p => typeof p?.name !== 'string' ||
-        !/^[a-z0-9][a-z0-9_.-]{0,127}$/i.test(p.name)) || new Set(rows.map(p => p.name)).size !== rows.length) {
+    if (!Array.isArray(rows) || rows.some(p => typeof p?.name !== 'string') ||
+        new Set(rows.map(p => p.name)).size !== rows.length) {
       throw new SetupError('Invalid profile list. Check Archil settings.');
     }
-    return rows.map(p => ({name: p.name, region: p.region, current: p.current === true,
-      custom: p.baseUrl != null}));
+    return rows.filter(p => /^[a-z0-9][a-z0-9_.@-]{0,127}$/i.test(p.name))
+      .map(p => ({name: p.name, region: p.region, current: p.current === true, custom: p.baseUrl != null}));
   }
 
   async function selected(name, signal) {
@@ -135,6 +135,9 @@ export function archilCli({env = process.env, run = (args, signal) => invoke(env
       if (!Array.isArray(rows)) throw new SetupError('Unreadable Disk list. Try again.');
       const disks = rows.map(raw => readDisk(raw, profile.region));
       if (new Set(disks.map(d => d.id)).size !== disks.length) throw new SetupError('Duplicate Disk IDs. Refresh the list.');
+      if (identity((await command('whoami')).stderr, profile).fingerprint !== fingerprint) {
+        throw new SetupError('Profile changed. Choose again.');
+      }
       for (const disk of disks) identities.set(disk, fingerprint);
       return {account, disks};
     },
