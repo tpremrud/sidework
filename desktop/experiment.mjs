@@ -144,7 +144,10 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     perform('Saving this run…', async () => {
       const request = await command('confirm', plan.reads[0], '--digest', plan.digest, '--key', plan.key);
       return command('show', request.id);
-    }, open);
+    }, record => {
+      if (record.finished_at && !activeNow.current) onBadge(true);
+      open(record);
+    });
   }
 
   function back() {

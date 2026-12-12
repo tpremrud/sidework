@@ -3,8 +3,11 @@ import json
 import os
 from pathlib import Path
 import runpy
+import select
 import shutil
 import sqlite3
+import time
+from unittest.mock import patch
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +33,19 @@ def exercise(width, height, folder):
         os.write(fd, key)
         return wait(label, *words)
 
+    def wait_for_badge():
+        received = bytearray()
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            if not select.select([fd], [], [], 0.1)[0]:
+                continue
+            received.extend(os.read(fd, 65536))
+            clean = H["CSI"].sub(b"", received).decode(errors="replace").replace("\r", "")
+            screen = clean[clean.rfind("  SideWork"):]
+            if "Projects•" in screen and "Earthrise" in screen and "Reading list" in screen:
+                return
+        raise AssertionError("Background completion did not signal in Explore")
+
     def saved_runs():
         total = 0
         for file in library.rglob("controller.sqlite"):
@@ -45,7 +61,21 @@ def exercise(width, height, folder):
         key(b"j", "selected", "› Run experiment")
         key(b"\r", "choose", "Choose YAML")
 
-    with H["terminal"](ROOT, library, width, height) as fd:
+    # Hold the first real read until the local controller has saved the receipt.
+    # A fast job may finish before the view has created a poll timer.
+    delayed = folder / "slow response"
+    delayed.write_text("""#!/bin/sh
+if [ "$3" = experiment ] && [ "$4" = show ]; then
+    tries=0
+    while [ ! -f "$HOME/../June historical qh records/results/$5/receipt.json" ] && [ "$tries" -lt 50 ]; do
+        sleep 0.05
+        tries=$((tries+1))
+    done
+fi
+exec python3 "$@"
+""")
+    delayed.chmod(0o700)
+    with patch.object(H["sys"], "executable", str(delayed)), H["terminal"](ROOT, library, width, height) as fd:
         open_launcher()
         key(b"\r", "edit", "Paste")
         key(b"q", None, "q▏")
@@ -68,7 +98,10 @@ def exercise(width, height, folder):
         key(b"\x1b[200~" + str(path).encode() + b"\x1b[201~", None, ".example")
         key(b"\r", None, "Run locally")
         os.write(fd, b"\r\r")
-        wait("complete", "1,356", "2 of 2", "Inspect")
+        wait("submitting", "Saving this run")
+        os.write(fd, b"\t")
+        wait_for_badge()
+        key(b"\t", "complete", "1,356", "2 of 2", "Inspect")
         key(b"\r", "pair", "82,265", "3,260", "1,356")
         key(b"s", "source", "224", "1,066", "29", "37", "Daily Treasury Statement", "Tables II and V")
         key(b"\x1b", None, "82,265")
@@ -89,6 +122,10 @@ def exercise(width, height, folder):
         open_launcher()
         key(b"j", "history", "› " + receipt["id"][:6])
         key(b"\r", "reopen", receipt["id"][:6], "1,356")
+        # Opening a finished record has no progress to announce.
+        returned = key(b"\t", "reopened-reader", "Reading list")
+        assert "Projects•" not in returned
+        key(b"\t", None, receipt["id"][:6], "1,356")
         key(b"r", None, "Run locally")
         key(b"\x1b", None, "Choose YAML")
     assert list((inputs / "results").glob("*/receipt.json")) == files
