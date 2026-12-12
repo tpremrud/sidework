@@ -108,9 +108,9 @@ async function run() {
   process.once('SIGINT', cancel);
   process.once('SIGTERM', cancel);
   const stopRequested = () => cancelled || readVersion.get().version !== firstVersion;
-  async function record(phase, detail, status) {
+  async function record(phase, detail, status, sha256) {
     if (status) state.status = status;
-    state.events.push({phase, detail, time: new Date().toISOString()});
+    state.events.push({phase, detail, time: new Date().toISOString(), sandboxId: sandbox?.id, sha256});
     await publish(statePath, state);
   }
   const {ARCHIL_REGION, ARCHIL_DISK_ID} = process.env;
@@ -165,11 +165,13 @@ async function run() {
     const prior = state.saveDigest;
     if (restoring && prior && prior !== digest) throw new Error('Saved file changed while stopped');
     if (prior === digest && !restoring) return;
+    const detail = app.saveFile + ' · SHA-256 ' + digest;
+    if (restoring && prior) {
+      await record('Save checked before launch', detail, undefined, digest);
+      return digest;
+    }
     state.saveDigest = digest;
-    let phase = 'Save observed on Disk';
-    if (restoring && prior === digest) phase = 'Saved file restored';
-    else if (prior) phase = 'Saved progress changed';
-    await record(phase, app.saveFile + ' · SHA-256 ' + digest);
+    await record(prior ? 'Saved progress changed' : 'Save observed on Disk', detail, undefined, digest);
   }
   try {
     await record(action === 'open' ? 'Open requested' : 'Stop requested', app.name, 'starting');
@@ -203,7 +205,7 @@ async function run() {
       assert.equal(disk.id, ARCHIL_DISK_ID);
       if (firstOpen) {
         const made = await disk.exec('mkdir -p -- /mnt/archil/sidework/apps && mkdir -- ' +
-          quote('/mnt/archil/' + subdirectory), opts);
+          quote('/mnt/archil/' + subdirectory));
         assert.equal(made.exitCode, 0, 'Could not reserve a new Disk directory');
       }
     } else {
@@ -247,7 +249,7 @@ async function run() {
     }
     if (stopRequested()) return;
     stage = 'check the save on the mounted Disk';
-    await observeSave(true);
+    const restored = await observeSave(true);
     if (stopRequested()) return;
     stage = 'start the app and reach its declared port';
     await sandbox.run(app.command, {
@@ -266,6 +268,8 @@ async function run() {
       await delay(400);
     }
     assert.ok(ready, 'App did not respond through the private tunnel');
+    if (stopRequested()) return;
+    if (restored) await record('Saved file restored', app.saveFile + ' · SHA-256 ' + restored, undefined, restored);
     state.url = tunnel.url;
     await record('Private preview opened', 'Ready for play through the local tunnel', 'running');
     notifyUI({type: 'preview-ready', url: state.url});
@@ -306,7 +310,8 @@ async function run() {
       if (sandbox) {
         await stopSandbox();
         delete state.writer;
-        await record('Sandbox stopped', 'Archil confirmed stopped', errored ? 'error' : 'stopped');
+        await record('Sandbox stopped', 'Archil confirmed stopped', errored ? 'error' : 'stopped',
+          !errored && action === 'open' ? state.saveDigest : undefined);
       } else if (!errored) {
         await record('Open cancelled', 'No sandbox started', 'stopped');
       }

@@ -182,3 +182,37 @@ test('a blocked restart does not open the app or claim a restore', {timeout: 15_
   assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop', 'start']);
   assert.ok(!(await state()).events.some(event => event.phase === 'Saved file restored'));
 });
+
+test('a new sandbox checks the stopped save before launch and keeps both IDs', {timeout: 15_000}, async t => {
+  const {tmp, invoke, address, state, operations} = await counter(t);
+  const first = invoke('open');
+  const url = await address(first);
+  await fetch(url, {method: 'POST'});
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 0);
+  const stopped = await state();
+  const file = join(tmp, 'resource.json');
+  const retired = JSON.parse(await readFile(file));
+  assert.equal(retired.status, 'stopped');
+  await rm(file);
+  const second = invoke('open');
+  const preview = await address(second);
+  const replacement = JSON.parse(await readFile(file));
+  assert.notEqual(retired.id, replacement.id);
+  assert.deepEqual(replacement.mounts, retired.mounts);
+  assert.equal(await (await fetch(preview)).text(), '1');
+  const before = stopped.events.at(-1);
+  assert.equal(before.sandboxId, retired.id);
+  assert.equal(before.sha256, stopped.saveDigest);
+  const after = (await state()).events.slice(stopped.events.length);
+  assert.deepEqual(after.map(event => event.phase), [
+    'Open requested', 'Sandbox launched', 'Save checked before launch', 'Saved file restored', 'Private preview opened',
+  ]);
+  assert.equal(after[2].sha256, before.sha256);
+  for (const event of after.slice(1)) assert.equal(event.sandboxId, replacement.id);
+  assert.equal(await (await fetch(preview, {method: 'POST'})).text(), '2');
+  await invoke('stop').ended;
+  assert.equal(await second.ended, 0);
+  assert.notEqual((await state()).saveDigest, before.sha256);
+  assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop', 'create', 'run', 'stop']);
+});
