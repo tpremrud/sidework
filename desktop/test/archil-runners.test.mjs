@@ -4,7 +4,7 @@ import {chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, w
 import {pathToFileURL} from 'node:url';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {checkRunners, privateDisks} from '../archil-runners.mjs';
+import {checkRunners, privateDisks, summarizeRunners} from '../archil-runners.mjs';
 
 const id = 'dsk-1234abcdef';
 const region = 'aws-us-east-1';
@@ -96,4 +96,18 @@ test('each real controller probe uses its own file and passes only matching meta
   }
   const stop = AbortSignal.abort();
   await assert.rejects(check({id,region},stop,env), {name:'AbortError'});
+});
+
+test('coverage counts definitive denials but only a successful read establishes visibility', () => {
+  for (const [app, job, checked, visible, preserve] of [
+    ['Visible','Visible',2,2,false],
+    ['Set region','Missing SDK',0,0,false],
+    ['Visible','Different Disk',1,1,false],
+    ['Timed out','Check failed',0,0,true],
+    ['Access denied','Set Disk ID',1,0,true],
+    ['Access denied','Visible',2,1,true],
+    ['Wrong Disk','Unavailable',2,0,true],
+  ]) {
+    assert.deepEqual(summarizeRunners({app,job}), {checked,visible,preserve});
+  }
 });

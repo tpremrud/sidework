@@ -1,7 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useApp, useInput, usePaste} from 'ink';
 import {archilCli, displayName, regions, SetupError} from './archil-cli.mjs';
-import {checkRunners, keySource, privateDisks} from './archil-runners.mjs';
+import {checkRunners, keySource, privateDisks, runnerSettings, summarizeRunners} from './archil-runners.mjs';
 import {lastDisk, rememberDisk} from './archil-selection.mjs';
 import {rowText, wrapParagraph} from './text.mjs';
 import {statSync} from 'node:fs';
@@ -82,13 +82,13 @@ function chooseDisk(disks, identity) {
 
 function runnerSteps(runner, disk) {
   const app = runner === 'app';
-  const overrides = app ? ['SIDEWORK_ARCHIL_MODULES','SNAKE_ARCHIL_MODULES'] : ['PYTHONHOME','PYTHONPATH'];
+  const {disk:variable, overrides} = runnerSettings[runner];
   const unset = overrides.filter(key => process.env[key]).map(key => 'Unset ' + key);
   return [
     ...unset,
     ...(process.env.ARCHIL_API_KEY ? ['Unset ARCHIL_API_KEY for files'] : []),
     disk ? 'ARCHIL_REGION=' + disk.region : 'Set ARCHIL_REGION.',
-    app ? 'Set ARCHIL_DISK_ID' : 'Set SIDEWORK_ARCHIL_DISK_ID', disk?.id || 'Use the full Disk ID.',
+    'Set ' + variable, disk?.id || 'Use the full Disk ID.',
     ...(app ? ['Point SIDEWORK_ARCHIL_KEY_FILE', 'at a private regional key.', 'npm ci --prefix apps'] :
       ['Use a private regional key at', '~/.config/sidework/', 'archil-api-key', 'Set SIDEWORK_PYTHON to Python', 'with archil==0.26.0.']),
     'Restart from that shell.',
@@ -163,15 +163,15 @@ function screen(page, width) {
       ], footer:['v Verify access', back]};
     case 'result': {
       const {app, job} = page.runners;
-      const count = [app, job].filter(x => x === 'Visible').length;
-      return {title:profile || count ? 'Disk visible' : 'Disk not verified', lines:[
+      const {checked, visible} = page.summary;
+      return {title:profile || visible ? 'Disk visible' : 'Disk not verified', lines:[
         ...(profile ? [rowText('CLI account · ' + account, width)] : ['Private key · No CLI login']),
         rowText(disk.name || 'Disk', width - 10) + ' ' + diskTag(disk), 'Disk region · ' + disk.region,
         ...(!page.unsaved ? [''] : []), 'This shell',
-        count === 2 ? '2 of 2 can read the Disk' : 'Incomplete · ' + count + ' of 2 can read',
+        (checked < 2 ? 'Incomplete · ' : '') + checked + ' of 2 checked',
         'App  ' + app, 'Job  ' + job,
-        ...(count < 2 ? ['Runner setup required'] : []),
-        ...(profile && count < 2 ? ['CLI keys stay with the CLI.'] : []),
+        ...(visible < 2 ? ['Runner setup required'] : []),
+        ...(profile && visible < 2 ? ['CLI keys stay with the CLI.'] : []),
         'Compute untested.',
         ...(page.unsaved ? [page.unsaved] : []),
       ], footer:[steps, 'c Change · Esc Projects']};
@@ -207,9 +207,7 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
       });
       controller.signal.throwIfAborted();
       if (next.step === 'result') {
-        const results = Object.values(next.runners);
-        const failed = ['Timed out', 'Check failed', 'Wrong Disk', 'Unavailable', 'Access denied'];
-        if ((!next.profile && !results.includes('Visible')) || results.some(value => failed.includes(value))) {
+        if ((!next.profile && !next.summary.visible) || next.summary.preserve) {
           next.unsaved = 'Last Disk unchanged.';
         } else {
           try { rememberDisk(next.disk); }
@@ -260,7 +258,7 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
       const {profile, disk, previous} = page;
       const target = profile ? await cli.verify(profile, disk, signal) : disk;
       const runners = await checkRunners(target, signal);
-      return {step:'result', profile, account:previous.account, disk:target, runners};
+      return {step:'result', profile, account:previous.account, disk:target, runners, summary:summarizeRunners(runners)};
     });
   }
 

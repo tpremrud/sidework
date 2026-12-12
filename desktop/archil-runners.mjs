@@ -6,13 +6,35 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isDiskId, readDisk, regions} from './archil-cli.mjs';
 
-const diskVariables = {app:'ARCHIL_DISK_ID', job:'SIDEWORK_ARCHIL_DISK_ID'};
-const results = new Set(['Visible', 'Wrong Disk', 'Access denied', 'Unavailable', 'Missing SDK', 'Check failed', 'Check key', 'Timed out']);
+export const runnerSettings = {
+  app: {disk:'ARCHIL_DISK_ID', overrides:['SIDEWORK_ARCHIL_MODULES','SNAKE_ARCHIL_MODULES']},
+  job: {disk:'SIDEWORK_ARCHIL_DISK_ID', overrides:['PYTHONHOME','PYTHONPATH']},
+};
+
+const outcomes = new Map([
+  ['Visible', {checked:true, visible:true}],
+  ['Wrong Disk', {checked:true, preserve:true}],
+  ['Access denied', {checked:true, preserve:true}],
+  ['Unavailable', {checked:true, preserve:true}],
+  ['Check failed', {preserve:true}],
+  ['Timed out', {preserve:true}],
+  ['Missing SDK', {}],
+  ['Check key', {}],
+]);
+
+export function summarizeRunners(runners) {
+  const results = Object.values(runners).map(status => outcomes.get(status));
+  return {
+    checked: results.filter(result => result?.checked).length,
+    visible: results.filter(result => result?.visible).length,
+    preserve: results.some(result => result?.preserve),
+  };
+}
 
 export function privateDisks(env = process.env) {
   const region = env.ARCHIL_REGION;
   if (!regions.includes(region)) return [];
-  const ids = new Set(Object.values(diskVariables).map(key => env[key]).filter(isDiskId));
+  const ids = new Set(Object.values(runnerSettings).map(settings => env[settings.disk]).filter(isDiskId));
   return [...ids].map(id => ({id, region}));
 }
 
@@ -34,16 +56,14 @@ export function keySource(env, runner = 'app') {
 function probe(runner, target, signal, env) {
   if (!env.ARCHIL_REGION) return 'Set region';
   if (env.ARCHIL_REGION !== target.region || !regions.includes(target.region)) return 'Wrong region';
-  const variable = diskVariables[runner];
+  const {disk:variable, overrides} = runnerSettings[runner];
   if (!isDiskId(env[variable])) return 'Set Disk ID';
   if (env[variable] !== target.id) return 'Different Disk';
   const key = keySource(env, runner);
   if (key === 'Missing') return 'Key missing';
   if (key !== 'Private file' && key !== 'Environment') return key;
   const app = runner === 'app';
-  if (app ? env.SIDEWORK_ARCHIL_MODULES || env.SNAKE_ARCHIL_MODULES : env.PYTHONHOME || env.PYTHONPATH) {
-    return 'Runtime override';
-  }
+  if (overrides.some(key => env[key])) return 'Runtime override';
   const childEnv = {HOME:env.HOME, PATH:env.PATH, ARCHIL_REGION:target.region, [variable]:target.id};
   if (key === 'Environment') childEnv.ARCHIL_API_KEY = env.ARCHIL_API_KEY;
   else if (app) childEnv.SIDEWORK_ARCHIL_KEY_FILE = env.SIDEWORK_ARCHIL_KEY_FILE;
@@ -56,7 +76,7 @@ function probe(runner, target, signal, env) {
       (error, stdout) => {
         if (error?.killed) return resolve('Timed out');
         if (error?.code === 'ENOENT') return resolve('Missing Python');
-        resolve(!error && results.has(stdout.trim()) ? stdout.trim() : 'Check failed');
+        resolve(!error && outcomes.has(stdout.trim()) ? stdout.trim() : 'Check failed');
       });
   });
 }

@@ -76,7 +76,8 @@ export class Archil {
             press(ENTER, "Choose profile")
             press(ENTER, "› garden")
             press(ENTER, "v Verify access")
-            press(b"v", "Disk visible", "App  " + status, "Incomplete", "0 of 2", "Last Disk unchanged")
+            checked = "1 of 2 checked" if problem == "denied" else "0 of 2 checked"
+            press(b"v", "Disk visible", "App  " + status, "Incomplete", checked, "Last Disk unchanged")
             assert saved.read_bytes() == before
 
     commands.unlink()
@@ -86,7 +87,7 @@ export class Archil {
         press(b"j", "› Use private key")
         press(ENTER, "Env key overrides files", "› App")
         press(ENTER, "v Verify access")
-        press(b"v", "App  Visible", "Job  Different Disk", "Incomplete", "1 of 2")
+        press(b"v", "App  Visible", "Job  Different Disk", "Incomplete", "1 of 2 checked")
         assert json.loads(saved.read_bytes())["id"] == options["ARCHIL_DISK_ID"]
         press(b"1", "Unset ARCHIL_API_KEY", "SIDEWORK_ARCHIL_KEY_FILE", "Esc Back")
         press(b"2", "Unset ARCHIL_API_KEY", "SIDEWORK_ARCHIL_DISK_ID", "SIDEWORK_PYTHON", "Esc Back")

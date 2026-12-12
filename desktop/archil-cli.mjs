@@ -111,7 +111,7 @@ export function archilCli({env = process.env, run = (args, signal) => invoke(env
     return p;
   }
 
-  async function checked(profile, signal) {
+  async function commandForProfile(profile, signal) {
     const current = await selected(profile.name, signal);
     if (current.region !== profile.region) throw new SetupError('Region changed. Choose again.');
     return (...args) => run(['--profile', current.name, ...args], signal);
@@ -129,7 +129,7 @@ export function archilCli({env = process.env, run = (args, signal) => invoke(env
       return selected(name, signal);
     },
     async browse(profile, signal) {
-      const command = await checked(profile, signal);
+      const command = await commandForProfile(profile, signal);
       const {account, fingerprint} = identity((await command('whoami')).stderr, profile);
       const rows = json((await command('disk', 'list', '-o', 'json')).stdout);
       if (!Array.isArray(rows)) throw new SetupError('Unreadable Disk list. Try again.');
@@ -140,7 +140,7 @@ export function archilCli({env = process.env, run = (args, signal) => invoke(env
     },
     async verify(profile, disk, signal) {
       if (!isDiskId(disk.id) || !disk.available) throw new SetupError('Choose an available Disk.');
-      const command = await checked(profile, signal);
+      const command = await commandForProfile(profile, signal);
       async function checkIdentity() {
         const {fingerprint} = identity((await command('whoami')).stderr, profile);
         if (identities.get(disk) !== fingerprint) throw new SetupError('Profile changed. Choose again.');
