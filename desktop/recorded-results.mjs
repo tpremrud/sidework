@@ -102,8 +102,8 @@ function cashCheck(add, {error, receipt, result}) {
   add('No guide          ' + billion(receipt.withoutRunbook));
   add('With guide        ' + billion(receipt.withRunbook));
   add('');
-  add('What the guide changed', 'label');
-  add('An exact command on Archil Disk let a fresh worker repeat the calculation without a model.');
+  add('The guide on Archil Disk', 'label');
+  add('A fresh worker replayed its exact command without a model.');
   if (result) {
     add('');
     add('How they differed', 'label');

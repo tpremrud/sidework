@@ -137,7 +137,7 @@ function Recording({width, height, active, detail, setDetail}) {
   }
 
   const detailHint = sourceURL && detail ? 'o open original' : '';
-  const status = detail ? (notice || detailHint) : '';
+  const status = detail ? (notice || detailHint) : 'Enter inspect · Esc back';
   const visibleCount = Math.max(1, rows - (status ? 1 : 0));
   const lastOffset = Math.max(0, content.length - visibleCount);
   const start = detail ? Math.min(offset, lastOffset) : Math.max(0, selectedLine - visibleCount + 1);
@@ -430,7 +430,13 @@ export function Projects(props) {
       return;
     }
     if(key.eventType==='release'||key.ctrl||key.meta||key.tab)return;
-    if(key.escape){setConfirm(null);if(panel)setScroll(0);else setOlder(false);return;}
+    if (key.escape) {
+      if (sample && !detail) setSample(false);
+      setConfirm(null);
+      if (panel) setScroll(0);
+      else setOlder(false);
+      return;
+    }
     if(sample){if(input==='v'&&!detail)setSample(false);return;}
     if(confirm){
       if(key.return)act(confirm);else if(input==='n')setConfirm(null);
