@@ -34,7 +34,8 @@ function run(id,status,sequence,kind='check',task='Right-wall test') {
 test('skip ambiguous or unreadable rows without hiding an unrelated result', () => {
   const keep = run('first', 'ready', 1);
   const other = run('other', 'ready', 2);
-  const invalid = [null, {id:'bad'}, {...other, files:{}}, {...other, task:{toString:null}}];
+  const invalid = [null, {id:'bad'}, {...other, files:{}}, {...other, task:{toString:null}},
+    {...other, status:'PRIVATE_ERROR'}, {...other, finished_at:{toString:null}}, {...other, kind:'unrecognized'}];
   for (const bad of invalid) {
     assert.deepEqual(readSummaries([keep, bad]), {rows:[keep], skipped:true});
   }

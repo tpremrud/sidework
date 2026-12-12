@@ -7,13 +7,22 @@ export const researchRoot=()=>join(dataRoot(),'research');
 export async function researchHistory() {
   return pythonJob('s3jobs/project.py',['history','--root',researchRoot()]);
 }
-const metadata = ['task','kind','source','artifact','snapshot','root','backend','error','result'];
+const pending = new Set(['queued','running']);
+const blocked = new Set(['failed','unknown','invalid','incomplete']);
+const metadata = ['task','source','artifact','snapshot','root','backend','error','result',
+  'submitted_at','started_at','finished_at'];
+
+// A cached detail and a fresh response must both belong to the selected attempt.
+export function runIdentity(run) {
+  return JSON.stringify([run.id, run.project, run.root, run.task, run.kind, run.backend, run.snapshot, run.attempt]);
+}
 
 // Validate rows before reading acknowledgement markers or letting an entry own selection.
 export function readableRun(run) {
   return typeof run?.id === 'string' && run.id.length > 0 &&
     typeof run.project === 'string' && run.project.trim() !== '' &&
-    typeof run.status === 'string' && (run.kind === 'sync' || typeof run.task === 'string') &&
+    (run.status === 'ready' || pending.has(run.status) || blocked.has(run.status)) &&
+    (run.kind === 'sync' || ((run.kind == null || run.kind === 'check') && typeof run.task === 'string')) &&
     metadata.every(field => run[field] == null || typeof run[field] === 'string') &&
     (run.sequence == null || Number.isSafeInteger(run.sequence)) &&
     (run.attempt == null || Number.isSafeInteger(run.attempt)) &&
@@ -45,8 +54,6 @@ export async function replaySnapshot(snapshot,rule) {
   return pythonJob('s3jobs/project.py',['replay','--snapshot',snapshot.path,'--expect-snapshot',snapshot.snapshotId,
     ...rule.flatMap(v=>['--rule',v]),'--out',path]);
 }
-const pending = new Set(['queued','running']);
-const blocked = new Set(['failed','unknown','invalid','incomplete']);
 function outcomeKey(run) {
   return run.attempt == null ? run.id : JSON.stringify([run.id, run.attempt, run.status]);
 }

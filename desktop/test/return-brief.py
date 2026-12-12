@@ -28,7 +28,8 @@ if sys.argv[1:] == ['runs','--metadata-only']:
     print(json.dumps([{**r, 'result': None, 'events': []} if isinstance(r, dict) else r for r in runs]))
 else:
     assert sys.argv[1] == 'show'
-    print(json.dumps(next(r for r in runs if r['id'] == sys.argv[2])))
+    reply = data / 'reply.json'
+    print(reply.read_text() if reply.exists() else json.dumps(next(r for r in runs if r['id'] == sys.argv[2])))
 """)
     links = library / "session-links"
     links.mkdir(parents=True)
@@ -177,6 +178,26 @@ def partial_evidence(home, width, height):
         print(f"PASS {width}×{height} · incomplete coverage and finished evidence")
 
 
+def wrong_reply(home, width, height):
+    app, library = home / "app", home / "library"
+    fixture(app, library)
+    path = library / "runs.json"
+    row = dict(json.loads(path.read_text())[6], root=str(app))
+    other = dict(row, root=str(home / "other"), result="PRIVATE_OTHER_ROOT", files=["PRIVATE_FILE"])
+    (library / "reply.json").write_text(json.dumps(other))
+    path.write_text(json.dumps([row]))
+    with helpers["terminal"](app, library, width, height) as fd:
+        see, press = helpers["controls"](fd, width, height)
+        summary = helpers["read_frame"](fd, width, height,
+            lambda f: "PRIVATE" in f or "evidence is unavailable" in " ".join(f.split()))
+        assert "PRIVATE" not in summary and "Wall contact" in summary, summary
+        detail = press(b"\r", "Files checked", "board.py")
+        history = press(b"l", "History unavailable", "Run run-7")
+        assert "PRIVATE" not in detail + history
+        press(b"\x1b", "Files checked")
+        print(f"PASS {width}×{height} · rejected evidence from a different folder")
+
+
 def damaged_runs(home, width, height):
     app, library = home / "app", home / "library"
     fixture(app, library)
@@ -189,7 +210,8 @@ def damaged_runs(home, width, height):
         malformed = dict(row, id="broken", task={"toString": None}, error="PRIVATE_RUN")
         bad_event = dict(at="2026-12-12T07:12:00Z", phase="PRIVATE_EVENT", detail={}, attempt=1)
         update = library / "update"
-        update.write_text(json.dumps([dict(row, events=[None, bad_event]), malformed, None]))
+        bad_status = dict(row, sequence=9, id="other", task="Sort", status="PRIVATE_STATUS", error="PRIVATE_ERROR")
+        update.write_text(json.dumps([dict(row, events=[None, bad_event]), bad_status, malformed, None]))
         update.replace(path)
         summary = see("Unreadable checks skipped", "› Wall contact")
         assert "PRIVATE" not in summary
@@ -245,6 +267,8 @@ if __name__ == "__main__":
             check(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             damaged_runs(Path(directory), *size)
+        with tempfile.TemporaryDirectory() as directory:
+            wrong_reply(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             partial_evidence(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:

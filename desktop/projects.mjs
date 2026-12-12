@@ -8,7 +8,7 @@ import {homedir} from 'node:os';
 import {isAbsolute, join} from 'node:path';
 import {appAction, readEvents, useAppPreviews} from './prepared-previews.mjs';
 import {dataRoot,hasRuntime,runtime,visibleText} from './job-client.mjs';
-import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,readSummaries,readableRun,seenIds,selectedCard,resultCard} from './brief-data.mjs';
+import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,readSummaries,readableRun,runIdentity,seenIds,selectedCard,resultCard} from './brief-data.mjs';
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink,parseSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
@@ -465,8 +465,8 @@ export function Projects(props) {
   }
 
   const previewCheck = row?.status === 'ready' && (row.kind || 'check') === 'check';
-  const report = openedRun?.id === row?.id && openedRun?.listedAttempt === row?.attempt &&
-    openedRun?.listedStatus === row?.status ? openedRun : null;
+  const identity = row && runIdentity(row);
+  const report = openedRun?.identity === identity && openedRun?.listedStatus === row?.status ? openedRun : null;
   const card = row && resultCard(row, report);
   useEffect(()=>{
     if (!active || sample || !row || (!detail && !previewCheck)) return;
@@ -475,19 +475,16 @@ export function Projects(props) {
       if (!alive) {
         return;
       }
-      if (!readableRun(value) || value.id !== row.id || value.project !== row.project ||
-          value.task !== row.task || value.kind !== row.kind ||
-          (row.attempt != null && value.attempt !== row.attempt) ||
-          (row.snapshot && value.snapshot !== row.snapshot)) {
+      if (!readableRun(value) || runIdentity(value) !== identity) {
         value={id:row.id,status:'unavailable',error:'This attempt’s saved evidence is unavailable.'};
       }
       setOpenedRun({...value, ...readEvents(value.events === undefined ? [] : value.events, 'at'),
-        listedAttempt:row.attempt, listedStatus:row.status});
+        identity, listedStatus:row.status});
     }
     runtime(['show',row.id]).then(present)
       .catch(() => present(null));
     return ()=>{alive=false;};
-  },[active,sample,detail,previewCheck,row?.id,row?.attempt,row?.status]);
+  },[active,sample,detail,previewCheck,identity,row?.status]);
 
   useLayoutEffect(()=>{
     let alive=true;
