@@ -111,6 +111,22 @@ def check(home, legacy, width, height):
         assert calls.read_text().splitlines() == expected, calls.read_text()
 
 
+def long_app_name(home, width, height):
+    app, library, binding = fixture(home, False)
+    record = next((library / "apps").glob("*/app.json"))
+    name = "release candidate " * 11 + "East"
+    record.write_text(json.dumps(dict(json.loads(record.read_text()), name=name)))
+    binding.write_text(json.dumps(dict(json.loads(binding.read_text()), label="Chat " * 40)))
+    with terminal(app, library, width, height) as fd:
+        see, press = first["HELPERS"]["controls"](fd, width, height)
+        selected = see("Enter Open app")
+        assert "East" in selected and "Running" in selected, selected
+        opened = press(b"\r", "Opened ", "Chat ", "s Stop app")
+        assert "Private preview running" in opened and "l run history" in opened, opened
+        press(b"l", "Run history")
+        print(f"PASS {width}×{height} · long app name, notice and chat")
+
+
 def damaged_files(home):
     app, library, binding = fixture(home, False)
     binding.write_text("PRIVATE_CHAT is not JSON")
@@ -433,6 +449,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         fast_switch(Path(directory))
     for size in [(34, 18), (95, 28)]:
+        with tempfile.TemporaryDirectory() as directory:
+            long_app_name(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             damaged_events(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:

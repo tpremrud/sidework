@@ -361,10 +361,12 @@ export function Projects(props) {
     (liveResearch.status==='ready'?(liveResearch.runId?'Django eligibility · '+eligible(liveResearch):'Django sources collected'):
       'Django · '+liveResearch.status+' · '+liveResearch.checked+' of '+liveResearch.total+' sources checked'):'Django · Collect sources'};
   const previews = snake ? [{id:'snake-preview',kind:'snake',headline:'Snake game · '+snake.status}] : [];
-  const appRows = apps.map(app => ({
-    id: 'app-' + app.id, appId: app.id, kind: 'app', headline: app.name + ' · ' + ({stopped:'Stopped', starting:'Starting', running:'Running',
-      error:'Unavailable', ready:'Ready'}[app.status] || 'Checking'),
-  }));
+  const appRows = apps.map(app => {
+    const status = {stopped:'Stopped', starting:'Starting', running:'Running',
+      error:'Unavailable', ready:'Ready'}[app.status] || 'Checking';
+    const name = middleText(visibleText(app.name), width - stringWidth('›  · ' + status));
+    return {id:'app-' + app.id, appId:app.id, kind:'app', headline:name + ' · ' + status};
+  });
   const pending = !historyLoaded || !registryLoaded;
   const [showPartial, setShowPartial] = useState(false);
   useEffect(() => {
@@ -852,7 +854,7 @@ export function Projects(props) {
   }else if (detail && isApp && app && appDetail && !app.invalidEvents) {
     appDetail(add, app, historyOpen);
   }else if(detail && isApp){
-    add(rowText(app?.name || 'App unavailable', width), 'title');
+    add(middleText(visibleText(app?.name) || 'App unavailable', width), 'title');
     if (app?.invalidEvents) add('Invalid event skipped.', 'label');
     if (historyOpen) {
       add('Run history', 'label');
@@ -1007,7 +1009,7 @@ export function Projects(props) {
     }
     feedback.push('Enter run · n cancel');
   }else{
-    if (notice && !historyOpen) feedback.push(notice);
+    if (notice && !historyOpen) feedback.push(isApp && !panel ? middleText(visibleText(notice), width) : notice);
     if (!loading && !detail && !sample) {
       const action = card?.action.label || current.action || (isApp && app ? appAction(app.status) :
         current.kind === 'example' ? 'Open walkthrough' : 'View result');
