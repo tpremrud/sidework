@@ -189,7 +189,8 @@ function eligible(r) {
 async function snakePreview() {
   try {
     const record = JSON.parse(await readFile(join(dataRoot(), 'snake-preview.json'), 'utf8'));
-    return record.project === 'Snake' && Array.isArray(record.events) ? record : null;
+    if (record?.project !== 'Snake' || !Array.isArray(record.events)) throw new Error('Invalid preview');
+    return record;
   } catch (error) {
     if (error.code === 'ENOENT') return null;
     throw error;
@@ -229,18 +230,36 @@ export function Projects(props) {
     if(!active||sample)return;
     let alive=true,polling=false;
     seenAtEntry.current=null;
+    async function loadRuns() {
+      const rows = hasRuntime() ? await runSummaries() : [];
+      if (!Array.isArray(rows)) throw new Error('Unreadable run list');
+      const seen = seenAtEntry.current ?? await seenIds(rows);
+      return {rows, seen};
+    }
     async function refresh(){
       if(polling)return;
       polling=true;
-      try{
-        const [hist, rows, preview]=await Promise.all([researchHistory(),hasRuntime()?runSummaries():Promise.resolve([]),snakePreview()]);
-        if(!Array.isArray(rows))throw new Error('Controller returned an unreadable run list.');
-        const known=seenAtEntry.current ?? await seenIds(rows);
-        if(!alive)return;
-        seenAtEntry.current=known;
-        setSeen(known);setHistory(hist);setRuns(rows);setSnake(preview);setRuntimeError('');
-      }catch(e){if(alive)setRuntimeError(e.message);}
-      finally{polling=false;if(alive)setHistoryLoaded(true);}
+      // One bad file must not suppress unrelated work or put parser output on screen.
+      const [history, runs, preview] = await Promise.allSettled([researchHistory(), loadRuns(), snakePreview()]);
+      polling = false;
+      if (!alive) return;
+      const warnings = [];
+      if (history.status === 'fulfilled') {
+        setHistory(history.value);
+      } else {
+        warnings.push('Could not refresh research.');
+      }
+      if (runs.status === 'fulfilled') {
+        seenAtEntry.current = runs.value.seen;
+        setSeen(runs.value.seen);
+        setRuns(runs.value.rows);
+      } else {
+        warnings.push('Could not refresh checks.');
+      }
+      setSnake(preview.status === 'fulfilled' ? preview.value : null);
+      if (preview.status === 'rejected') warnings.push('Snake preview unavailable.');
+      setRuntimeError(warnings.join(' '));
+      setHistoryLoaded(true);
     }
     refresh();const timer=setInterval(refresh,3500);
     return ()=>{alive=false;clearInterval(timer);};

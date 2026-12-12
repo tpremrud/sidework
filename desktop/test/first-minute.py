@@ -75,9 +75,20 @@ def check(app, library, width, height):
     print(f'PASS · {width}×{height} · restore trace, answers, local check, damage, retry, focus and relaunch')
 
 
+def returning(app, library, width, height):
+    capture = runpy.run_path(str(ROOT / 'desktop/test/project-replay.py'))['capture']
+    capture(library, '3.11 and 3.12')
+    (library / 'snake-preview.json').write_text('FAKE_PRIVATE_METADATA')
+    with HELPERS['terminal'](app, library, width, height) as fd:
+        frame = HELPERS['read_frame'](fd, width, height, lambda f: 'Snake preview unavailable.' in f)
+        assert '› Django sources collected' in frame and 'FAKE' not in frame, frame
+    print(f'PASS · {width}×{height} · broken preview stays private and healthy work stays first')
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         copy_app(root / 'app')
         for size in [(34, 18), (95, 28)]:
             check(root / 'app', root / f'library-{size[0]}', *size)
+            returning(root / 'app', root / f'returning-{size[0]}', *size)

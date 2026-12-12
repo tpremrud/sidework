@@ -73,8 +73,8 @@ export function useAppPreviews(active, viewingId, setNotice) {
           setApps(listed);
           setRegistryError(skipped ? skipped + ' app registration' + (skipped === 1 ? '' : 's') + ' could not be read.' : '');
         }
-      } catch (error) {
-        if (alive) setRegistryError(error.message);
+      } catch {
+        if (alive) setRegistryError('Could not refresh registered apps.');
       } finally {
         reading = false;
         if (alive) setRegistryLoaded(true);
