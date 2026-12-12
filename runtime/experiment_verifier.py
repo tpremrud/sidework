@@ -56,10 +56,24 @@ def check(case, raw):
             "passed": numeric and not reasons}
 
 
-def verify(case, raw):
+def identifier(value):
+    return type(value) is str and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
+def verify(case, raw, expected):
     proof = json.loads(raw, object_pairs_hook=unique)
+    fields = {"request_sha", "note_sha", "prompt_sha", "worker", "raw", "start_ns", "end_ns", "model_calls", "error"}
+    if (type(proof) is not dict or set(proof) != fields or not identifier(proof["worker"])
+            or type(proof["start_ns"]) is not int or type(proof["end_ns"]) is not int
+            or not 0 < proof["start_ns"] < proof["end_ns"]
+            or type(proof["model_calls"]) is not int or proof["model_calls"] != 1
+            or not isinstance(proof["raw"], str) or len(proof["raw"]) > 12288
+            or proof["error"] not in (None, "Generation failed or exceeded the output limit", "Generation timed out")
+            or any(proof[k] != expected[k] for k in ("request_sha", "prompt_sha", "note_sha"))):
+        raise ValueError("Output does not match the assigned job")
     result = {"sha256": sha(raw), "worker": proof["worker"], "request": proof["request_sha"],
-              "note": proof["note_sha"], "prompt": proof["prompt_sha"]}
+              "note": proof["note_sha"], "prompt": proof["prompt_sha"],
+              "start_ns": proof["start_ns"], "end_ns": proof["end_ns"]}
     try:
         grade = check(case, proof["raw"]) if proof["error"] is None else None
     except (ValueError, RecursionError):
@@ -67,16 +81,28 @@ def verify(case, raw):
     return {**result, "grade": grade}
 
 
+def batch(doc, outputs, verifier):
+    if not identifier(verifier) or not outputs or set(outputs) != set(doc["expected"]):
+        raise ValueError("Missing or unexpected saved answer")
+    entries = {slot: verify(doc["case"], data, doc["expected"][slot]) for slot, data in outputs.items()}
+    if len({verifier, *(entry["worker"] for entry in entries.values())}) != len(entries) + 1:
+        raise ValueError("Use a fresh machine for each worker and for verification")
+    return {"verifier": verifier, "entries": entries}
+
+
 def main():
     root = Path("/mnt/archil")
-    inputs = json.loads((root / "input/request.json").read_bytes())
-    entries = {}
+    doc = json.loads((root / "input/checks.json").read_bytes(), object_pairs_hook=unique)
+    outputs = {}
     for slot in range(4):
         file = root / ("slot" + str(slot)) / "answer.json"
         if file.is_file():
-            entries[str(slot)] = verify(inputs["case"], file.read_bytes())
-    print(json.dumps({"verifier": sha(Path("/proc/sys/kernel/random/boot_id").read_bytes()), "entries": entries},
-                     sort_keys=True, separators=(",", ":")))
+            with file.open("rb") as stream:
+                outputs[str(slot)] = stream.read(65537)
+            if len(outputs[str(slot)]) > 65536:
+                raise ValueError("Oversized output")
+    verifier = sha(Path("/proc/sys/kernel/random/boot_id").read_bytes())
+    print(json.dumps(batch(doc, outputs, verifier), sort_keys=True, separators=(",", ":")))
 
 
 if __name__ == "__main__":

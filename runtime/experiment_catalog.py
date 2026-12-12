@@ -113,3 +113,17 @@ def prepare(root, location, raw, spec):
         "assets": ASSETS, "decoding": DECODING, "order_seed": ORDER_SEED, "order": order,
     }
     return {**manifest, "digest": digest(encoded(manifest))}, cases
+
+
+def assignment(manifest, case, run, slot):
+    """Bind the attempt to its slot. Identifiers never appear in the rendered prompt."""
+    from experiment_producer import render
+    require(type(slot) is int and 0 <= slot < manifest["jobs"]
+            and manifest["case_ids"][slot // 2] == case["case_id"] and re.fullmatch("[0-9a-f]{32}", run),
+            "Check the assigned case and job")
+    request = {"run": run, "slot": slot, "attempt": 1, "case": case, "prompt": manifest["spec"]["prompt"],
+               "decoding": manifest["decoding"]}
+    raw = encoded(request)
+    note = pinned(Path(manifest["reads"][0]).parent, NOTE, NOTE_HASH) if slot % 2 else b""
+    return raw, {"request_sha": digest(raw), "note_sha": digest(note) if note else None,
+                 "prompt_sha": digest(render(request, note.decode()).encode())}

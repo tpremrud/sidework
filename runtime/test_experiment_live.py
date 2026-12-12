@@ -234,3 +234,41 @@ class ReleaseChecks(Offline):
         with self.assertRaises(ValueError):
             retry.intent("producer-0")
         self.assertEqual(len(retry.read()["calls"]), 1)
+
+
+class ProofChecks(Offline):
+    def test_saved_answers_cannot_change_conditions_or_share_workers(self):
+        from experiment_plan import plan
+        from experiment_catalog import assignment
+        from experiment_verifier import verify, batch
+        from worker import digest, encoded
+        manifest, cases = plan(self.path)
+        run = uuid4().hex
+        expected, outputs = {}, {}
+        for slot in range(2):
+            request, fingerprints = assignment(manifest, cases[0], run, slot)
+            self.assertFalse({"reference", "saved_answers", "answer", "note"} & set(json.loads(request)))
+            self.assertEqual(fingerprints["request_sha"], digest(request))
+            self.assertEqual(fingerprints["note_sha"], None if slot == 0 else manifest["hashes"]["note"])
+            expected[str(slot)] = fingerprints
+            outputs[str(slot)] = encoded(dict(**fingerprints, raw="{}", error=None, worker=str(slot) * 64,
+                                              start_ns=10, end_ns=50, model_calls=1))
+        self.assertNotEqual(expected["0"]["prompt_sha"], expected["1"]["prompt_sha"])
+        doc = {"case": cases[0], "expected": expected}
+        records = batch(doc, outputs, "a" * 64)
+        self.assertIsNone(records["entries"]["0"]["grade"])
+        self.assertEqual(records["entries"]["1"]["sha256"], digest(outputs["1"]))
+        for altered in ({"0": outputs["1"], "1": outputs["0"]}, {"0": outputs["0"]},
+                        dict(outputs, foreign=outputs["0"])):
+            with self.assertRaises(ValueError):
+                batch(doc, altered, "a" * 64)
+        for k, value in dict(prompt_sha="b" * 64, note_sha="b" * 64, request_sha="b" * 64, worker="oops",
+                             start_ns=51, end_ns=10, model_calls=True, raw=[], error="secret").items():
+            with self.subTest(k=k), self.assertRaises(ValueError):
+                verify(cases[0], encoded({**json.loads(outputs["0"]), k: value}), expected["0"])
+        with self.assertRaises(ValueError):
+            verify(cases[0], outputs["0"], assignment(manifest, cases[0], uuid4().hex, 0)[1])
+        with self.assertRaises(ValueError):
+            batch(doc, outputs, "0" * 64)
+        with self.assertRaises(ValueError):
+            batch(doc, {**outputs, "1": encoded(dict(json.loads(outputs["1"]), worker="0" * 64))}, "a" * 64)
