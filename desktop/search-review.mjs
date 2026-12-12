@@ -1,6 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
 import {visibleText} from './job-client.mjs';
+import {AgentTask} from './search-review-task.mjs';
 import {wrapParagraph} from './text.mjs';
 import {changeRule, checkReview, installed, lossId, openReview, ReviewUnavailable, saveChoice, winId} from './search-review-data.mjs';
 
@@ -169,7 +170,7 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
     else receipt(add, review);
     actions.push('↑↓ scroll · Home/End');
   }
-  if (!short && view === 'review') actions.push('Offline · $0 · 0 model calls');
+  if (!short && view === 'review') actions.push(result ? 't Agent task · 0 model calls' : 'Offline · $0 · 0 model calls');
   const space = height - actions.length;
   const last = Math.max(0, rows.length - space);
   const start = Math.min(scroll, last);
@@ -179,6 +180,7 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
     setView(next);
   }
 
+  const task = active && !short && result && view === 'task';
   useInput((input, key) => {
     if (!canHandleInput() || key.eventType === 'release' || key.meta || key.ctrl || key.tab) return;
     const up = key.upArrow || input === 'k';
@@ -213,12 +215,14 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
     if (view === 'review') {
       if (key.return) show('case');
       if (input === 'i') show('receipt');
+      if (input === 't') show('task');
     } else {
       if (key.home || key.end) setScroll(key.home ? 0 : last);
       if (up || down) setScroll(Math.min(last, Math.max(0, start + (up ? -1 : 1))));
     }
-  }, {isActive:active});
+  }, {isActive:active && !task});
   if (!active) return null;
+  if (task) return h(AgentTask, {review, width, height, canHandleInput, deferInput, onClose:() => show('review')});
   return h(Box, {width, height, flexDirection:'column', overflow:'hidden'},
     rows.slice(start, start + space).map(({text, kind}, key) =>
       h(Text, {key, ...styles[kind], wrap:'truncate-end'}, text || ' ')),

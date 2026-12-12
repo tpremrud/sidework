@@ -22,14 +22,14 @@ export const lossId = 'us:80253';
 export const winId = 'us:91984';
 export const installed = existsSync(scorer) || existsSync(packet);
 
-const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+export const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const run = promisify(execFile);
 
 function requireMatch(matches) {
   if (!matches) throw new Error('Saved search evidence could not be verified.');
 }
 
-function readSmall(path) {
+export function readSmall(path) {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const file = fstatSync(fd);
@@ -48,14 +48,15 @@ function evidence() {
   return JSON.parse(bytes);
 }
 
-async function score(command, args, signal) {
+export async function score(command, args, signal) {
   const {stdout} = await run(python,
     ['-IB', scorer, command, packet, '--sha256', packetHash, ...args],
     {signal, timeout:5000, killSignal:'SIGKILL', maxBuffer:65536, env:workerEnv});
   const result = JSON.parse(stdout);
-  const {output_sha256, ...body} = result;
+  const field = command === 'handoff' ? 'assignment_sha256' : 'output_sha256';
+  const {[field]:digest, ...body} = result;
   // The verifier emits canonical UTF-8 JSON with sorted keys and one trailing newline.
-  requireMatch(output_sha256 === sha(JSON.stringify(body) + '\n'));
+  requireMatch(digest === sha(JSON.stringify(body) + '\n'));
   return result;
 }
 
@@ -73,12 +74,12 @@ async function verifySearch(rule, signal) {
   return {...result, mean:original.mean_ndcg_at_10};
 }
 
-const directory = join(dataRoot(), 'search-review');
+export const directory = join(dataRoot(), 'search-review');
 const reviewFile = join(directory, 'review.json');
 
 export class ReviewUnavailable extends Error {}
 
-function privateFolder(create = false) {
+export function privateFolder(create = false) {
   if (create) mkdirSync(directory, {mode:0o700, recursive:true});
   const folder = lstatSync(directory, {throwIfNoEntry:false});
   if (folder && !folder.isDirectory()) throw new ReviewUnavailable();
