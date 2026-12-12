@@ -209,3 +209,46 @@ test('topic clipping respects emoji modifiers and combining marks before the pri
     assert.equal(stringWidth(lines[3]), 30);
   }
 });
+
+test('a combined alert leads to a clearly scoped receipt for the last of two overlapping topics', () => {
+  const orbit = {...first, topic: 'orbit', name: 'Orbit', count: 1};
+  const sky = {...first, id: 'sky', started: orbit.started - 1, finished: orbit.finished + 1, count: 1};
+  assert.equal(deliveryBadge([], [sky, orbit]), '2 new articles · Esc to list');
+  const report = briefLines([sky, orbit]);
+  assert.equal(report[0], 'Latest · 1 new article');
+  assert.equal(report.length, 2);
+  assert.match(report[1], /Night sky/);
+  const mixed = {...sky, count: 3, new_count: 2};
+  for (const latest of [sky, mixed]) {
+    const [short] = briefLines([latest, orbit], {width: 30, compact: true});
+    assert.equal(short, latest === sky ? 'Latest · 1 new' : 'Latest · 2/3 new');
+    assert.ok(stringWidth('i Inbox · ' + short) <= 30);
+  }
+  assert.equal(briefLines([mixed, orbit], {width: 91})[0], 'Latest · 2 new articles · 3 found');
+  const before = {...orbit, finished: sky.started - 1};
+  assert.equal(briefLines([sky, before])[0], '1 new article');
+  assert.equal(briefLines([sky, {...orbit, new_count: 0}])[0], '1 new article');
+});
+
+test('a later problem keeps the other topic’s overlapping arrival alongside its own last good result', () => {
+  const orbit = {...first, topic: 'orbit', name: 'Orbit', count: 1};
+  for (const status of ['failed', 'interrupted']) {
+    const problem = {...pending, started: orbit.started - 1, finished: orbit.finished + 1, status,
+      last_good: {...first, finished: orbit.started - 60}};
+    const listing = briefLines([problem, orbit]);
+    assert.equal(listing.length, 3);
+    assert.equal(listing[0], '1 new in Orbit · 1 ' + status);
+    assert.match(listing[1], /Night sky/);
+    assert.match(listing[2], /Last good 2 links/);
+    const [routed] = briefLines([problem, orbit], {compact: true});
+    assert.equal(routed, '1 new · ' + status);
+    assert.ok(stringWidth('i Inbox · ' + routed) <= 30);
+    const [long] = briefLines([problem, {...orbit, name: '衛星画像の衛星軌道予測'}]);
+    assert.ok(stringWidth(long) <= 30 && long.endsWith('… · 1 ' + status));
+    assert.doesNotMatch(briefLines([problem, {...orbit, finished: problem.started - 1}])[0], /new/);
+    const other = {...problem, id: 'f', topic: 'sea', name: 'Sea', status: 'failed'};
+    const crowded = briefLines([problem, orbit, other]);
+    assert.equal(crowded.length, 4);
+    assert.match(crowded[3], /Failed · Sea · 2 on/);
+  }
+});
