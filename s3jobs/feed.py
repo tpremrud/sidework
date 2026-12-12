@@ -111,6 +111,8 @@ def link(value):
         domain = host.encode("idna").decode("ascii")
         if not re.fullmatch(r"[a-zA-Z0-9._-]+", domain) or "[" in u.netloc:
             raise ValueError("Invalid web hostname")
+        if "xn--" in domain:
+            domain.encode("ascii").decode("idna")
         last = domain.rstrip(".").rsplit(".", 1)[-1]
         if last.isdecimal() or re.fullmatch(r"0x[0-9a-f]*", last):
             IPv4Address(domain.rstrip("."))

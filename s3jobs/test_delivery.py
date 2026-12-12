@@ -375,6 +375,7 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         before = feed.show(self.db)["articles"]
         bad = [
             "Title: Moon\nURL: https://exa%mple.org/moon",
+            "Title: Moon\nURL: https://xn--a.example/moon",
             "Title: Moon\nURL: https://999.1.1.1/moon",
             "Title: Moon\nURL: https://example.org:70000/moon",
             "Title: Moon\nURL: https://example.org/moon\nText: Excerpt\nURL: https://example.org/advertisement",
@@ -470,3 +471,9 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         self.assertEqual(request.call_count, 1)
         self.assertEqual(result["status"], "interrupted")
         self.assertEqual(feed.show(self.db)["briefs"][0]["last_good"]["id"], previous["id"])
+
+    def test_an_international_hostname_can_be_opened_in_its_ascii_form(self):
+        url = "https://xn--e1afmkfd.example/path?value=*#chapter"
+        result = feed.tick(self.db, 100, source(url))
+        self.assertEqual(result["new_urls"], [url.split("#")[0]])
+        self.assertEqual(feed.show(self.db)["articles"][0]["fragment"], "chapter")
