@@ -245,6 +245,9 @@ test('queued or interrupted live work is reviewed before starting a worker', () 
       assert.match(review, /paid work/);
       assert.match(review, status === 'queued' ? /y Start queued/ : /y Continue/);
     }
+    run.status = 'running';
+    assert.doesNotMatch(screen(run, width), /u Resume|u Review live/);
+    assert.match(screen(run, width), /x Cancel queued/);
     run.status = 'publishing';
     assert.match(screen(run, width), /u Save receipt/);
     assert.doesNotMatch(screen(run, width), /Review live|Cancel/);

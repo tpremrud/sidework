@@ -48,7 +48,10 @@ def command(argv, home):
     confirm.add_argument("--queue-only", action="store_true")
     commands.add_parser("list")
     for action in ("show", "work", "cancel", "resume"):
-        commands.add_parser(action).add_argument("id")
+        sub = commands.add_parser(action)
+        sub.add_argument("id")
+        if action == "resume":
+            sub.add_argument("--if-current")
     args = parser.parse_args(argv)
     try:
         if args.action == "preview":
@@ -63,6 +66,11 @@ def command(argv, home):
         if args.action in ("cancel", "resume"):
             run = read_runs(home, args.id)
             require(run["status"] != "damaged", "Restore the original evidence first")
+            if args.action == "resume":
+                if args.if_current is not None:
+                    require(args.if_current == f"{run['status']}:{run['cursor']}", "Run changed. Check the latest step.")
+                require(run["backend"] != "archil-exec" or run["status"] != "running",
+                        "This experiment already has a controller")
             if (args.action == "resume" and run["backend"] == "archil-exec"
                     and run["status"] in ("queued", "interrupted") and not run["cancel_requested"]
                     and all(j["state"] == "queued" and not j["attempt"] for j in run["jobs"])):

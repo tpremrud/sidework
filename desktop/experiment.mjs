@@ -3,7 +3,7 @@ import {join} from 'node:path';
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
 import {root, runtime, visibleText} from './job-client.mjs';
-import {experimentView, reviewLiveResume} from './experiment-view.mjs';
+import {canResume, experimentView, reviewLiveResume} from './experiment-view.mjs';
 
 export {experimentResult} from './experiment-view.mjs';
 
@@ -183,7 +183,8 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
 
   function resume() {
     ignoreRestOfBatch();
-    perform('Checking saved work…', () => command('resume', run.id), () => go('grid'), reason => {
+    const observed = run.status + ':' + run.cursor;
+    perform('Checking saved work…', () => command('resume', run.id, '--if-current', observed), () => go('grid'), reason => {
       go('grid');
       setNotice(reason);
     }, {canLeave: false});
@@ -286,7 +287,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       else if (input === 'd') go('details');
       else if (run.finished_at && input === 'r') preview(run.manifest.reads[0]);
       else if (canCancel && input === 'x') go('cancel');
-      else if (!run.finished_at && input === 'u') {
+      else if (canResume(run) && input === 'u') {
         if (reviewLiveResume(run)) go('restart');
         else resume();
       }

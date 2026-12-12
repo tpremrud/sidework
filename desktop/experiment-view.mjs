@@ -248,6 +248,10 @@ function savedPause(run) {
   return run.status === 'interrupted' && run.events?.at(-1)?.state === 'paused_after_save';
 }
 
+export function canResume(run) {
+  return !run.finished_at && !(run.backend === 'archil-exec' && run.status === 'running');
+}
+
 export function reviewLiveResume(run) {
   return run?.backend === 'archil-exec' && !run.finished_at && !run.cancel_requested && !savedPause(run)
     && ['queued', 'interrupted'].includes(run.status);
@@ -471,6 +475,7 @@ export function experimentView({page, history, selected, path, plan, run, index,
     if (run.cases.length > 1) hint('↑↓ Select case');
     hint('Enter Inspect pair · d Details');
     if (run.finished_at) hint('r Review before rerun');
+    else if (!canResume(run)) hint('x Cancel queued');
     else if (run.status === 'publishing') hint('u Save receipt');
     else if (savedPause(run)) hint('u Verify saved · x Cancel');
     else if (reviewLiveResume(run)) hint('u Review live · x Cancel');

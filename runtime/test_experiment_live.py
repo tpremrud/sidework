@@ -369,6 +369,20 @@ class Confirmation(Approved):
             launch.assert_called_once_with(self.home, run)
             self.assertEqual(list(self.approval.read()["calls"]), ["stage"])
 
+    def test_resume_cannot_act_on_a_screen_from_an_earlier_step(self):
+        from unittest.mock import patch
+        command, args = self.confirmed_request()
+        with patch("experiment_cli.launch") as launch:
+            run = command(args, self.home)["id"]
+            launch.reset_mock()
+            cursor = command(["show", run], self.home)["cursor"]
+            for observed in (f"running:{cursor}", f"queued:{cursor - 1}"):
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    command(["resume", run, "--if-current", observed], self.home)
+            launch.assert_not_called()
+            command(["resume", run, "--if-current", f"queued:{cursor}"], self.home)
+            launch.assert_called_once_with(self.home, run)
+
     def test_early_work_before_claim_still_requires_the_original_confirmation(self):
         from unittest.mock import patch
         command, args = self.confirmed_request()

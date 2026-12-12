@@ -84,17 +84,27 @@ class Recovery(unittest.TestCase):
         if original:
             self.assertEqual(original, (path.stat().st_ino, path.read_bytes()))
 
-    def test_starting_queued_live_work_requires_fresh_review(self):
+    def open_intercepted_run(self, running=False):
         manifest, cases = plan(self.parent / "input/refunds-archil.yaml")
         self.manifest = manifest
         self.run, _ = submit(self.home, manifest, cases, "b" * 32, approved_id="c" * 32)
-        attempts = self.parent / "attempts"
+        self.attempts = self.parent / "attempts"
+        self.screen = self.parent / "frame.json"
+        if running:
+            from experiment_executor import controller
+            with controller(self.home, self.run):
+                with database(self.home, create=True) as db, db:
+                    db.execute("UPDATE experiments SET status='running' WHERE id=?", (self.run,))
+                self.screen.write_text(json.dumps(read_runs(self.home, self.run)))
         shim = self.parent / "intercept"
         shim.write_text("""#!/usr/bin/env python3
 from pathlib import Path
 import json, os, sys
 args = sys.argv[1:]
-if args[2:4] == ["experiment", "resume"]:
+screen = Path.home() / "frame.json"
+if screen.exists() and args[2:4] == ["experiment", "show"]:
+    print(screen.read_text())
+elif args[2:4] == ["experiment", "resume"]:
     with (Path.home() / "attempts").open("a") as stream:
         print(args[4], file=stream)
     print(json.dumps({"id": args[4]}))
@@ -103,7 +113,26 @@ else:
 """)
         shim.chmod(0o700)
         with patch.object(sys, "executable", str(shim)):
-            frame = self.open_run(self.width, self.height)
+            return self.open_run(self.width, self.height)
+
+    def test_controller_stopped_while_a_running_screen_is_visible(self):
+        frame = self.open_intercepted_run(running=True)
+        self.assertIn("Running", frame)
+        self.assertEqual(read_runs(self.home, self.run)["status"], "interrupted")
+        os.write(self.fd, b"u")
+        time.sleep(0.35)
+        self.assertFalse(self.attempts.exists(), "A stale screen tried to start paid work")
+        self.assertNotIn("u Resume", frame)
+        self.screen.unlink()
+        self.show(None, "u Review live")
+        self.show(b"u", "Continue on Archil?", "$1.20")
+        self.assertFalse(self.attempts.exists())
+        self.show(b"y", "u Review live")
+        self.assertEqual(self.attempts.read_text().splitlines(), [self.run])
+
+    def test_starting_queued_live_work_requires_fresh_review(self):
+        frame = self.open_intercepted_run()
+        attempts = self.attempts
         self.assertIn("u Review live", frame)
         self.show(b"\x1b[117u\x1b[121u", "Start queued", "$1.20", "cccccc")
         os.write(self.fd, b"\x1b[200~y\x1b[201~")
@@ -143,6 +172,7 @@ if __name__ == "__main__":
     for w, h in [(34, 18), (95, 28)]:
         for name, saved in [("test_full_disk_or_lost_reply", True), ("test_full_disk_or_lost_reply", False),
                             ("test_hidden_cancel_cannot_act_after_evidence_damage", False),
+                            ("test_controller_stopped_while_a_running_screen_is_visible", False),
                             ("test_starting_queued_live_work_requires_fresh_review", False)]:
             check = Recovery(name)
             check.width, check.height, check.saved = w, h, saved
