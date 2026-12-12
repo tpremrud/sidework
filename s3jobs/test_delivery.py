@@ -86,6 +86,7 @@ class DeliveryTests(unittest.TestCase):
         page = {"type": "text", "text": "Title: Sky\nURL: " + STARS}
         cases = [
             ({"content": []}, "ready"),
+            ({"content": [], "structuredContent": {"results": [page]}}, "failed"),
             ({"content": [], "isError": True}, "failed"),
             ({"content": ""}, "failed"),
             ({"content": [{}]}, "failed"),
@@ -368,3 +369,35 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
     def earthrise():
         record = Path(__file__).resolve().parents[1] / "desktop/articles/earthrise.json"
         return json.loads(record.read_text())["url"]
+
+    def test_invalid_hosts_and_ambiguous_metadata_cannot_replace_a_verified_brief(self):
+        verified = feed.tick(self.db, 100, source(ATLAS))
+        before = feed.show(self.db)["articles"]
+        bad = [
+            "Title: Moon\nURL: https://exa%mple.org/moon",
+            "Title: Moon\nURL: https://999.1.1.1/moon",
+            "Title: Moon\nURL: https://example.org:70000/moon",
+            "Title: Moon\nURL: https://example.org/moon\nText: Excerpt\nURL: https://example.org/advertisement",
+            "Title: Moon\nURL: https://example.org/moon\nPublished Date: 2020\nPublished Date: 2025",
+            "URL: https://example.org/missing-title\nTitle: Moon\nURL: " + STARS,
+        ]
+        for index, text in enumerate(bad, 1):
+            raw = json.dumps({"id": 3, "result": {"content": [{"text": text}]}}).encode()
+            with self.subTest(text=text), patch("discover.urlopen", return_value=BytesIO(raw)), \
+                    patch.dict(os.environ, {"SIDEWORK_FEED_BACKEND": "local"}):
+                self.assertEqual(feed.tick(self.db, 100 + index * 3600)["status"], "failed")
+                after = feed.show(self.db)
+                self.assertEqual(after["articles"], before)
+                self.assertEqual(after["briefs"][0]["last_good"]["id"], verified["id"])
+
+    def test_markdown_labels_cannot_truncate_a_literal_query_asterisk(self):
+        text = ("Title: Star\nURL: " + ATLAS + "?q=*\n"
+                "**Title:** All\n**URL:** <" + ATLAS + "?q=>\n"
+                "- **Title**: **Moon**\n- **URL**: https://[2001:db8::1]/moon")
+        raw = json.dumps({"id": 3, "result": {"content": [{"text": text}]}}).encode()
+        with patch("discover.urlopen", return_value=BytesIO(raw)), \
+                patch.dict(os.environ, {"SIDEWORK_FEED_BACKEND": "local"}):
+            result = feed.tick(self.db, 100)
+        self.assertEqual(result["new_urls"], [
+            ATLAS + "?q=*", ATLAS + "?q=", "https://[2001:db8::1]/moon",
+        ])

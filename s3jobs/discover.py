@@ -31,6 +31,7 @@ def parse(data):
         or result.get("isError", False) is not False
         or "error" in result
         or not isinstance(result.get("content"), list)
+        or (not result["content"] and result.get("structuredContent") is not None)
     ):
         raise ValueError("The discovery service returned an error")
     rows = []
@@ -44,25 +45,32 @@ def parse(data):
         current = None
         for line in block["text"].splitlines():
             field = re.match(
-                r"^\s*(?:[-#*\s]+)?(Title|URL|Published Date)\s*:\s*\**\s*(.*?)\s*$",
-                line,
-                re.I,
+                r"^\s*(?:[-#]+\s*|\*\s+)?(\*{0,2})(Title|URL|Published Date)"
+                r"(?:\1\s*:|\s*:\1)\s*(.*?)\s*$", line, re.I,
             )
-            if field:
-                key, value = (
-                    field.group(1).lower(),
-                    field.group(2).strip("* ").strip("<> "),
-                )
-                if key == "title":
-                    current = {"title": clean(value)}
-                    rows.append(current)
-                elif key == "url" and current is not None:
-                    url = urlsplit(value)
-                    if url.scheme != "https" or not url.hostname or len(value) > 8192:
-                        raise ValueError("Invalid source URL")
-                    current["url"] = value
-                elif key == "published date" and current is not None:
-                    current["published"] = clean(value, 40)
+            if not field:
+                continue
+            key, value = field.group(2).lower(), field.group(3)
+            for wrapper in ("**", "*"):
+                if value.startswith(wrapper) and value.endswith(wrapper):
+                    value = value[len(wrapper):-len(wrapper)].strip()
+                    break
+            if key == "title":
+                current = {"title": clean(value)}
+                rows.append(current)
+                continue
+            name = "url" if key == "url" else "published"
+            if current is None or name in current:
+                raise ValueError("Ambiguous source attribution")
+            if name == "url":
+                if value.startswith("<") and value.endswith(">"):
+                    value = value[1:-1]
+                url = urlsplit(value)
+                if url.scheme != "https" or not url.hostname or len(value) > 8192:
+                    raise ValueError("Invalid source URL")
+                current["url"] = value
+            else:
+                current["published"] = clean(value, 40)
         if current is None:
             raise ValueError("Missing source attribution")
     if any(not row.get("url") or not row["title"] for row in rows):

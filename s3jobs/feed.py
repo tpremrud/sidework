@@ -4,9 +4,11 @@ import argparse
 from contextlib import closing
 from datetime import datetime
 import hashlib
+from ipaddress import IPv4Address, IPv6Address
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import sqlite3
 import sys
@@ -100,7 +102,17 @@ def link(value):
         raise ValueError("Only web URLs without credentials can be saved")
     host = u.hostname.lower()
     if ":" in host:
+        if "%" in host:
+            raise ValueError("Unsupported web address")
+        IPv6Address(host)
         host = "[" + host + "]"
+    else:
+        domain = host.encode("idna").decode("ascii")
+        if not re.fullmatch(r"[a-zA-Z0-9._-]+", domain) or "[" in u.netloc:
+            raise ValueError("Invalid web hostname")
+        last = domain.rstrip(".").rsplit(".", 1)[-1]
+        if last.isdecimal() or re.fullmatch(r"0x[0-9a-f]*", last):
+            IPv4Address(domain.rstrip("."))
     if u.port is not None and (u.scheme, u.port) not in (("http", 80), ("https", 443)):
         host += ":" + str(u.port)
     return urlunsplit((u.scheme, host, u.path or "/", u.query, ""))
