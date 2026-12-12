@@ -130,3 +130,41 @@ class DeliveryTests(unittest.TestCase):
         state = feed.show(self.db)
         self.assertEqual([b["status"] for b in state["briefs"]], ["failed", "ready"])
         self.assertEqual(state["articles"][0]["topics"], ["maps"])
+
+    def test_reader_cannot_observe_a_receipt_without_its_article(self):
+        self.db.execute("PRAGMA journal_mode=WAL")
+        with closing(feed.connect()) as writer:
+            reads = []
+
+            def publish_between_reads(statement):
+                if statement.lstrip().upper().startswith("SELECT"):
+                    reads.append(statement)
+                    if len(reads) == 2:
+                        feed.tick(writer, 100, source(ATLAS))
+
+            self.db.set_trace_callback(publish_between_reads)
+            try:
+                during = feed.show(self.db)
+            finally:
+                self.db.set_trace_callback(None)
+            self.assertEqual(len(during["articles"]), len(during["briefs"]))
+            after = feed.show(self.db)
+            self.assertEqual(after["briefs"][0]["new_urls"], [ATLAS])
+            self.assertEqual(after["articles"][0]["url"], ATLAS)
+
+    def test_last_good_is_still_identifiable_beyond_the_recent_history(self):
+        feed.tick(self.db, 100, source(ATLAS))
+        first = feed.show(self.db)["briefs"][0]
+        feed.follow(self.db, "Maps", "daily", 101)
+        feed.tick(self.db, 101, source(STARS), "Maps")
+        for n in range(1, 33):
+            feed.tick(self.db, 100 + n * 3600, lambda topic: {}, "Astronomy")
+        with closing(feed.connect()) as reader:
+            state = feed.show(reader)
+        latest = state["briefs"][0]
+        self.assertEqual(latest["status"], "failed")
+        self.assertIsNone(latest["new_count"])
+        self.assertEqual(latest["last_good"]["id"], first["id"])
+        self.assertEqual(latest["last_good"]["finished"], first["finished"])
+        self.assertEqual(latest["last_good"]["new_urls"], [ATLAS])
+        self.assertLessEqual(len(state["briefs"]), 30)

@@ -28,7 +28,7 @@ export function briefLines(briefs) {
   if (!latest) return [];
   const lines = [outcome(latest), date(latest) + ' · ' + visibleText(latest.name)];
   if (latest.status !== 'ready') {
-    const last = briefs.find(brief => brief.topic === latest.topic && brief.status === 'ready');
+    const last = latest.last_good ?? briefs.find(brief => brief.topic === latest.topic && brief.status === 'ready');
     if (last) lines.push('Last good · ' + date(last));
   }
   return lines;

@@ -330,6 +330,41 @@ def mark(db, url, action, title=None):
 
 
 def show(db):
+    # A poll must see each brief and its articles in the same snapshot.
+    db.execute("SAVEPOINT reading_list")
+    try:
+        return reading_list(db)
+    finally:
+        db.execute("RELEASE reading_list")
+
+
+def receipt(row):
+    brief = dict(row)
+    if brief["new_urls"] is not None:
+        brief["new_urls"] = json.loads(brief["new_urls"])
+        brief["new_count"] = len(brief["new_urls"])
+    else:
+        brief["new_count"] = None
+    return brief
+
+
+def recent_briefs(db):
+    details = """SELECT b.*,t.name,u.sequence,u.new_urls
+                 FROM briefs b JOIN topics t ON t.id=b.topic
+                 LEFT JOIN brief_updates u ON u.brief=b.id"""
+    newest = " ORDER BY u.sequence DESC, b.started DESC, b.rowid DESC"
+    briefs = [receipt(row) for row in db.execute(details + newest + " LIMIT 30")]
+    if briefs and briefs[0]["status"] != "ready":
+        last = db.execute(
+            details + " WHERE b.topic=? AND b.status='ready'" + newest + " LIMIT 1",
+            (briefs[0]["topic"],),
+        ).fetchone()
+        if last is not None:
+            briefs[0]["last_good"] = receipt(last)
+    return briefs
+
+
+def reading_list(db):
     articles = [
         dict(row)
         for row in db.execute(
@@ -344,17 +379,7 @@ def show(db):
             "SELECT name,cadence,due,enabled FROM topics ORDER BY name"
         )
     ]
-    briefs = [
-        dict(row)
-        for row in db.execute("""SELECT b.*,t.name,u.sequence,u.new_urls
-                  FROM briefs b JOIN topics t ON t.id=b.topic
-                  LEFT JOIN brief_updates u ON u.brief=b.id
-                  ORDER BY u.sequence DESC, b.started DESC, b.rowid DESC LIMIT 30""")
-    ]
-    for brief in briefs:
-        added = brief["new_urls"]
-        brief["new_urls"] = json.loads(added) if added is not None else None
-        brief["new_count"] = len(brief["new_urls"]) if added is not None else None
+    briefs = recent_briefs(db)
     mentions = {}
     for row in db.execute(
         "SELECT m.url,b.topic FROM mentions m JOIN briefs b ON b.id=m.brief GROUP BY m.url,b.topic"
