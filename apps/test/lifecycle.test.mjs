@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createHash} from 'node:crypto';
 import {fork} from 'node:child_process';
-import {cp, mkdtemp, mkdir, readFile, realpath, rm, writeFile} from 'node:fs/promises';
+import {cp, mkdtemp, mkdir, readFile, readdir, realpath, rm, rmdir, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
@@ -531,3 +531,57 @@ test('a copied pre-reservation library cannot stop a newer preview', {timeout: 1
   assert.equal(await active.ended, 0);
   assert.equal((await operations()).filter(op => op === 'stop').length, 2);
 });
+
+test('cancelling after a reservation and losing the release reply still allows Stop', {timeout: 15_000}, async t => {
+  const {invoke, toggle, state, operations, address} = await counter(t);
+  await toggle('hold-claim');
+  await toggle('lost-release');
+  const first = invoke('open');
+  for (let i = 0; i < 150; i++) {
+    if ((await operations().catch(() => [])).includes('reserved')) break;
+    await delay(20);
+  }
+  assert.equal((await operations()).at(-1), 'reserved');
+  await invoke('stop').ended;
+  await toggle('hold-claim', false);
+  assert.equal(await first.ended, 1);
+  await toggle('lost-release', false);
+  assert.equal(await invoke('stop').ended, 0);
+  assert.equal((await state()).writer, undefined);
+  assert.deepEqual(await operations(), ['mkdir', 'reserved']);
+  const next = invoke('open');
+  await address(next);
+  await invoke('stop').ended;
+  assert.equal(await next.ended, 0);
+});
+
+for (const stage of ['partial-claim', 'lost-claim', 'partial-release']) {
+  test(stage + ' cannot silently discard an unowned empty reservation', {timeout: 15_000}, async t => {
+    const {tmp, invoke, state, toggle, rejectOpen, address} = await counter(t);
+    if (stage === 'partial-release') {
+      const run = invoke('open');
+      await address(run);
+      await toggle(stage);
+      await invoke('stop').ended;
+      assert.equal(await run.ended, 1);
+    } else {
+      await toggle('partial-claim');
+      if (stage === 'lost-claim') await toggle(stage);
+      await rejectOpen();
+      await toggle('partial-claim', false);
+    }
+    if (stage !== 'partial-claim') await toggle(stage, false);
+    assert.equal(await invoke('stop').ended, 1);
+    assert.match((await state()).events.at(-1).detail, /incomplete.*Disk/i);
+    const reservation = join(tmp, '.sidework-writer');
+    assert.deepEqual(await readdir(reservation), []);
+    await rejectOpen();
+    // Only this test knows that no other process could be between its two mkdirs.
+    await rmdir(reservation);
+    assert.equal(await invoke('stop').ended, 0);
+    const retry = invoke('open');
+    await address(retry);
+    await invoke('stop').ended;
+    assert.equal(await retry.ended, 0);
+  });
+}

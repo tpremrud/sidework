@@ -86,6 +86,15 @@ export class Archil {
       const prefix = '/mnt/archil/' + 'sidework/apps/';
       const local = command.replaceAll(/\/mnt\/archil\/sidework\/apps\/[0-9a-f]{24}/g, process.env.TEST_CLOUD);
       assert.ok(!local.includes(prefix));
+      if (command.startsWith('mkdir') && await flag('partial-claim')) {
+        execFileSync('/bin/sh', ['-c', local.split(' && ')[0]], {stdio: 'ignore'});
+        if (await flag('lost-claim')) throw new Error('reply lost before token');
+        return {exitCode: 1};
+      }
+      if (command.includes('rmdir') && await flag('partial-release')) {
+        execFileSync('/bin/sh', ['-c', local.replace(/ && rmdir -- [^;]+/, '')], {stdio: 'ignore'});
+        throw new Error('interrupted after removing token');
+      }
       try {
         execFileSync('/bin/sh', ['-c', local], {stdio: 'ignore'});
       } catch { return {exitCode: 1}; }

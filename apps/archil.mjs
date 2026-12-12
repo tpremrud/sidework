@@ -128,13 +128,26 @@ async function run() {
   const writer = diskSave + '/.sidework-writer';
   const {dev, ino, birthtimeNs} = await stat(app.dir, {bigint: true});
   const library = hash([app.dir, dev, ino, birthtimeNs].join('/'));
-  async function releaseWriter() {
+  // An empty parent can belong to a different launcher between mkdirs.
+  // Never remove it without finding our token inside it.
+  async function checkReservation() {
+    const path = quote(writer);
+    const probe = await disk.exec('if test -d ' + path + '; then test -n "$(ls -A -- ' + path + ')"; fi');
+    if (probe.exitCode !== 0) throw new Error('Incomplete save reservation');
+  }
+  async function releaseWriter(outcome = 'cancelled') {
+    const recovering = state.writer.claiming || state.writer.releasing;
+    if (!state.writer.releasing) {
+      state.writer.releasing = outcome;
+      await publish(statePath, state);
+    }
     const token = state.writer.token;
     assert.match(token, /^[0-9a-f-]{36}$/);
     const own = quote(writer + '/' + token);
     const release = 'rmdir -- ' + own + ' && rmdir -- ' + quote(writer);
     const result = await disk.exec('if test -d ' + own + '; then ' + release + '; fi');
     assert.equal(result.exitCode, 0);
+    if (recovering) await checkReservation();
     delete state.writer;
   }
   const opts = {timeoutSeconds: 15};
@@ -221,9 +234,10 @@ async function run() {
     if (action === 'stop' && state.writer?.releasing) {
       disk = await archil.disks.get(ARCHIL_DISK_ID);
       assert.equal(disk.id, ARCHIL_DISK_ID);
-      const failed = state.writer.releasing === 'error';
+      const outcome = state.writer.releasing;
       await releaseWriter();
-      await record('Save lock released', 'Sandbox already stopped', failed ? 'error' : 'stopped');
+      if (outcome === 'cancelled') await record('Open cancelled', 'No sandbox started', 'stopped');
+      else await record('Save lock released', 'Sandbox already stopped', outcome === 'error' ? 'error' : 'stopped');
       return;
     }
     const existing = await findSandbox();
@@ -263,6 +277,7 @@ async function run() {
     await publish(statePath, state);
     const claim = await disk.exec('mkdir -- ' + quote(writer) + ' && mkdir -- ' + quote(writer + '/' + generation));
     if (claim.exitCode !== 0) {
+      await checkReservation();
       delete state.writer;
       throw new Error('Another preview holds the save');
     }
@@ -355,6 +370,8 @@ async function run() {
         error.message === 'Saved file changed while stopped' ||
         error.message === 'Previously verified save is missing') message = error.message + '.';
     else if (error.message === 'No reservation in this library') message = 'Stop in the original library. Check older previews in Archil.';
+    else if (error.message === 'Incomplete save reservation') message = 'Incomplete save reservation. Check the Disk before retrying Stop app.';
+    else if (state.writer?.releasing) message = 'Release unconfirmed. Retry Stop app.';
     else if (state.writer?.claiming) message = 'Save reservation unconfirmed. Retry Stop app.';
     else if (stage === 'reserve the save for one writer') message = 'Save busy. Stop the original preview before retrying.';
     else if (error.message === 'A previous sandbox may still be running') message = 'Stop unconfirmed. Retry Stop app before opening.';
@@ -392,9 +409,7 @@ async function run() {
         }
         if (state.writer?.token) {
           try {
-            state.writer.releasing = errored ? 'error' : 'stopped';
-            await publish(statePath, state);
-            await releaseWriter();
+            await releaseWriter(errored ? 'error' : 'stopped');
           } catch {
             await record('Save lock held', 'Sandbox stopped. Retry Stop app to release the save.', 'error');
             process.exitCode = 1;
