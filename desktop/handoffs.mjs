@@ -1,6 +1,7 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Text, Box, useInput, usePaste} from 'ink';
 import {middleText} from './text.mjs';
+import {holdForRead, navigationKey} from './input-batch.mjs';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
@@ -41,6 +42,7 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
   const [message, setMessage] = useState('');
   const [answers, setAnswers] = useState(null);
   const [input, setInput] = useState('');
+  const edited = useRef(false);
   const [preview, setPreview] = useState(null);
   function refresh() {
     try {
@@ -79,12 +81,17 @@ export function Handoffs({active, close, width, height, canHandleInput, deferInp
   const row = item?.status === 'ready' && detail?.id === item.id && detail.attempt === item.attempt &&
     detail.project === item.project && detail.snapshot === item.snapshot ? detail : item;
   usePaste(text => {
-    if (active && answers && canHandleInput()) setInput(value => value + text);
+    if (active && answers && canHandleInput()) {
+      holdForRead(edited);
+      setInput(value => value + text);
+    }
   });
   useInput((ch, key) => {
     if (!active || !canHandleInput() || key.eventType === 'release' || key.ctrl || key.meta || key.tab) return;
     if (key.eventType === 'repeat' && (!answers || key.return)) return;
-    if (key.escape || key.return || (!answers && (key.upArrow || key.downArrow ||
+    if (key.return && edited.current) return;
+    if (answers && !key.return) holdForRead(edited);
+    if (key.escape || key.return || (!answers && (navigationKey(key) ||
         ['p', 'i', 's', 'r', 'd'].includes(ch)))) deferInput();
     try {
       if (key.escape) {

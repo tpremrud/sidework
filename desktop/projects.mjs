@@ -17,6 +17,7 @@ import * as setupView from './archil-setup.mjs';
 import {checkTreasury, readTreasury} from './treasury.mjs';
 import stringWidth from 'string-width';
 import {wrapParagraph, rowText, middleText} from './text.mjs';
+import {holdForRead, navigationKey} from './input-batch.mjs';
 
 const {ArchilSetup, localSetup, setupDetail, setupEntry} = setupView;
 const experimentURL = new URL('./experiment.mjs', import.meta.url);
@@ -580,6 +581,7 @@ export function Projects(props) {
 
   // Route text that arrives with the shortcut to the new field. Never submit an unseen form.
   const pendingEditor = useRef(null);
+  const edited = useRef(false);
   useLayoutEffect(() => { pendingEditor.current = null; }, [active, panel]);
   function openEditor(name) {
     pendingEditor.current = name;
@@ -588,6 +590,7 @@ export function Projects(props) {
   function pasteText(text) {
     if (!pendingEditor.current && !props.canHandleInput()) return;
     const field = pendingEditor.current || panel;
+    if (field === 'add-app' || field === 'manual-chat') holdForRead(edited);
     if (field === 'add-app') appendFolder(text);
     if (field === 'manual-chat') setManualLink(value => (value + text).slice(0,200));
   }
@@ -681,6 +684,10 @@ export function Projects(props) {
       return;
     }
     if (key.return && key.eventType === 'repeat') return;
+    if (active && (panel === 'add-app' || panel === 'manual-chat')) {
+      if (key.return && edited.current) return;
+      if (!key.return) holdForRead(edited);
+    }
     if (active && panel === 'add-app') {
       if (key.tab || key.meta) return;
       if (key.escape) {
@@ -688,7 +695,7 @@ export function Projects(props) {
         return;
       }
       if (registering.current) return;
-      if (key.return) registerFolder();
+      if (key.return && !key.ctrl) registerFolder();
       else if (key.backspace || key.delete) setFolder(value => value.slice(0, -1));
       else if (key.ctrl && input === 'u') setFolder('');
       else if (!key.ctrl && input) appendFolder(input);
@@ -723,7 +730,7 @@ export function Projects(props) {
     if (key.eventType === 'repeat' && !step) return;
     // Outside editors, one terminal read can invoke at most one local command.
     // The parent owns handoffs and quit.
-    if (key.return || step || (input.length === 1 && input !== 'h' && input !== 'q')) props.deferInput();
+    if (key.return || navigationKey(key) || (input.length === 1 && input !== 'h' && input !== 'q')) props.deferInput();
     if(confirm){
       if(key.return)act(confirm);else if(input==='n')setConfirm(null);
       return;

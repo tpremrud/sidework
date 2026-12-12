@@ -4,6 +4,7 @@ import {Projects, projectsHelp} from './projects.mjs';
 import {Explore, exploreHelp} from './explore.mjs';
 
 import {Handoffs} from './handoffs.mjs';
+import {holdForRead} from './input-batch.mjs';
 
 const h = React.createElement;
 const accent = '#89c7b6';
@@ -23,10 +24,7 @@ function SideWork() {
   const switching = useRef(false);
   const canHandleInput = useCallback(() => !switching.current, []);
   // A single terminal read can deliver several keys before React changes the active view.
-  const deferInput = useCallback(() => {
-    switching.current = true;
-    queueMicrotask(() => { switching.current = false; });
-  }, []);
+  const deferInput = useCallback(() => holdForRead(switching), []);
   const changeEditor = useCallback(value => {
     if (value) deferInput();
     setProjectEditing(value);

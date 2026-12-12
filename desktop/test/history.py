@@ -352,6 +352,60 @@ echo "$1 done" >> "$SIDEWORK_DATA_DIR/calls"
         print(f"PASS {width}×{height} · pending split and play survive a history round trip")
 
 
+def grouped_edits(home, width, height):
+    app, library, binding = fixture(home, False)
+    binding.unlink()
+    calls = library / "calls"
+    calls.touch()
+    registry = app / "apps/registry.mjs"
+    registry.rename(registry.with_name("original.mjs"))
+    registry.write_text("""
+import {writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+export {getApp, listApps} from './original.mjs';
+export async function registerApp(folder) {
+  await writeFile(join(process.env.SIDEWORK_DATA_DIR, 'field'), folder);
+  throw new Error('Checked folder');
+}
+""")
+    enter, two = b"\x1b[13u", b"\x1b[50u"
+    field = library / "field"
+    with patch.dict(os.environ, PATH=str(home / "bin") + os.pathsep + os.environ["PATH"]), \
+            terminal(app, library, width, height) as fd:
+        see, press = first["HELPERS"]["controls"](fd, width, height)
+        see("› Garden")
+        for jump in (b"\x1b[F", b"\x1b[6~", b"\x1b[H", b"\x1b[5~"):
+            os.write(fd, jump + enter)
+            time.sleep(.1)
+        press(b"a", "Add a prepared app")
+        assert not calls.read_text(), calls.read_text()
+        press(b"/garden1", "/garden1")
+        press(two + enter, "/garden12")
+        time.sleep(.2)
+        assert not field.exists()
+        press(enter, "Checked folder")
+        assert field.read_text() == "/garden12"
+        press(b"\x1b", "› Garden")
+        press(b"h", "Project handoffs")
+        press(b"i", "Project name")
+        press(b"Garden1", "> Garden1")
+        press(two + enter, "> Garden12")
+        press(enter, "Existing folder")
+        press(b"\x1b", "Project handoffs")
+        press(b"\x1b", "› Garden")
+        press(b"\r", "Opened Garden.", "g link")
+        press(b"g", "m paste")
+        press(b"m", "Waiting for a link")
+        link = b"codex://threads/00000000-0000-0000-0000-000000000000"
+        press(b"\x1b[200~" + link + b"\x1b[201~", "Codex link ready")
+        os.write(fd, b"\x7f" + two + enter)
+        time.sleep(.25)
+        assert not binding.exists()
+        press(enter, "Codex chat linked")
+        assert json.loads(binding.read_text())["link"] == link[:-1].decode() + "2"
+        print(f"PASS {width}×{height} · edit before confirmation in all three forms")
+
+
 def input_batches(home, width, height):
     app, library, _ = fixture(home, False)
     calls = library / "calls"
@@ -523,6 +577,8 @@ if __name__ == "__main__":
             chat_link(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             delayed_reentry(Path(directory), *size)
+        with tempfile.TemporaryDirectory() as directory:
+            grouped_edits(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             input_batches(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
