@@ -1,6 +1,8 @@
-# Run a local evaluation
+# Run an evaluation from YAML
 
 Two saved answers disagree about how much Treasury issued in refunds on June 12, 2024. Check both against the statement on your Mac. This example costs $0 and works offline once the desktop dependencies are installed.
+
+From the repository root, install the desktop dependencies with `npm ci --prefix desktop` and start SideWork with `node desktop/main.mjs`. Use Node 22 or later and Python 3.10 or later. The Projects menu needs the matching desktop navigation changes. On the experiment branch alone, use the [controller commands](#use-the-controller-directly).
 
 1. Keep [sidework-experiment.yaml.example](sidework-experiment.yaml.example) beside [refunds.jsonl](refunds.jsonl). Leave the filename as it is. A writable folder with spaces in its name works.
 2. In **Projects → Run experiment**, press **Enter** on **Choose YAML**, paste the file path and press **Enter** for a preview. Press **e** on Choose YAML to open the bundled example directly.
@@ -50,3 +52,16 @@ The controller uses the existing SideWork library. Keep `SIDEWORK_DATA_DIR` unch
 Copy the pair into a new folder. Choose a short name, two distinct variant IDs and a local JSONL file. Supply one line per case and make the `saved_answers` keys match those IDs. Adjust the case count and maximum jobs together. The local runner accepts up to ten cases, two variants per case and at most four concurrent jobs. Relative paths stay inside the definition folder. YAML cannot install a runner, execute a script or initiate sign-in. Editing the dataset marks the result as custom data.
 
 To check a known success, change all three submitted fields for one answer to the recalculated values. Changing only the issued total leaves the grade at zero. A changed input after preview requires you to review the new bytes before confirming.
+
+## Preview a model comparison
+
+Keep the entire example folder together. Both model definitions read the checked-in [development catalog](treasury/development.json), one statement and an analyst note. For a portable copy, move those inputs to a fresh directory and leave old results in place. Moving a definition changes its preview digest.
+
+| File | What runs | How to use it |
+| --- | --- | --- |
+| [refunds-archil.yaml](refunds-archil.yaml) | Qwen 2.5 7B on two Archil workers | Preview locally. A [separate reservation and staging step](archil.md) unlocks the live confirmation. |
+| [refunds-luna.yaml](refunds-luna.yaml) | Local preview of two OpenAI Responses requests | Inspect the controller request hashes and independent OpenAI limit. Sending is disabled. |
+
+The Qwen pair checks both the three amounts and six distinct Today citations. Wrong amounts and unsupported evidence are separate misses. A broken or missing output can leave coverage incomplete. Press **Enter** on a result to see what each worker got right. Press **a** for the attempt history and **s** for the source cells. Use **↑** and **↓** to scroll.
+
+The [Luna request builder](../../runtime/experiment_responses.py) selects `gpt-6-luna`, high reasoning effort and `store: false`. It caps each request at 8,192 output tokens and hashes the request locally. It has no network transport or credential lookup. The example reserves no money. Its hypothetical $0.10 limit is independent of Archil. A future hosted run needs its own approval, access and price check. See the [model reference](https://developers.openai.com/api/docs/models/gpt-6-luna).
