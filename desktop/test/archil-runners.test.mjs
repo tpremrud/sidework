@@ -87,6 +87,13 @@ test('each real controller probe uses its own file and passes only matching meta
   writeFileSync(tunnel, 'export function forwardPort() {}');
   writeFileSync(env.SIDEWORK_ARCHIL_KEY_FILE,'job-test');
   assert.deepEqual(await check({id,region},undefined,env), {app:'Check failed',job:'Visible'});
+  writeFileSync(env.SIDEWORK_ARCHIL_KEY_FILE,'app-test');
+  writeFileSync(archil, client.replace('return types.SimpleNamespace', 'raise TimeoutError("NEVER-SHOW")\n        return types.SimpleNamespace') + mount);
+  writeFileSync(join(sdk,'index.mjs'), 'export class Archil { disks = {get: () => {throw Object.assign(new Error("NEVER-SHOW"),{name:"TimeoutError",code:"ETIMEDOUT"})}} }');
+  assert.deepEqual(await check({id,region},undefined,env), {app:'Timed out',job:'Timed out'});
+  for (const variable of ['PYTHONHOME', 'PYTHONPATH']) {
+    assert.deepEqual(await check({id,region},undefined,{...env,[variable]:home}), {app:'Timed out',job:'Runtime override'});
+  }
   const stop = AbortSignal.abort();
   await assert.rejects(check({id,region},stop,env), {name:'AbortError'});
 });

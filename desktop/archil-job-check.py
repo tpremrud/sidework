@@ -36,4 +36,11 @@ if __name__ == "__main__":
     except ImportError:
         print("Missing SDK")
     except Exception as error:
-        print("Access denied" if getattr(error, "status", None) in (401, 403) else "Check failed")
+        status = getattr(error, "status", None)
+        if status in (401, 403):
+            print("Access denied")
+        elif (isinstance(error, TimeoutError) or status in (408, 504)
+              or type(error).__name__ in {"ConnectTimeout", "ReadTimeout", "WriteTimeout", "PoolTimeout"}):
+            print("Timed out")
+        else:
+            print("Check failed")

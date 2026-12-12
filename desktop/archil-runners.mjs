@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {isDiskId, readDisk, regions} from './archil-cli.mjs';
 
 const diskVariables = {app:'ARCHIL_DISK_ID', job:'SIDEWORK_ARCHIL_DISK_ID'};
-const results = new Set(['Visible', 'Wrong Disk', 'Access denied', 'Unavailable', 'Missing SDK', 'Check failed', 'Check key']);
+const results = new Set(['Visible', 'Wrong Disk', 'Access denied', 'Unavailable', 'Missing SDK', 'Check failed', 'Check key', 'Timed out']);
 
 export function privateDisks(env = process.env) {
   const region = env.ARCHIL_REGION;
@@ -41,7 +41,9 @@ function probe(runner, target, signal, env) {
   if (key === 'Missing') return 'Key missing';
   if (key !== 'Private file' && key !== 'Environment') return key;
   const app = runner === 'app';
-  if (app && (env.SIDEWORK_ARCHIL_MODULES || env.SNAKE_ARCHIL_MODULES)) return 'Runtime override';
+  if (app ? env.SIDEWORK_ARCHIL_MODULES || env.SNAKE_ARCHIL_MODULES : env.PYTHONHOME || env.PYTHONPATH) {
+    return 'Runtime override';
+  }
   const childEnv = {HOME:env.HOME, PATH:env.PATH, ARCHIL_REGION:target.region, [variable]:target.id};
   if (key === 'Environment') childEnv.ARCHIL_API_KEY = env.ARCHIL_API_KEY;
   else if (app) childEnv.SIDEWORK_ARCHIL_KEY_FILE = env.SIDEWORK_ARCHIL_KEY_FILE;
@@ -91,6 +93,10 @@ if (import.meta.main) {
   catch (error) {
     if (error.code === 'ERR_MODULE_NOT_FOUND') console.log('Missing SDK');
     else if ([401,403].includes(error.status)) console.log('Access denied');
+    else if ([408,504].includes(error.status) || [error, error.cause].some(e =>
+      e?.name === 'TimeoutError' || e?.code === 'ETIMEDOUT' || e?.code?.endsWith?.('_TIMEOUT'))) {
+      console.log('Timed out');
+    }
     else console.log('Check failed');
   }
 }

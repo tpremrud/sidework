@@ -82,12 +82,17 @@ function chooseDisk(disks, identity) {
 
 function runnerSteps(runner, disk) {
   const app = runner === 'app';
+  const overrides = app ? ['SIDEWORK_ARCHIL_MODULES','SNAKE_ARCHIL_MODULES'] : ['PYTHONHOME','PYTHONPATH'];
+  const unset = overrides.filter(key => process.env[key]).map(key => 'Unset ' + key);
   return [
-    'Set ARCHIL_REGION', disk?.region || 'Use your key’s region.',
+    ...unset,
+    ...(process.env.ARCHIL_API_KEY ? ['Unset ARCHIL_API_KEY for files'] : []),
+    disk ? 'ARCHIL_REGION=' + disk.region : 'Set ARCHIL_REGION.',
     app ? 'Set ARCHIL_DISK_ID' : 'Set SIDEWORK_ARCHIL_DISK_ID', disk?.id || 'Use the full Disk ID.',
     ...(app ? ['Point SIDEWORK_ARCHIL_KEY_FILE', 'at a private regional key.', 'npm ci --prefix apps'] :
       ['Use a private regional key at', '~/.config/sidework/', 'archil-api-key', 'Set SIDEWORK_PYTHON to Python', 'with archil==0.26.0.']),
-    'Restart from that shell.', 'Old projects keep their Disk.',
+    'Restart from that shell.',
+    ...(unset.length ? [] : ['Old projects keep their Disk.']),
   ];
 }
 
@@ -144,8 +149,8 @@ function screen(page, width) {
     }
     case 'review':
       return {title:'Verify access', lines:[
-        rowText(disk.name || 'Configured Disk', width), disk.id, disk.region, '',
-        'Read Disk metadata with ' + (profile ? 'this profile and matching keys in this shell.' : 'matching keys in this shell.'),
+        rowText(disk.name || 'Configured Disk', width), disk.id, disk.region,
+        'Read Disk metadata with ' + (profile ? 'the CLI and this shell’s keys.' : 'matching keys in this shell.'),
         'Save this choice locally.', 'Old projects keep their Disk.', 'No compute starts.',
         ...(page.ignoredPaste ? ['Paste ignored. Type v.'] : []),
       ], footer:['v Verify access', back]};
@@ -154,16 +159,21 @@ function screen(page, width) {
       const count = [app, job].filter(x => x === 'Visible').length;
       return {title:profile || count ? 'Disk visible' : 'Disk not verified', lines:[
         ...(profile ? [rowText('CLI account · ' + account, width)] : ['Private key · No CLI login']),
-        rowText(disk.name || 'Disk', width - 10) + ' ' + diskTag(disk), disk.region,
-        'This shell · ' + count + ' of 2 can read',
+        rowText(disk.name || 'Disk', width - 10) + ' ' + diskTag(disk), 'This shell · ' + disk.region,
+        count === 2 ? '2 of 2 can read the Disk' : 'Incomplete · ' + count + ' of 2 can read',
         'App  ' + app, 'Job  ' + job,
-        ...(count < 2 ? ['Runner setup required', 'CLI keys stay with the CLI.'] : []),
+        ...(count < 2 ? ['Runner setup required'] : []),
+        ...(profile && count < 2 ? ['CLI keys stay with the CLI.'] : []),
         'Compute untested.',
         ...(page.unsaved ? [page.unsaved] : []),
       ], footer:[steps, 'c Change · Esc Projects']};
     }
-    case 'steps':
-      return {title:page.runner === 'app' ? 'App setup' : 'Job setup', lines:runnerSteps(page.runner, page.previous.disk || page.previous.disks?.[page.previous.index]), footer:[steps, back]};
+    case 'steps': {
+      const source = page.previous;
+      const selected = source.disk || source.disks?.[source.index];
+      return {title:page.runner === 'app' ? 'App setup' : 'Job setup',
+        lines:runnerSteps(page.runner, selected), footer:[steps, back]};
+    }
   }
 }
 
@@ -184,11 +194,15 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
     try {
       const next = await action(controller.signal);
       controller.signal.throwIfAborted();
-      if (next.step === 'result' && Object.values(next.runners).includes('Timed out')) {
-        next.unsaved = 'Timed out. Last Disk unchanged';
-      } else if (next.step === 'result' && (next.profile || Object.values(next.runners).includes('Visible'))) {
-        try { rememberDisk(next.disk); }
-        catch { next.unsaved = 'Choice could not be saved.'; }
+      if (next.step === 'result') {
+        const results = Object.values(next.runners);
+        const failed = ['Timed out', 'Check failed', 'Wrong Disk', 'Unavailable', 'Access denied'];
+        if ((!next.profile && !results.includes('Visible')) || results.some(value => failed.includes(value))) {
+          next.unsaved = 'Last Disk unchanged.';
+        } else {
+          try { rememberDisk(next.disk); }
+          catch { next.unsaved = 'Choice could not be saved.'; }
+        }
       }
       setPage(next);
     } catch (error) {
@@ -240,6 +254,13 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
 
   const view = screen(page, width);
   const choices = view.choices || [];
+  const wrap = lines => lines.flatMap(line => wrapParagraph(line, width));
+  const lines = wrap(view.lines);
+  const footer = wrap(view.footer);
+  const visible = Math.max(1, height - footer.length - 1);
+  const overflow = Math.max(0, lines.length - visible);
+  const top = Math.min(page.top || 0, overflow);
+  if (overflow) footer[footer.length - 1] = '↑↓ Scroll · Esc Back';
   const small = width < 30 || height < 14;
   usePaste(() => {
     if (!active || !canHandleInput() || leaving.current || pending.current) return;
@@ -264,6 +285,9 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
     }
     if (input === 'c' && page.step === 'result') return setPage(home());
     const step = key.downArrow || input === 'j' ? 1 : key.upArrow || input === 'k' ? -1 : 0;
+    if (step && overflow) {
+      return setPage(p => ({...p, top:Math.max(0, Math.min(overflow, (p.top || 0) + step))}));
+    }
     if (step && choices.length) {
       return setPage(p => ({...p, index:Math.max(0, Math.min(choices.length - 1, p.index + step))}));
     }
@@ -280,10 +304,8 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
   });
 
   if (small) return h(Text, null, 'Enlarge to 34×18 · Esc back');
-  const wrap = lines => lines.flatMap(line => wrapParagraph(line, width));
-  const before = wrap(view.lines);
+  const before = lines.slice(top, top + visible);
   const after = wrap(view.after || []);
-  const footer = wrap(view.footer);
   const room = height - footer.length - before.length - after.length - 1;
   const start = Math.max(0, (page.index || 0) - room + 1);
   const text = (line, i) => h(Text, {key:i, wrap:'truncate-end'}, line || ' ');
