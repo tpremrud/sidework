@@ -78,6 +78,8 @@ def connect():
           is_read INTEGER NOT NULL DEFAULT 0, saved INTEGER NOT NULL DEFAULT 0, dismissed INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS article_anchors (
           url TEXT PRIMARY KEY REFERENCES articles(url), fragment TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS recovered_links (
+          url TEXT PRIMARY KEY REFERENCES articles(url), original TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS mentions (
           brief TEXT REFERENCES briefs(id), url TEXT REFERENCES articles(url), PRIMARY KEY(brief,url));
         CREATE INDEX IF NOT EXISTS mention_url ON mentions(url);
@@ -303,6 +305,10 @@ def publish_article(db, key, item, saved, finished):
             ).rowcount
             if recovered:
                 db.execute("DELETE FROM article_anchors WHERE url=?", (url,))
+                # Keep the existing mark target, but expose the exact inherited
+                # address. Equal fragments alone cannot prove which save won.
+                if key == EARTHRISE and link(original) != url:
+                    db.execute("INSERT INTO recovered_links VALUES(?,?)", (url, original))
     if inserted or recovered:
         fragment = urlsplit(original).fragment
         if fragment:
@@ -381,10 +387,12 @@ def imported(db, value):
     with db:
         # A pasted address supersedes a provider anchor, even if the owner omitted it.
         db.executemany(
-            """DELETE FROM article_anchors WHERE url=? AND EXISTS
-               (SELECT 1 FROM articles WHERE url=article_anchors.url AND saved=0)""",
+            """DELETE FROM article_anchors WHERE url=? AND (
+               EXISTS (SELECT 1 FROM articles WHERE url=article_anchors.url AND saved=0)
+               OR url IN (SELECT url FROM recovered_links))""",
             [(row[0],) for row in rows],
         )
+        db.executemany("DELETE FROM recovered_links WHERE url=?", [(row[0],) for row in rows])
         db.executemany(
             """INSERT INTO articles(url,title,first_seen,saved) VALUES(?,?,?,1)
                        ON CONFLICT(url) DO UPDATE SET saved=1,dismissed=0""",
@@ -514,7 +522,10 @@ def reading_list(db):
         "SELECT m.url,b.topic FROM mentions m JOIN briefs b ON b.id=m.brief GROUP BY m.url,b.topic"
     ):
         mentions.setdefault(row["url"], []).append(row["topic"])
+    originals = dict(db.execute("SELECT url,original FROM recovered_links"))
     for item in articles:
+        if item["url"] in originals:
+            item["recovered_original"] = originals[item["url"]]
         item["topics"] = mentions.get(item["url"], [])
     corpus = " ".join(
         a["title"] + " " + a["url"] for a in articles if a["saved"] and not a["dismissed"]

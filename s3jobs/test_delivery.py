@@ -426,6 +426,7 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         with closing(feed.connect()) as reader:
             rows = {a["url"]: a for a in feed.show(reader)["articles"]}
         self.assertEqual(set(rows), set(before))
+        self.assertEqual(rows[earth].pop("recovered_original"), earth + "?utm_medium=mail#owner")
         for url, anchor in [(earth, "owner"), (ATLAS, "a"), (STARS, "preferred")]:
             self.assertEqual(rows[url], {
                 **before[url], "fragment": anchor, "saved": 1, "topics": ["astronomy"],
@@ -539,3 +540,52 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         with self.db:
             self.db.execute("UPDATE topics SET enabled=0 WHERE id='weather'")
         self.assertNotIn("unresolved", feed.show(self.db)["briefs"][0])
+
+    def saved_link(self, url):
+        saved = feed.data_dir() / "saved"
+        saved.mkdir(exist_ok=True)
+        name = hashlib.sha256(url.encode()).hexdigest() + ".json"
+        (saved / name).write_text(json.dumps({
+            "url": url, "savedAt": "2026-12-01T00:00:00.000Z",
+        }))
+
+    def test_only_an_inherited_reviewed_alias_has_a_recovered_original(self):
+        earth = self.earthrise()
+        for anchor in ("#owner", ""):
+            with self.subTest(anchor=anchor), TemporaryDirectory() as folder, \
+                    patch.dict(os.environ, SIDEWORK_DATA_DIR=folder), closing(feed.connect()) as db:
+                original = earth[:-1] + "?utm_medium=mail" + anchor
+                self.saved_link(original)
+                feed.mark(db, earth, "read", title="Owner title")
+                feed.follow(db, "Sky", "hourly", 100)
+                check = source(earth + "?utm_source=feed#provider")
+                self.assertEqual(feed.tick(db, 100, check)["new_urls"], [])
+                feed.tick(db, 3700, check)
+                feed.imported(db, ATLAS)
+                with closing(feed.connect()) as fresh:
+                    row, = [r for r in feed.show(fresh)["articles"] if r["url"] == earth]
+                self.assertEqual(row.get("recovered_original"), original)
+                self.assertEqual(row["fragment"], anchor[1:] or None)
+                self.assertEqual((row["saved"], row["is_read"], row["title"]), (1, 1, "Owner title"))
+                # A later direct paste supersedes even a matching or absent fragment.
+                feed.imported(db, earth)
+                feed.tick(db, 7300, check)
+                with closing(feed.connect()) as fresh:
+                    row, = [r for r in feed.show(fresh)["articles"] if r["url"] == earth]
+                self.assertIsNone(row.get("recovered_original"))
+                self.assertIsNone(row["fragment"])
+
+    def test_explicit_sql_url_wins_when_the_old_saved_anchor_matches(self):
+        earth = self.earthrise()
+        chosen = earth + "?utm_source=reader"
+        for anchor in ("#owner", ""):
+            with self.subTest(anchor=anchor), TemporaryDirectory() as folder, \
+                    patch.dict(os.environ, SIDEWORK_DATA_DIR=folder), closing(feed.connect()) as db:
+                self.saved_link(earth + "?utm_medium=mail" + anchor)
+                feed.imported(db, chosen + anchor)
+                feed.follow(db, "Sky", "hourly", 100)
+                self.assertEqual(feed.tick(db, 100, source(earth))["new_urls"], [])
+                with closing(feed.connect()) as fresh:
+                    row, = feed.show(fresh)["articles"]
+                self.assertEqual((row["url"], row["fragment"]), (chosen, anchor[1:] or None))
+                self.assertNotIn("recovered_original", row)
