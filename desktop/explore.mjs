@@ -49,15 +49,22 @@ function line(text, kind, key) {
   return h(Text, {key, wrap: 'truncate-end', ...style[kind]}, text || ' ');
 }
 
-// Ink may deliver several keys before React commits a tab switch.
-function usePaneInput(active, canSwitch, onKey) {
-  const leaving = useRef(false);
-  useLayoutEffect(() => { leaving.current = false; }, [active, canSwitch]);
+// Ink can deliver several keys before React commits the new focus.
+function usePaneInput(active, onKey, onPaste) {
+  const consumed = useRef(false);
+  function endBatch() {
+    consumed.current = true;
+    queueMicrotask(() => { consumed.current = false; });
+  }
+  usePaste(text => {
+    if (consumed.current) return;
+    endBatch();
+    onPaste?.(text);
+  }, {isActive: active});
   useInput((input, key) => {
-    if (key.eventType === 'release') return;
-    if (key.tab && canSwitch) leaving.current = true;
-    if (leaving.current || key.tab || key.escape) return;
-    onKey(input, key);
+    if (key.eventType === 'release' || consumed.current) return;
+    if (key.tab || key.escape) return endBatch();
+    onKey(input, key, endBatch);
   }, {isActive: active});
 }
 
@@ -127,7 +134,7 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   const visible = Math.max(1, height - 1);
   const last = Math.max(0, lines.length - visible);
   const start = Math.min(resumeLine(lines, position), last);
-  usePaneInput(active, true, (input, key) => {
+  usePaneInput(active, (input, key, endBatch) => {
     if (key.ctrl || key.meta) return;
     const step = key.downArrow || input === 'j' ? 1 : key.upArrow || input === 'k' ? -1 : 0;
     const delta = key.pageDown ? visible : key.pageUp ? -visible : step;
@@ -145,7 +152,8 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
         setOpenNote('Position not saved.');
       }
     }
-    if (input === 'o') {
+    if (input === 'o' && key.eventType !== 'repeat') {
+      endBatch();
       openOriginal(original).then(() => setOpenNote('Opened original.'), () => setOpenNote('Open failed. See link at end.'));
     }
   });
@@ -359,14 +367,12 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     setNotice('Following '+value.topic+(wasFollowing ? ' · '+cadence+' schedule saved' : ' · first brief requested'));
   }
   function beginEdit(mode,text='') {setDraft(text);setNotice('');setEditing(mode);}
-  usePaste(text=>{
-    if(editing==='topic')setDraft(old=>(old+text).slice(0,120));
-    else {if(!editing)setEditing('links'); setDraft(old=>((editing?old:'')+text).slice(0,340000));}
-  },{isActive:active&&!detail&&!busy});
-  usePaneInput(active && !detail, !editing, (input,key)=>{
+  usePaneInput(active && !detail, (input,key,endBatch)=>{
     if(busy || !listReady)return;
     if(editing) {
       if(key.return) {
+        if (key.eventType === 'repeat') return;
+        endBatch();
         const action=editing;
         change(async()=>{
           let imported;
@@ -389,6 +395,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       return;
     }
     if(key.ctrl||key.meta)return;
+    if (key.eventType === 'repeat' && !key.downArrow && !key.upArrow && input !== 'j' && input !== 'k') return;
+    endBatch();
     if(input==='t') {setScreen(s=>s==='articles'?'topics':'articles');setNotice('');return;}
     const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
     if(screen==='topics') {
@@ -424,6 +432,10 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     }
     else if(input==='s')change(()=>feedback('save'));
     else if(input==='d')change(()=>feedback(filter==='Dismissed'?'restore':'dismiss'));
+  }, text=>{
+    if (busy || (!editing && screen !== 'articles')) return;
+    if(editing==='topic')setDraft(old=>(old+text).slice(0,120));
+    else {if(!editing)setEditing('links'); setDraft(old=>((editing?old:'')+text).slice(0,340000));}
   });
   if(detail&&opened)return h(Reader,{key:opened.url,active,articleRow:opened,delivery,width,height,top,left});
   if(!active)return null;
