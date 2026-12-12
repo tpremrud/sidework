@@ -119,10 +119,12 @@ export function archilCli({env = process.env, run = (args, signal) => invoke(env
 
   return {
     profiles, profileConflict,
-    async login(signal) {
+    async login(signal, onStart) {
       const existing = await profiles(signal);
       const name = 'sidework-' + randomBytes(8).toString('hex');
       if (existing.some(p => p.name === name)) throw new SetupError('Profile already exists. Try again.');
+      signal?.throwIfAborted();
+      onStart?.();
       await run(['--profile', name, 'login'], signal);
       return selected(name, signal);
     },

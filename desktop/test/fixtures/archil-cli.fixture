@@ -17,13 +17,15 @@ if (Object.keys(process.env).some(key => key.startsWith('ARCHIL_'))) deny('Envir
 appendFileSync(file('commands'), command + '\n');
 if (command === '--version') console.log(mode === 'old' ? '1.0' : '1.19.1');
 else if (command === 'profile list -o json') {
-  const profiles = [{name:'work', region, current:true}];
+  const signedIn = existsSync(file('approved')) && mode !== 'changed-default';
+  const profiles = [{name:'work', region, current:!signedIn}];
   if (existsSync(file('approved'))) {
-    profiles.push({name:readFileSync(file('approved'), 'utf8'), region, current:false});
+    profiles.push({name:readFileSync(file('approved'), 'utf8'), region, current:signedIn});
   }
   json(mode === 'none' ? [] : profiles);
 } else if (command === 'login') {
   console.error('https://example.invalid/NEVER-SHOW');
+  if (mode !== 'wait') await delay(100);
   if (mode === 'timeout') deny('Timed out waiting for the browser');
   if (mode === 'denied') deny('Sign-in was cancelled in the browser');
   if (mode === 'wait') {
@@ -33,11 +35,13 @@ else if (command === 'profile list -o json') {
   writeFileSync(file('approved'), profile);
 } else if (command === 'whoami') {
   if (mode === 'revoked') deny('Access denied (HTTP 403)');
-  if (mode === 'approval' && profile !== readFileSync(file('approved'), 'utf8')) deny('Default changed');
+  if (['approval', 'changed-default', 'current'].includes(mode) && profile !== readFileSync(file('approved'), 'utf8')) deny('Default changed');
   console.error('\n  Account  ' + (mode === 'swapped' ? 'other' : 'demo') + '\n  Profile  ' + profile + '\n  Region   ' + region + '\n  Key      …z9Z9');
 } else if (command === 'disk list -o json') {
   if (mode === 'empty') json([]);
   else if (mode === 'single') json([disk]);
+  else if (mode === 'mixed') json([{...disk, status:'deleting'}, second]);
+  else if (mode === 'unavailable') json([{...disk, status:'failed'}]);
   else if (mode === 'region') json([{...disk, region:'us-west-2'}]);
   else if (mode === 'many') json(Array.from({length:1000}, (_, i) => ({...disk,
     id:'dsk-' + i.toString(16).padStart(16,'0'), name:'northwind-product-research-southeast-asia-' + i})));

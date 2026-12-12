@@ -1,6 +1,6 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useApp, useInput, usePaste} from 'ink';
-import {archilCli, displayName, SetupError} from './archil-cli.mjs';
+import {archilCli, displayName, regions, SetupError} from './archil-cli.mjs';
 import {checkRunners, keySource, privateDisks} from './archil-runners.mjs';
 import {lastDisk, rememberDisk} from './archil-selection.mjs';
 import {rowText, wrapParagraph} from './text.mjs';
@@ -115,7 +115,7 @@ function screen(page, width) {
         ...(page.ignoredPaste ? ['Paste ignored. Type b.'] : []),
       ], footer:['b Open browser · Esc Cancel']};
     case 'pending':
-      return {title:page.title, lines:page.browser ? [
+      return {title:page.title, lines:page.browser && !page.approved ? [
         'Approve in the browser on this Mac, then return here.', '',
         'Cancelling stops the wait. An approved key may still exist.',
       ] : ['Reading settings or Disk metadata only.', 'No compute started.'], footer:['Esc Cancel']};
@@ -123,10 +123,14 @@ function screen(page, width) {
       return {title:'Connection paused', lines:[page.message, '',
         ...(page.browser ? ['If you approved, check the default profile and console API keys before trying again.'] : []),
         'Last Disk unchanged.'], footer:['Enter Choose another way', 'Esc Projects']};
-    case 'profiles':
+    case 'profiles': {
+      const selected = page.profiles[page.index];
+      const region = regions.includes(selected.region) && !selected.custom ? selected.region : 'Unsupported';
       return {title:'Choose profile', lines:['Using it keeps your default.', ''],
-        choices:page.profiles.map(p => displayName(p.name, 'Private profile') + (p.current ? ' · default' : '')),
-        after:['', 'Enter checks the profile and lists its Disks.'], footer:[options, back]};
+        choices:page.profiles.map(p => displayName(p.name, 'Private profile')),
+        after:['', (selected.current ? 'Default' : 'Saved') + ' · ' + region,
+          'Enter checks the profile and lists its Disks.'], footer:[options, back]};
+    }
     case 'disks': {
       const current = page.disks[page.index];
       const lines = profile ? [
@@ -142,10 +146,13 @@ function screen(page, width) {
         const tag = diskTag(d);
         return rowText(label, width - tag.length - 3) + ' ' + tag;
       });
+      const unavailable = current?.available === false;
+      const canChoose = page.disks.some(d => d.available !== false);
+      const hint = unavailable ? '↑↓ Choose another Disk' : '↑↓ Choose · Enter Review';
       return {title:profile ? 'Choose Disk' : 'Use private key', lines:[...lines, ''], choices,
-        after:current ? [current.available === false ? 'Disk unavailable' : ''] :
+        after:current ? [!canChoose ? 'No available Disks' : unavailable ? 'Disk unavailable' : ''] :
           ['Set the region and a Disk ID in your shell. Restart here.'],
-        footer:[...(current ? ['↑↓ Choose · Enter Review'] : []), ...(!profile ? [steps] : []), back]};
+        footer:[...(canChoose ? [hint] : []), ...(!profile ? [steps] : []), back]};
     }
     case 'review':
       return {title:'Verify access', lines:[
@@ -159,7 +166,8 @@ function screen(page, width) {
       const count = [app, job].filter(x => x === 'Visible').length;
       return {title:profile || count ? 'Disk visible' : 'Disk not verified', lines:[
         ...(profile ? [rowText('CLI account · ' + account, width)] : ['Private key · No CLI login']),
-        rowText(disk.name || 'Disk', width - 10) + ' ' + diskTag(disk), 'This shell · ' + disk.region,
+        rowText(disk.name || 'Disk', width - 10) + ' ' + diskTag(disk), 'Disk region · ' + disk.region,
+        ...(!page.unsaved ? [''] : []), 'This shell',
         count === 2 ? '2 of 2 can read the Disk' : 'Incomplete · ' + count + ' of 2 can read',
         'App  ' + app, 'Job  ' + job,
         ...(count < 2 ? ['Runner setup required'] : []),
@@ -186,13 +194,17 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
   const [cli] = useState(archilCli);
   useEffect(() => () => pending.current?.abort(), []);
 
-  async function request(title, action, browser = false) {
+  async function request(title, action) {
     if (pending.current) return;
     const controller = new AbortController();
     pending.current = controller;
-    setPage({step:'pending', title, browser});
+    let browser = false;
+    setPage({step:'pending', title});
     try {
-      const next = await action(controller.signal);
+      const next = await action(controller.signal, () => {
+        browser = true;
+        setPage({step:'pending', title:'Waiting for approval', browser});
+      });
       controller.signal.throwIfAborted();
       if (next.step === 'result') {
         const results = Object.values(next.runners);
@@ -293,11 +305,12 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
     }
     if (key.eventType === 'repeat' || key.shift) return;
     if (page.step === 'consent' && input === 'b') {
-      return request('Waiting for approval', async signal => {
-        const profile = await cli.login(signal);
+      return request('Checking Archil CLI', async (signal, onStart) => {
+        const profile = await cli.login(signal, onStart);
         signal.throwIfAborted();
+        setPage({step:'pending', title:'Checking approved profile', browser:true, approved:true});
         return browse(profile, signal);
-      }, true);
+      });
     }
     if (page.step === 'review' && input === 'v') return verify();
     if (key.return) select();

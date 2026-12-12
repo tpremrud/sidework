@@ -104,7 +104,7 @@ def run(app, root, integrated, width, height, capture=None):
             assert not commands.exists(), ('Late action', batch, commands.read_text())
 
     with patch.dict(os.environ, env, clear=True), terminal(app, library, width, height) as fd:
-        scenario.write_text('approval')
+        scenario.write_text('changed-default')
         open_setup()
         sign_in()
         assert not commands.exists() and not saved.exists()
@@ -123,7 +123,7 @@ def run(app, root, integrated, width, height, capture=None):
         view('Paste ignored', key=b'\x1b[200~v\x1b[201~')
         time.sleep(0.2)
         assert not saved.exists() and 'disk get' not in commands.read_text()
-        result = view('Disk visible', 'Runner setup required', 'Compute untested', 'This shell', key=b'v', label='verified')
+        result = view('Disk visible', 'Runner setup required', 'Compute untested', 'This shell', 'Disk region · aws-us-east-1', key=b'v', label='verified')
         assert '00005678' in result, result
         assert json.loads(saved.read_text()) == {'region':'aws-us-east-1', 'id':'dsk-0000000000005678'}
         assert saved.stat().st_mode & 0o777 == 0o600
@@ -139,6 +139,11 @@ def run(app, root, integrated, width, height, capture=None):
     with patch.dict(os.environ, env, clear=True), terminal(app, library, width, height) as fd:
         assert '00005678' in open_setup()
         assert not commands.read_text()
+        scenario.write_text('current')
+        view('› ' + (home / 'approved').read_text(), 'Default', 'aws-us-east-1', key=ENTER, label='profile')
+        view('› market', 'Choose Disk', key=ENTER)
+        assert 'login' not in commands.read_text()
+        view('Use existing profile', key=ESC)
         existing('expired')
         view('› market', 'Choose Disk')
         view('› garden', key=b'k')
@@ -170,6 +175,22 @@ def run(app, root, integrated, width, height, capture=None):
                 existing(mode)
             view(error, 'Last Disk unchanged')
             assert saved.read_bytes() == previous
+        view('Use existing profile', key=ENTER)
+        existing('mixed')
+        frame = view('› garden', 'Disk unavailable', 'Choose another Disk')
+        assert 'Enter Review' not in frame
+        view('› market', 'Enter Review', key=DOWN)
+        view('v Verify access', key=ENTER)
+        view('› market', key=ESC)
+        view('Use existing profile', key=ESC)
+        existing('unavailable')
+        frame = view('No available Disks')
+        assert 'Enter Review' not in frame
+        view('Use existing profile', key=ESC)
+        view('› Sign in with browser', key=DOWN)
+        scenario.write_text('old')
+        view('b Open browser', key=ENTER)
+        assert 'If you approved' not in view('CLI version mismatch', key=b'b')
         for mode, error in [('timeout','Timed out'), ('denied','Cancelled'), ('wait','Cancelled')]:
             scenario.write_text(mode)
             commands.write_text('')
