@@ -49,7 +49,7 @@ def evidence(home, width, height):
         see("› Garden")
         os.write(fd, b"h")
         first = helpers["read_frame"](fd, width, height,
-            lambda f: "Project handoffs" in f and ("PRIVATE" in f or "unavailable" in f))
+            lambda f: "Project handoffs" in f and ("PRIVATE" in f or "Garden  unavailable" in f))
         assert "PRIVATE" not in first and "Check other" in first, first
         assert "s sync" not in first and "r run" not in first
         os.write(fd, b"r")
@@ -79,7 +79,7 @@ def evidence(home, width, height):
         print(f"PASS {width}×{height} · handoffs withhold unrelated evidence and raw verification errors")
 
 
-def check(home, width, height):
+def project_fixture(home):
     app, library, _ = history["fixture"](home, False)
     (app / "runtime").unlink()
     (app / "runtime").mkdir()
@@ -92,9 +92,12 @@ action = sys.argv[1]
 if action in ("runs", "projects"):
     print(json.dumps(state[action]))
 elif action == "show":
-    print(json.dumps(next(row for row in state["runs"] if row["id"] == sys.argv[2])))
+    row = next(row for row in state["runs"] if row["id"] == sys.argv[2])
+    print(json.dumps(state.get("replies", {}).get(row["id"], row)))
 else:
-    assert action in ("run", "sync")
+    if action not in ("run", "sync"):
+        (data / "calls").write_text(action)
+        sys.exit(1)
     target = next(project for project in state["projects"] if project["name"] == sys.argv[2])
     if sys.argv[3:] != ["--expect-config", target["config_digest"]]:
         print(json.dumps({"error": "Project settings changed."}), file=sys.stderr)
@@ -103,8 +106,13 @@ else:
         print(action, sys.argv[2], file=log)
     print(json.dumps({"id":action + "-receipt"}))
 """)
+    (library / "calls").touch()
+    return app, library
+
+
+def check(home, width, height):
+    app, library = project_fixture(home)
     calls = library / "calls"
-    calls.touch()
 
     def publish(names, backend="local"):
         token = ("a" if backend == "archil" else "b") * 64
@@ -156,9 +164,70 @@ else:
         print(f"PASS {width}×{height} · retained targets, removed rows and changed worker")
 
 
+def inspect_result(home, width, height):
+    app, library = project_fixture(home)
+    project = "Garden " * 50 + "East"
+    row = dict(id="wall-7", project=project, task=("Check " * 60).strip(), kind="check",
+               backend="local", status="ready", sequence=7, attempt=2, files=["garden.py"],
+               root="PRIVATE_FOLDER", artifact="PRIVATE_ARTIFACT")
+    other = dict(row, id="wall-8", sequence=8, task="Later check", result="Other result")
+    result = "Passed\n" + "More evidence\n" * 25 + "Final observation"
+
+    def publish(selected=row, **changes):
+        state = dict(runs=[other, selected], projects=[dict(name=project, config=dict(backend="local"),
+                     config_digest="a"*64)], replies={"wall-7": dict(row, result=result, events=["PRIVATE_EVENT"])})
+        state["replies"]["wall-7"].update(changes)
+        update = library / "next"
+        update.write_text(json.dumps(state))
+        update.replace(library / "state")
+
+    publish()
+    with helpers["terminal"](app, library, width, height) as fd:
+        see, press = helpers["controls"](fd, width, height)
+        see("› Garden")
+        press(b"h", "Other result")
+        enter, escape, run = b"\x1b[13u", b"\x1b[27u", b"\x1b[114u"
+        card = press(b"\x1b[B" + enter, "Passed")
+        lines = [s.strip() for s in card.splitlines()]
+        assert "Project handoffs" in lines and "Enter evidence" in card, card
+        assert any(s.startswith("2/2 ") and s.endswith("East  ready") for s in lines), card
+        assert any(s.startswith("Check ") and s.endswith("Check") and "…" in s for s in lines), card
+        assert "Passed" in lines and "Local" in card and "PRIVATE" not in card, card
+
+        # A fresh read on Enter, even before the next metadata poll.
+        publish(artifact="elsewhere", result="PRIVATE_RESULT")
+        missing = press(enter + run, "Evidence unavailable")
+        assert "Passed" not in missing and "PRIVATE" not in missing, missing
+        publish()
+        press(escape + run, "Project handoffs", "Passed")
+        opened = press(enter, "Saved evidence", "Passed", "Home/End")
+        assert "PRIVATE" not in opened and "Other result" not in opened
+        for key in (b"r", b"s", b"d", b"i", b"p", enter, b"\t"):
+            os.write(fd, key)
+            time.sleep(.035)
+        end = press(b"\x1b[F", "Final observation", "garden.py", "Run wall-7", "Attempt 2")
+        assert "PRIVATE" not in end and "Other result" not in end
+        press(b"\x1b[H", "Passed")
+        publish(status="invalid", error="Cannot verify accepted result: PRIVATE_PATH")
+        invalid = see("Evidence unavailable")
+        assert "PRIVATE" not in invalid and "Passed" not in invalid, invalid
+        publish()
+        press(escape, "Project handoffs", "Passed")
+        press(enter, "Saved evidence", "Passed")
+        publish(dict(row, attempt=3), attempt=3, result="Other attempt")
+        changed = see("Evidence unavailable")
+        assert "Other attempt" not in changed and "Passed" not in changed, changed
+        press(escape + run, "Project handoffs", "Other attempt")
+        assert not (library / "calls").read_text()
+        press(escape, "› Garden")
+        print(f"PASS {width}×{height} · bounded title and passive evidence tied to the selected attempt")
+
+
 if __name__ == "__main__":
     for size in ((34, 18), (95, 28)):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             evidence(Path(directory), *size)
+        with tempfile.TemporaryDirectory() as directory:
+            inspect_result(Path(directory), *size)
