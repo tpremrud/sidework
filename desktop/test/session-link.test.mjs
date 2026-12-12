@@ -122,3 +122,25 @@ test('a prepared app can bind or clear a chat by folder in a fresh library', asy
   const {stdout: cleared} = await run(process.execPath, ['--input-type=module', '-e', read, project], {env});
   assert.equal(cleared.trim(), 'null');
 });
+
+test('bad local bindings never echo their contents and can be replaced', async t => {
+  const base = await mkdtemp(join(tmpdir(), 'sidework-invalid-'));
+  t.after(() => rm(base, {recursive:true, force:true}));
+  const env = {...process.env, SIDEWORK_DATA_DIR:base};
+  const read = `import {getProjectSession} from ${JSON.stringify(moduleURL.href)};
+    try { await getProjectSession('Garden'); } catch (error) { console.log(error.message); }`;
+  const bind = () => run(process.execPath, [cli, 'bind', 'Garden', '--cwd', base, 'codex '+id], {env});
+  await bind();
+  const dir = join(base, 'session-links');
+  const path = join(dir, (await readdir(dir))[0]);
+  const valid = JSON.parse(await readFile(path, 'utf8'));
+  for (const broken of ['PRIVATE_CHAT malformed', 'null', JSON.stringify({...valid, label:{private:'PRIVATE_CHAT'}}),
+    JSON.stringify({...valid, link:'PRIVATE_CHAT'}), JSON.stringify({...valid, project:'Wrong'})]) {
+    await writeFile(path, broken);
+    const result = await run(process.execPath, ['--input-type=module','-e',read], {env});
+    assert.equal(result.stdout.trim(), 'Chat link invalid. Relink this project.');
+    assert.equal(result.stderr, '');
+  }
+  await bind();
+  assert.equal((await run(process.execPath, ['--input-type=module','-e',read], {env})).stdout, '');
+});

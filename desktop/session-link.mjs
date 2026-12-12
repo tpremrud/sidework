@@ -42,17 +42,18 @@ async function checkCwd(cwd) {
 }
 
 export async function getProjectSession(project) {
-  let data;
+  const invalid = new Error('Chat link invalid. Relink this project.');
+  let record;
   try {
-    data = await readFile(projectFile(project), 'utf8');
+    record = JSON.parse(await readFile(projectFile(project), 'utf8'));
   } catch (error) {
     if (error.code === 'ENOENT') return null;
-    throw error;
+    throw invalid;
   }
-  const record = JSON.parse(data);
-  const ref = parseSessionLink(record.link);
-  if (record.project !== project || !ref || typeof record.cwd !== 'string' || !isAbsolute(record.cwd)) {
-    throw new Error('Invalid local chat binding. Bind this project again.');
+  const ref = parseSessionLink(record?.link);
+  if (!ref || record.project !== project || typeof record.cwd !== 'string' || !isAbsolute(record.cwd) ||
+      /\p{Cc}/u.test(record.cwd) || (record.label != null && typeof record.label !== 'string')) {
+    throw invalid;
   }
   return {ref, cwd: record.cwd, ...(record.label ? {label: record.label} : {})};
 }

@@ -116,6 +116,33 @@ def check(home, legacy, width, height):
         assert calls.read_text().splitlines() == expected, calls.read_text()
 
 
+def damaged_files(home):
+    app, library, binding = fixture(home, False)
+    binding.write_text("PRIVATE_CHAT is not JSON")
+    state = next((library / "apps").glob("*/state.json"))
+    data = json.loads(state.read_text())
+    data["events"].extend([None, {"phase": "PRIVATE_EVENT", "detail": {}}])
+    state.write_text(json.dumps(data))
+    with terminal(app, library, 34, 18) as fd:
+        def see(*words):
+            screen = read_frame(fd, 34, 18, lambda f: all(word in f for word in words))
+            assert "PRIVATE" not in screen, screen
+
+        see("› Garden")
+        os.write(fd, b"l")
+        see("Run history", "Invalid", "Fixture ready")
+        os.write(fd, b"\x1b")
+        see("› Garden")
+        os.write(fd, b"\r")
+        see("Chat link invalid", "g relink")
+        os.write(fd, b"l")
+        see("Run history", "Invalid")
+        os.write(fd, b"\x1b")
+        see("g relink")
+        os.write(fd, b"\x1b")
+        see("› Garden")
+
+
 def delayed_open(home):
     app, library, _ = fixture(home, False)
     wait = library / "wait"
@@ -137,6 +164,8 @@ def delayed_open(home):
 
 
 if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as directory:
+        damaged_files(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         delayed_open(Path(directory))
     for size in [(34, 18), (95, 28)]:

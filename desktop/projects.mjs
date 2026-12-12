@@ -6,7 +6,7 @@ import {execFile} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {isAbsolute, join} from 'node:path';
-import {appAction, useAppPreviews} from './prepared-previews.mjs';
+import {appAction, readEvents, useAppPreviews} from './prepared-previews.mjs';
 import {dataRoot,hasRuntime,runtime,visibleText} from './job-client.mjs';
 import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds} from './brief-data.mjs';
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink,parseSessionLink} from './session-link.mjs';
@@ -251,6 +251,7 @@ export function Projects(props) {
   const [busy,setBusy]=useState(false);
   const [older,setOlder]=useState(false);
   const [bound,setBound]=useState(null);
+  const [invalidBinding, setInvalidBinding] = useState(false);
   const [chats,setChats]=useState(null);
   const [chatError,setChatError]=useState(false);
   const [manualLink,setManualLink]=useState('');
@@ -398,18 +399,20 @@ export function Projects(props) {
       if (value.attempt != null && row.attempt != null && value.attempt !== row.attempt) {
         value={id:row.id,status:'unavailable',error:'This attempt’s saved evidence is unavailable.'};
       }
-      setOpenedRun({...value, listedAttempt:row.attempt, listedStatus:row.status});
+      setOpenedRun({...value, ...readEvents(value.events ?? [], 'at'),
+        listedAttempt:row.attempt, listedStatus:row.status});
     }
     runtime(['show',row.id]).then(present)
       .catch(error=>present({id:row.id,status:'unavailable',error:error.message}));
     return ()=>{alive=false;};
   },[active,sample,detail,previewCheck,row?.id,row?.attempt,row?.status]);
 
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     let alive=true;
     setBound(null);
+    setInvalidBinding(false);
     if(active&&detail&&currentProject)getProjectSession(currentProject).then(b=>{if(alive)setBound(b);})
-      .catch(e=>{if(alive)setNotice(e.message);});
+      .catch(()=>{if(alive)setInvalidBinding(true);});
     return ()=>{alive=false;};
   },[active,detail,currentProject]);
   useEffect(() => {
@@ -527,6 +530,7 @@ export function Projects(props) {
       .then(binding => {
         if (chatOperation.current !== operation) return;
         setBound(binding);
+        setInvalidBinding(false);
         setPanel(null);
         setScroll(0);
         setNotice(label ? 'Linked '+label+'.' : 'Codex chat linked.');
@@ -555,7 +559,7 @@ export function Projects(props) {
           () => setNotice('Opened linked chat.'), error => setNotice(error.message));
       }});
     } else if (projectRoot) {
-      detailActions.push({key:'g', label:'link a Codex chat', run:() => {
+      detailActions.push({key:'g', label:invalidBinding ? 'relink a Codex chat' : 'link a Codex chat', run:() => {
         setNotice('');
         setPanel('chats');
       }});
@@ -730,12 +734,14 @@ export function Projects(props) {
   }else if(detail && current.kind === 'recorded'){
     recordedDetail(add, current, recording, panel === 'history');
   }else if (detail && isApp && app && appDetail) {
+    if (historyOpen && app.invalidEvents) add('Invalid event skipped.', 'label');
     appDetail(add, app, historyOpen);
   }else if(detail && isApp){
     add(app?.name || 'App unavailable', 'title');
     if (historyOpen) {
       add('Run history', 'label');
-      if (!app?.events.length) add('No sandbox events recorded yet.');
+      if (app?.invalidEvents) add('Invalid event skipped.', 'label');
+      else if (!app?.events.length) add('No sandbox events recorded yet.');
       for (const event of app?.events || []) {
         add(event.phase + ' · ' + new Date(event.time).toLocaleTimeString(), 'label');
         if (event.detail) add(event.detail);
@@ -770,7 +776,8 @@ export function Projects(props) {
     add(row.project+' · '+date(row.finished_at||row.started_at||row.submitted_at),'muted');
     if (historyOpen) {
       add('Run history','label');
-      if (report && !report.events?.length) add('No attempt events recorded.','muted');
+      if (report?.invalidEvents) add('Invalid event skipped.', 'label');
+      else if (report && !report.events.length) add('No attempt events recorded.','muted');
       let attempt;
       const phases = {'running':'Started', 'worker-start':'Check started', 'ready':'Completed',
         'failed':'Failed', 'unknown':'Outcome unknown', 'invalid':'Evidence invalid'};
@@ -896,6 +903,9 @@ export function Projects(props) {
     if (detail && current.kind === 'recorded' && !panel) {
       feedback.push('Enter ' + recordedAction(current, recording));
       if (current !== treasury && !recording.error) feedback.push('l View the run trace');
+    }
+    if (invalidBinding && detail && !panel) {
+      feedback.push(projectRoot ? 'Chat link invalid.' : 'Chat link invalid. Relink this project.');
     }
     for (const action of detailActions) {
       feedback.push(action.key + ' ' + action.label);

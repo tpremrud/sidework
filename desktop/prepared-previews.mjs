@@ -46,6 +46,15 @@ export function appAction(status) {
   return 'Open app';
 }
 
+export function readEvents(value, timeKey) {
+  if (!Array.isArray(value)) return {events:[], invalidEvents:true};
+  const events = value.filter(event => typeof event?.phase === 'string' && event.phase.trim() &&
+    (event.detail == null || typeof event.detail === 'string') &&
+    typeof event[timeKey] === 'string' && Number.isFinite(Date.parse(event[timeKey])) &&
+    (timeKey !== 'at' || Number.isSafeInteger(event.attempt)));
+  return {events, invalidEvents:events.length !== value.length};
+}
+
 export function useAppPreviews(active, viewingId, setNotice) {
   const [apps, setApps] = useState([]);
   const [registryLoaded, setRegistryLoaded] = useState(false);
@@ -70,7 +79,7 @@ export function useAppPreviews(active, viewingId, setNotice) {
         let skipped = 0;
         const listed = await listApps(count => { skipped = count; });
         if (alive) {
-          setApps(listed);
+          setApps(listed.map(app => ({...app, ...readEvents(app.events, 'time')})));
           setRegistryError(skipped ? skipped + ' app registration' + (skipped === 1 ? '' : 's') + ' could not be read.' : '');
         }
       } catch {
@@ -131,7 +140,7 @@ export function useAppPreviews(active, viewingId, setNotice) {
 
   async function addApp(folder) {
     const app = await registerApp(folder);
-    setApps(await listApps());
+    setApps((await listApps()).map(item => ({...item, ...readEvents(item.events, 'time')})));
     return app;
   }
 
