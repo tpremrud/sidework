@@ -10,11 +10,15 @@ export async function researchHistory() {
 const pending = new Set(['queued','running']);
 const blocked = new Set(['failed','unknown','invalid','incomplete']);
 const metadata = ['task','source','artifact','snapshot','root','backend','error','result',
-  'submitted_at','started_at','finished_at'];
+  'submitted_at','started_at','finished_at','provenance'];
 
 // A cached detail and a fresh response must both belong to the selected attempt.
 export function runIdentity(run) {
-  return JSON.stringify([run.id, run.project, run.root, run.task, run.kind, run.backend, run.snapshot, run.attempt]);
+  return JSON.stringify([
+    run.id, run.project, run.root, run.task, run.kind, run.backend, run.provenance, run.snapshot,
+    run.sequence, run.attempt, run.submitted_at, run.started_at, run.finished_at,
+    run.source, run.artifact, run.files,
+  ]);
 }
 
 // Validate rows before reading acknowledgement markers or letting an entry own selection.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import stringWidth from 'string-width';
-import {returnRows, selectedCard, resultCard, readSummaries} from '../brief-data.mjs';
+import {returnRows, selectedCard, resultCard, readSummaries, runIdentity} from '../brief-data.mjs';
 import {middleText, wrapParagraph} from '../text.mjs';
 import {visibleText} from '../job-client.mjs';
 
@@ -31,6 +31,16 @@ test('word wrapping keeps complete terminal cells, including the final verdict',
 function run(id,status,sequence,kind='check',task='Right-wall test') {
   return {id,status,sequence,kind,project:'Snake',task};
 }
+test('a full reply can add text and events without changing the selected evidence', () => {
+  const row = {...run('first','ready',1), attempt:1, snapshot:'source', files:['board.py']};
+  const identity = runIdentity(row);
+  assert.equal(runIdentity({...row, result:'OK', events:[]}), identity);
+  for (const changed of [{root:'another'}, {backend:'local'}, {provenance:'recorded'}, {sequence:2},
+    {attempt:2}, {files:[]}, {finished_at:'later'}, {artifact:'other'}, {source:'other'}, {snapshot:'new'}]) {
+    assert.notEqual(runIdentity({...row, ...changed}), identity);
+  }
+});
+
 test('skip ambiguous or unreadable rows without hiding an unrelated result', () => {
   const keep = run('first', 'ready', 1);
   const other = run('other', 'ready', 2);

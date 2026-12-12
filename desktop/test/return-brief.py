@@ -178,12 +178,14 @@ def partial_evidence(home, width, height):
         print(f"PASS {width}×{height} · incomplete coverage and finished evidence")
 
 
-def wrong_reply(home, width, height):
+def wrong_reply(home, width, height, field):
     app, library = home / "app", home / "library"
     fixture(app, library)
     path = library / "runs.json"
-    row = dict(json.loads(path.read_text())[6], root=str(app))
-    other = dict(row, root=str(home / "other"), result="PRIVATE_OTHER_ROOT", files=["PRIVATE_FILE"])
+    row = dict(json.loads(path.read_text())[6], root=str(app), artifact="good.artifact")
+    event = dict(at=row["finished_at"], phase="ready", detail="PRIVATE_EVENT", attempt=1)
+    other = dict(row, result="PRIVATE_RESULT", events=[event])
+    other[field] = ["PRIVATE_FILE"] if field == "files" else "other"
     (library / "reply.json").write_text(json.dumps(other))
     path.write_text(json.dumps([row]))
     with helpers["terminal"](app, library, width, height) as fd:
@@ -195,7 +197,7 @@ def wrong_reply(home, width, height):
         history = press(b"l", "History unavailable", "Run run-7")
         assert "PRIVATE" not in detail + history
         press(b"\x1b", "Files checked")
-        print(f"PASS {width}×{height} · rejected evidence from a different folder")
+        print(f"PASS {width}×{height} · rejected mismatched {field} in a saved reply")
 
 
 def damaged_runs(home, width, height):
@@ -267,8 +269,9 @@ if __name__ == "__main__":
             check(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             damaged_runs(Path(directory), *size)
-        with tempfile.TemporaryDirectory() as directory:
-            wrong_reply(Path(directory), *size)
+        for field in ("root", "artifact", "source", "files"):
+            with tempfile.TemporaryDirectory() as directory:
+                wrong_reply(Path(directory), *size, field)
         with tempfile.TemporaryDirectory() as directory:
             partial_evidence(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:

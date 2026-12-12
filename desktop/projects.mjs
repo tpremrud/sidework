@@ -475,7 +475,10 @@ export function Projects(props) {
       if (!alive) {
         return;
       }
-      if (!readableRun(value) || runIdentity(value) !== identity) {
+      // Opening a ready result can invalidate it when the runtime checks the saved bytes.
+      const invalidated = row.status === 'ready' && value?.status === 'invalid';
+      if (!readableRun(value) || runIdentity(value) !== identity ||
+          (value.status !== row.status && !invalidated)) {
         value={id:row.id,status:'unavailable',error:'This attempt’s saved evidence is unavailable.'};
       }
       setOpenedRun({...value, ...readEvents(value.events === undefined ? [] : value.events, 'at'),
