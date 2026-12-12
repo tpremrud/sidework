@@ -315,6 +315,103 @@ class Confirmation(Approved):
         self.approval.record("stage", "completed", output="verified")
         self.approval.transition("staging", "ready")
 
+    def confirmed_request(self):
+        from experiment_cli import command
+        from unittest.mock import patch
+        override = patch("experiment_transport.prerequisites")
+        override.start()
+        self.addCleanup(override.stop)
+        args = ["confirm", str(self.path), "--digest", self.manifest["digest"], "--key", uuid4().hex,
+                "--approve-live", self.approval.binding]
+        return command, args
+
+    def test_database_failure_does_not_consume_the_reserved_run(self):
+        from unittest.mock import patch
+        command, args = self.confirmed_request()
+        with patch("experiment_cli.launch") as launch:
+            with patch("experiment_cli.submit", side_effect=OSError("no disk space")), self.assertRaises(ValueError):
+                command(args, self.home)
+            self.assertEqual(self.approval.read()["phase"], "ready")
+            self.assertEqual(command(["list"], self.home), [])
+            launch.assert_not_called()
+
+    def test_interrupted_ledger_commit_requires_same_library_and_reservation(self):
+        from unittest.mock import patch
+        command, args = self.confirmed_request()
+        with patch("experiment_cli.launch") as launch:
+            with patch("experiment_release.os.replace", side_effect=SystemExit(77)), self.assertRaises(SystemExit):
+                command(args, self.home)
+            self.assertEqual(self.approval.read()["phase"], "ready")
+            saved, = command(["list"], self.home)
+            run = saved["id"]
+            self.assertEqual((saved["status"], saved["graded"]), ("queued", 0))
+            self.assertNotIn(args[5], json.dumps(command(["show", run], self.home)))
+            with self.assertRaises(ValueError):
+                command(["resume", run], self.root / "other/runtime")
+            other = self.root / "other-approval"
+            other.mkdir(mode=0o700)
+            path = other / "release.json"
+            path.write_text(json.dumps({**self.document, "prefix": "other-reservation-5678"}))
+            path.chmod(0o600)
+            with patch.dict(os.environ, SIDEWORK_EXPERIMENT_RELEASE=str(path)):
+                changed = self.reservation(self.manifest)
+                changed.initialize()
+                changed.intent("stage")
+                changed.record("stage", "completed", output="verified")
+                changed.transition("staging", "ready")
+                with self.assertRaisesRegex(ValueError, "reservation"):
+                    command(["resume", run], self.home)
+                self.assertEqual(changed.read()["phase"], "ready")
+            launch.assert_not_called()
+            self.assertEqual(command(["resume", run], self.home), {"id": run})
+            self.assertEqual(self.approval.read()["run"], run)
+            self.assertFalse(command(args, self.home)["created"])
+            launch.assert_called_once_with(self.home, run)
+            self.assertEqual(list(self.approval.read()["calls"]), ["stage"])
+
+    def test_cancel_during_interrupted_registration_starts_no_providers(self):
+        from experiment_executor import work
+        from unittest.mock import patch
+        command, args = self.confirmed_request()
+        with patch("experiment_cli.launch") as launch, patch("experiment_remote.connection") as connect:
+            with patch("experiment_release.os.replace", side_effect=SystemExit(77)), self.assertRaises(SystemExit):
+                command(args, self.home)
+            run = command(["list"], self.home)[0]["id"]
+            command(["cancel", run], self.home)
+            launch.assert_called_once_with(self.home, run)
+            work(self.home, run)
+            result = command(["show", run], self.home)
+            self.assertEqual(result["status"], "canceled")
+            self.assertEqual([j["attempt"] for j in result["jobs"]], [0, 0])
+            self.assertEqual(self.approval.read()["phase"], "ready")
+            self.assertEqual(list(self.approval.read()["calls"]), ["stage"])
+            connect.assert_not_called()
+
+    def test_concurrent_live_confirmations_share_one_queue_and_launch(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import patch
+        command, args = self.confirmed_request()
+        with patch("experiment_cli.launch") as launch, ThreadPoolExecutor(max_workers=2) as pool:
+            requests = list(pool.map(lambda _: command(args, self.home), range(2)))
+            self.assertEqual(requests[0]["id"], requests[1]["id"])
+            self.assertEqual(sorted(r["created"] for r in requests), [False, True])
+            self.assertEqual(len(command(["list"], self.home)), 1)
+            launch.assert_called_once_with(self.home, requests[0]["id"])
+            self.assertEqual(list(self.approval.read()["calls"]), ["stage"])
+
+    def test_lost_confirmation_reply_reopens_the_original_queue(self):
+        from unittest.mock import patch
+        command, args = self.confirmed_request()
+        with patch("experiment_cli.launch", side_effect=SystemExit(77)), self.assertRaises(SystemExit):
+            command(args, self.home)
+        saved, = command(["list"], self.home)
+        self.assertEqual(saved["id"], self.approval.read()["run"])
+        with patch("experiment_cli.launch") as launch:
+            self.assertEqual(command(args, self.home), {"id": saved["id"], "created": False})
+            launch.assert_not_called()
+            command(["resume", saved["id"]], self.home)
+            launch.assert_called_once_with(self.home, saved["id"])
+
     def test_live_confirmation_is_fresh_scoped_and_separate_from_preview(self):
         from experiment_cli import command
         from unittest.mock import patch

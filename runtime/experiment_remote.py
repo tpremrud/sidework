@@ -245,11 +245,16 @@ def finish_failed_check(db, release, run):
 
 def execute(home, db, run, manifest, cases):
     release = Release(manifest)
-    release.bound(home, run)
     require(controller_hash() == manifest["hashes"]["controller"], "Restore the approved controller")
     release.queue = (home, run)
     with release.update() as state:
         release.consistent(state)
+    if get_run(db, run)["canceled"] and all(j["state"] == "queued" for j in jobs(db, run)):
+        # The local queue may have been committed just before a crash in grant registration.
+        require(set(state["calls"]) == {"stage"} and state["calls"]["stage"]["status"] == "completed",
+                "Reconcile the original call before canceling")
+        return stopped(db, run)
+    release.bound(home, run)
     proof = db.execute("SELECT detail FROM experiment_events WHERE run=? AND state='archil_receipt'", (run,)).fetchone()
     if proof:
         calls = release.read()["calls"]
@@ -260,8 +265,6 @@ def execute(home, db, run, manifest, cases):
         return True
     if finish_failed_check(db, release, run):
         return True
-    if get_run(db, run)["canceled"] and all(j["state"] == "queued" for j in jobs(db, run)):
-        return stopped(db, run)
     with connection(release) as (client, disk):
         vault = Vault(disk, release)
         with vault.session():

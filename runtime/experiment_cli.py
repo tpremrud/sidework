@@ -4,7 +4,7 @@ import sqlite3
 
 from experiment_executor import launch, work
 from experiment_plan import plan, require
-from experiment_store import cancel, read_runs, submit
+from experiment_store import cancel, database, get_run, read_runs, submit
 
 
 def approved(manifest, *, preview=False):
@@ -62,6 +62,14 @@ def command(argv, home):
             return read_runs(home, args.id)
         if args.action in ("cancel", "resume"):
             run = read_runs(home, args.id)
+            require(run["status"] != "damaged", "Restore the original evidence first")
+            if (args.action == "resume" and run["backend"] == "archil-exec"
+                    and run["status"] == "queued" and not run["cancel_requested"]):
+                # A crash can leave the queue committed but the grant unclaimed.
+                release = approved(run["manifest"])
+                with database(home) as db:
+                    key = get_run(db, args.id)["confirmation"]
+                release.claim(home, key, expected=args.id)
             if not run["finished_at"] and (args.action == "resume" or cancel(home, args.id)):
                 launch(home, args.id)
             return {"id": args.id}
@@ -76,15 +84,21 @@ def command(argv, home):
             raise ValueError("Inputs changed. Refresh the preview to check the files.") from None
         require(args.digest == manifest["digest"], "Inputs changed. Refresh the preview to check the files.")
         require("inference" not in manifest, "OpenAI is preview only. No paid request was sent.")
-        approved_id = None
         if manifest["spec"]["compute"]["backend"] == "archil-exec":
             require(args.approve_live and not args.queue_only, "Confirm the live reservation separately")
             release = approved(manifest)
             require(args.approve_live == release.binding, "Reservation changed. Review again.")
-            approved_id = release.claim(home, args.key)
+            with release.registering(home, args.key) as (run, first):
+                if first:
+                    run, created = submit(home, manifest, cases, args.key, approved_id=run)
+                else:
+                    saved = read_runs(home, run)
+                    require(saved["status"] != "damaged" and saved["manifest"]["digest"] == manifest["digest"],
+                            "Check the original saved run")
+                    created = False
         else:
             require(args.approve_live is None, "This file runs locally only")
-        run, created = submit(home, manifest, cases, args.key, approved_id=approved_id)
+            run, created = submit(home, manifest, cases, args.key)
         if created and not args.queue_only:
             launch(home, run)
         return {"id": run, "created": created}

@@ -62,6 +62,8 @@ Look for `ready` and a completed staging check. Reopen the preview. A normal one
 
 ### Recover, inspect and clean up
 
+After a lost confirmation reply, reopen saved runs in the original library. The controller stores the queue before claiming the grant. The same run can recover the original claim only with the same library, confirmation and reservation. If the run is still queued, continuing can start billable work. Cancel the queued run to prevent that. Never issue a new submission to recover an old one.
+
 When a verification command or the final receipt check returns an error or disagrees with the saved evidence, the run ends **Incomplete**. Inspect the failed pair for the reason. Both saved outputs remain available. Resume cannot repeat the failed check. A missing reply has its own recovery rules below.
 
 `status` reads the local ledger. `inventory` checks files and unfinished uploads in the assigned prefix. Inspect the original ledger and account before resolving uncertainty. Never start a second stage, replace the ledger or resubmit a producer. Allow at least 310 seconds from the latest recorded attempt before reconciliation. A timeout alone cannot establish completion. Recovery of an uncertain producer requires its matching output and final seal. If proof is missing, leave the run unresolved and report it.

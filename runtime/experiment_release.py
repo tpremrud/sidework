@@ -127,16 +127,29 @@ class Release:
             require(state["phase"] == old, "Reservation phase changed")
             state["phase"] = new
 
-    def claim(self, home, key):
+    @contextmanager
+    def registering(self, home, key):
+        """Commit the queue before claiming the grant. No paid operation can run in this window."""
         self.fresh()
         require(re.fullmatch("[0-9a-f]{32}", key), "Use a fresh confirmation")
         binding = digest(encoded([str(home.resolve()), key]))
         with self.update() as state:
+            self.consistent(state)
             if state["phase"] == "ready":
-                state.update(phase="claimed", run=uuid4().hex, confirmation=binding,
+                run = digest(encoded([self.binding, binding]))[:32]
+                state.update(phase="claimed", run=run, confirmation=binding,
                              library=digest(str(home.resolve()).encode()))
+                yield run, True
+                return
             require(state.get("confirmation") == binding, "Reservation unavailable or already used")
-            return state["run"]
+            run = state["run"]
+        # Release the ledger lock before reading a queue that might already be dispatching.
+        yield run, False
+
+    def claim(self, home, key, *, expected=None):
+        with self.registering(home, key) as (run, _):
+            require(expected is None or run == expected, "Check the original reservation")
+            return run
 
     def bound(self, home, run):
         state = self.read()
