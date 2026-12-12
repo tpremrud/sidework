@@ -275,7 +275,7 @@ def mark(db, url, action, title=None):
     updates = {
         "read": "is_read=1",
         "save": "saved=1,dismissed=0",
-        "dismiss": "saved=0,dismissed=1",
+        "dismiss": "dismissed=1",
         "restore": "dismissed=0",
     }
     url = link(url)
@@ -321,7 +321,7 @@ def show(db):
     for item in articles:
         item["topics"] = mentions.get(item["url"], [])
     corpus = " ".join(
-        a["title"] + " " + a["url"] for a in articles if a["saved"]
+        a["title"] + " " + a["url"] for a in articles if a["saved"] and not a["dismissed"]
     ).casefold()
     suggested = [
         name for name, words in TOPICS.items() if any(word in corpus for word in words)
