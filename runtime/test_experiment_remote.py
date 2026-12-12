@@ -123,6 +123,18 @@ class Workflow(Approved):
         damaged = read_runs(self.home, self.run_id)
         self.assertEqual((damaged["status"], damaged["graded"]), ("damaged", 0))
 
+    def test_shutdown_during_preparation_has_no_recorded_dispatch(self):
+        with patch("experiment_remote.Vault.put", side_effect=SystemExit(77)), self.assertRaises(SystemExit):
+            self.advance()
+        report = read_runs(self.home, self.run_id)
+        self.assertEqual(report["status"], "interrupted")
+        self.assertEqual(report["model_calls"], 0)
+        self.assertIn("unknown", {j["state"] for j in report["jobs"]})
+        self.assertIn("starting", {e["state"] for e in report["events"]})
+        self.assertNotIn("unknown", {e["state"] for e in report["events"]})
+        self.assertEqual(set(self.approval.read()["calls"]), {"stage"})
+        self.assertFalse(self.log)
+
     def test_unknown_without_marker_never_replays_a_submission(self):
         self.fault = "missing"
         for _ in range(3):

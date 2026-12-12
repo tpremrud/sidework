@@ -271,7 +271,10 @@ function interruption(add, run) {
   if (run.status === 'failed') reason = 'Receipt save failed';
   else if (latest?.state === 'interrupted') {
     reason = interruptionLabels.has(latest.detail) ? latest.detail : 'Check reservation and files';
-  } else if (run.jobs.some(j => j.state === 'unknown')) reason = 'Call unconfirmed. No retry.';
+  } else if (run.jobs.some(j => j.state === 'unknown' &&
+    events.findLast(e => e.slot === j.slot && e.attempt === j.attempt)?.state === 'unknown')) {
+    reason = 'Call unconfirmed. No retry.';
+  }
   const saved = run.jobs.filter(j => j.output_hash).length;
   let step = run.started_at ? 'Controller started' : 'Queue saved';
   if (events.some(e => e.state === 'running')) step = 'Worker started';

@@ -77,6 +77,15 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   }
 
   useLayoutEffect(() => {
+    // Repaired evidence may restore reading position, never an invalidated action.
+    if (stalePrompt) {
+      reviewed.current = null;
+      setPage('grid');
+      setScroll(0);
+    }
+  }, [stalePrompt]);
+
+  useLayoutEffect(() => {
     const resize = () => {
       reviewed.current = null;
       // A held key can arrive as plain input on older terminals. Require a different key after resize.

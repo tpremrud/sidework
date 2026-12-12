@@ -320,3 +320,20 @@ test('show safe run-level interruption reasons before selected attempts', () => 
     run.events.at(-1).detail = 'Reservation expired';
   }
 });
+
+test('an unknown recovery state alone cannot prove a call was sent', () => {
+  const run = fixture(1);
+  run.backend = 'archil-exec';
+  run.status = 'interrupted';
+  Object.assign(run.jobs[0], {state: 'unknown', slot: 0, attempt: 1});
+  run.events = [{state: 'started', slot: null}, {state: 'starting', slot: 0, attempt: 1}];
+  for (const width of [30, 91]) {
+    const before = screen(run, width);
+    assert.match(before, /Controller stopped/);
+    assert.match(before, /Last · Controller started/);
+    assert.doesNotMatch(before, /Call unconfirmed/);
+    run.events.push({slot: 0, attempt: 1, state: 'unknown'});
+    assert.match(screen(run, width), /Call unconfirmed/);
+    run.events.pop();
+  }
+});
