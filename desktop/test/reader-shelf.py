@@ -18,9 +18,12 @@ EARTH = briefs['EARTH']
 @contextmanager
 def explore(folder, w, h, hook=reader['HOOK']):
     folder.mkdir(exist_ok=True)
-    script = folder / 'guard.mjs'
-    script.write_text(hook)
-    with patch.dict(os.environ, NODE_OPTIONS='--import=' + script.as_uri()), \
+    preloads = []
+    for index, source in enumerate(hook if isinstance(hook, list) else [hook]):
+        script = folder / f'guard-{index}.mjs'
+        script.write_text(source)
+        preloads.append('--import=' + script.as_uri())
+    with patch.dict(os.environ, NODE_OPTIONS=' '.join(preloads)), \
             reader['PTY']['terminal'](ROOT, folder, w, h) as fd:
         def press(key, text):
             if key:

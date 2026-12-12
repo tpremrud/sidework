@@ -22,7 +22,7 @@ childProcess.execFile = function (file, args, options, done) {
       done(err, JSON.stringify({...JSON.parse(stdout), ...overlay}), stderr);
     });
   }
-  return run(file, args, options, done);
+  return run(...arguments);
 };
 syncBuiltinESMExports();
 """

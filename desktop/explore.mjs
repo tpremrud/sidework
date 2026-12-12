@@ -2,6 +2,7 @@ import {existsSync} from 'node:fs';
 import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from 'ink';
 import {article, earthrise, mutnovsky, readingFor, readingLines, usableSource} from './article.mjs';
+import {articleList, linkTitle, originalLink} from './article-list.mjs';
 import {fetchContents, storedContents} from './article-store.mjs';
 import {summarize} from './article-summary.mjs';
 import {ArticleImage, reviewedPng, supportsGraphics} from './graphics.mjs';
@@ -24,19 +25,6 @@ const style = {
   quiet: {dimColor: true},
   selected: {color: 'black', backgroundColor: accent, bold: true},
 };
-
-function linkTitle(url) {
-  if (url === mutnovsky.url) return mutnovsky.title;
-  const reading = readingFor(url);
-  if (reading) return reading.title;
-  const parsed = new URL(url);
-  return parsed.host + (parsed.pathname === '/' ? '' : parsed.pathname) + parsed.search + parsed.hash;
-}
-
-function originalLink({url, fragment, original}) {
-  if (original) return original;
-  return fragment ? url + '#' + fragment : url;
-}
 
 function readShelf() {
   try {
@@ -298,48 +286,11 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       setBusy(false);
     }
   }
-  const legacyRows=legacy.links.map(i=>{
-    const url=new URL(i.url);
-    const fragment = i.url === article.url ? '' : url.hash.slice(1);
-    if(i.url!==article.url)url.hash='';
-    return {url:url.href,title:linkTitle(i.url),saved:1,first_seen:Date.parse(i.savedAt)/1000,old:true,fragment};
-  });
-  // A rediscovery can refer to the SQL row while the owner's older save
-  // still carries a tracking query and anchor. Keep one mark target and one original.
-  const stored = state.articles.find(row => readingFor(row.url) === earthrise);
-  const prior = legacyRows.find(row => readingFor(row.url) === earthrise);
-  const restored = stored && prior && stored.url !== prior.url
-    && !state.articles.some(row => row.url === prior.url)
-    && (!stored.saved || (stored.topics?.length && (stored.fragment || '') === prior.fragment));
-  const featured = stored || prior || {url:earthrise.url, title:earthrise.title, included:true};
-  const all = new Map([[featured.url, legacyRows.find(row => row.url === featured.url) || featured]]);
-  for (const saved of legacyRows) {
-    if (restored && saved.url === prior.url) continue;
-    if (!all.has(saved.url)) all.set(saved.url, saved);
-  }
-  if (!all.has(article.url)) all.set(article.url,{url:article.url,title:article.title,sample:true});
-  for (const row of state.articles) {
-    if (restored && row === stored) {
-      all.set(row.url, {...row, saved:1, original:originalLink(prior)});
-      continue;
-    }
-    const older = all.get(row.url);
-    const inherited = older?.old && !row.saved && !row.dismissed && row.topics?.length > 0;
-    const fragment = row.fragment || (inherited ? older.fragment : '');
-    all.set(row.url, {...row, ...(inherited ? {saved: 1, old: true} : {}), fragment});
-  }
-  const entries=[...all.values()].filter(a=>filter==='Dismissed'?a.dismissed:
-    !a.dismissed && (filter==='Inbox'||(filter==='Saved'?a.saved:a.is_read)));
+  const {all, entries, firstArrival} = articleList(state.articles, legacy.links, state.briefs, filter);
   const latest = !listError && state.briefs[0];
   const receipts = listError ? [] : briefLines(state.briefs);
   const delivery = useBriefDelivery({briefs: state === empty ? null : state.briefs, active, detail});
   const quietBrief = latest?.status === 'ready' && (latest.new_count ?? latest.count) === 0;
-  const arrivals = new Set(state.briefs.flatMap(brief =>
-    brief.status === 'ready' && Array.isArray(brief.new_urls) ? brief.new_urls : []));
-  if (filter === 'Inbox' && arrivals.size) {
-    const rank = row => row.url === featured.url ? 0 : arrivals.has(row.url) ? 1 : 2;
-    entries.sort((a, b) => rank(a) - rank(b));
-  }
   const savedPreview = filter === 'Inbox' && quietBrief
     ? entries.find(item => item.saved && readingFor(item.url, contents)) || entries.find(item => item.saved)
     : null;
@@ -403,6 +354,10 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if (action !== 'read') await marking.current.get(selected.url)?.catch(() => {});
     if(selected.url===article.url) {
       if(action==='save') {saveLink(article.url);setLegacy(readShelf());setNotice('Saved on this Mac.');}
+      return;
+    }
+    if (action === 'save' && selected.saved && !selected.dismissed && !selected.old) {
+      setNotice('Reading state saved.');
       return;
     }
     if(selected.old) await importInOrder(originalLink(selected));
@@ -495,7 +450,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     else if(input==='x') {const filters=['Inbox','Saved','Read','Dismissed'];setFilter(filters[(filters.indexOf(filter)+1)%filters.length]);setNotice('');}
     else if(input==='i' && filter!=='Inbox') {
       setFilter('Inbox');
-      setChosen([...all.values()].find(row => !row.dismissed && arrivals.has(row.url))?.url || chosen);
+      setChosen(firstArrival || chosen);
       setNotice('');
     }
     else if(input==='f')void retrieve();
@@ -541,7 +496,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     }
   }
   const count=Math.max(1,height-hints.length-(msg?1:0));
-  const lines=[];let marker=0, preview;
+  const lines=[];let marker=0, preview, pinned=0;
   const add=(text,kind)=>lines.push(line(rowText(text,width),kind,lines.length));
   const pick=(text,selected)=>{if(selected)marker=lines.length;add((selected?'› ':'  ')+text,selected?'selected':undefined);};
   if(screen==='topics'){
@@ -557,10 +512,10 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   }else{
     add('Reading list · '+filter,'title');
     for (const [index, text] of receipts.entries()) {
-      const route = filter !== 'Inbox' && index === 0
-        && (latest?.new_count > 0 || arrivals.size > 0 || latest?.last_added?.new_count > 0);
+      const route = filter !== 'Inbox' && index === 0 && firstArrival;
       add((route ? 'i Inbox · ' : '') + text, route ? 'label' : 'quiet');
     }
+    pinned = Math.min(lines.length, Math.max(0, count - 5));
     if (filter === 'Inbox' && quietBrief && receipts.length <= 2 && !savedPreview) add('No saved articles.', 'quiet');
     if (!entries.length) {
       add(filter === 'Saved' ? 'No saved articles.' : 'No articles here yet.','quiet');
@@ -617,7 +572,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     }
   }
   const start=Math.max(0,marker-count+1);
-  const viewport = lines.slice(start, start + count);
+  const viewport = [...lines.slice(0, pinned), ...lines.slice(pinned + start, start + count)];
   if (preview) {
     const row = preview.index - start;
     viewport.splice(row, preview.height, h(ArticleImage, {
