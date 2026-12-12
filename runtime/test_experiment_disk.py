@@ -136,3 +136,53 @@ class Storage(Approved):
         with self.assertRaises(ValueError):
             self.v.clean()
         self.assertIn(self.key + "other", self.d.pending)
+
+
+class Stage(Approved):
+    def setUp(self):
+        super().setUp()
+        from experiment_operator import preflight, stage
+        from experiment_disk import Vault
+        self.d = Disk()
+        self.r = self.reservation(self.manifest)
+        self.v = Vault(self.d, self.r)
+        self.assets = self.root / "assets"
+        self.assets.mkdir()
+        (self.assets / "llamafile").write_bytes(b"checked")
+        self.manifest["assets"] = {"llamafile": digest(b"checked")}
+        self.stage, self.preflight = stage, preflight
+
+    def test_asset_check_precedes_all_writes(self):
+        (self.assets / "llamafile").write_bytes(b"wrong")
+        with self.assertRaises(ValueError):
+            self.preflight(self.manifest, self.assets)
+        self.assertFalse(self.d.files)
+        self.assertFalse(self.r.ledger.exists())
+
+    def test_stage_requires_remote_checksum_and_rerun_never_reuses_the_prefix(self):
+        sizes = self.preflight(self.manifest, self.assets)
+        with patch("experiment_operator.call", return_value="verified") as check:
+            self.stage(None, self.v, sizes)
+            _, _, _, action, command, mounts = check.call_args.args
+            self.assertEqual(action, "stage")
+            self.assertIn("sha256sum -c", command)
+            self.assertEqual(set(mounts), {"model", "runner", "verify", "note"})
+            self.assertIn(digest(b"checked"), command)
+            self.assertNotIn("reference", command)
+            self.assertEqual(self.r.read()["phase"], "ready")
+            with self.assertRaises(ValueError):
+                self.stage(None, self.v, sizes)
+            self.assertEqual(check.call_count, 1)
+            self.v.clean()
+            self.assertFalse(self.d.files)
+
+    def test_failed_stage_stays_closed_and_can_be_cleaned_after_expiry(self):
+        from experiment_operator import recovery
+        with patch("experiment_operator.call", return_value="partial"), self.assertRaises(ValueError):
+            self.stage(None, self.v, self.preflight(self.manifest, self.assets))
+        self.assertEqual(self.r.read()["phase"], "staging")
+        self.path.unlink()
+        with patch("experiment_release.Release.fresh", side_effect=ValueError("expired")):
+            self.v.release = recovery(self.manifest["digest"])
+            self.v.clean()
+        self.assertFalse(self.d.files)
