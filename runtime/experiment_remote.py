@@ -95,6 +95,7 @@ def produce(home, client, vault, job, case):
                     "Saved bytes disagree with worker confirmation")
             verify(case, raw, expected)
             require(job["output_hash"] in (None, checksum), "An earlier answer has a different digest")
+            vault.pin_worker_output(folder, checksum, len(raw))
             save(manifest, run, output_name(job), raw)
             move(db, job, "saved", output_hash=checksum)
         except Uncertain:

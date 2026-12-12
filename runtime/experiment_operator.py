@@ -142,11 +142,11 @@ def main():
             return summary(release)
     with connection(release) as (client, disk):
         vault = Vault(disk, release)
+        if args.action == "clean":
+            vault.clean(args.keep_receipt)
         with vault.session():
             if args.action == "stage":
                 stage(client, vault, files)
-            if args.action == "clean":
-                vault.clean(args.keep_receipt)
             inventory, pending = vault.inventory()
             return {**summary(release), "files": len(inventory), "bytes": sum(inventory.values()),
                     "pending_uploads": len(pending)}

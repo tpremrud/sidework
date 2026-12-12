@@ -127,7 +127,33 @@ class Vault:
         with self.release.update() as state:
             state["uploads"].pop(name)
 
+    def pin_worker_output(self, folder, checksum, size):
+        """Record both identities only after verifying the assigned answer and its final seal."""
+        files = {folder + "/answer.json": (checksum, size),
+                 folder + "/finished.sha256": (digest(checksum.encode()), 64)}
+        heads = {name: self.disk.head_object(self.key(name)) for name in files}
+        with self.release.update() as state:
+            for name, (sha, length) in files.items():
+                spec = state["objects"][name]
+                head = heads[name]
+                require(head and head.size == length <= spec["max"] and spec["sha"] in (None, sha)
+                        and spec.get("etag", head.etag) == head.etag, "Worker output changed")
+                spec.update(sha=sha, etag=head.etag)
+
+    def check_identity(self, name, size, spec):
+        small = spec["max"] <= CAP["keep_bytes"]
+        require(spec["sha"] and (small or spec.get("etag")), "Cannot remove an unverified file")
+        head = self.disk.head_object(self.key(name))
+        require(head and size == head.size <= spec["max"] and (not spec.get("etag") or spec["etag"] == head.etag),
+                "File identity changed before cleanup")
+        if small:
+            self.read(name)  # Verify the bytes even when metadata is stale.
+
     def clean(self, keep=False):
+        with self.session():
+            return self._clean(keep)
+
+    def _clean(self, keep):
         self.release.ensure_stopped()
         state = self.release.read()
         objects, uploads = self.inventory()
@@ -139,15 +165,12 @@ class Vault:
                     "The receipt is not verified")
             retained[RECEIPT] = len(self.read(RECEIPT))
         for name, size in objects.items():
-            spec = state["objects"][name]
-            head = self.disk.head_object(self.key(name))
-            require(head and size == head.size <= spec["max"] and (not spec.get("etag") or spec["etag"] == head.etag),
-                    "File identity changed before cleanup")
-            if spec["sha"] and spec["max"] <= CAP["keep_bytes"]:
-                self.read(name)
+            self.check_identity(name, size, state["objects"][name])
         for name, token in uploads.items():
             self.disk.multipart.abort(self.key(name), token)
         for name in sorted(objects.keys() - retained.keys()):
+            # The SDK has no conditional delete. Recheck under the exclusive session lock.
+            self.check_identity(name, objects[name], state["objects"][name])
             self.disk.delete_object(self.key(name))
         require(self.inventory() == (retained, {}), "Check cleanup before continuing")
         if keep:

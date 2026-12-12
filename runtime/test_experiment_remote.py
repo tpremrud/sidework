@@ -154,6 +154,28 @@ class Workflow(Approved):
         self.advance()
         self.assertEqual(self.log.count("verify-0"), 1)
 
+    def test_cleanup_rejects_same_size_replaced_worker_outputs_even_with_stale_metadata(self):
+        from experiment_disk import Vault
+        self.advance()
+        final = self.advance()
+        self.assertEqual(final["status"], "complete")
+        vault = Vault(self.disk, self.approval)
+        head = self.disk.head_object
+        expected = self.disk.files.copy()
+        files = [k for k in expected if k.endswith(("/answer.json", "/finished.sha256"))]
+        self.assertEqual(len(files), 4)
+        for key in files:
+            metadata = head(key)
+            self.disk.files[key] = b"x" * len(expected[key])
+            def stale(k):
+                return metadata if k == key else head(k)
+            with patch.object(self.disk, "head_object", stale), self.assertRaisesRegex(ValueError, "changed"):
+                vault.clean(keep=True)
+            self.assertEqual(set(self.disk.files), set(expected))
+            self.disk.files[key] = expected[key]
+        self.assertEqual(vault.clean(keep=True)["files"], 1)
+        self.assertEqual(len(self.log), 4)
+
     def test_unrelated_or_changed_remote_bytes_stop_before_verification(self):
         self.advance()
         names = [k for k in self.disk.files if k.endswith("answer.json")]

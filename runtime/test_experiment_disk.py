@@ -103,10 +103,40 @@ class Storage(Approved):
         self.assertEqual(self.v.clean()["bytes"], 0)
         self.assertEqual(self.d.files, {"outside/example": b"keep"})
 
+    def test_cleanup_rejects_unconfirmed_bytes_in_reserved_slot(self):
+        self.v.start()
+        self.v.put("runner/file", b"owned")
+        self.v.reserve("out/job/answer.json", 65536)
+        self.d.files[self.key + "out/job/answer.json"] = b"unverified"
+        before = self.d.files.copy()
+        with self.assertRaisesRegex(ValueError, "unverified"):
+            self.v.clean()
+        self.assertEqual(self.d.files, before)
+
+    def test_cleanup_rechecks_identity_if_an_object_changes_after_preflight(self):
+        self.v.start()
+        self.v.put("runner/first", b"one")
+        self.v.put("runner/second", b"two")
+        delete = self.d.delete_object
+
+        def first(key):
+            delete(key)
+            if key.endswith("/first"):
+                self.d.files[self.key + "runner/second"] = b"new"
+
+        with patch.object(self.d, "delete_object", first), self.assertRaisesRegex(ValueError, "changed"):
+            self.v.clean()
+        self.assertEqual(self.d.files[self.key + "runner/second"], b"new")
+        self.assertEqual(self.d.files["outside/example"], b"keep")
+
     def test_cleanup_cannot_race_a_staging_or_running_session(self):
-        with self.v.session(), self.assertRaises(ValueError):
-            with self.v.session():
-                self.fail("The second session should not obtain the same prefix")
+        from experiment_disk import Vault
+        self.v.start()
+        self.v.put("runner/file", b"owned")
+        with self.v.session(), self.assertRaisesRegex(ValueError, "busy"):
+            Vault(self.d, self.r).clean()
+        self.assertEqual(self.d.files[self.key + "runner/file"], b"owned")
+        self.assertEqual(self.v.clean()["files"], 0)
 
     def test_size_limits_unknown_exec_and_corrupt_readback(self):
         self.v.start()
