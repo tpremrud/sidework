@@ -8,7 +8,13 @@ The silent video records a comparison page as the test ran. The images are captu
 
 ## See the check in Rex
 
-Follow the [no-key walkthrough](../../README.md#try-sidework-without-an-account) from this checkout. Choose **Snake · Score 1 restored** and press **Enter**. The first result covers the December 9 restart. Scroll down to **Recorded on Archil · Dec 12** to see the replacement. Press **l** and scroll past the original trace for the two sandbox fingerprints and the matching save hash. **Esc** returns to the result.
+Use the [no-key walkthrough](../../README.md#try-sidework-without-an-account) **from this checkout**. Start with `npm ci --prefix desktop` in this repository so you stay on the revision that contains the recording. Use a fresh data directory as shown there.
+
+1. Under **Recorded on Archil**, choose **Snake · Score 1 restored** and press **Enter**. The first result covers the December 9 restart.
+2. Look for **Recorded on Archil · Dec 12**. At 95 × 28 both results fit. At 34 × 18 use **End** when the footer offers it, or scroll down with **↓**. The new result reports the board match in a different sandbox, move 3 and the rejected copy. Open [the comparison](trial-3/verified.png) to see both boards.
+3. From the result, press lowercase **l** for the trace. Go to the bottom with **End** or **↓**. Compare the two sandbox fingerprints and the full SHA-256 values for the pre-launch save and move 3. **Home** or **↑** returns to the top. **Esc** returns to the result.
+
+The combined Projects view supports **Home** and **End**. The standalone recovery branch uses arrows.
 
 Rex reads the eight pinned files from trial 3. If any are missing or changed, it withholds the December 12 result. Reopen the result after restoring the original files. The December 9 sample has its own evidence. Opening either recording reads local files only.
 
