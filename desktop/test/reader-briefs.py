@@ -54,8 +54,10 @@ def check(root, width, height):
     for label in ('1 new article', 'Failed', 'Last good', 'Apollo', 'Summary available', fresh['title']):
         assert label in crowded, crowded
     known = example(root / 'known', width, height, [dict(quiet, count=1)], [featured])
-    for label in ('No new articles', '1 known', '★', 'Summary available', 'On December'):
+    for label in ('No new articles', '1 known', '★', 'Summary available', 'On December', 'NASA/Bill Anders'):
         assert label in known, known
+    past = example(root / 'recent', width, height, [dict(quiet, last_added=arrival)], [featured, fresh])
+    assert 'Earlier' in past and 'NASA/Bill Anders' in past and fresh['title'] in past, past
     empty = example(root / 'empty', width, height, [quiet], [])
     assert 'No new articles' in empty and 'No saved articles.' in empty, empty
     error = example(root / 'error', width, height, [failed], [])

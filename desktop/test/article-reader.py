@@ -63,6 +63,15 @@ def terminal(env, columns, rows):
             os.close(master)
 
 
+def first_still(frame):
+    chunks = []
+    for params, body in re.findall(rb"\x1b_G([^;]*);([^\x1b]*)\x1b\\", frame):
+        if body:
+            chunks.append(body)
+            if b"m=0" in params:
+                return base64.b64decode(b"".join(chunks))
+
+
 def feed(env, *args, data=None):
     result = subprocess.check_output(["python3", "-B", "s3jobs/feed.py", *args], cwd=ROOT,
                                      env=env, input=data, text=True)
@@ -74,18 +83,14 @@ with tempfile.TemporaryDirectory() as state:
                TERM="xterm-256color", FORCE_COLOR="0")
     feed(env, "import", data=CITATION + "\tMQSim 2.0")
     with terminal(env, 96, 30) as (frame, resize, pid):
-        assert b"Earthrise" in frame(b"\t")
+        preview = frame(b"\t", 0.7)
+        for label in (b"Earthrise", b"NASA/Bill Anders", b"Summary available", b"o original"):
+            assert label in preview, label
+        assert first_still(preview) == (ROOT/"desktop/articles/earthrise.png").read_bytes()
         detail = frame(b"\r", 0.8)
         for label in (b"SIDEWORK SUMMARY", b"NASA TEXT", b"NASA/Bill Anders", b"o original"):
             assert label in detail, label
-        # Reassemble the first Kitty transfer to distinguish NASA's photo from the owned illustration.
-        chunks = []
-        for params, body in re.findall(rb"\x1b_G([^;]*);([^\x1b]*)\x1b\\", detail):
-            if body:
-                chunks.append(body)
-                if b"m=0" in params:
-                    break
-        assert base64.b64decode(b"".join(chunks)) == (ROOT/"desktop/articles/earthrise.png").read_bytes()
+        assert first_still(detail) == (ROOT/"desktop/articles/earthrise.png").read_bytes()
         end = frame(b"\x1b[F")
         assert b"under the clouds" in end and ORIGINAL.encode() in end
         assert b"a=d,d=I" in detail + frame(b"\x1b[H") + frame(b"\x1b"), "Kitty cleanup"

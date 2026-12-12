@@ -350,6 +350,11 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
         && focused && focused !== chosen) setChosen(focused);
   }, [active, listReady, detail, editing, waitingForSave, screen, focused, chosen]);
   const reading = readingFor(focused, contents);
+  const {stdout} = useStdout();
+  const screenReader = useIsScreenReaderEnabled();
+  const graphics = supportsGraphics(stdout) && !screenReader;
+  const showPreview = active && !detail && !editing && listReady && screen === 'articles' && reading?.summary;
+  const previewPng = useMemo(() => showPreview ? reviewedPng(reading) : null, [showPreview, reading?.imageHash]);
   const eligible = selected?.url === mutnovsky.url && !reading && filter !== 'Dismissed';
   async function makeSummary() {
     if (summarizing.current || !reading?.bodyHash || reading.summary || filter === 'Dismissed') return;
@@ -531,11 +536,12 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     hints.push('a paste · x views · t topics');
     if (selected) {
       const actions = (reading ? '↵ read' : '↵ view') + (filter==='Dismissed' ? ' · d restore' : ' · s save');
-      hints.unshift(actions + (filter!=='Dismissed' && selected.url!==article.url ? ' · d dismiss' : ''));
+      const original = reading && width >= 52 ? ' · o original' : '';
+      hints.unshift(actions + (filter!=='Dismissed' && selected.url!==article.url ? ' · d dismiss' : '') + original);
     }
   }
   const count=Math.max(1,height-hints.length-(msg?1:0));
-  const lines=[];let marker=0;
+  const lines=[];let marker=0, preview;
   const add=(text,kind)=>lines.push(line(rowText(text,width),kind,lines.length));
   const pick=(text,selected)=>{if(selected)marker=lines.length;add((selected?'› ':'  ')+text,selected?'selected':undefined);};
   if(screen==='topics'){
@@ -583,20 +589,43 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
         else add(summaryState === 'failed' ? 'No summary · m retry' : 'm make summary · Local', 'label');
       }
       if (reading?.summary) {
-        add('Summary available' + (reading.origin ? ' · ' + reading.origin : ''),'quiet');
+        const availability = reading.origin ? ' · ' + reading.origin : width < 52 ? ' · o original' : '';
+        add('Summary available' + availability, 'quiet');
+        const reserve = Math.min(2, entries.length - articleIndex - 1);
+        const room = Math.max(0, count - lines.length + articleIndex - reserve);
         const limit = Math.min(width, 64);
         const parts = readingLines(visibleText(reading.summary), limit);
-        const reserve = articleIndex < entries.length - 1 ? 1 : 0;
-        const room = Math.min(2, Math.max(0, count - lines.length + articleIndex - reserve));
-        parts.slice(0, room).forEach((part, index) => {
-          add(index === room - 1 && parts.length > room ? rowText(part + '…', limit) : part, 'quiet');
+        const credits = readingLines(reading.credit, width);
+        const space = room - credits.length - Math.min(3, parts.length);
+        const showPhoto = previewPng && graphics && width >= 52 && space >= 4;
+        const shortCredit = reading === earthrise ? 'NASA/Bill Anders' : 'NASA JSC · ISS069-E-71135';
+        const caption = showPhoto ? credits : room >= 2 ? [
+          previewPng ? (reading === earthrise ? 'Earthrise · ' : '') + shortCredit : 'Still unavailable.',
+        ] : [];
+        const imageHeight = showPhoto ? Math.min(7, space) : 0;
+        const shown = Math.min(width < 52 ? 2 : 6, room - caption.length - imageHeight);
+        parts.slice(0, shown).forEach((part, index) => {
+          add(index === shown - 1 && parts.length > shown ? rowText(part + '…', limit) : part);
         });
+        if (imageHeight) {
+          preview = {index: lines.length, height: imageHeight};
+          for (let n = 0; n < imageHeight; n++) lines.push(null);
+        }
+        for (const credit of caption) add(credit, 'quiet');
       }
       marker=lines.length-1;
     }
   }
   const start=Math.max(0,marker-count+1);
-  return h(Box,{width,height,flexDirection:'column',overflow:'hidden'},lines.slice(start,start+count),
+  const viewport = lines.slice(start, start + count);
+  if (preview) {
+    const row = preview.index - start;
+    viewport.splice(row, preview.height, h(ArticleImage, {
+      key: 'preview-' + reading.imageHash, png: previewPng, alt: reading.alt, width,
+      height: preview.height, top: top + row, left,
+    }));
+  }
+  return h(Box,{width,height,flexDirection:'column',overflow:'hidden'},viewport,
     msg || hints.length ? h(Box,{marginTop:'auto',flexDirection:'column'},
       msg ? line(msg,'quiet','notice') : null,
       hints.map(hint => line(hint,'label',hint))) : null);
