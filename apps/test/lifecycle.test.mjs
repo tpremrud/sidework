@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {setTimeout as delay} from 'node:timers/promises';
 import {fork} from 'node:child_process';
 import {mkdtemp, mkdir, readFile, realpath, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -52,7 +53,15 @@ async function counter(t) {
     return message.url;
   }
 
-  return {root, tmp, invoke, address, state};
+  const toggle = (name, on = true) => on ? writeFile(join(tmp, name), 'yes') : rm(join(tmp, name));
+  const operations = async () => (await readFile(join(tmp, 'operations'), 'utf8')).trim().split('\n');
+  async function rejectOpen() {
+    const call = invoke('open');
+    assert.equal((await call.ready).type, 'preview-error');
+    assert.equal(await call.ended, 1);
+    assert.equal((await state()).status, 'error');
+  }
+  return {root, tmp, invoke, address, state, toggle, operations, rejectOpen};
 }
 
 test('reuse a running preview, stop it, and resume the saved app in another process', {timeout: 30_000}, async t => {
@@ -86,7 +95,7 @@ test('reuse a running preview, stop it, and resume the saved app in another proc
 });
 
 test('changing one byte cannot reset the trusted save, even on a second open', {timeout: 30_000}, async t => {
-  const {invoke, address, state, tmp} = await counter(t);
+  const {invoke, address, state, tmp, rejectOpen} = await counter(t);
   const first = invoke('open');
   const url = await address(first);
   assert.equal(await (await fetch(url, {method: 'POST'})).text(), '1');
@@ -96,9 +105,7 @@ test('changing one byte cannot reset the trusted save, even on a second open', {
   const save = join(tmp, 'save.txt');
   await writeFile(save, '0');
   for (let attempt = 0; attempt < 2; attempt++) {
-    const rejected = invoke('open');
-    assert.equal((await rejected.ready).type, 'preview-error');
-    assert.equal(await rejected.ended, 1);
+    await rejectOpen();
     const failure = await state();
     assert.equal(failure.saveDigest, saveDigest);
     assert.equal(failure.status, 'error');
@@ -111,4 +118,67 @@ test('changing one byte cannot reset the trusted save, even on a second open', {
   await invoke('stop').ended;
   assert.equal(await retry.ended, 0);
   assert.ok((await state()).events.some(event => event.phase === 'Saved file restored'));
+});
+
+test('an unconfirmed stop blocks another image from opening the same save', {timeout: 15_000}, async t => {
+  const {root, invoke, address, state, toggle, operations, rejectOpen} = await counter(t);
+  await toggle('block-stop');
+  const first = invoke('open');
+  await address(first);
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 1);
+  assert.equal((await state()).events.at(-1).phase, 'Stop unconfirmed');
+  const config = join(root, 'sidework-app.json');
+  const manifest = JSON.parse(await readFile(config));
+  await writeFile(config, JSON.stringify({...manifest, image: 'node:24-alpine'}));
+  await registerApp(root);
+  await rejectOpen();
+  assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop']);
+  await toggle('block-stop', false);
+  assert.equal(await invoke('stop').ended, 0);
+  assert.equal((await state()).status, 'stopped');
+});
+
+test('a lost create reply cannot trigger a second dispatch', {timeout: 15_000}, async t => {
+  const {toggle, rejectOpen, operations} = await counter(t);
+  await toggle('lost-create');
+  await rejectOpen();
+  await toggle('lost-create', false);
+  await rejectOpen();
+  assert.deepEqual(await operations(), ['mkdir', 'create']);
+});
+
+test('an occupied directory blocks the very first launch', {timeout: 15_000}, async t => {
+  const {toggle, rejectOpen, operations} = await counter(t);
+  await toggle('occupied');
+  await rejectOpen();
+  await rejectOpen();
+  assert.deepEqual(await operations(), ['mkdir', 'mkdir']);
+});
+
+test('stop during a save check cancels the pending app command', {timeout: 15_000}, async t => {
+  const {invoke, toggle, operations} = await counter(t);
+  await toggle('hold-read');
+  const opening = invoke('open');
+  for (let i = 0; i < 100; i++) {
+    await delay(20);
+    if ((await operations().catch(() => [])).includes('reading')) break;
+  }
+  assert.equal((await operations()).at(-1), 'reading');
+  assert.equal(await invoke('stop').ended, 0);
+  await toggle('hold-read', false);
+  assert.equal(await opening.ended, 0);
+  assert.deepEqual(await operations(), ['mkdir', 'create', 'reading', 'stop']);
+});
+
+test('a blocked restart does not open the app or claim a restore', {timeout: 15_000}, async t => {
+  const {invoke, address, toggle, operations, rejectOpen, state} = await counter(t);
+  const first = invoke('open');
+  await address(first);
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 0);
+  await toggle('block-start');
+  await rejectOpen();
+  assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop', 'start']);
+  assert.ok(!(await state()).events.some(event => event.phase === 'Saved file restored'));
 });

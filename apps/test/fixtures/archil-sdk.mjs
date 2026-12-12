@@ -1,13 +1,15 @@
 // Offline SDK seam. Keep the resource record alive between launcher processes
 // and serve a real loopback app that persists one piece of user-visible state.
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
-import {readFile, writeFile} from 'node:fs/promises';
+import {appendFile, readFile, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
 const resource = join(process.env.TEST_CLOUD, 'resource.json');
 const save = join(process.env.TEST_CLOUD, 'save.txt');
+const log = action => appendFile(join(process.env.TEST_CLOUD, 'operations'), action + '\n');
+const flag = name => readIfPresent(join(process.env.TEST_CLOUD, name));
 let server;
 
 async function readIfPresent(file) {
@@ -26,19 +28,27 @@ class Sandbox {
 
   async persist(status) {
     this.status = status;
-    await writeFile(resource, JSON.stringify({name: this.name, labels: this.labels, status}));
+    const {id, name, labels, mounts} = this;
+    await writeFile(resource, JSON.stringify({id, name, labels, mounts, status}));
   }
 
   async refresh() { this.status = JSON.parse(await readFile(resource)).status; }
   async listPorts() { return []; }
-  async start() { await this.persist('running'); }
+  async start() {
+    await log('start');
+    if (await flag('block-start')) throw new Error('start failed');
+    await this.persist('running');
+  }
   async stop() {
     if (server) await new Promise(resolve => server.close(resolve));
     server = null;
+    await log('stop');
+    if (await flag('block-stop')) throw new Error('stop failed');
     await this.persist('stopped');
   }
 
   async run(command, {env}) {
+    await log('run');
     assert.equal(command, 'node server.mjs');
     assert.equal(env.SIDEWORK_SAVE_DIR, '/mnt/app-data');
     server = createServer(async (req, res) => {
@@ -52,6 +62,10 @@ class Sandbox {
 
   async exec(command) {
     assert.ok(command.includes('/mnt/app-data/save.txt'));
+    if (await flag('hold-read')) {
+      await log('reading');
+      while (await flag('hold-read')) await new Promise(resolve => setTimeout(resolve, 10));
+    }
     const data = await readIfPresent(save);
     const stdout = data === null ? '' : createHash('sha256').update(data).digest('hex') + ' save.txt';
     return {exitCode: 0, stdout};
@@ -59,17 +73,24 @@ class Sandbox {
 }
 
 export class Archil {
-  disks = {get: async () => ({exec: async () => ({exitCode: 0})})};
+  disks = {get: async id => ({id, exec: async command => {
+    await log('mkdir');
+    const exclusive = /mkdir -- /.test(command);
+    return {exitCode: exclusive && await flag('occupied') ? 1 : 0};
+  }})};
   sandboxes = {
     list: async ({name, labels}) => {
       const previous = await readIfPresent(resource);
       if (!previous) return [];
       const saved = JSON.parse(previous);
-      return saved.name === name && saved.labels.sidework === labels.sidework ? [new Sandbox(saved)] : [];
+      return (!name || saved.name === name) && saved.labels.sidework === labels.sidework ? [new Sandbox(saved)] : [];
     },
-    create: async ({name, labels, mounts}) => {
+    create: async ({name, labels, mounts, memSizeMiB}) => {
+      await log('create');
+      if (await flag('lost-create')) throw new Error('unknown disposition');
       assert.match(mounts[0].subdirectory, /^sidework\/apps\/[a-f0-9]+$/);
-      const sandbox = new Sandbox({name, labels});
+      const sandbox = new Sandbox({id: 'sbx-' + randomUUID(), name, labels, memSizeMiB,
+        mounts: mounts.map(({disk, ...mount}) => ({...mount, diskId: disk.id, readOnly: false}))});
       await sandbox.persist('running');
       return sandbox;
     },

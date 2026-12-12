@@ -97,7 +97,7 @@ try {
 
 async function run() {
   const state = (await readJson(statePath)) || {status: 'stopped', events: []};
-  if (action === 'stop' && state.status === 'stopped') return;
+  if (action === 'stop' && state.status === 'stopped' && !state.writer) return;
   const generation = randomUUID();
   state.generation = generation;
   state.ownerPid = process.pid;
@@ -122,14 +122,33 @@ async function run() {
   const subdirectory = 'sidework/apps/' + hash(state.owner).slice(0, 24);
   const remoteSave = '/mnt/app-data';
   const opts = {timeoutSeconds: 15};
+  function verifySandbox(item, expectedId) {
+    assert.ok(item && item.name === name && item.labels?.sidework === state.owner);
+    assert.match(item.id, /^[a-zA-Z0-9_-]{6,128}$/);
+    if (expectedId) assert.equal(item.id, expectedId);
+    assert.equal(item.mounts.length, 1);
+    const [mount] = item.mounts;
+    assert.ok(mount.diskId === ARCHIL_DISK_ID && mount.path === remoteSave &&
+      mount.subdirectory === subdirectory && !mount.readOnly);
+    return item;
+  }
   async function findSandbox() {
-    const matches = await archil.sandboxes.list({name, labels: {sidework: state.owner}});
-    return matches.find(item => item.name === name);
+    const owned = await archil.sandboxes.list({labels: {sidework: state.owner}});
+    const candidates = owned.filter(item => item.name === name);
+    assert.ok(candidates.length <= 1);
+    if (action === 'open') {
+      // Re-registering an image changes the sandbox name but shares the save.
+      assert.ok(owned.every(item => item.status === 'stopped'), 'A previous sandbox may still be running');
+    }
+    if (!candidates.length) return;
+    return verifySandbox(candidates[0], state.sandboxName === name ? state.sandboxId : null);
   }
   async function stopSandbox() {
     await sandbox.refresh();
+    verifySandbox(sandbox, state.sandboxId);
     if (sandbox.status !== 'stopped') await sandbox.stop();
     await sandbox.refresh();
+    verifySandbox(sandbox, state.sandboxId);
     assert.equal(sandbox.status, 'stopped');
   }
   async function observeSave(restoring = false) {
@@ -161,38 +180,60 @@ async function run() {
       fileURLToPath(new URL('./node_modules/', import.meta.url)));
     const {Archil} = await import(pathToFileURL(join(sdk, 'disk/dist/index.mjs')));
     const {forwardPort} = await import(pathToFileURL(join(sdk, 'disk/dist/tunnel.mjs')));
-    archil = new Archil({apiKey, region: ARCHIL_REGION});
+    archil = new Archil({apiKey, region: ARCHIL_REGION, timeout: 20, maxThrottleWait: 0});
     stage = 'find the registered sandbox';
     if (state.diskId && (state.diskId !== ARCHIL_DISK_ID || state.region !== ARCHIL_REGION)) {
       throw new Error('Use the original Disk and region for this app');
     }
-    sandbox = await findSandbox();
+    if (action === 'open' && state.writer) throw new Error('A previous sandbox may still be running');
+    const existing = await findSandbox();
     if (action === 'stop') {
-      assert.ok(sandbox, 'Could not confirm the recorded sandbox');
+      assert.ok(existing, 'Could not confirm the recorded sandbox');
+      sandbox = existing;
       return;
     }
+    const firstOpen = !state.sandboxName;
     state.diskId = ARCHIL_DISK_ID;
     state.region = ARCHIL_REGION;
-    state.sandboxName = name;
-    await publish(statePath, state);
     if (stopRequested()) return;
-    if (sandbox) {
+    let disk;
+    if (!existing) {
+      stage = 'prepare the app data directory';
+      disk = await archil.disks.get(ARCHIL_DISK_ID);
+      assert.equal(disk.id, ARCHIL_DISK_ID);
+      if (firstOpen) {
+        const made = await disk.exec('mkdir -p -- /mnt/archil/sidework/apps && mkdir -- ' +
+          quote('/mnt/archil/' + subdirectory), opts);
+        assert.equal(made.exitCode, 0, 'Could not reserve a new Disk directory');
+      }
+    } else {
+      assert.ok(!firstOpen);
+    }
+    if (stopRequested()) return;
+    // Leave a durable claim across a crash or an ambiguous create response.
+    state.sandboxName = name;
+    state.sandboxId = existing?.id;
+    state.writer = true;
+    await publish(statePath, state);
+    if (stopRequested()) {
+      delete state.writer;
+      return;
+    }
+    if (existing) {
       stage = 'restart the saved sandbox';
-      await stopSandbox();
+      sandbox = existing;
       await sandbox.start();
+      verifySandbox(sandbox, state.sandboxId);
       await record('Sandbox restarted', 'Same sandbox and app data directory');
     } else {
-      stage = 'prepare the app data directory';
-      const disk = await archil.disks.get(ARCHIL_DISK_ID);
-      const made = await disk.exec('mkdir -p -- ' + quote('/mnt/archil/' + subdirectory));
-      assert.equal(made.exitCode, 0, 'Could not prepare the Disk directory');
-      if (stopRequested()) return;
       stage = 'create the private sandbox';
-      sandbox = await archil.sandboxes.create({
-        name, labels: {sidework: state.owner}, baseImage: app.image, vcpuCount: 1, memSizeMib: 1024,
+      const created = await archil.sandboxes.create({
+        name, labels: {sidework: state.owner}, baseImage: app.image, vcpuCount: 1, memSizeMiB: 1024,
         maxTtlSeconds: 480, idleTtlSeconds: 180, maxConcurrentExecs: 3,
         mounts: [{disk, path: remoteSave, subdirectory, conditional: true}],
       });
+      sandbox = verifySandbox(created);
+      state.sandboxId = sandbox.id;
       await record('Sandbox launched', 'Private sandbox ' + name + ' with a project-scoped Disk mount');
     }
     if (stopRequested()) return;
@@ -201,8 +242,10 @@ async function run() {
     assert.match(app.version, /^[a-f0-9]{64}$/);
     for (const file of app.files) {
       const bytes = await readFile(join(app.sourceDir, file));
+      if (stopRequested()) return;
       await sandbox.files.uploadFile(bytes, cwd + '/' + file);
     }
+    if (stopRequested()) return;
     stage = 'check the save on the mounted Disk';
     await observeSave(true);
     if (stopRequested()) return;
@@ -211,6 +254,7 @@ async function run() {
       cwd, timeoutSeconds: 420,
       env: {HOST: '0.0.0.0', PORT: String(app.port), [app.saveEnv]: remoteSave},
     });
+    if (stopRequested()) return;
     tunnel = await forwardPort(sandbox, app.port, {localPort: 0});
     assert.equal(new URL(tunnel.url).hostname, '127.0.0.1');
     assert.deepEqual(await sandbox.listPorts(), []);
@@ -243,6 +287,7 @@ async function run() {
     if (error.message === 'Use the original Disk and region for this app' ||
         error.message === 'Saved file changed while stopped' ||
         error.message === 'Previously verified save is missing') message = error.message + '.';
+    else if (error.message === 'A previous sandbox may still be running') message = 'Stop unconfirmed. Retry Stop app before opening.';
     else if (Number.isInteger(error.status)) message += ' Archil returned HTTP ' + error.status + '.';
     else if (error.code === 'ENOENT' || error.code === 'ERR_MODULE_NOT_FOUND') message += ' A required local file is missing.';
     await record('Preview unavailable', message, 'error');
@@ -252,9 +297,15 @@ async function run() {
     state.url = null;
     await tunnel?.close().catch(() => {});
     try {
-      if (!sandbox && stage === 'create the private sandbox') sandbox = await findSandbox();
+      if (!sandbox && stage === 'create the private sandbox') {
+        const matches = await archil.sandboxes.list({name, labels: {sidework: state.owner}});
+        assert.equal(matches.length, 1);
+        sandbox = verifySandbox(matches[0]);
+        state.sandboxId = sandbox.id;
+      }
       if (sandbox) {
         await stopSandbox();
+        delete state.writer;
         await record('Sandbox stopped', 'Archil confirmed stopped', errored ? 'error' : 'stopped');
       } else if (!errored) {
         await record('Open cancelled', 'No sandbox started', 'stopped');
