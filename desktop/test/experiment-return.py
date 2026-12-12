@@ -452,7 +452,7 @@ os.execv(sys.executable, [sys.executable, *args])
         self.assertEqual(self.child.returncode, 0)
         self.assertEqual(read_runs(self.home, self.run), json.loads(original))
 
-    def test_back_from_path_waits_for_a_fresh_selected_history_entry(self):
+    def open_with_delayed_list(self, seconds):
         work(self.home, self.run)
         wrapper = self.parent / "slow-list"
         wrapper.write_text("""#!/usr/bin/env python3
@@ -460,7 +460,7 @@ from pathlib import Path
 import os, sys, time
 args = sys.argv[1:]
 if args[2:4] == ["experiment", "list"] and (Path.home() / "slow").exists():
-    time.sleep(0.4)
+    time.sleep(float((Path.home() / "slow").read_text()))
 os.execv(sys.executable, [sys.executable, *args])
 """)
         wrapper.chmod(0o700)
@@ -468,10 +468,28 @@ os.execv(sys.executable, [sys.executable, *args])
             self.open_run(self.width, self.height)
         self.show(b"\x1b", "› " + self.run[:6], "4 matched")
         self.show(b"n", "Paste the path")
+        (self.parent / "slow").write_text(str(seconds))
+
+    def test_failed_list_returns_to_the_visible_yaml_choice(self):
+        self.open_with_delayed_list(12)
+        path = self.data / "receipt.json"
+        original = path.read_bytes()
+        frame = self.show(b"\x1b", "Could not read saved runs.")
+        self.assertIn("› Choose YAML", frame)
+        self.assertIn("Enter Choose YAML", frame)
+        self.assertNotIn("View result", frame)
+        self.show(b"\r", "Paste the path")
+        (self.parent / "slow").unlink()
+        self.show(b"\x1b", "› Choose YAML", self.run[:6])
+        self.show(b"j", "› " + self.run[:6], "4 matched")
+        self.show(b"\r", self.run[:6], "4 matched", "Inspect pair")
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_back_from_path_waits_for_a_fresh_selected_history_entry(self):
+        self.open_with_delayed_list(0.4)
         path = self.data / "receipt.json"
         original = path.read_bytes()
         path.write_bytes(original + b" ")
-        (self.parent / "slow").touch()
         os.write(self.fd, b"\x1b")
         raw = self.drain(1.3)
         self.assertNotIn(b"4 matched", raw)
@@ -573,6 +591,7 @@ if __name__ == "__main__":
                             ("test_selected_history_rechecks_only_the_original_run", False),
                             ("test_back_during_pending_inspection_releases_the_read", False),
                             ("test_read_stops_on_tab_and_quit", False),
+                            ("test_failed_list_returns_to_the_visible_yaml_choice", False),
                             ("test_back_from_path_waits_for_a_fresh_selected_history_entry", False),
                             ("test_new_selection_hides_an_old_match_immediately", False),
                             ("test_recheck_history_before_returning", False),
