@@ -75,3 +75,12 @@ test('one compact badge reports new work alongside a failed check in either orde
   assert.equal(deliveryBadge([], [known, added]), '1 new article · Esc to list');
   assert.match(briefLines([known, added]).join('\n'), /1 known.*1 added.*Sea/s);
 });
+
+test('unseen arrivals survive more than a full window of later checks', () => {
+  const seen = [{...first, delivery_total: 8}];
+  const latest = {...first, id: 'latest', new_count: 0, delivery_total: 9, last_added: first};
+  assert.equal(deliveryBadge(seen, [latest]), '1 new article · Esc to list');
+  assert.equal(deliveryBadge([latest], [latest]), '');
+  assert.match(briefLines([latest]).join(' '), /Latest check.*2 known.*Earlier.*Night sky/);
+  assert.doesNotMatch(deliveryBadge([latest], [{...latest, id: 'known'}]), /1 new/);
+});

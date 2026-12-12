@@ -37,15 +37,15 @@ export function briefLines(briefs) {
   const current = currentChecks(briefs);
   const problem = current.find(failed);
   const quiet = latest.status === 'ready' && latest.new_count === 0;
-  const summary = quiet && current.length > 1
+  const earlier = latest.last_added ?? briefs.find(brief => brief.status === 'ready' && brief.new_count);
+  const summary = quiet && (current.length > 1 || earlier)
     ? 'Latest check · ' + (latest.count ? latest.count + ' known' : '0 found')
     : outcome(latest);
   const lines = [summary, date(latest) + ' · ' + visibleText(latest.name)];
   if (problem && problem !== latest) {
     lines.push((problem.status === 'failed' ? 'Failed' : 'Interrupted') + ' · ' + visibleText(problem.name));
-  } else if (quiet) {
-    const earlier = current.find(brief => brief.status === 'ready' && brief.new_count);
-    if (earlier) lines.push('Earlier · ' + earlier.new_count + ' added · ' + visibleText(earlier.name));
+  } else if (quiet && earlier) {
+    lines.push('Earlier · ' + earlier.new_count + ' added · ' + visibleText(earlier.name));
   }
   const incomplete = problem || (latest.status === 'collecting' && latest);
   if (incomplete) {
@@ -61,8 +61,10 @@ export function deliveryBadge(viewed, briefs) {
   const changes = briefs.filter(brief => seen.get(brief.id) !== brief.status);
   const latest = changes[0];
   if (!latest) return '';
-  const count = changes.reduce((total, brief) =>
-    total + (brief.status === 'ready' ? brief.new_count ?? 0 : 0), 0);
+  const baseline = viewed.length ? viewed[0].delivery_total : 0;
+  const count = baseline != null && latest.delivery_total != null
+    ? Math.max(0, latest.delivery_total - baseline)
+    : changes.reduce((total, brief) => total + (brief.status === 'ready' ? brief.new_count ?? 0 : 0), 0);
   const problems = currentChecks(changes).filter(failed);
   if (problems.length) {
     if (!count && problems.length === 1) return outcome(problems[0]) + ' · Esc';

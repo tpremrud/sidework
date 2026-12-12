@@ -477,3 +477,16 @@ feed.tick(db, 3700, lambda topic: {"topic": topic, "articles": [
         result = feed.tick(self.db, 100, source(url))
         self.assertEqual(result["new_urls"], [url.split("#")[0]])
         self.assertEqual(feed.show(self.db)["articles"][0]["fragment"], "chapter")
+
+    def test_new_article_total_survives_a_burst_beyond_the_history_window(self):
+        feed.tick(self.db, 100, source(ATLAS))
+        before = feed.show(self.db)["briefs"][0]
+        feed.tick(self.db, 3700, source(STARS))
+        for n in range(2, 35):
+            feed.tick(self.db, 100 + n * 3600, source(ATLAS, STARS))
+        with closing(feed.connect()) as reader:
+            recent = feed.show(reader)["briefs"]
+        self.assertEqual(len(recent), 30)
+        self.assertTrue(all(b["new_count"] == 0 for b in recent))
+        self.assertEqual(recent[0]["delivery_total"] - before["delivery_total"], 1)
+        self.assertEqual(recent[0]["last_added"]["new_urls"], [STARS])

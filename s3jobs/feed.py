@@ -446,12 +446,29 @@ def receipt(row):
 def recent_briefs(db):
     newest = " ORDER BY u.sequence DESC, b.started DESC, b.rowid DESC"
     briefs = [receipt(row) for row in db.execute(BRIEF_DETAILS + newest + " LIMIT 30")]
+    if not briefs:
+        return briefs
+    # A reader may stay open longer than thirty checks. Count published links
+    # across the complete snapshot, without sending unbounded history to Ink.
+    total = db.execute("SELECT coalesce(sum(json_array_length(new_urls)), 0) FROM brief_updates").fetchone()[0]
+    for brief in briefs:
+        brief["delivery_total"] = total
+        total -= brief["new_count"] or 0
+    if total and not any(b["new_count"] for b in briefs) and briefs[0]["new_count"] == 0:
+        last = db.execute(
+            BRIEF_DETAILS + " WHERE json_array_length(u.new_urls)>0" + newest + " LIMIT 1"
+        ).fetchone()
+        briefs[0]["last_added"] = receipt(last)
     seen = set()
     for brief in briefs:
         if brief["topic"] in seen:
             continue
         seen.add(brief["topic"])
         if brief["status"] == "ready":
+            continue
+        prior = next((b for b in briefs if b["topic"] == brief["topic"] and b["status"] == "ready"), None)
+        if prior is not None:
+            brief["last_good"] = prior
             continue
         last = db.execute(
             BRIEF_DETAILS + " WHERE b.topic=? AND b.status='ready'" + newest + " LIMIT 1",
