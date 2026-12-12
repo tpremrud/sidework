@@ -150,6 +150,14 @@ def saved_cases(data, count, variants, task):
     return cases
 
 
+def treasury_source(case_id, task):
+    pages = {"daily-refunds-v1": "Tables II and V · pp. 1, 3",
+             "customs-deposits-v1": "Table II · deposits"}
+    return {"label": "Daily Treasury Statement · " + pages[task],
+            "url": "https://fiscaldata.treasury.gov/static-data/published-reports/dts/"
+                   + "DailyTreasuryStatement_" + case_id.replace("-", "") + ".pdf"}
+
+
 def plan(path):
     require(not str(path).startswith("~") or str(path).startswith("~/"), "Choose your own YAML folder")
     location = Path(path).expanduser()
@@ -210,4 +218,6 @@ def plan(path):
                    "grader": digest(Path(__file__).with_name("experiment_grader.py").read_bytes())},
         "case_ids": [c["case_id"] for c in cases], "jobs": jobs, "model_calls": 0, "cost_usd": "0.00",
     }
+    if manifest["provenance"] == "Recorded answers":
+        manifest["sources"] = [treasury_source(c["case_id"], spec["task"]) for c in cases]
     return {**manifest, "digest": digest(encoded(manifest))}, cases

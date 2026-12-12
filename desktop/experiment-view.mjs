@@ -37,6 +37,20 @@ function wrap(text, width) {
   return [...lines, row];
 }
 
+// Break from the right so the filename extension and cursor stay together.
+function pathRows(text, width) {
+  const rows = [];
+  let line = '▏';
+  for (const {segment} of [...characters.segment(text)].reverse()) {
+    if (stringWidth(segment + line) > width) {
+      rows.unshift(line);
+      line = '';
+    }
+    line = segment + line;
+  }
+  return [line, ...rows];
+}
+
 function date(value) {
   const time = new Date(value);
   return value && Number.isFinite(time.getTime()) ? day.format(time) : '—';
@@ -204,7 +218,13 @@ function evidence(add, run, index) {
   for (const line of pair.find(j => j.evidence)?.evidence || ['Waiting for verification']) add(line, 'accent');
   add(run.manifest.display.scope);
   if (run.manifest.provenance === 'Custom data') add('Unverified source supplied by this file', 'warning');
-  add(item.source);
+  const primary = run.manifest.sources?.[index];
+  if (primary) {
+    add(primary.label, 'title');
+    add(primary.url);
+    if (item.source !== primary.url) add('Recorded task and answers', 'quiet');
+  }
+  if (item.source !== primary?.url) add(item.source);
   add(run.manifest.display.question);
 }
 
@@ -250,16 +270,16 @@ export function experimentView({page, history, selected, path, plan, run, index,
         add(coverage(item));
       }
     }
+    if (history.length) hint('↑↓ Select a saved run');
     hint(selected ? 'Enter View result · n New' : 'Enter Choose YAML · e Example');
   } else if (page === 'path') {
     add('Choose YAML', 'title');
     add('Paste the path to a local file');
     add('');
-    const rows = wrap(path, width - 1);
-    for (const [i, row] of rows.entries()) add(row + (i === rows.length - 1 ? '▏' : ''), 'accent');
+    for (const row of pathRows(path, width)) add(row, 'accent', true);
     add('');
     add('Preview only · $0', 'quiet');
-    hint('Enter Preview · Esc Cancel');
+    hint('Enter Preview · Ctrl+U Clear');
   } else if (page === 'preview') {
     previewLines(add, plan);
     hint('Enter Run locally · d Details');
@@ -274,6 +294,7 @@ export function experimentView({page, history, selected, path, plan, run, index,
     hint('Enter Check again');
   } else if (page === 'grid') {
     grid(add, run, index, width, height);
+    if (run.cases.length > 1) hint('↑↓ Select case');
     hint('Enter Inspect pair · d Details');
     if (run.finished_at) hint('r Review before rerun');
     else hint('x Cancel queued · u Resume');

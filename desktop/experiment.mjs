@@ -17,8 +17,8 @@ const command = (...args) => runtime(['experiment', ...args]);
 const example = join(root, 'examples/experiments/sidework-experiment.yaml.example');
 const token = () => randomUUID().replaceAll('-', '');
 
-export function experimentHelp({width}) {
-  return width < 45 ? '↑↓ Move · Esc Back' : '↑↓ Select or scroll · Esc Back';
+export function experimentHelp() {
+  return 'Esc Back';
 }
 
 function pathText(raw) {

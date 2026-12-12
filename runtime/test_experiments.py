@@ -45,6 +45,8 @@ class ExperimentTest(unittest.TestCase):
         self.assertEqual(preview["reads"], [str(self.path), str(self.inputs)])
         self.assertEqual(preview["results"], str(self.folder / "results"))
         self.assertEqual(preview["case_ids"], ["2024-06-12"])
+        self.assertTrue(preview["sources"][0]["url"].endswith("/DailyTreasuryStatement_20240612.pdf"))
+        self.assertIn("Tables II and V", preview["sources"][0]["label"])
         self.assertEqual(preview["digest"], self.command("preview", self.path)["digest"])
         self.assertFalse((self.folder / "results").exists())
         self.assertFalse(self.library.exists())
@@ -275,6 +277,7 @@ work(home_path(), sys.argv[2])
         run = self.wait_for_run(self.confirm()["id"])
         self.assertEqual(run["passed"], 1)
         self.assertEqual(run["manifest"]["provenance"], "Custom data")
+        self.assertFalse(run["manifest"].get("sources"))
 
     def test_cancel_after_interrupted_start_never_creates_a_new_answer(self):
         run = self.confirm(None, None, "--queue-only")["id"]

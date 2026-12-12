@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import stringWidth from 'string-width';
+import {experimentHelp} from '../experiment.mjs';
 import {experimentResult, experimentView} from '../experiment-view.mjs';
 
 const stamp = '2026-12-12T08:01:36.210Z';
@@ -58,6 +59,13 @@ for (const width of [30, 91]) {
     }
     const path = '/Projects/提案 週次/Review 👩🏽‍💻/Statements and results for the entire year/test.yaml';
     assert.match(screen(run, width, {page: 'path', path}), /test.yaml/);
+    assert.doesNotMatch(experimentHelp({width}), /Move|Scroll|Select/);
+    for (let i = 0; i <= width; i++) {
+      const path = '/Library/long directory/' + 'p'.repeat(i) + '/sidework-experiment.yaml.example';
+      const visible = screen(run, width, {page: 'path', path});
+      assert.match(visible, /\.yaml\.example▏/);
+      assert.ok(visible.replaceAll('\n', '').includes(path));
+    }
     const preview = screen(run, width, {page: 'preview', plan: run.manifest});
     assert.match(preview, /0 model calls/);
     assert.match(preview, /Run locally/);

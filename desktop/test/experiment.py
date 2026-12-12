@@ -70,7 +70,7 @@ def exercise(width, height, folder):
         os.write(fd, b"\r\r")
         wait("complete", "1,356", "2 of 2", "Inspect")
         key(b"\r", "pair", "82,265", "3,260", "1,356")
-        key(b"s", "source", "224", "1,066", "29", "37")
+        key(b"s", "source", "224", "1,066", "29", "37", "Daily Treasury Statement", "Tables II and V")
         key(b"\x1b", None, "82,265")
         key(b"\x1b", None, "Inspect")
         key(b"d", "details", "Started", "Finished")
