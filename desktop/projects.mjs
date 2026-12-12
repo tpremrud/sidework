@@ -8,7 +8,7 @@ import {homedir} from 'node:os';
 import {isAbsolute, join} from 'node:path';
 import {appAction, readEvents, useAppPreviews} from './prepared-previews.mjs';
 import {dataRoot,hasRuntime,runtime,visibleText} from './job-client.mjs';
-import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,seenIds,selectedCard,resultCard} from './brief-data.mjs';
+import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,runSummaries,readSummaries,readableRun,seenIds,selectedCard,resultCard} from './brief-data.mjs';
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink,parseSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
@@ -323,10 +323,9 @@ export function Projects(props) {
     let alive=true,polling=false;
     seenAtEntry.current=null;
     async function loadRuns() {
-      const rows = hasRuntime() ? await runSummaries() : [];
-      if (!Array.isArray(rows)) throw new Error('Unreadable run list');
+      const {rows, skipped} = readSummaries(hasRuntime() ? await runSummaries() : []);
       const seen = seenAtEntry.current ?? await seenIds(rows);
-      return {rows, seen};
+      return {rows, seen, skipped};
     }
     async function refresh(){
       if(polling)return;
@@ -345,7 +344,9 @@ export function Projects(props) {
         seenAtEntry.current = runs.value.seen;
         setSeen(runs.value.seen);
         setRuns(runs.value.rows);
+        if (runs.value.skipped) warnings.push('Unreadable checks skipped.');
       } else {
+        setRuns([]);
         warnings.push('Could not refresh checks.');
       }
       setSnake(preview.status === 'fulfilled' ? preview.value : null);
@@ -474,7 +475,9 @@ export function Projects(props) {
       if (!alive) {
         return;
       }
-      if (value?.id !== row.id || (row.attempt != null && value.attempt !== row.attempt) ||
+      if (!readableRun(value) || value.id !== row.id || value.project !== row.project ||
+          value.task !== row.task || value.kind !== row.kind ||
+          (row.attempt != null && value.attempt !== row.attempt) ||
           (row.snapshot && value.snapshot !== row.snapshot)) {
         value={id:row.id,status:'unavailable',error:'This attempt’s saved evidence is unavailable.'};
       }
@@ -1101,9 +1104,9 @@ export function Projects(props) {
   const start = detail && panel !== 'chats' ? Math.min(scroll, last)
     : Math.min(selectedStart, Math.max(0, selectedLine - space + 1));
   const shown=lines.slice(start,start+space);
-  const shownIds=shown.flatMap(line=>line.ackIds||[]).join('|');
+  const shownIds = JSON.stringify(shown.flatMap(line => line.ackIds || []));
   useEffect(()=>{
-    if(active&&!sample&&!detail&&shownIds)markPresented(shownIds.split('|')).catch(e=>setNotice(e.message));
+    if(active&&!sample&&!detail&&shownIds !== '[]')markPresented(JSON.parse(shownIds)).catch(e=>setNotice(e.message));
   },[active,sample,detail,shownIds]);
   if (panel === 'experiment') {
     return h(Box, {width, height, display: active ? 'flex' : 'none'},

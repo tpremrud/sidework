@@ -25,7 +25,7 @@ runs = json.loads((data / 'runs.json').read_text())
 with (data / 'calls').open('a') as log:
     print(' '.join(sys.argv[1:]), file=log)
 if sys.argv[1:] == ['runs','--metadata-only']:
-    print(json.dumps([{**r, 'result': None, 'events': []} for r in runs]))
+    print(json.dumps([{**r, 'result': None, 'events': []} if isinstance(r, dict) else r for r in runs]))
 else:
     assert sys.argv[1] == 'show'
     print(json.dumps(next(r for r in runs if r['id'] == sys.argv[2])))
@@ -177,6 +177,28 @@ def partial_evidence(home, width, height):
         print(f"PASS {width}×{height} · incomplete coverage and finished evidence")
 
 
+def damaged_runs(home, width, height):
+    app, library = home / "app", home / "library"
+    fixture(app, library)
+    path = library / "runs.json"
+    row = json.loads(path.read_text())[6]
+    path.write_text(json.dumps([row]))
+    with helpers["terminal"](app, library, width, height) as fd:
+        see, press = helpers["controls"](fd, width, height)
+        see("› Wall contact", "Wall collision passed")
+        malformed = dict(row, id="broken", task={"toString": None}, error="PRIVATE_RUN")
+        bad_event = dict(at="2026-12-12T07:12:00Z", phase="PRIVATE_EVENT", detail={}, attempt=1)
+        update = library / "update"
+        update.write_text(json.dumps([dict(row, events=[None, bad_event]), malformed, None]))
+        update.replace(path)
+        summary = see("Unreadable checks skipped", "› Wall contact")
+        assert "PRIVATE" not in summary
+        history = press(b"l", "Invalid event", "Run run-7")
+        assert "PRIVATE" not in history
+        press(b"\x1b", "› Wall contact")
+        print(f"PASS {width}×{height} · damaged rows and invalid events after refresh")
+
+
 def damaged_chat(home, width, height):
     app, library = home / "app", home / "library"
     fixture(app, library)
@@ -221,6 +243,8 @@ if __name__ == "__main__":
     for size in [(34, 18), (95, 28)]:
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory), *size)
+        with tempfile.TemporaryDirectory() as directory:
+            damaged_runs(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             partial_evidence(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:

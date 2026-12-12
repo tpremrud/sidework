@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import stringWidth from 'string-width';
-import {returnRows, selectedCard, resultCard} from '../brief-data.mjs';
+import {returnRows, selectedCard, resultCard, readSummaries} from '../brief-data.mjs';
 import {middleText, wrapParagraph} from '../text.mjs';
 import {visibleText} from '../job-client.mjs';
 
@@ -31,6 +31,17 @@ test('word wrapping keeps complete terminal cells, including the final verdict',
 function run(id,status,sequence,kind='check',task='Right-wall test') {
   return {id,status,sequence,kind,project:'Snake',task};
 }
+test('skip ambiguous or unreadable rows without hiding an unrelated result', () => {
+  const keep = run('first', 'ready', 1);
+  const other = run('other', 'ready', 2);
+  const invalid = [null, {id:'bad'}, {...other, files:{}}, {...other, task:{toString:null}}];
+  for (const bad of invalid) {
+    assert.deepEqual(readSummaries([keep, bad]), {rows:[keep], skipped:true});
+  }
+  assert.deepEqual(readSummaries([keep, other, {...other, project:'Pond'}]), {rows:[keep], skipped:true});
+  assert.deepEqual(readSummaries([keep]), {rows:[keep], skipped:false});
+});
+
 test('a missed recovery retains both runs even after a subsequent success',()=>{
   const runs=[run('m','failed',1),run('t','ready',2),run('w','ready',3)];
   const [card]=returnRows(runs,new Set(['m']));
@@ -83,6 +94,10 @@ test('selection tracks the task, keeps pending work distinct and never jumps to 
     assert.equal(selectedCard(returnRows([unrelated], new Set()), choice), undefined);
   }
   assert.equal(selectedCard(returnRows([done, later], new Set()), pending).id, 'later');
+  for (const replacement of [{project:'Archive'}, {task:'Other'}, {snapshot:'changed'}, {root:'/other'}]) {
+    const wrong = returnRows([{...next, ...replacement}], new Set());
+    assert.equal(selectedCard(wrong, pending), undefined);
+  }
 });
 
 test('return metadata separates recorded, live and queued work, with partial coverage and private errors', () => {

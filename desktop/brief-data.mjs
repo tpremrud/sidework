@@ -7,6 +7,27 @@ export const researchRoot=()=>join(dataRoot(),'research');
 export async function researchHistory() {
   return pythonJob('s3jobs/project.py',['history','--root',researchRoot()]);
 }
+const metadata = ['task','kind','source','artifact','snapshot','root','backend','error','result'];
+
+// Validate rows before reading acknowledgement markers or letting an entry own selection.
+export function readableRun(run) {
+  return typeof run?.id === 'string' && run.id.length > 0 &&
+    typeof run.project === 'string' && run.project.trim() !== '' &&
+    typeof run.status === 'string' && (run.kind === 'sync' || typeof run.task === 'string') &&
+    metadata.every(field => run[field] == null || typeof run[field] === 'string') &&
+    (run.sequence == null || Number.isSafeInteger(run.sequence)) &&
+    (run.attempt == null || Number.isSafeInteger(run.attempt)) &&
+    (run.files == null || (Array.isArray(run.files) && run.files.every(file => typeof file === 'string')));
+}
+
+export function readSummaries(value) {
+  if (!Array.isArray(value)) throw new Error('Unreadable run list');
+  const counts = new Map();
+  for (const run of value) counts.set(run?.id, (counts.get(run?.id) ?? 0) + 1);
+  const rows = value.filter(run => readableRun(run) && counts.get(run.id) === 1);
+  return {rows, skipped:rows.length !== value.length};
+}
+
 export async function runSummaries() {
   try {
     return await runtime(['runs','--metadata-only']);
@@ -108,9 +129,11 @@ export function selectedCard(rows, choice) {
   const exact = rows.find(row => row.kind === choice.kind && row.id === choice.id);
   if (choice.kind === 'app' && exact?.version !== choice.version) return;
   if (choice.kind === 'snake' && exact?.root !== choice.root) return;
-  if (exact || choice.kind !== 'run') return exact;
+  if (choice.kind !== 'run') return exact;
+  const matchesTask = row => row.taskKey === choice.taskKey && row.run?.root === choice.run.root;
+  if (exact) return matchesTask(exact) && exact.run.snapshot === choice.run.snapshot ? exact : undefined;
   const wasPending = pending.has(choice.run.status);
-  return rows.find(row => row.taskKey === choice.taskKey && pending.has(row.run.status) === wasPending);
+  return rows.find(row => matchesTask(row) && pending.has(row.run.status) === wasPending);
 }
 
 const seenDir=()=>join(dataRoot(),'brief-seen');
