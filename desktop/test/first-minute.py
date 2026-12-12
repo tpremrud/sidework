@@ -67,7 +67,7 @@ def check(app, library, width, height):
         press(b'\r', 'Exact match')
         press(b'\x1b', '› Treasury · Two answers', 'Enter Compare the workers')
         press(b'\t', 'Explore', 'Reading list', '↵ read')
-        press(b'\r', 'Earthrise', 'Esc back')
+        press(b'\r', 'Earthrise', 'Esc')
         press(b'\x1b', 'Reading list')
         press(b'\t', '› Treasury · Two answers')
         press(b'\r', 'Check both on this Mac', 'without a model.')
@@ -101,10 +101,10 @@ def returning(app, library, width, height):
         subprocess.run(['node', '--input-type=module', '-e',
                         'import {registerApp} from "./apps/registry.mjs"; await registerApp("./snake");'],
                        cwd=ROOT, env=dict(os.environ, SIDEWORK_DATA_DIR=str(library)), check=True)
-        frame = HELPERS['read_frame'](fd, width, height, lambda f: 'Snake · Open app' in f)
+        frame = HELPERS['read_frame'](fd, width, height, lambda f: '  Snake · ' in f and '› Django' in f and f.count('Snake · ') >= 2)
         assert '› Django sources collected' in frame and 'Enter View result' in frame, frame
     with HELPERS['terminal'](app, library, width, height) as fd:
-        HELPERS['read_frame'](fd, width, height, lambda f: '› Snake · Open app' in f)
+        HELPERS['read_frame'](fd, width, height, lambda f: '› Snake · ' in f and 'Enter Open app' in f)
     print(f'PASS · {width}×{height} · damaged data, late app registration, stable selection, real work first')
 
 

@@ -59,7 +59,9 @@ export async function openOriginal(url) {
         os.write(fd,b"a")
         wait("Add a prepared app")
         os.write(fd, b"\x1b[200~"+os.fsencode(project)+b"\x1b[201~")
-        wait(str(project)[-20:])
+        # A long temporary path can wrap in the middle of the folder name.
+        tail = ''.join(str(project)[-20:].split())
+        read_frame(fd, width, height, lambda frame: tail in ''.join(frame.split()))
         os.write(fd,b"\r")
         wait("Notebook added")
         os.write(fd,b"\r")
