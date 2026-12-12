@@ -226,6 +226,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const imports = useRef(Promise.resolve());
   const [waitingForSave, setWaitingForSave] = useState(false);
   const editor = useRef(0);
+  const editInRead = useRef(false);
   useLayoutEffect(() => { if (!editing) editor.current++; }, [editing]);
   const request = useRef(0);
   const visible = useRef(active);
@@ -411,7 +412,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     }
     if(editing) {
       if(key.return) {
-        if (key.eventType === 'repeat') return;
+        if (key.eventType === 'repeat' || editInRead.current) return;
         endBatch();
         const action=editing;
         const session = editor.current;
@@ -432,9 +433,17 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
             setEditing(false);setDraft('');
           };
         });
-      } else if(key.backspace||key.delete) setDraft(old=>old.slice(0,-1));
-      else if(key.ctrl&&input==='u')setDraft('');
-      else if(input&&!key.meta&&!key.ctrl)setDraft(old=>(old+input).slice(0,editing==='topic'?120:340000));
+        return;
+      }
+      if (key.backspace || key.delete) setDraft(old => old.slice(0, -1));
+      else if (key.ctrl && input === 'u') setDraft('');
+      else if (input && !key.meta && !key.ctrl) setDraft(old => (old + input).slice(0, editing === 'topic' ? 120 : 340000));
+      else return;
+      // Preserve every character in this read, but confirmation needs the next one.
+      if (!editInRead.current) {
+        editInRead.current = true;
+        queueMicrotask(() => { editInRead.current = false; });
+      }
       return;
     }
     if(key.ctrl||key.meta)return;
@@ -511,11 +520,19 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   if(waitingForSave)return h(Box, {flexDirection:'column'},
     line('Saved. List unavailable.', 'quiet'),
     line('r retry · x inbox', 'label'));
-  if(editing)return h(Box,{width,height,flexDirection:'column'},
-    line(editing==='topic'?'Follow a topic':'Save reading links','title'),
-    line(editing==='topic'?'Edit the topic, then press Enter.':'One URL per line. Optionally add a tab and title.','quiet'),
-    line('› '+visibleText(draft).slice(-Math.max(6,width-4)),'selected'),
-    line(busy?'Saving…':notice,'quiet'));
+  if (editing) {
+    const available = Math.max(1, height - 3);
+    const value = visibleText(draft);
+    const limit = Math.max(1, width - 2);
+    const rows = readingLines(value.slice(-limit * available), limit);
+    const hidden = value.length > limit * available || rows.length > available;
+    const shown = rows.slice(-available);
+    return h(Box, {width, height, flexDirection:'column'},
+      line(editing === 'topic' ? 'Follow a topic' : 'Save reading links', 'title'),
+      line(editing === 'topic' ? 'Edit, then press Enter.' : 'One URL per line · Tab + title', 'quiet'),
+      shown.map((part, index) => line((index ? '  ' : hidden ? '… ' : '› ') + part, 'selected', index)),
+      line(busy ? 'Saving…' : notice, 'quiet'));
+  }
   const msg = busy ? 'Saving…' : openFeedback || listError || (eligible && fetchNote) || notice || state.warning || legacy.warning;
   const hints = [];
   if (screen === 'articles') {

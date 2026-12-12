@@ -8,7 +8,13 @@ const graphemes = new Intl.Segmenter();
 
 // The reader needs every character. A truncated line loses text when paging.
 export function readingLines(text, width) {
-  if (/^[\x20-\x7e]*$/.test(text)) return wrapParagraph(text, width);
+  if (/^[\x20-\x7e]*$/.test(text)) {
+    const hash = text.lastIndexOf('#');
+    if (text.length > width && /^https?:/.test(text) && hash > 0 && text.length - hash <= width) {
+      return [...wrapParagraph(text.slice(0, hash), width), text.slice(hash)];
+    }
+    return wrapParagraph(text, width);
+  }
   const lines = [];
   let line = '', used = 0;
   for (const {segment} of graphemes.segment(text)) {
