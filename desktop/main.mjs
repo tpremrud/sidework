@@ -113,7 +113,7 @@ function SideWork() {
         handoffs || editing || projectInput || (inProjects && (projectEditing || projectPanel === 'setup')) ? '' : tabHint))),
     !small && rule(),
     h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},
-      handoffs && h(Handoffs, {active:!small, close: () => setHandoffs(false), height, canHandleInput, deferInput}),
+      handoffs && h(Handoffs, {active:!small, close: () => setHandoffs(false), width, height, canHandleInput, deferInput}),
       h(Projects, {active: !handoffs && !small && inProjects, width, height, detail: projectDetail, setDetail: setProjectDetail, panel: projectPanel, setPanel: setProjectPanel,
         delegated, canHandleInput, deferInput, onClose:closeView, onEditingChange:changeEditor, onBadge:setBadge, onSwitch:switchTab}),
       h(Explore, {active: !small && !inProjects, width, height, top: 3, left: 3, detail: articleDetail, setDetail: setArticleDetail, editing, setEditing})),
