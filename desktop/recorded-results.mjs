@@ -1,33 +1,102 @@
-export const recordedResults = [
-  {
-    id: 'recorded-game-restore',
-    kind: 'recorded',
-    headline: 'Recorded · Snake score 1',
-    outcome: 'Snake · Exact board and score restored',
-    evidence: [
-      'December 9, 2026 · The Snake verifier ran three rounds on Archil with Chrome on the Mac.',
-      'In each round it saved at move 2 with score 1 and matched the saved bytes against the mounted Disk file.',
-      'After the sandbox stopped and restarted, a fresh Chrome context recovered the exact board and displayed score 1 before the next move.',
-      'Play continued to move 3 at score 1 in each round. Archil confirmed the final sandbox stop.',
-      'Original verifier receipt SHA-256',
-      'bd85ff0ff8224b90842c4a86e983176035c49de008cbd75c079ad05cace8f4a9',
-      'Evidence excerpt from the standalone Snake verifier, revision 2e80e2b1f5f9a149a132a0bed9992715584dacb9.',
-    ],
-  },
-  {
-    id: 'recorded-treasury-handoff',
-    kind: 'recorded',
-    headline: 'Recorded · Treasury $711.354B',
-    outcome: 'Treasury · $711.354B reproduced',
-    evidence: [
-      'A CPU model worker on Archil used a saved runbook to select the daily cash reconciliation. The baseline answered $845.261B.',
-      'December 11, 2024 Treasury statement, in billions: $748.309 opening + $20.665 deposits − $57.620 withdrawals = $711.354 closing.',
-      'After the model weights were removed, a fresh Archil worker opened the saved procedure and inputs on read-only mounts. It ran the same operation and reproduced $711.354B without loading a model.',
-      'Saved operation: RUN headings day in-out included',
-      'December trial · 0/10 baseline and 10/10 runbook answers within $1M of the printed balance. Across both trials: 40 model workers, up to four concurrent.',
-      'Original verifier receipt SHA-256',
-      '26528ace48a38ca6650e2dd74870b380ac9bf07c6ab14050dcb727ac5629f6af',
-      'Evidence excerpt from the Treasury memory trial, revision 040ec0edbc14677a3c00c834b6ab33aa2851c952.',
-    ],
-  },
-];
+const snake = {
+  id: 'recorded-game-restore', kind: 'recorded',
+  headline: 'Snake · Score 1 restored',
+  action: 'View restore trace',
+};
+export const treasury = {
+  id: 'recorded-treasury-handoff', kind: 'recorded',
+  headline: 'Treasury · Two answers',
+  action: 'Compare the workers',
+};
+export const recordedResults = [snake, treasury];
+
+function restoreTrace(add) {
+  add('Snake · Score 1 restored', 'title');
+  add('Recorded on Archil · Dec 9', 'muted');
+  add('');
+  add('Before     Move 2 · Score 1', 'label');
+  add('Saved to Archil Disk');
+  add('Sandbox stopped and restarted');
+  add('');
+  add('After      Move 2 · Score 1', 'label');
+  add('Same board in a fresh browser');
+  add('Play continued to move 3');
+  add('');
+  add('All 3 rounds matched', 'title');
+  add('');
+  add('How the save was tested', 'label');
+  add('On Dec 9, 2026 the standalone Snake verifier compared the saved bytes with the file on Disk. After each restart, a new Chrome session loaded the exact board before the next move. Archil confirmed the final stop.');
+  add('Original receipt SHA-256', 'muted');
+  add('bd85ff0ff8224b90842c4a86e983176035c49de008cbd75c079ad05cace8f4a9', 'muted');
+  add('Verifier revision 2e80e2b', 'muted');
+}
+
+const billion = millions => '$' + (millions / 1000).toFixed(3) + 'B';
+function difference(millions) {
+  if (millions === 0) return 'Exact match';
+  return billion(Math.abs(millions)) + (millions > 0 ? ' high' : ' low');
+}
+
+function cashCheck(add, {error, receipt, result}) {
+  if (error) {
+    add('Couldn’t check Treasury', 'title');
+    add(error, 'label');
+    add('');
+    add('Restore the original files in desktop/receipts and retry.');
+    add('No worker verdict available.', 'muted');
+    return;
+  }
+
+  if (result) {
+    add('Treasury · Checked on this Mac', 'title');
+    add('Dec 11, 2024 · Daily cash', 'muted');
+    add('');
+    const amount = (label, v) => label.padEnd(17) + billion(v).padStart(10);
+    add(amount('Opening', result.opening));
+    add(amount('+ Deposits', result.deposits));
+    add(amount('− Withdrawals', result.withdrawals));
+    add(amount('Closing', result.close), 'label');
+    add('');
+    add('No guide     ' + difference(result.baselineDifference));
+    add('With guide   ' + difference(result.runbookDifference), 'title');
+    add('Matches statement and replay.', 'muted');
+    add('');
+    add('Based on saved files only.', 'muted');
+    add('');
+  }
+  add(result ? 'Recorded worker answers' : 'Treasury · Two answers', 'title');
+  add('Recorded on Archil', 'muted');
+  add('');
+  if (!result) add('Which worker got the Dec 11, 2024 cash close right?');
+  add('');
+  add('No guide          ' + billion(receipt.withoutRunbook));
+  add('With guide        ' + billion(receipt.withRunbook));
+  add('');
+  add('What the guide changed', 'label');
+  add('An exact command on Archil Disk let a fresh worker repeat the calculation without a model.');
+  if (result) {
+    add('');
+    add('How they differed', 'label');
+    add('The first worker used monthly details with the signs reversed. The guide specified daily totals, deposits minus withdrawals.');
+    add('Published close   ' + billion(receipt.publishedClose));
+    add('Read-only replay  ' + billion(receipt.verification.close));
+    add('Saved operation', 'label');
+    add(receipt.verification.operation);
+    add('Your check compares saved values. It cannot authenticate an earlier cloud run.', 'muted');
+    add('Original replay SHA-256', 'muted');
+    add(receipt.verification.originalSha256, 'muted');
+    add('Trial revision 040ec0e', 'muted');
+  }
+}
+
+export function recordedDetail(add, entry, check) {
+  if (entry.id === snake.id) restoreTrace(add);
+  else cashCheck(add, check);
+}
+
+export function recordedAction(entry, check) {
+  if (entry.id === snake.id) return 'Compare Treasury answers';
+  if (check?.error) return 'Retry local check';
+  if (check?.result) return 'Recheck on this Mac';
+  return 'Check both on this Mac';
+}

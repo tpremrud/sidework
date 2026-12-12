@@ -48,6 +48,7 @@ export function appAction(status) {
 
 export function useAppPreviews(active, viewingId, setNotice) {
   const [apps, setApps] = useState([]);
+  const [registryLoaded, setRegistryLoaded] = useState(false);
   const [registryError, setRegistryError] = useState('');
   const [request, setRequest] = useState(null);
   const pending = useRef(null);
@@ -76,6 +77,7 @@ export function useAppPreviews(active, viewingId, setNotice) {
         if (alive) setRegistryError(error.message);
       } finally {
         reading = false;
+        if (alive) setRegistryLoaded(true);
       }
     }
     refresh();
@@ -133,5 +135,5 @@ export function useAppPreviews(active, viewingId, setNotice) {
     return app;
   }
 
-  return {apps, registryError, request, run, addApp};
+  return {apps, registryError, registryLoaded, request, run, addApp};
 }

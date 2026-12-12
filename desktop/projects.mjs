@@ -10,7 +10,8 @@ import {markPresented,replaySnapshot,researchHistory,returnRows,refreshSources,r
 import {bindProjectSession,getProjectSession,listProjectChats,openSessionLink} from './session-link.mjs';
 import {openOriginal} from './open-original.mjs';
 import {readProjectRecord} from './project-record.mjs';
-import {recordedResults} from './recorded-results.mjs';
+import {recordedResults, recordedAction, recordedDetail, treasury} from './recorded-results.mjs';
+import {checkTreasury, readTreasury} from './treasury.mjs';
 import {wrapParagraph, rowText} from './text.mjs';
 
 const h = React.createElement;
@@ -175,7 +176,7 @@ function Recording({width, height, active, detail, setDetail}) {
 
 export function projectsHelp({width,detail}) {
   if(detail)return '↑↓ scroll · Esc back';
-  return width<48?'↑↓ select · ↵ detail · v demo':'↑↓ select · Enter detail · v recorded demo';
+  return width<48?'↑↓ move · q quit':'↑↓ select · v Django walkthrough';
 }
 function date(iso) {
   if(!iso)return '';
@@ -199,6 +200,8 @@ export function Projects(props) {
   const {active,detail,setDetail,width,height,panel,setPanel}=props;
   const [sample,setSample]=useState(false);
   const [runs,setRuns]=useState([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [cashCheck, setCashCheck] = useState(null);
   const [snake,setSnake]=useState(null);
   const [openingSnake,setOpeningSnake]=useState(false);
   const [liveHistory,setHistory]=useState({snapshots:[],results:[]});
@@ -208,7 +211,7 @@ export function Projects(props) {
   const [notice,setNotice]=useState('');
   const [folder, setFolder] = useState('');
   const registering = useRef(false);
-  const {apps, registryError, request, run: runApp, addApp} = useAppPreviews(
+  const {apps, registryError, registryLoaded, request, run: runApp, addApp} = useAppPreviews(
     active && !sample, detail ? pinnedDetail?.entry?.appId : null, setNotice,
   );
   const [busy,setBusy]=useState(false);
@@ -237,7 +240,7 @@ export function Projects(props) {
         seenAtEntry.current=known;
         setSeen(known);setHistory(hist);setRuns(rows);setSnake(preview);setRuntimeError('');
       }catch(e){if(alive)setRuntimeError(e.message);}
-      finally{polling=false;}
+      finally{polling=false;if(alive)setHistoryLoaded(true);}
     }
     refresh();const timer=setInterval(refresh,3500);
     return ()=>{alive=false;clearInterval(timer);};
@@ -247,14 +250,21 @@ export function Projects(props) {
   const liveResearch=snapshot && (!latest || snapshot.observedAt>latest.completedAt)?snapshot:latest;
   const researchRow={id:'research',kind:'research',headline:liveResearch?
     (liveResearch.status==='ready'?(liveResearch.runId?'Django eligibility · '+eligible(liveResearch):'Django sources collected'):
-      'Django · '+liveResearch.status+' · '+liveResearch.checked+' of '+liveResearch.total+' sources checked'):'Django release check · collect sources'};
+      'Django · '+liveResearch.status+' · '+liveResearch.checked+' of '+liveResearch.total+' sources checked'):'Django · Collect sources'};
   const previews = snake ? [{id:'snake-preview',kind:'snake',headline:'Snake game · '+snake.status}] : [];
   const appRows = apps.map(app => ({
     id: 'app-' + app.id, appId: app.id, kind: 'app', headline: app.name + ' · ' + appAction(app.status),
   }));
-  const rows = [...appRows, ...previews, ...live, researchRow,
-    {id: 'example', kind: 'example', headline: 'Recorded Django walkthrough'},
-    ...recordedResults];
+  const loading = !historyLoaded || !registryLoaded;
+  const work = [...appRows, ...previews, ...live];
+  if (liveResearch) work.push(researchRow);
+  const rows = [...work, ...recordedResults,
+    {id: 'example', kind: 'example', headline: 'Django · Release walkthrough'}];
+  if (!liveResearch) rows.push(researchRow);
+  // A poll that discovers an app must not turn "see recording" into "start sandbox".
+  useEffect(() => {
+    if (!loading && !chosen && work.length === 0) setChosen(recordedResults[0].id);
+  }, [loading, chosen, work.length]);
   const selected=rows.find(r=>r.id===chosen) || rows[0];
   const openDetail=detail ? pinnedDetail : null;
   const current=openDetail?.entry || selected;
@@ -400,6 +410,15 @@ export function Projects(props) {
     }
   }
 
+  function openRecording(entry) {
+    setPinnedDetail({entry});
+    setChosen(entry.id);
+    setCashCheck(entry === treasury ? readTreasury() : null);
+    setScroll(0);
+    setNotice('');
+    setDetail(true);
+  }
+
   usePaste(appendFolder, {isActive: active && panel === 'add-app'});
   useInput((input,key)=>{
     if (active && panel === 'add-app') {
@@ -417,7 +436,7 @@ export function Projects(props) {
       if(key.return)act(confirm);else if(input==='n')setConfirm(null);
       return;
     }
-    if(!active)return;
+    if(!active || loading)return;
     const step=key.downArrow||input==='j'?1:key.upArrow||input==='k'?-1:0;
     if(detail){
       if (panel === 'chats') {
@@ -434,6 +453,15 @@ export function Projects(props) {
         return;
       }
       if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
+      if (key.return && current.kind === 'recorded') {
+        if (current === treasury) {
+          setCashCheck(checkTreasury());
+          setScroll(0);
+        } else {
+          openRecording(treasury);
+        }
+        return;
+      }
       if(input==='l' && canLink) {
         setPanel(panel==='history' ? null : 'history');
         setScroll(0);
@@ -463,7 +491,14 @@ export function Projects(props) {
       setPanel('add-app');
       return;
     }
-    if(step)setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))].id);
+    if (key.return && current.kind === 'recorded') {
+      openRecording(current);
+      return;
+    }
+    if(step) {
+      setNotice('');
+      setChosen(rows[Math.max(0,Math.min(rows.length-1,index+step))].id);
+    }
     else if(input==='v'||(key.return&&current.kind==='example')){setSample(true);setNotice('');}
     else if(key.return){
       setPinnedDetail({entry:current,history:liveHistory,research:liveResearch});
@@ -474,7 +509,9 @@ export function Projects(props) {
   },{isActive:active});
   const lines=[];let selectedLine=0;
   const add=(v,kind)=>{for(const text of wrapParagraph(visibleText(v),Math.max(1,width)))lines.push({text,kind});};
-  if (panel === 'add-app') {
+  if (loading) {
+    add('Opening projects…', 'muted');
+  }else if (panel === 'add-app') {
     add('Add a prepared app', 'title');
     add('Enter the project folder containing sidework-app.json.');
     add('Opening this app runs its declared command and uploads its listed files to your Archil sandbox.', 'muted');
@@ -490,9 +527,7 @@ export function Projects(props) {
         kind:i===chatIndex?'selected':undefined});
     }
   }else if(detail && current.kind === 'recorded'){
-    add(current.outcome, 'title');
-    add('RECORDED ARCHIL RESULT', 'label');
-    for (const line of current.evidence) add(line);
+    recordedDetail(add, current, cashCheck);
   }else if(detail && isApp){
     add(app?.name || 'App unavailable', 'title');
     if (panel === 'history') {
@@ -579,10 +614,18 @@ export function Projects(props) {
     const activeCount=live.filter(r=>r.changed).length;
     if (live.length) {
       add(activeCount?activeCount+' new project '+(activeCount===1?'result':'results'):'Up to date','muted');
-    } else if (!newestResearch) {
-      add('No project checks yet.','muted');
     }
+    if(runtimeError)add(runtimeError,'muted');
+    if(registryError)add(registryError,'muted');
     for(const entry of rows){
+      if (entry === recordedResults[0]) {
+        add('');
+        add('Recorded on Archil', 'muted');
+      }
+      if (entry === researchRow && !liveResearch) {
+        add('');
+        add('Your workspace', 'muted');
+      }
       const selected = entry === current;
       const partial = entry.kind === 'research' && newestResearch?.status === 'incomplete';
       let headline = entry.headline;
@@ -615,8 +658,6 @@ export function Projects(props) {
       }
       if(entry.run)add(visibleText(entry.run.project)+' · '+date(entry.run.finished_at||entry.run.submitted_at),'muted');
     }
-    if(runtimeError)add(runtimeError,'muted');
-    if(registryError)add(registryError,'muted');
   }
   if(history.issues?.length && (!detail || current.kind==='research')){
     add('Integrity check · '+history.issues.length+' unavailable evidence record'+(history.issues.length===1?'':'s'),'label');
@@ -636,7 +677,15 @@ export function Projects(props) {
     feedback.push('Enter run · n cancel');
   }else{
     if(notice)feedback.push(notice);
-    if (!detail && !sample) feedback.push('a add app');
+    if (!loading && !detail && !sample) {
+      const action = current.action || (isApp && app ? appAction(app.status) :
+        current.kind === 'example' ? 'Open walkthrough' : 'View result');
+      feedback.push('Enter ' + action);
+      feedback.push('a add app');
+    }
+    if (detail && current.kind === 'recorded') {
+      feedback.push('Enter ' + recordedAction(current, cashCheck));
+    }
     if(detail && canLink && !panel) {
       if (isApp && app && request?.id !== app.id) {
         feedback.push('Enter ' + appAction(app.status));

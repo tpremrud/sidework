@@ -1,0 +1,67 @@
+"""Follow visible first-visit actions, then damage only a temporary copy of each receipt."""
+import os
+from pathlib import Path
+import runpy
+import shutil
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+HELPERS = runpy.run_path(str(ROOT / 'desktop/test/snake-card.py'))
+
+
+def copy_app(app):
+    desktop = app / 'desktop'
+    desktop.mkdir(parents=True)
+    for module in (ROOT / 'desktop').glob('*.mjs'):
+        shutil.copyfile(module, desktop / module.name)
+    shutil.copytree(ROOT / 'desktop/receipts', desktop / 'receipts')
+    for path in ('desktop/node_modules', 'desktop/articles', 's3jobs', 'spikes', 'apps', 'runtime'):
+        (app / path).symlink_to(ROOT / path, target_is_directory=True)
+
+
+def check(app, library, width, height):
+    day = app / 'desktop/receipts/treasury-day.json'
+    receipt = app / 'desktop/receipts/treasury-handoff.json'
+    original = day.read_bytes()
+    with HELPERS['terminal'](app, library, width, height) as fd:
+        def screen(*expected):
+            return HELPERS['read_frame'](fd, width, height, lambda frame: all(x in frame for x in expected))
+
+        def press(key, *expected):
+            os.write(fd, key)
+            return screen(*expected)
+
+        screen('› Snake · Score 1 restored', 'Enter View restore trace', 'Recorded on Archil')
+        game = press(b'\r', 'Enter Compare Treasury answers', '3 rounds matched')
+        assert 'Sandbox stopped and restarted' in game
+        assert game.count('Move 2 · Score 1') == 2 and 'move 3' in game, game
+        press(b'\x1b', '› Snake', 'Enter View restore trace')
+        press(b'\r', 'Enter Compare Treasury answers')
+        press(b'\r', 'Enter Check both on this Mac', '$845.261B', '$711.354B')
+        press(b'\r', 'Checked on this Mac', 'Exact match', '$133.907B high', '$711.354B')
+        press(b'\x1b[B', 'Recheck on this Mac')
+        day.write_bytes(original.replace(b'20665', b'20666'))
+        failed = press(b'\r', 'Daily inputs changed', 'Retry local check')
+        assert 'Exact match' not in failed and 'Checked on this Mac' not in failed, failed
+        day.write_bytes(original)
+        press(b'\r', 'Exact match', 'Checked on this Mac')
+        moved = receipt.rename(receipt.with_suffix('.missing'))
+        failed = press(b'\r', 'Worker receipt missing', 'Retry local check')
+        assert 'Exact match' not in failed and str(app) not in failed, failed
+        moved.rename(receipt)
+        press(b'\r', 'Exact match')
+        press(b'\x1b', '› Treasury · Two answers', 'Enter Compare the workers')
+        press(b'\t', 'Explore', 'Reading list')
+        press(b'\t', '› Treasury · Two answers')
+        press(b'\r', 'Check both on this Mac')
+    with HELPERS['terminal'](app, library, width, height) as fd:
+        screen('› Snake · Score 1 restored', 'Enter View restore trace')
+    print(f'PASS · {width}×{height} · restore trace, answers, local check, damage, retry, focus and relaunch')
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        copy_app(root / 'app')
+        for size in [(34, 18), (95, 28)]:
+            check(root / 'app', root / f'library-{size[0]}', *size)
