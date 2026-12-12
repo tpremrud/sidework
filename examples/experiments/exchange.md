@@ -67,7 +67,7 @@ Produce **one UTF-8 JSON object** of at most 262,144 bytes. Compute the SHA-256 
 }
 ```
 
-- Use UTC timestamps. For an answered job supply the exact fields in its schema. Use integers of absolute value at most 1,000,000,000,000 and at most 12 evidence entries. Row and column IDs use ASCII letters, digits, hyphens and underscores up to 48 characters.
+- Use UTC timestamps. For an answered job supply the exact fields in its schema. Use integer amounts and at most 12 evidence entries. Each source cell has an absolute limit of 1,000,000,000,000. The two-component totals allow twice that value, and the combined issued amount allows four times that value. Row and column IDs use ASCII letters, digits, hyphens and underscores up to 48 characters.
 - For `declined`, `invalid` or `uncertain` use a null output. An omitted item is missing. A valid wrong answer gets a grade. Unavailable answers leave coverage incomplete.
 - Optional `usage` per item accepts one or more of `input_tokens`, `output_tokens` and `cost_microusd` (millionths of a US dollar), each a nonnegative integer up to 1,000,000,000,000. Omit unknown values. Claims about the producer, times and costs are self-reported.
 - Use only these fields. No extra keys, prose, actions or credentials. Do not send the task anywhere automatically.

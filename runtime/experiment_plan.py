@@ -83,7 +83,8 @@ def read_file(root, name, limit):
 
 
 def no_credentials(value):
-    require(not re.search(r"(?i)(?:sk-[\w-]{8,}|gh[pousr]_\w{10,}|AKIA[A-Z0-9]{16}|-----BEGIN [\w ]*KEY"
+    require(not re.search(r"(?i)(?:(?:sk-|glpat-|xox[baprs]-|github_pat_)[\w-]{8,}|gh[pousr]_\w{10,}"
+                          r"|(?:AKIA|ASIA)[A-Z0-9]{16}|-----BEGIN [\w ]*KEY"
                           r"|bearer\s+\S{6,}|(?:api[_ -]?key|password|token)\s*[=:]\s*\S+)", value),
             "Remove credentials from the experiment")
 
@@ -168,6 +169,7 @@ def plan(path):
         root = location.parent.resolve()
     except (OSError, RuntimeError):
         raise ValueError("Check the YAML folder") from None
+    no_credentials(str(root / location.name))
     raw = read_file(root, location.name, MAX_YAML)
     spec = definition(raw)
     no_credentials(json.dumps(spec, ensure_ascii=False))

@@ -269,10 +269,9 @@ def snapshot(db, row, publishing=False):
             if not live:
                 case = cases[job["case_index"]]
                 if imported:
-                    from experiment_judge import judge
+                    from experiment_judge import display_answer, judge
                     expected = judge(spec["grader"], case, payload["answer"])
-                    job["answer"] = (payload["answer"]["numbers"] if spec["grader"] == "refund-citations-v1"
-                                     else payload["answer"])
+                    job["answer"] = display_answer(spec["grader"], payload["answer"])
                 else:
                     require(raw == encoded(saved_answer(case, job["variant"])), "Saved answer changed")
                     job["answer"] = payload["answer"]
@@ -310,6 +309,8 @@ def snapshot(db, row, publishing=False):
         check_publication(db, row, report)
     if not publishing and (not row["receipt"] or report["status"] in ("damaged", "publishing", "failed")):
         report.update(graded=0, passed=0)
+        report["cases"] = [{k: v for k, v in case.items() if k not in ("returns", "saved_answers")}
+                           for case in cases]
         # Retain attempt identity, never expose an unconfirmed verdict as a completed card.
         report["jobs"] = [{**{k: j[k] for k in ("slot", "case_index", "variant", "attempt", "error", "output_hash")},
                            "state": "saved" if j["state"] == "complete" else j["state"]} for j in entries]

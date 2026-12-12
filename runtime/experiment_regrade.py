@@ -1,7 +1,6 @@
 """Immutable, local-only grades over already verified outputs. No runner or provider route."""
-from pathlib import Path
-
 from experiment_grader import customs, refunds
+from experiment_judge import fingerprint
 from experiment_plan import require
 from experiment_results import controller_reference
 from experiment_store import checked_bytes, database, get_run, save, snapshot
@@ -38,9 +37,7 @@ def calculate(report):
     manifest = report["manifest"]
     original = manifest["spec"]["grader"]
     rule, scope = RULES[original]
-    base = Path(__file__).resolve().parent
-    modules = ("experiment_regrade.py", "experiment_grader.py", "experiment_results.py")
-    evaluator = digest(encoded({name: digest((base / name).read_bytes()) for name in modules}))
+    evaluator = fingerprint("experiment_regrade.py", "experiment_grader.py", "experiment_results.py")
     scores = [measure(rule, report["cases"][job["case_index"]], job["answer"])
               if job["state"] == "complete" else None for job in report["jobs"]]
     return {"run": report["id"], "version": 1, "rule": rule, "scope": scope, "evaluator": evaluator,
@@ -50,10 +47,10 @@ def calculate(report):
             "passed": sum(bool(score and score["passed"]) for score in scores), "file": "grade-" + rule + ".json"}
 
 
-def linked(home, run, *, confirmed=None, rule=None):
+def linked(home, run, *, confirmed_digest=None, rule=None):
     """Preview, explicitly save or reopen. A preview and a reopen are always read-only."""
-    with database(home, create=confirmed is not None) as db:
-        if confirmed is not None:
+    with database(home, create=confirmed_digest is not None) as db:
+        if confirmed_digest is not None:
             db.execute("BEGIN IMMEDIATE")
         row = get_run(db, run)
         report = snapshot(db, row)
@@ -63,7 +60,7 @@ def linked(home, run, *, confirmed=None, rule=None):
         raw = encoded(grade)
         checksum = digest(raw)
         require(rule is None or rule == grade["rule"], "Unknown saved grade")
-        require(confirmed is None or confirmed == checksum, "Review the changed grade first")
+        require(confirmed_digest is None or confirmed_digest == checksum, "Review the changed grade first")
         saved = None
         if db.execute("SELECT 1 FROM sqlite_master WHERE name='experiment_grades'").fetchone():
             saved = db.execute("SELECT * FROM experiment_grades WHERE run=? AND rule=?",
@@ -74,10 +71,10 @@ def linked(home, run, *, confirmed=None, rule=None):
                 checked_bytes(report["manifest"], run, grade["file"], checksum)
             except (OSError, ValueError):
                 raise ValueError("Restore the linked grade and its evaluator") from None
-        if confirmed is None and rule is None:
+        if confirmed_digest is None and rule is None:
             return {**grade, "digest": checksum, "saved": bool(saved)}
         if not saved:
-            require(confirmed is not None, "Save the linked grade first")
+            require(confirmed_digest is not None, "Save the linked grade first")
             save(report["manifest"], run, grade["file"], raw)
             db.execute("INSERT INTO experiment_grades(run,rule,checksum,at) VALUES(?,?,?,?)",
                        (run, grade["rule"], checksum, now()))

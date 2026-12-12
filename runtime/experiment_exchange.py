@@ -54,7 +54,7 @@ def assignment(manifest, cases, run):
             item["input_sha256"] = digest(encoded([run, spec["task"], item]))
             items.append(item)
     return {"version": "sidework.task/1", "run": run, "task": spec["task"],
-            "dataset_sha256": digest(encoded([item["data"] for item in items[::2]])),
+            "dataset_sha256": digest(encoded([item["data"] for item in items[::len(variants)]])),
             "case_ids": manifest["case_ids"], "variants": variants, "items": items}
 
 
@@ -102,8 +102,9 @@ def review(home, path, answer_file):
         raise ValueError("Restore the exported task file") from None
     outputs = validate_return(task, bundle)
     frozen = []
+    stride = len(task["variants"])
     for i, case in enumerate(cases):
-        values = {v["variant"]: v for v in outputs[i * 2:i * 2 + 2]}
+        values = {v["variant"]: v for v in outputs[i * stride:(i + 1) * stride]}
         frozen.append({**{k: v for k, v in case.items() if k != "saved_answers"}, "returns": values})
     # An exchange has its own local compute contract. It cannot inherit a provider or a reservation.
     spec = {k: manifest["spec"][k] for k in ("version", "task", "grader", "results")}

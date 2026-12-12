@@ -93,7 +93,7 @@ def command(argv, home):
             return read_runs(home)
         if args.action in ("preview-regrade", "regrade") or (args.action == "show" and args.grade is not None):
             from experiment_regrade import linked
-            return linked(home, args.id, confirmed=getattr(args, "digest", None), rule=getattr(args, "grade", None))
+            return linked(home, args.id, confirmed_digest=getattr(args, "digest", None), rule=getattr(args, "grade", None))
         if args.action == "show":
             return read_runs(home, args.id)
         if args.action in ("cancel", "resume"):

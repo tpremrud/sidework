@@ -13,10 +13,17 @@ from experiment_verifier import check
 from worker import digest, encoded
 
 
-def version():
+def fingerprint(*files):
     root = Path(__file__).resolve().parent
-    files = ("experiment_judge.py", "experiment_results.py", "experiment_grader.py", "experiment_verifier.py")
     return digest(encoded({name: digest((root / name).read_bytes()) for name in files}))
+
+
+def version():
+    return fingerprint("experiment_judge.py", "experiment_results.py", "experiment_grader.py", "experiment_verifier.py")
+
+
+def display_answer(grader, answer):
+    return answer["numbers"] if grader == "refund-citations-v1" else answer
 
 
 def judge(grader, case, answer):

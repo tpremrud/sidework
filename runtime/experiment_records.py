@@ -48,7 +48,8 @@ def validate_output(output, schema):
     for key, rule in schema["properties"].items():
         value = output[key]
         if rule["type"] == "integer":
-            require(type(value) is int and abs(value) <= 10**12, "Expected a whole number")
+            limit = {"issued": 4, "checks": 2, "eft": 2}.get(key, 1) * 10**12
+            require(type(value) is int and abs(value) <= limit, "Expected a whole number within task limits")
         elif rule["type"] == "object":
             validate_output(value, rule)
         elif rule["type"] == "array":

@@ -193,6 +193,7 @@ class Exchange(unittest.TestCase):
             damaged = self.cli("show", run["id"])
             self.assertEqual((damaged["status"], damaged["graded"], damaged["passed"]), ("damaged", 0, 0))
             self.assertTrue(all("answer" not in j for j in damaged["jobs"]))
+            self.assertTrue(all("returns" not in case for case in damaged["cases"]))
             path.write_bytes(original)
             self.assertEqual(self.cli("show", run["id"]), run)
 
@@ -337,3 +338,28 @@ class Exchange(unittest.TestCase):
                 self.assertEqual(changed["events"], original["events"])
                 self.assertEqual(changed["model_calls"], 0)
                 self.assertEqual(self.cli("show", run), original)
+
+    def test_secret_like_paths_and_agent_names_never_enter_receipts(self):
+        for marker in ("sk-proj-do-not-print", "glpat-do-not-print", "github_pat_do_not_print", "xoxb-123-do-not-print"):
+            with self.subTest(marker=marker):
+                alias = self.path.with_name(marker + ".yaml")
+                alias.write_bytes(self.path.read_bytes())
+                self.cli("preview", alias, error="credential")
+                self.export()
+                reply = self.returned()
+                reply["producer"] = marker
+                self.review(reply, error="credential")
+        self.assertFalse(list(self.folder.rglob("receipt.json")))
+
+    def test_maximum_cells_can_be_added_without_rejecting_the_return(self):
+        source = self.folder / "refunds.jsonl"
+        case = json.loads(source.read_bytes())
+        for table in ("table_II", "table_V"):
+            case[table] = dict.fromkeys(case[table], 10**12)
+        source.write_text(json.dumps(case))
+        self.export()
+        reply = self.returned()
+        for row in reply["answers"]:
+            row["output"] = {"eft": 2*10**12, "checks": 2*10**12, "issued": 4*10**12}
+        run = self.finished(self.submit(self.review(reply))["id"])
+        self.assertEqual(run["passed"], 2)
