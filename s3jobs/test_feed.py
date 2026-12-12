@@ -51,6 +51,44 @@ class ReadingTests(unittest.TestCase):
         feed.mark(self.db, "https://example.org/paper", "dismiss")
         self.assertEqual(feed.show(self.db)["articles"][0]["dismissed"], 1)
 
+    def test_dismiss_pauses_suggestions_without_forgetting_reader_choices(self):
+        url = "https://example.org/paper"
+
+        def check(saved, read, hidden):
+            with closing(feed.connect()) as reopened:
+                state = feed.show(reopened)
+            self.assertEqual(len(state["articles"]), 1)
+            article = state["articles"][0]
+            self.assertEqual(article["is_read"], read)
+            self.assertEqual(article["dismissed"], hidden)
+            self.assertEqual("Storage systems" in state["suggested"], saved and not hidden)
+            self.assertEqual(article["saved"], saved)
+
+        for saved in (False, True):
+            for read in (False, True):
+                with (
+                    self.subTest(saved=saved, read=read),
+                    TemporaryDirectory() as data,
+                    patch.dict(os.environ, SIDEWORK_DATA_DIR=data),
+                    closing(feed.connect()) as db,
+                ):
+                    feed.follow(db, "Papers", "daily", 1000)
+                    feed.tick(db, 1000, example)
+                    if saved:
+                        feed.mark(db, url, "save")
+                    if read:
+                        feed.mark(db, url, "read")
+                    for day in (1, 2):
+                        feed.mark(db, url, "dismiss")
+                        check(saved, read, True)
+                        self.assertEqual(feed.tick(db, 1000 + day * 86400, example)["status"], "ready")
+                        check(saved, read, True)
+                        feed.mark(db, url, "restore")
+                        check(saved, read, False)
+                    feed.mark(db, url, "dismiss")
+                    feed.imported(db, url + "#again\tStorage study")
+                    check(True, read, False)
+
     def test_scheduler_and_follow_cannot_both_charge_for_a_slot(self):
         feed.follow(self.db, "Search", "hourly", 100)
 
