@@ -18,6 +18,7 @@ import {checkTreasury, readTreasury} from './treasury.mjs';
 import stringWidth from 'string-width';
 import {wrapParagraph, rowText, middleText} from './text.mjs';
 import {holdForRead, navigationKey} from './input-batch.mjs';
+import {SearchReview, searchEntry} from './search-review.mjs';
 
 const {ArchilSetup, localSetup, setupDetail, setupEntry} = setupView;
 const experimentURL = new URL('./experiment.mjs', import.meta.url);
@@ -205,6 +206,7 @@ function Recording({width, height, active, detail, setDetail, canHandleInput, de
 export function projectsHelp({width,detail,panel}) {
   if (panel === 'setup') return '';
   if (panel === 'experiment') return experimentHelp({width});
+  if (panel === 'search-review') return 'Esc back';
   if(panel==='add-app')return 'Esc back';
   if(panel==='manual-chat')return 'Enter link · Esc cancel';
   if(panel==='chats')return 'Esc cancel';
@@ -383,6 +385,7 @@ export function Projects(props) {
   const rows = [...work, ...recordedResults,
     {id: 'example', kind: 'example', headline: 'Django · Release walkthrough'}, setupEntry];
   if (Experiment) rows.push(experimentEntry);
+  if (searchEntry) rows.push(searchEntry);
   if (!liveResearch) rows.push(researchRow);
   const selected = selectedCard(rows, chosen) ??
     {kind:'missing', headline:'Selection unavailable'};
@@ -832,7 +835,7 @@ export function Projects(props) {
     } else if (input==='l' && canLink) {
       openSelected('list-history');
     } else if(key.return && current.kind !== 'missing'){
-      if (current.kind === 'experiment') return openSelected('experiment');
+      if (current.kind === 'experiment' || current.kind === 'search-review') return openSelected(current.kind);
       if (current.kind === 'setup') {
         if (ArchilSetup) return openSelected('setup');
         setSetup(localSetup());
@@ -1102,6 +1105,10 @@ export function Projects(props) {
   useEffect(()=>{
     if(active&&!sample&&!detail&&shownIds !== '[]')markPresented(JSON.parse(shownIds)).catch(e=>setNotice(e.message));
   },[active,sample,detail,shownIds]);
+  if (panel === 'search-review') {
+    return h(SearchReview, {active, width, height, canHandleInput:props.canHandleInput,
+      deferInput:props.deferInput, onClose:props.onClose});
+  }
   if (panel === 'experiment') {
     return h(Box, {width, height, display: active ? 'flex' : 'none'},
       h(Experiment, {active, width, height, canHandleInput:props.canHandleInput, onClose:props.onClose, onEditingChange:props.onEditingChange, onBadge:props.onBadge}));

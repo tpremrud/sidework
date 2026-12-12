@@ -34,7 +34,7 @@ function SideWork() {
     switching.current = true;
     setTab(inProjects ? 'Explore' : 'Projects');
   }
-  const delegated = projectPanel === 'experiment' || projectPanel === 'setup';
+  const delegated = ['experiment', 'search-review', 'setup'].includes(projectPanel);
   function closeView() {
     deferInput();
     setProjectEditing(false);
@@ -51,7 +51,7 @@ function SideWork() {
   useInput((input, key) => {
     if (key.eventType === 'release' || handoffs || switching.current) return;
     if (inProjects && delegated && !small) {
-      if (projectPanel === 'experiment' && !projectEditing) {
+      if (projectPanel !== 'setup' && !projectEditing) {
         if (key.tab) switchTab();
         if (input === 'q' && !key.meta && !key.ctrl) exit();
       }
