@@ -27,7 +27,7 @@ function fixture(overrides = {}) {
       ...overrides,
     }[command];
     assert.ok(output, command);
-    return output;
+    return typeof output === 'function' ? output() : output;
   };
   return {cli: archilCli({env: {}, run}), seen};
 }
@@ -49,6 +49,7 @@ test('after browser approval pin the new profile, then check the exact regional 
     ['--profile', profile.name, 'disk', 'list', '-o', 'json'],
     ['--profile', profile.name, 'whoami'],
     ['--profile', profile.name, 'disk', 'get', disk.id, '-o', 'json'],
+    ['--profile', profile.name, 'whoami'],
   ]);
 });
 
@@ -113,4 +114,21 @@ test('stop before a shared Disk read if the same profile changes account or key 
     await assert.rejects(cli.verify(personal, disks[0]), /changed|reply/);
     assert.ok(!seen.flat().includes('get'));
   }
+});
+
+test('reject an unsupported shell region before attempting browser login', async () => {
+  const cli = archilCli({env: {ARCHIL_REGION:'invalid'}, run: assert.fail});
+  await assert.rejects(cli.login(), /ARCHIL_REGION/);
+});
+
+test('do not declare success if the profile changes during the exact read', async () => {
+  const replies = {
+    ['disk get ' + disk.id + ' -o json']: () => {
+      replies.whoami = {stderr: '  Account  other\n  Profile  personal\n  Region   ' + region + '\n  Key      …abcd\n'};
+      return {stdout:JSON.stringify(disk)};
+    },
+  };
+  const {cli} = fixture(replies);
+  const {disks} = await cli.browse(personal);
+  await assert.rejects(cli.verify(personal, disks[0]), /changed/);
 });

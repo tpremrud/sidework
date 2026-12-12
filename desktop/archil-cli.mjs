@@ -77,10 +77,18 @@ function identity(stderr, profile) {
 export function archilCli({env = process.env, run = (args, signal) => invoke(env, args, signal)} = {}) {
   const identities = new WeakMap();
 
-  async function profiles(signal) {
+  function profileConflict() {
     const conflict = ['ARCHIL_API_KEY', 'ARCHIL_PROFILE', 'ARCHIL_BASE_URL', 'ARCHIL_CONSOLE_URL',
       'ARCHIL_DISK_CONFIG_DIR'].find(key => env[key] !== undefined);
-    if (conflict) throw new SetupError('Unset ' + conflict + ' and restart to use profiles.');
+    if (conflict) return 'Unset ' + conflict + ' and restart to use profiles.';
+    if (env.ARCHIL_REGION && !regions.includes(env.ARCHIL_REGION)) {
+      return 'Wrong region. Check ARCHIL_REGION and restart.';
+    }
+  }
+
+  async function profiles(signal) {
+    const conflict = profileConflict();
+    if (conflict) throw new SetupError(conflict);
     if ((await run(['--version'], signal)).stdout.trim() !== version) {
       throw new SetupError('CLI version mismatch. Run npm ci --prefix apps');
     }
@@ -110,7 +118,7 @@ export function archilCli({env = process.env, run = (args, signal) => invoke(env
   }
 
   return {
-    profiles,
+    profiles, profileConflict,
     async login(signal) {
       const existing = await profiles(signal);
       const name = 'sidework-' + randomBytes(8).toString('hex');
@@ -131,13 +139,17 @@ export function archilCli({env = process.env, run = (args, signal) => invoke(env
     async verify(profile, disk, signal) {
       if (!isDiskId(disk.id) || !disk.available) throw new SetupError('Choose an available Disk.');
       const command = await checked(profile, signal);
-      const {fingerprint} = identity((await command('whoami')).stderr, profile);
-      if (identities.get(disk) !== fingerprint) throw new SetupError('Profile changed. Choose again.');
+      async function checkIdentity() {
+        const {fingerprint} = identity((await command('whoami')).stderr, profile);
+        if (identities.get(disk) !== fingerprint) throw new SetupError('Profile changed. Choose again.');
+      }
+      await checkIdentity();
       const result = await command('disk', 'get', disk.id, '-o', 'json');
       const found = readDisk(json(result.stdout), profile.region);
       if (found.id !== disk.id || found.region !== disk.region || found.organization !== disk.organization || !found.available) {
         throw new SetupError('Disk changed or unavailable. Choose again.');
       }
+      await checkIdentity();
       return found;
     },
   };

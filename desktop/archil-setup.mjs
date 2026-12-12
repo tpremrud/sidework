@@ -1,5 +1,5 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {Box, Text, useApp, useInput} from 'ink';
+import {Box, Text, useApp, useInput, usePaste} from 'ink';
 import {archilCli, displayName, SetupError} from './archil-cli.mjs';
 import {checkRunners, keySource, privateDisks} from './archil-runners.mjs';
 import {lastDisk, rememberDisk} from './archil-selection.mjs';
@@ -103,9 +103,11 @@ function screen(page, width) {
         choices:methods, after:['', 'No app or job will start.'], footer:[options, 'Esc Projects']};
     case 'consent':
       return {title:'Sign in with browser', lines:[
-        'Approval creates a regional API key for your account or organization on this Mac.',
-        '', 'Archil saves a new profile and makes it the CLI default.', '',
-        'Approve in the browser, then return here to choose a Disk.',
+        'Approval creates a regional API key for your account or organization.',
+        '', 'This Mac gets a new profile. It becomes the CLI default.',
+        ...(process.env.ARCHIL_REGION ? ['Choose ' + process.env.ARCHIL_REGION + '.'] : []),
+        'Return here to choose a Disk.',
+        ...(page.ignoredPaste ? ['Paste ignored. Type b.'] : []),
       ], footer:['b Open browser · Esc Cancel']};
     case 'pending':
       return {title:page.title, lines:page.browser ? [
@@ -145,6 +147,7 @@ function screen(page, width) {
         rowText(disk.name || 'Configured Disk', width), disk.id, disk.region, '',
         'Read Disk metadata with ' + (profile ? 'this profile and matching keys in this shell.' : 'matching keys in this shell.'),
         'Save this choice locally.', 'Old projects keep their Disk.', 'No compute starts.',
+        ...(page.ignoredPaste ? ['Paste ignored. Type v.'] : []),
       ], footer:['v Verify access', back]};
     case 'result': {
       const {app, job} = page.runners;
@@ -212,7 +215,10 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
         if (!profiles.length) throw new SetupError('No saved profiles. Try browser sign-in or a private key.');
         return {step:'profiles', profiles, index:Math.max(0, profiles.findIndex(p => p.current))};
       });
-      if (index === 1) return setPage({step:'consent'});
+      if (index === 1) {
+        const message = cli.profileConflict();
+        return setPage(message ? {step:'error', message} : {step:'consent'});
+      }
       if (index === 2) return setPage(chooseDisk(privateDisks()));
       return onClose();
     }
@@ -235,8 +241,13 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
   const view = screen(page, width);
   const choices = view.choices || [];
   const small = width < 30 || height < 14;
+  usePaste(() => {
+    if (!active || !canHandleInput() || leaving.current || pending.current) return;
+    if (page.step === 'consent' || page.step === 'review') setPage({...page, ignoredPaste:true});
+  }, {isActive:active});
   useInput((input, key) => {
-    if (!active || !canHandleInput() || leaving.current || key.eventType === 'release' || key.ctrl || key.meta) return;
+    if (!active || !canHandleInput() || leaving.current || key.eventType === 'release' ||
+        key.ctrl || key.meta || key.super || key.hyper) return;
     if (key.escape || key.tab || input === 'q') {
       leaving.current = true;
       pending.current?.abort();
@@ -256,7 +267,7 @@ export function ArchilSetup({width, height, onClose, onSwitch, active = true, ca
     if (step && choices.length) {
       return setPage(p => ({...p, index:Math.max(0, Math.min(choices.length - 1, p.index + step))}));
     }
-    if (key.eventType === 'repeat') return;
+    if (key.eventType === 'repeat' || key.shift) return;
     if (page.step === 'consent' && input === 'b') {
       return request('Waiting for approval', async signal => {
         const profile = await cli.login(signal);
