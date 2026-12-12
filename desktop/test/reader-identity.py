@@ -14,12 +14,20 @@ feed, PTY, publish = (helpers[name] for name in ('feed', 'PTY', 'publish'))
 
 DELAY = """
 import childProcess from 'node:child_process';
+import {writeFileSync} from 'node:fs';
 import {syncBuiltinESMExports} from 'node:module';
 const run = childProcess.execFile;
 let first = true;
 childProcess.execFile = function (file, args, options, done) {
-  if (first && args.includes('list') && args.some(value => value.endsWith('/feed.py'))) {
+  if (args.includes('list') && args.some(value => value.endsWith('/feed.py'))) {
+    if (!first) return run(file, args, options, (...result) => {
+      done(...result);
+      writeFileSync(process.env.SIDEWORK_DATA_DIR + '/received', 'yes');
+    });
     first = false;
+    if (process.env.TEST_FAIL_INITIAL) {
+      return run(file, args, options, () => done(new Error('private'), '', 'hidden detail'));
+    }
     return run(file, args, options, (...result) => setTimeout(() => done(...result), 400));
   }
   return run(file, args, options, done);
@@ -68,6 +76,54 @@ def check(library, width, height):
     print(f'PASS {width}×{height} · delayed first list and saved fragment after rediscovery')
 
 
+def check_recovery(library, width, height):
+    library.mkdir()
+    hook = library / 'failure.mjs'
+    hook.write_text(DELAY)
+    publish(library)
+    with patch.dict(os.environ, TEST_FAIL_INITIAL='1', NODE_OPTIONS='--import=' + hook.as_uri()), \
+            PTY['terminal'](ROOT, library, width, height) as fd:
+        def press(key, text):
+            if key:
+                os.write(fd, key)
+            return PTY['read_frame'](fd, width, height, lambda frame: text in frame)
+
+        press(b'', 'Daily project brief')
+        failed = press(b'\t', 'Could not refresh')
+        assert 'hidden detail' not in failed and 'No new articles' not in failed, failed
+        press(b'\r', 'SIDEWORK SUMMARY')
+        deadline = time.monotonic() + 5
+        while not (library / 'received').exists() and time.monotonic() < deadline:
+            time.sleep(.05)
+        assert (library / 'received').exists()
+        recovered = press(b'\x1b[B', 'o original')
+        assert 'new article' not in recovered and 'source returned' not in recovered, recovered
+        press(b'\x1b', 'Cloud cover')
+    print(f'PASS {width}×{height} · first failure, bundled reading, recovery without a false arrival')
+
+
+def check_old_rows(library, width, height):
+    with patch.dict(os.environ, SIDEWORK_DATA_DIR=str(library)), closing(feed.connect()) as db, db:
+        db.executemany("INSERT INTO articles (url, title, first_seen, saved) VALUES (?, 'Private', 1, 1)",
+                       [('https://exa%mple.org/moon',), ('file:///private',),
+                        ('https://owner:pass@example.org/',), ('https://example.org/\x1b[3J',)])
+        feed.imported(db, 'https://example.org/good\tOpen water')
+    with PTY['terminal'](ROOT, library, width, height) as fd:
+        def press(key, text):
+            if key:
+                os.write(fd, key)
+            return PTY['read_frame'](fd, width, height, lambda frame: text in frame)
+
+        press(b'', 'Daily project brief')
+        inbox = press(b'\t', 'Reading list')
+        assert 'Private' not in inbox and 'Skipped 4' in inbox, inbox
+        saved = press(b'x', 'Reading list · Saved')
+        assert 'Private' not in saved and 'Open water' in saved, saved
+        link = press(b'\r', 'LINK ONLY')
+        assert 'example.org/good' in link, link
+    print(f'PASS {width}×{height} · malformed older data skipped, valid link readable')
+
+
 def check_tracking(library, width, height):
     def press(key, text):
         if key:
@@ -110,3 +166,5 @@ if __name__ == '__main__':
         for columns, rows in [(34, 18), (95, 28)]:
             check(Path(tmp) / str(columns), columns, rows)
             check_tracking(Path(tmp) / f'tracking-{columns}', columns, rows)
+            check_recovery(Path(tmp) / f'recovery-{columns}', columns, rows)
+            check_old_rows(Path(tmp) / f'older-{columns}', columns, rows)

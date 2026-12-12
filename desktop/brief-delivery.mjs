@@ -28,13 +28,14 @@ export function briefLines(briefs) {
   if (!latest) return [];
   const lines = [outcome(latest), date(latest) + ' · ' + visibleText(latest.name)];
   if (latest.status !== 'ready') {
-    const last = briefs.find(brief => brief.topic === latest.topic && brief.status === 'ready');
+    const last = latest.last_good ?? briefs.find(brief => brief.topic === latest.topic && brief.status === 'ready');
     if (last) lines.push('Last good · ' + date(last));
   }
   return lines;
 }
 
 export function deliveryBadge(viewed, briefs) {
+  if (!viewed || !briefs) return '';
   const seen = new Map(viewed.map(brief => [brief.id, brief.status]));
   const changes = briefs.filter(brief => seen.get(brief.id) !== brief.status);
   const latest = changes[0];
@@ -50,7 +51,7 @@ export function deliveryBadge(viewed, briefs) {
 export function useBriefDelivery({briefs, active, detail}) {
   const [viewed, setViewed] = useState(briefs);
   useEffect(() => {
-    if (active && !detail) setViewed(briefs);
-  }, [briefs, active, detail]);
+    if (briefs && (!viewed || (active && !detail))) setViewed(briefs);
+  }, [briefs, active, detail, viewed]);
   return active && detail ? deliveryBadge(viewed, briefs) : '';
 }

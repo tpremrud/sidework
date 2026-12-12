@@ -25,13 +25,23 @@ export const mutnovsky = {
   imagePath: fileURLToPath(new URL('./articles/mutnovsky.png', import.meta.url)),
 };
 
+export function usableSource(row) {
+  if (typeof row?.url !== 'string' || !/^https?:\/\//i.test(row.url)) return false;
+  if (row.fragment != null && typeof row.fragment !== 'string') return false;
+  const link = row.fragment ? row.url + '#' + row.fragment : row.url;
+  if (link.length > 8192 || /[\s\p{Cc}\p{Cf}\\]/u.test(link)) return false;
+  const url = URL.parse(link);
+  return Boolean(url && !url.username && !url.password);
+}
+
 export function readingFor(value, saved) {
   if (value === article.url) return article;
   if (value === mutnovsky.url) return saved;
+  if (typeof value !== 'string') return;
+  const page = value.split(/[?#]/, 1)[0];
+  if (page !== earthrise.url && page !== earthrise.url.slice(0, -1)) return;
   const url = new URL(value);
-  if (url.username || url.password) return;
   // Only tracking parameters and the document fragment can vary on this reviewed resource.
   if ([...url.searchParams.keys()].some(key => !key.startsWith('utm_'))) return;
-  const page = url.origin + url.pathname.replace(/\/?$/, '/');
-  if (page === earthrise.url) return earthrise;
+  return earthrise;
 }

@@ -1,16 +1,19 @@
 import {existsSync} from 'node:fs';
 import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from 'ink';
-import {article, earthrise, readingFor} from './article.mjs';
+import {article, earthrise, readingFor, usableSource} from './article.mjs';
 import {ArticleImage, supportsGraphics} from './graphics.mjs';
 import {readLibrary, saveLink} from './library.mjs';
-import {briefLines, useBriefDelivery} from './brief-delivery.mjs';
 import {feed, wakeCollector, visibleText} from './job-client.mjs';
 import {openOriginal} from './open-original.mjs';
 import {positionFor, resumeLine} from './reading-position.mjs';
 import {rowText, wrapParagraph} from './text.mjs';
 
 const h = React.createElement;
+const deliveryModule = new URL('./brief-delivery.mjs', import.meta.url);
+const {briefLines, useBriefDelivery} = existsSync(deliveryModule)
+  ? await import(deliveryModule)
+  : {briefLines: () => [], useBriefDelivery: () => ''};
 const localDate = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric', year: 'numeric'});
 const accent = '#89c7b6';
 const style = {
@@ -101,8 +104,8 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   } else {
     add('availability', 'LINK ONLY', 'label');
     if (articleRow.published) add('published', 'Published ' + visibleText(articleRow.published));
-    if (savedAt) add('added', 'Added ' + localDate.format(new Date(savedAt)));
-    if (articleRow.topics?.length) add('topics', 'Topics · ' + articleRow.topics.map(visibleText).join(', '));
+    if (savedAt && Number.isFinite(new Date(savedAt).valueOf())) add('added', 'Added ' + localDate.format(new Date(savedAt)));
+    if (Array.isArray(articleRow.topics) && articleRow.topics.length) add('topics', 'Topics · ' + articleRow.topics.map(visibleText).join(', '));
     add('hint', 'Open the publisher to read the article.');
   }
   add('before-original', '');
@@ -156,6 +159,26 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
 const empty = {articles:[], topics:[], briefs:[], suggested:[], catalog:[]};
 const intervals = ['daily','weekly','hourly'];
 
+function validBrief(brief) {
+  const time = brief?.finished ?? brief?.started;
+  return Number.isFinite(time) && Number.isFinite(new Date(time * 1000).valueOf())
+    && (brief.status !== 'ready' || (Number.isSafeInteger(brief.count) && brief.count >= 0
+      && (brief.new_count == null || (Number.isSafeInteger(brief.new_count)
+        && brief.new_count >= 0 && brief.new_count <= brief.count))));
+}
+
+function snapshot(data) {
+  if (!Object.keys(empty).every(key => Array.isArray(data?.[key]))
+    || !data.briefs.every(brief => validBrief(brief) && (!brief.last_good || validBrief(brief.last_good)))
+    || !data.topics.every(topic => typeof topic?.name === 'string')
+    || ![...data.suggested, ...data.catalog].every(name => typeof name === 'string')) {
+    throw new Error('Invalid reading list');
+  }
+  const articles = data.articles.filter(usableSource);
+  const skipped = data.articles.length - articles.length;
+  return {...data, articles, warning: skipped ? 'Skipped ' + skipped + ' invalid ' + (skipped === 1 ? 'link.' : 'links.') : ''};
+}
+
 export function exploreHelp({width, detail, editing}) {
   if (editing) return 'Enter confirm · Esc cancel';
   if (detail) return width < 36 ? '↑↓ scroll · o original · Esc' : '↑↓ scroll · o original · Esc back';
@@ -182,7 +205,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     try {
       const data = await feed(['list']);
       if (request.current !== id) return;
-      setState(data);
+      setState(snapshot(data));
       setListError('');
     } catch {
       if (request.current !== id) return;
@@ -227,8 +250,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   }
   const entries=[...all.values()].filter(a=>filter==='Dismissed'?a.dismissed:
     !a.dismissed && (filter==='Inbox'||(filter==='Saved'?a.saved:a.is_read)));
-  const latest = state.briefs[0];
-  const delivery = useBriefDelivery({briefs: state.briefs, active, detail});
+  const latest = !listError && state.briefs[0];
+  const delivery = useBriefDelivery({briefs: state === empty ? null : state.briefs, active, detail});
   const quietBrief = latest?.status === 'ready' && (latest.new_count ?? latest.count) === 0;
   const savedPreview = filter === 'Inbox' && quietBrief
     ? entries.find(item => item.saved && readingFor(item.url)) || entries.find(item => item.saved)
@@ -345,7 +368,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(subscription)add('Next collection '+new Date(subscription.due*1000).toLocaleString(),'quiet');
   }else{
     add('Reading list · '+filter,'title');
-    for (const text of briefLines(state.briefs)) add(text, 'quiet');
+    if (!listError) for (const text of briefLines(state.briefs)) add(text, 'quiet');
     if (filter === 'Inbox' && quietBrief && !savedPreview) add('No saved articles.', 'quiet');
     if (!entries.length) {
       add(filter === 'Saved' ? 'No saved articles.' : 'No articles here yet.','quiet');
@@ -375,7 +398,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       marker=lines.length-1;
     }
   }
-  const msg=listError || notice || legacy.warning;
+  const msg=listError || notice || state.warning || legacy.warning;
   const hints = [];
   if (screen === 'articles') {
     hints.push('a paste · x views · t topics');
