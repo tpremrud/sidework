@@ -162,6 +162,21 @@ def similar_regions(home, width, height):
         print(f"PASS {width}×{height} · project region remains readable")
 
 
+def partial_evidence(home, width, height):
+    app, library = home / "app", home / "library"
+    fixture(app, library)
+    path = library / "runs.json"
+    row = json.loads(path.read_text())[8]
+    path.write_text(json.dumps([dict(row, checked=1, total=2, error=None, result="River gauge at 12 m")]))
+    with helpers["terminal"](app, library, width, height) as fd:
+        see, press = helpers["controls"](fd, width, height)
+        see("Incomplete", "1 of 2 sources checked")
+        detail = press(b"\r", "Incomplete", "Files checked", "River gauge")
+        assert "1 of 2 sources checked" in detail and "River gauge at 12 m" in detail, detail
+        assert detail.index("Incomplete") < detail.index("River gauge") < detail.index("Files checked")
+        print(f"PASS {width}×{height} · incomplete coverage and finished evidence")
+
+
 def wide_answer(home, width, height):
     app, library = home / "app", home / "library"
     fixture(app, library)
@@ -187,6 +202,8 @@ if __name__ == "__main__":
     for size in [(34, 18), (95, 28)]:
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory), *size)
+        with tempfile.TemporaryDirectory() as directory:
+            partial_evidence(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             similar_regions(Path(directory), *size)
         for by_project in (False, True):

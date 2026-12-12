@@ -84,6 +84,11 @@ test('return metadata separates recorded, live and queued work, with partial cov
   assert.equal(resultCard(active).provenance, 'Live · Archil');
   assert.equal(resultCard({...active, provenance:'recorded'}).provenance, 'Recorded · Archil');
   assert.equal(resultCard({...future, status:'incomplete', checked:1, total:2}).outcome, '1 of 2 sources checked');
+  const partial = {...future, status:'incomplete', checked:1, total:2};
+  const evidence = {status:'incomplete', result:'River gauge at 12 m'};
+  assert.equal(resultCard(partial, evidence).outcome, '1 of 2 sources checked');
+  assert.equal(resultCard(partial, {...evidence, checked:0}).outcome, '0 of 2 sources checked');
+  assert.equal(resultCard(partial, {...evidence, checked:3}).outcome, 'Result unavailable.');
   const invalid = resultCard(future, {status:'invalid',error:'Cannot verify accepted result: PRIVATE_FILE'});
   assert.equal(invalid.outcome, 'The saved result could not be verified.');
   assert.equal(invalid.action.label, 'View details');

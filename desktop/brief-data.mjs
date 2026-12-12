@@ -72,8 +72,11 @@ function outcomeText(run, report, status) {
   }
   const error = visibleText(report?.error || run.error);
   if (status === 'incomplete') {
-    const {checked, total} = report ?? run;
-    if (Number.isInteger(checked) && Number.isInteger(total)) return checked+' of '+total+' sources checked';
+    const checked = report?.checked ?? run.checked;
+    const total = report?.total ?? run.total;
+    if (Number.isSafeInteger(checked) && Number.isSafeInteger(total) && checked >= 0 && total >= checked) {
+      return checked+' of '+total+' sources checked';
+    }
   }
   if (status === 'invalid' && error.startsWith('Cannot verify accepted result:')) {
     return 'The saved result could not be verified.';

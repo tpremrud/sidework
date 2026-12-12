@@ -890,6 +890,9 @@ export function Projects(props) {
     const heading = resultHeading(current, report, width);
     add(heading.text, 'title');
     add(card.outcome);
+    if (report?.status === 'incomplete' && typeof report.result === 'string' && report.result.trim()) {
+      add(report.result);
+    }
     for (const line of resultLines(card, row.project, width)) add(line, 'muted');
     if (heading.fullTitle) add(heading.fullTitle);
     if (stringWidth(visibleText(row.project)) > width * 2) add(visibleText(row.project));
