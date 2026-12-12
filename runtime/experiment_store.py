@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS experiments(
     cases TEXT NOT NULL, status TEXT NOT NULL, submitted_at TEXT NOT NULL,
     started_at TEXT, finished_at TEXT, canceled INTEGER DEFAULT 0,
     peak INTEGER DEFAULT 0, receipt TEXT);
+CREATE TABLE IF NOT EXISTS experiment_exports(
+    id TEXT PRIMARY KEY, confirmation TEXT UNIQUE NOT NULL, plan TEXT NOT NULL, task TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS experiment_publications(run TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS experiment_jobs(
     run TEXT NOT NULL, slot INTEGER NOT NULL, case_index INTEGER NOT NULL,
@@ -67,7 +69,7 @@ def get_run(db, run):
     return row
 
 
-def submit(home, manifest, cases, key, *, approved_id=None):
+def submit(home, manifest, cases, key, *, approved_id=None, returned=None):
     require("inference" not in manifest, "OpenAI preview cannot be submitted")
     require(re.fullmatch("[0-9a-f]{32}", key), "Use a new confirmation key")
     with database(home, create=True) as db, db:
@@ -81,6 +83,14 @@ def submit(home, manifest, cases, key, *, approved_id=None):
         live = manifest["spec"]["compute"]["backend"] == "archil-exec"
         require(live == (approved_id is not None), "Missing or mismatched reservation")
         run = approved_id or uuid4().hex
+        if "exchange" in manifest:
+            run = manifest["exchange"]["run"]
+            require(not live and returned and digest(returned) == manifest["hashes"]["returned"],
+                    "Check the returned file")
+            require(not db.execute("SELECT 1 FROM experiments WHERE id=?", (run,)).fetchone(),
+                    "This task already has a return. Open the saved run.")
+            checked_bytes(manifest, run, "task.json", manifest["hashes"]["assignment"])
+            save(manifest, run, "received.json", returned)
         db.execute("""INSERT INTO experiments(id,confirmation,manifest,cases,status,submitted_at)
                       VALUES(?,?,?,?,'queued',?)""",
                    (run, key, json.dumps(manifest), json.dumps(cases), now()))
@@ -180,6 +190,8 @@ def frozen(db, row):
 
 
 def saved_answer(case, variant):
+    if "returns" in case:
+        return case["returns"][variant]
     return {"case_id": case["case_id"], "variant": variant, "answer": case["saved_answers"][variant]}
 
 
@@ -219,8 +231,15 @@ def snapshot(db, row, publishing=False):
     intervals, outputs = [], {}
     live = report["backend"] == "archil-exec"
     original = [dict(job) for job in entries] if live else []
+    imported = "exchange" in manifest
+    if imported:
+        try:
+            checked_bytes(manifest, run, "task.json", manifest["hashes"]["assignment"])
+            checked_bytes(manifest, run, "received.json", manifest["hashes"]["returned"])
+        except (ValueError, OSError):
+            report.update(status="damaged", error="Assignment or return changed")
     for job in entries:
-        if job["state"] != "complete" and not (live and job["output_hash"]):
+        if job["state"] != "complete" and not ((live or imported) and job["output_hash"]):
             continue
         try:
             raw = checked_bytes(manifest, run, output_name(job), job["output_hash"])
@@ -232,12 +251,30 @@ def snapshot(db, row, publishing=False):
                 intervals.extend([(payload["start_ns"], 1), (payload["end_ns"], -1)])
                 if job["state"] != "complete":
                     continue
+            if imported:
+                from experiment_records import REASONS
+                require(raw == encoded(saved_answer(cases[job["case_index"]], job["variant"])), "Return changed")
+                job["record"] = payload["record"]
+                if job["state"] != "complete" and not row["finished_at"]:
+                    continue
+                if job["record"]["status"] != "answered":
+                    require(job["state"] == "failed" and job["error"] == REASONS[job["record"]["status"]]
+                            and job["grade"] is None, "Unconfirmed answer changed")
+                    continue
+                if job["state"] == "failed" and job["grade"] is None:
+                    continue
             grade = json.loads(job.pop("grade"))
             if not live:
                 case = cases[job["case_index"]]
-                require(raw == encoded(saved_answer(case, job["variant"])), "Saved answer changed")
-                job["answer"] = payload["answer"]
-                expected = evaluate(spec["grader"], case, job["answer"])
+                if imported:
+                    from experiment_judge import judge
+                    expected = judge(spec["grader"], case, payload["answer"])
+                    job["answer"] = (payload["answer"]["numbers"] if spec["grader"] == "refund-citations-v1"
+                                     else payload["answer"])
+                else:
+                    require(raw == encoded(saved_answer(case, job["variant"])), "Saved answer changed")
+                    job["answer"] = payload["answer"]
+                    expected = evaluate(spec["grader"], case, job["answer"])
                 require(encoded(grade) == encoded(expected), "Saved grade changed")
             job.update(grade)
             report["graded"] += 1

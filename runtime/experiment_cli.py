@@ -40,6 +40,17 @@ def command(argv, home):
     parser = argparse.ArgumentParser(prog="sidework.py experiment")
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("preview").add_argument("path")
+    send = commands.add_parser("export", help="Save a data-only assignment without starting a job")
+    send.add_argument("path")
+    send.add_argument("--digest", required=True)
+    send.add_argument("--key", required=True)
+    for action in ("preview-import", "import"):
+        receive = commands.add_parser(action, help="Check returned JSON against a previously exported task")
+        receive.add_argument("path")
+        receive.add_argument("answers")
+        if action == "import":
+            receive.add_argument("--digest", required=True)
+            receive.add_argument("--key", required=True)
     confirm = commands.add_parser("confirm")
     confirm.add_argument("path")
     confirm.add_argument("--digest", required=True)
@@ -54,6 +65,19 @@ def command(argv, home):
             sub.add_argument("--if-current")
     args = parser.parse_args(argv)
     try:
+        if args.action == "export":
+            from experiment_exchange import export
+            return export(home, args.path, args.digest, args.key)
+        if args.action in ("preview-import", "import"):
+            from experiment_exchange import review
+            manifest, cases, raw = review(home, args.path, args.answers)
+            if args.action == "preview-import":
+                return manifest
+            require(args.digest == manifest["digest"], "Inputs changed. Review the return again.")
+            run, created = submit(home, manifest, cases, args.key, returned=raw)
+            if created:
+                launch(home, run)
+            return {"id": run, "created": created}
         if args.action == "preview":
             manifest = plan(args.path)[0]
             if manifest["spec"]["compute"]["backend"] == "archil-exec":

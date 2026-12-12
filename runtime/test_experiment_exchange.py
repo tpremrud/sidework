@@ -1,0 +1,245 @@
+"""Public exchange commands with an empty library and an agent that never sees the answer key."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from uuid import uuid4
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Exchange(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.env = {"HOME": str(self.root), "SIDEWORK_DATA_DIR": str(self.root / "private"),
+                    "PATH": os.environ["PATH"]}
+        self.folder = self.root / "agent tasks"
+        shutil.copytree(ROOT / "examples/experiments", self.folder, ignore=shutil.ignore_patterns("results"))
+        self.path = self.folder / "sidework-experiment.yaml.example"
+        self.answers = self.root / "new answers.json"
+
+    def cli(self, *args, error=None):
+        process = subprocess.run([sys.executable, "-B", str(ROOT / "runtime/sidework.py"), "experiment", *args],
+                                 env=self.env, cwd=self.root, timeout=15, capture_output=True, text=True)
+        self.assertNotIn("do-not-print", process.stdout + process.stderr)
+        if error:
+            self.assertNotEqual(process.returncode, 0)
+            self.assertIn(error, json.loads(process.stderr)["error"])
+            return
+        self.assertEqual(process.returncode, 0, process.stderr)
+        return json.loads(process.stdout)
+
+    def export(self):
+        plan = self.cli("preview", self.path)
+        self.request = ("export", self.path, "--digest", plan["digest"], "--key", uuid4().hex)
+        self.ticket = self.cli(*self.request)
+        self.exported = Path(self.ticket["path"])
+        self.task = json.loads(self.exported.read_bytes())
+
+    def test_export_is_an_inert_assignment_with_no_answers_or_private_paths(self):
+        self.export()
+        raw = self.exported.read_bytes()
+        self.assertEqual(self.task["version"], "sidework.task/1")
+        self.assertEqual(self.task["run"], self.ticket["id"])
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), self.ticket["task_sha256"])
+        self.assertEqual(self.task["case_ids"], ["2024-06-12"])
+        self.assertEqual(self.task["variants"], ["documents", "with-note"])
+        self.assertEqual([r["variant"] for r in self.task["items"]], self.task["variants"])
+        self.assertNotIn("note", self.task["items"][0]["input"].lower())
+        self.assertIn("analyst note", self.task["items"][1]["input"].lower())
+        self.assertEqual(self.task["items"][0]["data"]["table_II"]["business_eft"], 224)
+        for marker in [str(self.root), "grader", "saved_answers", "1396", "1366", "1356", "https://",
+                       "OPENAI_API_KEY", "command", "reference", "results/"]:
+            self.assertNotIn(marker, json.dumps(self.task["items"][0]["data"]) if marker.isdigit()
+                             else raw.decode())
+        self.assertEqual(self.exported.stat().st_mode & 0o777, 0o600)
+        before = self.exported.stat().st_ino
+        self.assertEqual(self.cli(*self.request), self.ticket)
+        self.assertEqual(self.exported.stat().st_ino, before)
+        self.assertEqual(self.cli("list"), [])
+        self.assertFalse(list(self.folder.rglob("receipt.json")))
+
+    def test_export_rejects_a_changed_source_or_existing_different_task(self):
+        self.export()
+        raw = self.exported.read_bytes()
+        self.exported.write_bytes(raw + b" ")
+        self.cli(*self.request, error="differ")
+        self.assertEqual(self.exported.read_bytes(), raw + b" ")
+        self.path.write_text(self.path.read_text() + "\n")
+        self.cli(*self.request, error="Inputs changed")
+
+    def returned(self):
+        records = []
+        for row in self.task["items"]:
+            records.append({"id": row["id"], "input_sha256": row["input_sha256"], "status": "answered",
+                            "started_at": "2026-12-13T00:00:00Z", "finished_at": "2026-12-13T00:00:02Z",
+                            "output": {"eft": 1290, "checks": 66, "issued": 1356}})
+        return {"version": "sidework.answers/1", "run": self.task["run"], "producer": "bounded-agent",
+                "task_sha256": self.ticket["task_sha256"], "answers": records}
+
+    def review(self, reply, error=None):
+        self.answers.write_text(json.dumps(reply))
+        return self.cli("preview-import", self.path, self.answers, error=error)
+
+    def submit(self, preview, error=None):
+        self.import_request = ("import", self.path, self.answers, "--digest", preview["digest"],
+                               "--key", uuid4().hex)
+        return self.cli(*self.import_request, error=error)
+
+    def finished(self, run):
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            result = self.cli("show", run)
+            if result["finished_at"]:
+                return result
+            time.sleep(0.04)
+        self.fail("No final receipt")
+
+    def test_import_grades_in_assignment_order_and_reopens_without_agent(self):
+        self.export()
+        reply = self.returned()
+        reply["answers"][1]["output"]["eft"] = 0
+        reply["answers"][1]["usage"] = {"input_tokens": 5, "output_tokens": 6, "cost_microusd": 7}
+        reply["answers"].reverse()
+        preview = self.review(reply)
+        self.assertEqual(preview["provenance"], "User-supplied")
+        self.assertEqual((preview["received"], preview["jobs"], preview["model_calls"]), (2, 2, 0))
+        self.assertEqual(self.cli("list"), [])
+        request = self.submit(preview)
+        self.assertEqual(request["id"], self.ticket["id"])
+        run = self.finished(request["id"])
+        self.assertEqual((run["status"], run["graded"], run["passed"], run["model_calls"]),
+                         ("complete", 2, 1, 0))
+        self.assertEqual([job["variant"] for job in run["jobs"]], ["documents", "with-note"])
+        self.assertEqual([job["passed"] for job in run["jobs"]], [True, False])
+        self.assertEqual(run["jobs"][0]["reference"], {"eft": 1290, "checks": 66, "issued": 1356})
+        self.assertIsNone(run["jobs"][0]["record"]["usage"])
+        self.assertEqual(run["jobs"][1]["record"]["usage"]["cost_microusd"], 7)
+        self.assertFalse(self.cli(*self.import_request)["created"])
+        self.submit(preview, error="already")
+        self.path.unlink()
+        self.answers.unlink()
+        self.assertEqual(self.cli("show", run["id"]), run)
+        self.assertEqual(len(self.cli("list")), 1)
+        self.assertNotIn("saved_answers", run["cases"][0])
+
+    def test_import_rejects_duplicates_stale_slots_and_foreign_fields_before_writing(self):
+        self.export()
+        for change, reason in [
+            (lambda b: b.update(version=True), "version"),
+            (lambda b: b.update(producer="sk-proj-do-not-print"), "credentials"),
+            (lambda b: b.update(run="1" * 32), "Unknown"),
+            (lambda b: b.update(task_sha256="1" * 64), "hash"),
+            (lambda b: b.update(command="do-not-print"), "fields"),
+            (lambda b: b["answers"].append(b["answers"][0]), "Duplicate"),
+            (lambda b: b["answers"][0].update(id="job-3"), "Unknown"),
+            (lambda b: b["answers"][0].update(input_sha256=b["answers"][1]["input_sha256"]), "another input"),
+            (lambda b: b["answers"][0].update(finished_at="2020-01-01T00:00:00Z"), "times"),
+            (lambda b: b["answers"][0].update(usage={"cost_microusd": True}), "usage"),
+            (lambda b: b["answers"][0].update(status="launch"), "status"),
+            (lambda b: b["answers"][0].update(status="uncertain"), "null"),
+            (lambda b: b["answers"][0]["output"].update(issued=True), "whole number"),
+            (lambda b: b["answers"][0]["output"].update(passed=True), "fields"),
+        ]:
+            with self.subTest(reason=reason):
+                data = self.returned()
+                change(data)
+                self.review(data, error=reason)
+        self.answers.write_text('{"run":"first","run":"second"}')
+        self.cli("preview-import", self.path, self.answers, error="duplicate")
+        self.answers.write_bytes(b" " * 262145)
+        self.cli("preview-import", self.path, self.answers, error="bytes")
+        self.answers.unlink()
+        self.answers.symlink_to(self.exported)
+        self.cli("preview-import", self.path, self.answers, error="Links")
+        self.assertEqual(self.cli("list"), [])
+        self.assertEqual([p.name for p in self.exported.parent.iterdir()], ["task.json"])
+
+    def test_changed_file_after_review_withholds_the_submission(self):
+        self.export()
+        preview = self.review(self.returned())
+        self.answers.write_bytes(self.answers.read_bytes() + b"\n")
+        self.submit(preview, error="Inputs changed")
+        self.answers.write_text(json.dumps(self.returned()))
+        task = self.exported.read_bytes()
+        self.exported.write_bytes(task + b"\n")
+        self.submit(preview, error="Restore")
+        self.exported.write_bytes(task)
+        self.path.write_bytes(self.path.read_bytes() + b"\n")
+        self.submit(preview, error="changed inputs")
+        self.assertEqual(self.cli("list"), [])
+
+    def test_partial_returns_do_not_count_as_wrong_and_damage_clears_all_grades(self):
+        self.export()
+        returned = self.returned()
+        returned["answers"].pop()
+        preview = self.review(returned)
+        self.assertEqual((preview["received"], preview["available"]), (1, 1))
+        run = self.finished(self.submit(preview)["id"])
+        self.assertEqual((run["status"], run["passed"], run["graded"]), ("incomplete", 1, 1))
+        self.assertEqual(run["jobs"][1]["record"]["status"], "missing")
+        for name in ("task.json", "received.json", "job-1-attempt-1.json", "job-2-attempt-1.json"):
+            path = self.exported.parent / name
+            original = path.read_bytes()
+            path.write_bytes(original + b"\n")
+            damaged = self.cli("show", run["id"])
+            self.assertEqual((damaged["status"], damaged["graded"], damaged["passed"]), ("damaged", 0, 0))
+            self.assertTrue(all("answer" not in j for j in damaged["jobs"]))
+            path.write_bytes(original)
+            self.assertEqual(self.cli("show", run["id"]), run)
+
+    def test_standalone_program_on_two_independent_task_shapes_and_paired_profiles(self):
+        for file in ("sidework-experiment.yaml.example", "words.yaml", "customs.yml",
+                     "refunds-luna.yaml", "refunds-archil.yaml"):
+            with self.subTest(file=file):
+                self.path = self.folder / file
+                self.export()
+                agent = self.root / ("isolated agent " + file)
+                agent.mkdir()
+                shutil.copyfile(self.exported, agent / "task.json")
+                shutil.copyfile(self.folder / "answer.py", agent / "answer.py")
+                subprocess.run([sys.executable, "-I", "-B", "answer.py", "task.json", "my answers.json"],
+                               env={"HOME": str(agent)}, check=True, cwd=agent, timeout=5)
+                self.answers = agent / "my answers.json"
+                preview = self.cli("preview-import", self.path, self.answers)
+                run = self.finished(self.submit(preview)["id"])
+                self.assertEqual(run["passed"], self.ticket["jobs"])
+                self.assertEqual((run["model_calls"], run["backend"]), (0, "local"))
+                self.assertNotIn("inference", run["manifest"])
+                if "rows" in run["cases"][0]:
+                    self.assertEqual(run["jobs"][1]["correct_cells"], 6)
+                    self.assertEqual(run["jobs"][1]["answer"]["issued"], 1356)
+
+    def test_verifier_failure_still_publishes_an_incomplete_receipt(self):
+        from unittest.mock import patch
+        from experiment_exchange import review
+        from experiment_executor import work
+        from experiment_store import submit
+        self.export()
+        self.review(self.returned())
+        home = self.root / "private/runtime"
+        manifest, cases, raw = review(home, self.path, str(self.answers))
+        run, _ = submit(home, manifest, cases, uuid4().hex, returned=raw)
+        with patch("experiment_executor.score", side_effect=ValueError("do-not-print")):
+            work(home, run)
+        result = self.cli("show", run)
+        self.assertEqual((result["status"], result["graded"], result["passed"]), ("incomplete", 0, 0))
+        self.assertTrue(all(job["state"] == "failed" and job["output_hash"] for job in result["jobs"]))
+
+    def test_declined_uncertain_and_invalid_are_preserved(self):
+        for status in ("uncertain", "invalid"):
+            self.export()
+            returned = self.returned()
+            returned["answers"][0].update(status="declined", output=None)
+            returned["answers"][1].update(status=status, output=None)
+            run = self.finished(self.submit(self.review(returned))["id"])
+            self.assertEqual([j["record"]["status"] for j in run["jobs"]], ["declined", status])
+            self.assertEqual((run["status"], run["graded"], run["passed"]), ("incomplete", 0, 0))

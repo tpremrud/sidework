@@ -23,6 +23,10 @@ In the [Daily Treasury Statement](https://fiscaldata.treasury.gov/static-data/pu
 
 These are the three numbers each worker submitted in [the saved Archil comparison](checked-pair.md). The local replay checks the amounts only. It does not score citations or rerun either worker. For the earlier 82,265 and 3,260 submissions, open [the earlier YAML](earlier/sidework-experiment.yaml.example) with its own adjacent dataset.
 
+## Bring your own agent
+
+[Export a task and import a result](exchange.md) with the same local scorer. The example calculator needs only Python. The task omits the recorded answers. An imported result is labeled user-supplied.
+
 ## Try another task
 
 Open [customs.yml](customs.yml) beside [customs.jsonl](customs.jsonl) to compare daily and month-to-date gross deposits on two dates. All four saved answers match those fields. Gross deposits include some excise taxes. Those rows cannot establish net tariff revenue. [words.yaml](words.yaml) and [words.jsonl](words.jsonl) are a separate synthetic control with one match and one miss.

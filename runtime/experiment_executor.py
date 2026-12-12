@@ -39,10 +39,15 @@ def launch(home, run):
 
 def score(manifest, case, answer):
     spec = manifest["spec"]
-    require(digest(GRADER.read_bytes()) == manifest["hashes"]["grader"], "Scorer changed")
-    source = {k: v for k, v in case.items() if k != "saved_answers"}
+    if "exchange" in manifest:
+        from experiment_judge import version
+        grader, checksum = GRADER.with_name("experiment_judge.py"), version()
+    else:
+        grader, checksum = GRADER, digest(GRADER.read_bytes())
+    require(checksum == manifest["hashes"]["grader"], "Scorer changed")
+    source = {k: v for k, v in case.items() if k not in ("saved_answers", "returns")}
     data = encoded({"case": source, "answer": answer, "grader": spec["grader"]})
-    result = subprocess.run([sys.executable, "-I", "-B", str(GRADER)], input=data, env={},
+    result = subprocess.run([sys.executable, "-I", "-B", str(grader)], input=data, env={},
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
                             timeout=spec["compute"]["timeout_seconds"])
     return json.loads(result.stdout)
@@ -76,6 +81,10 @@ def run_local(home, manifest, cases, job):
                 move(db, job, "running")
                 save(manifest, run, output_name(job), data)
             move(db, job, "saved", output_hash=digest(data))
+            if "record" in output and output["record"]["status"] != "answered":
+                from experiment_records import REASONS
+                move(db, job, "failed", error=REASONS[output["record"]["status"]])
+                return
             move(db, job, "verifying")
             grade = score(manifest, case, answer)
             move(db, job, "complete", grade=grade)
