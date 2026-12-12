@@ -150,8 +150,21 @@ def leave_registration(app, library):
         os.write(fd, b'j')
         frame('› Treasury', 'Enter Compare the workers')
         (app / 'release').touch()
-        result = frame('Snake · Open app')
+        # The imported app and the recording must both be visible before we judge focus.
+        result = HELPERS['read_frame'](fd, 34, 18, lambda f: f.count('Snake · ') == 2)
         assert '› Treasury' in result and 'Enter Compare the workers' in result, result
+        folder = app / 'bad-app'
+        folder.mkdir()
+        (folder / 'sidework-app.json').write_text('PRIVATE_SAMPLE is not JSON')
+        os.write(fd, b'a')
+        frame('Add a prepared app')
+        os.write(fd, b'\x1b[200~' + os.fsencode(folder) + b'\x1b[201~')
+        HELPERS['read_frame'](fd, 34, 18, lambda f: '/bad-app' in ''.join(f.split()))
+        os.write(fd, b'\r')
+        error = frame('Check the JSON')
+        assert 'PRIVATE_SAMPLE' not in error
+        os.write(fd, b'\x1b')
+        frame('› Treasury')
     print('PASS · a local import that finishes after Escape leaves the new selection alone')
 
 
