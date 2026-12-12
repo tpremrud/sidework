@@ -470,6 +470,14 @@ os.execv(sys.executable, [sys.executable, *args])
         self.show(b"n", "Paste the path")
         (self.parent / "slow").write_text(str(seconds))
 
+    def test_failed_list_notice_clears_after_a_successful_return(self):
+        self.open_with_delayed_list(12)
+        self.show(b"\x1b", "Could not read saved runs.", "› Choose YAML")
+        self.show(b"\t", "Earthrise")
+        (self.parent / "slow").unlink()
+        restored = self.show(b"\t", "› Choose YAML", self.run[:6], "4 matched")
+        self.assertNotIn("Could not read saved runs.", restored)
+
     def test_failed_list_returns_to_the_visible_yaml_choice(self):
         self.open_with_delayed_list(12)
         path = self.data / "receipt.json"
@@ -591,6 +599,7 @@ if __name__ == "__main__":
                             ("test_selected_history_rechecks_only_the_original_run", False),
                             ("test_back_during_pending_inspection_releases_the_read", False),
                             ("test_read_stops_on_tab_and_quit", False),
+                            ("test_failed_list_notice_clears_after_a_successful_return", False),
                             ("test_failed_list_returns_to_the_visible_yaml_choice", False),
                             ("test_back_from_path_waits_for_a_fresh_selected_history_entry", False),
                             ("test_new_selection_hides_an_old_match_immediately", False),
