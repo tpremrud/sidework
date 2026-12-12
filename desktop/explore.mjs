@@ -173,7 +173,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const entries=[...all.values()].filter(a=>filter==='Dismissed'?a.dismissed:
     !a.dismissed && (filter==='Inbox'||(filter==='Saved'?a.saved:a.is_read)));
   const latest = state.briefs[0];
-  const delivery = useBriefDelivery({briefs: state.briefs, active, detail});
+  const loading = state === empty && !notice;
+  const delivery = useBriefDelivery({briefs: state === empty ? null : state.briefs, active, detail});
   const quietBrief = latest?.status === 'ready' && (latest.new_count ?? latest.count) === 0;
   const savedPreview = filter === 'Inbox' && quietBrief
     ? entries.find(item => item.saved && readingFor(item.url)) || entries.find(item => item.saved)
@@ -210,7 +211,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     else {if(!editing)setEditing('links'); setDraft(old=>((editing?old:'')+text).slice(0,340000));}
   },{isActive:active&&!detail});
   useInput((input,key)=>{
-    if(key.eventType==='release'||key.escape||key.tab||busy)return;
+    if(key.eventType==='release'||key.escape||key.tab||busy||loading)return;
     if(editing) {
       if(key.return) {
         const action=editing;
@@ -251,6 +252,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     else if(input==='d')change(()=>feedback(filter==='Dismissed'?'restore':'dismiss'));
   },{isActive:active&&!detail});
   if(!active)return null;
+  if (loading) return line('Loading reading list…', 'quiet');
   if (detail && selected) return h(Box, {width, height, flexDirection: 'column'},
     h(Reader, {key: selected.url, url: selected.url, articleRow: selected,
       savedAt: selected.first_seen ? selected.first_seen * 1000 : null,
@@ -276,7 +278,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(subscription)add('Next collection '+new Date(subscription.due*1000).toLocaleString(),'quiet');
   }else{
     add('Reading list · '+filter,'title');
-    for (const text of briefLines(state.briefs)) add(text, 'quiet');
+    const receipts = briefLines(state.briefs);
+    for (const text of receipts) add(text, 'quiet');
     if (!entries.length) {
       add(filter === 'Saved' ? 'No saved articles.' : 'No articles here yet.','quiet');
       add('Paste a link to start reading.','quiet');
@@ -285,12 +288,18 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       const reading = readingFor(item.url);
       const title = reading?.title || visibleText(item.title || linkTitle(item.url));
       const marks = [item.saved ? '★' : '', item.is_read ? '✓' : ''].filter(Boolean).join('');
-      pick((marks ? marks+' ' : '')+title,item.url===selected?.url);
-      if (item !== selected) continue;
+      const row = (marks ? marks+' ' : '')+title;
+      if (item !== selected) {
+        pick(row, false);
+        continue;
+      }
+      const [firstLine, nextLine, ...more] = wrapParagraph(row, width - 2);
+      pick(firstLine, true);
+      if (nextLine) add('  ' + nextLine + (more.length ? '…' : ''), 'selected');
       const availability = reading ? 'Ready to read' : 'Link only';
       const stage = item.is_read ? 'Read' : 'Unread';
       add(item.url === article.url ? 'Included sample · Readable' : availability+' · '+stage,'label');
-      if (reading?.summary) {
+      if (reading?.summary && (height >= 17 || receipts.length <= 2)) {
         add('Summary available','quiet');
         const [first, second, ...rest] = wrapParagraph(visibleText(reading.summary), Math.min(width,64));
         add(first,'quiet');
