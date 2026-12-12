@@ -155,6 +155,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     }).catch(() => {
       if (!stopped) {
         setHistory([]);
+        setSelected(null);
         setNotice('Could not read saved runs.');
       }
     });
