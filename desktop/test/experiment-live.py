@@ -26,6 +26,9 @@ if args[2:4] == ["experiment", "preview"]:
         result["availability"] = {"ready": True, "approval": "intercepted", "checkpoint": True}
     print(json.dumps(result))
 elif args[2:4] == ["experiment", "confirm"]:
+    if (Path.home() / "changed").exists():
+        print(json.dumps({"error": "Reservation changed. Review again."}), file=sys.stderr)
+        sys.exit(1)
     with (Path.home() / "submissions").open("a") as stream:
         print(json.dumps(args[4:]), file=stream)
     print(json.dumps({"error": "Intercepted in test"}), file=sys.stderr)
@@ -108,7 +111,14 @@ def walk(home, width, height):
         send(b"\x1b[27u\x1b[121u", "Enter Review live")
         unused()
         send(b"\r", "Run live on Archil")
-        send(b"\x1b[121u\x1b[121u", "Intercepted in test")
+        changed = home / "changed"
+        changed.touch()
+        send(b"y", "Inputs changed", "r Refresh preview")
+        changed.unlink()
+        send(b"r\x1b[13u\x1b[121u", "Enter Review live")
+        unused()
+        send(b"\r", "Run live on Archil")
+        send(b"\x1b[121u\x1b[121u", "Intercepted in test", "Choose YAML")
         time.sleep(0.2)
         calls = [json.loads(line) for line in submitted.read_text().splitlines()]
         assert len(calls) == 1 and calls[0][0] == str(plan) and calls[0][-2:] == ["--approve-live", "intercepted"]

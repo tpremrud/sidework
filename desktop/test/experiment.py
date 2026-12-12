@@ -130,6 +130,17 @@ exec python3 "$@"
         assert "Projects•" not in returned
         key(b"\t", None, receipt["id"][:6], "1,356")
         key(b"r", None, "Run locally")
+        yaml = path.read_text()
+        changed = yaml.replace("Check two saved refund answers", "Changed check").replace("max_parallel: 2", "max_parallel: 1")
+        path.write_text(changed)
+        stale = key(b"\r", "changed", "Inputs changed", "r Refresh preview")
+        assert "Run locally" not in stale
+        path.write_text("name: bad\n")
+        key(b"r", "invalid-reload", "Refresh preview", "Check")
+        path.write_text(changed)
+        key(b"r\x1b[13u", "refreshed", "Changed check", "Up to 1", "Run locally")
+        assert saved_runs() == 1
+        path.write_text(yaml)
         key(b"\x1b", None, "Choose YAML")
     assert list((inputs / "results").glob("*/receipt.json")) == files
     assert saved_runs() == 1

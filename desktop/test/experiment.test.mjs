@@ -179,3 +179,21 @@ test('hosted model preview discloses its own limit and cannot offer a run action
     assert.doesNotMatch(preview, /Run locally|Review live/);
   }
 });
+
+test('same-total misses and same-name runs stay distinguishable when narrow', () => {
+  const run = fixture(1);
+  run.manifest.display = {summary: 'amount', labels: {first: 'Base', second: 'Extra', amount: 'Total'}, scope: 'Numbers only.'};
+  const reference = {first: 1244, second: 112, amount: 1356};
+  for (const job of run.jobs) Object.assign(job, {reference, state: 'complete', passed: false,
+    answer: {first: 1254, second: 102, amount: 1356}});
+  for (const width of [30, 91]) {
+    const pair = screen(run, width, {page: 'pair'});
+    assert.match(pair, /1,244/);
+    assert.match(pair, /112/);
+    assert.match(pair, /1,254/);
+    const history = [run, {...run, id: 'fedcba987', submitted_at: '2026-12-12T08:01:55.100Z'}];
+    const view = screen(run, width, {page: 'home', history, selected: run.id});
+    assert.match(view, /\d{2}:\d{2}:36/);
+    assert.match(view, /\d{2}:\d{2}:55/);
+  }
+});

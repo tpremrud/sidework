@@ -186,6 +186,10 @@ function compare(add, run, index, width) {
   const reference = pair.find(job => job.reference)?.reference;
   add(item.case_id + ' · ' + item.units, 'title');
   if (reference) add('Reference · ' + display.labels[display.summary] + ' ' + shown(reference[display.summary]), 'accent');
+  if (reference && width < 82) {
+    const other = Object.entries(display.labels).filter(([key]) => key !== display.summary);
+    if (other.length) add(other.map(([key, title]) => title + ' ' + shown(reference[key])).join('   '), 'accent');
+  }
   if (reference && width >= 82) {
     add('');
     comparisonTable(add, display, pair, reference);
@@ -390,7 +394,8 @@ export function experimentView({page, history, selected, path, plan, run, index,
       for (const item of history) {
         const current = selected === item.id;
         add((current ? '› ' : '  ') + short(item.id) + '  ' + item.name, current ? 'selected' : 'normal', true);
-        add(origin(item) + ' · ' + label(item.status) + ' · ' + date(item.submitted_at).slice(0, -6), 'quiet');
+        const when = date(item.submitted_at).slice(0, -6) + ' ' + time(item.submitted_at).slice(0, 8);
+        add(origin(item) + ' · ' + label(item.status) + ' · ' + when, 'quiet');
         add(coverage(item));
       }
     }
@@ -404,6 +409,11 @@ export function experimentView({page, history, selected, path, plan, run, index,
     add('');
     add('Preview only · $0', 'quiet');
     hint('Enter Preview · Ctrl+U Clear');
+  } else if (page === 'stale') {
+    add('Inputs changed', 'title');
+    add('This preview is out of date. No new job was started.');
+    add('Refresh to check the files and reservation again.');
+    hint('r Refresh preview · Esc Back');
   } else if (page === 'preview') {
     previewLines(add, plan);
     if (plan.inference) hint('d Details · Esc Back');

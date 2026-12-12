@@ -51,7 +51,7 @@ The controller uses the existing SideWork library. Keep `SIDEWORK_DATA_DIR` unch
 
 Copy the pair into a new folder. Choose a short name, two distinct variant IDs and a local JSONL file. Supply one line per case and make the `saved_answers` keys match those IDs. Adjust the case count and maximum jobs together. The local runner accepts up to ten cases, two variants per case and at most four concurrent jobs. Relative paths stay inside the definition folder. YAML cannot install a runner, execute a script or initiate sign-in. Editing the dataset marks the result as custom data.
 
-To check a known success, change all three submitted fields for one answer to the recalculated values. Changing only the issued total leaves the grade at zero. A changed input after preview requires you to review the new bytes before confirming.
+To check a known success, change all three submitted fields for one answer to the recalculated values. Changing only the issued total leaves the grade at zero. If the definition changes after preview, press **r** to refresh and review the new settings before confirming. If the reply to a submission is missing, check saved runs before considering another launch.
 
 ## Preview a model comparison
 

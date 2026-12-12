@@ -110,7 +110,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     return () => { stopped = true; clearTimeout(timer); };
   }, [visibleRun, run?.finished_at, run?.status === 'damaged', onBadge]);
 
-  async function perform(message, task, success) {
+  async function perform(message, task, success, onError) {
     if (pending.current) return;
     const ticket = {message};
     pending.current = ticket;
@@ -122,11 +122,14 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     } catch (error) {
       if (ticket !== pending.current) return;
       const safe = visibleText(error.message);
+      let reason;
       try {
-        setNotice(visibleText(JSON.parse(safe).error) || 'Check the experiment runtime.');
+        reason = visibleText(JSON.parse(safe).error) || 'Check the experiment runtime.';
       } catch {
-        setNotice('Unable to read the experiment. Check the runtime.');
+        reason = 'Unable to read the experiment. Check the runtime.';
       }
+      if (onError) onError(reason);
+      else setNotice(reason);
     } finally {
       if (ticket === pending.current) {
         pending.current = null;
@@ -161,6 +164,15 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     }, record => {
       if (record.finished_at && !activeNow.current) onBadge(true);
       open(record);
+    }, reason => {
+      if (/^(Inputs|Reservation) changed\./.test(reason)) {
+        go('stale');
+        return;
+      }
+      // A launch may have succeeded even when the reply was lost.
+      setHistory(null);
+      go('home');
+      setNotice('Check saved runs. ' + reason);
     });
   }
 
@@ -236,7 +248,12 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       else if (selected && key.return) perform('Opening evidence…', () => command('show', selected), open);
       return;
     }
-    if (page === 'preview') {
+    if (page === 'stale') {
+      if (input === 'r') {
+        ignoreRestOfBatch();
+        preview(plan.reads[0]);
+      }
+    } else if (page === 'preview') {
       if (!plan.inference && plan.spec.compute.backend === 'local' && (key.return || /^\r{2,}$/.test(input))) confirm();
       if (plan.spec.compute.backend === 'archil-exec' && plan.availability?.ready && key.return) go('authorize');
       if (input === 'd') go('files');
