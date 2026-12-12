@@ -75,3 +75,23 @@ Produce **one UTF-8 JSON object** of at most 262,144 bytes. Compute the SHA-256 
 ## Check interoperability
 
 Run `cd runtime && python3 -B -m unittest -v test_experiment_exchange` with the desktop dependencies installed. It exercises the public commands, copies the calculator and task to an isolated folder, checks all bundled task shapes and tests stale inputs, copied IDs, duplicate fields, missing work and recovery.
+
+## Check a different rule on saved work
+
+```sh
+experiment preview-regrade RUN_ID
+experiment regrade RUN_ID --digest GRADE_DIGEST
+experiment show RUN_ID --grade RULE_ID
+experiment show RUN_ID
+```
+
+Substitute the digest and rule from the first command. The new grade is a separate file beside the original receipt. It binds the original receipt and each output hash to the versioned rule and evaluator. History keeps the original outcome. Reopening either view checks its evidence on this Mac and requires no API key. Missing work stays incomplete.
+
+| Original check | Second check |
+| --- | --- |
+| Three refund amounts | Issued total only |
+| Three refund amounts and daily citations | Three amounts only |
+| Daily and monthly deposits | Today only |
+| Whitespace-separated tokens | Tokens containing a letter or digit |
+
+For a quick sensitivity check, use a **new** assignment and the calculator. Before importing, change one component of an answer while leaving the correct issued total. Import the result once. The original check catches the inconsistent split. The total-only rule ignores it. The recorded June pair misses under either rule.

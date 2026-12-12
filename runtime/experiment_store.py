@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS experiments(
     cases TEXT NOT NULL, status TEXT NOT NULL, submitted_at TEXT NOT NULL,
     started_at TEXT, finished_at TEXT, canceled INTEGER DEFAULT 0,
     peak INTEGER DEFAULT 0, receipt TEXT);
+CREATE TABLE IF NOT EXISTS experiment_grades(
+    run TEXT NOT NULL, rule TEXT NOT NULL, checksum TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(run, rule));
 CREATE TABLE IF NOT EXISTS experiment_exports(
     id TEXT PRIMARY KEY, confirmation TEXT UNIQUE NOT NULL, plan TEXT NOT NULL, task TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS experiment_publications(run TEXT PRIMARY KEY);

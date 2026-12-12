@@ -243,3 +243,97 @@ class Exchange(unittest.TestCase):
             run = self.finished(self.submit(self.review(returned))["id"])
             self.assertEqual([j["record"]["status"] for j in run["jobs"]], ["declined", status])
             self.assertEqual((run["status"], run["graded"], run["passed"]), ("incomplete", 0, 0))
+
+    def test_linked_grade_checks_only_the_total_without_replacing_the_original(self):
+        self.export()
+        reply = self.returned()
+        reply["answers"][0]["output"]["checks"] = 0  # Correct issued amount, incorrect breakdown.
+        original = self.finished(self.submit(self.review(reply))["id"])
+        run, root = original["id"], self.exported.parent
+        self.assertEqual(original["passed"], 1)
+        self.path.unlink()
+        self.answers.unlink()
+        before = {p.name: (p.stat().st_ino, p.read_bytes()) for p in root.iterdir()}
+        preview = self.cli("preview-regrade", run)
+        self.assertEqual(preview["rule"], "refund-issued-v1")
+        self.assertFalse(preview["saved"])
+        self.assertEqual(set(before), {p.name for p in root.iterdir()})
+        request = ("regrade", run, "--digest", preview["digest"])
+        grade = self.cli(*request)
+        self.assertEqual((grade["graded"], grade["passed"], grade["model_calls"]), (2, 2, 0))
+        self.assertEqual(grade["grade"]["outputs"], [j["output_hash"] for j in original["jobs"]])
+        self.assertEqual(grade["grade"]["original"], hashlib.sha256(before["receipt.json"][1]).hexdigest())
+        self.assertEqual(grade["grade"]["original_passed"], 1)
+        self.assertEqual(self.cli("show", run), original)
+        self.assertEqual(self.cli("show", run, "--grade", preview["rule"]), grade)
+        self.assertTrue(self.cli("preview-regrade", run)["saved"])
+        self.assertEqual(self.cli(*request), grade)
+        self.assertEqual(self.cli("list")[0]["passed"], 1)
+        self.assertEqual(len(self.cli("list")), 1)
+        for name, (inode, raw) in before.items():
+            path = root / name
+            self.assertEqual((path.stat().st_ino, path.read_bytes()), (inode, raw))
+        linked = root / grade["grade"]["file"]
+        raw = linked.read_bytes()
+        linked.write_bytes(raw + b"\n")
+        self.cli("show", run, "--grade", preview["rule"], error="grade")
+        self.cli(*request, error="grade")
+        self.assertEqual(self.cli("show", run), original)
+        linked.write_bytes(raw)
+        path = root / "job-1-attempt-1.json"
+        path.write_bytes(before[path.name][1] + b"\n")
+        self.cli("show", run, "--grade", preview["rule"], error="original")
+        self.cli(*request, error="original")
+        path.write_bytes(before[path.name][1])
+        self.assertEqual(self.cli("show", run, "--grade", preview["rule"]), grade)
+
+    def test_citation_and_arithmetic_outcomes_stay_separate_on_a_saved_regrade(self):
+        self.path = self.folder / "refunds-luna.yaml"
+        self.export()
+        subprocess.run([sys.executable, "-I", "-B", str(self.folder / "answer.py"), self.exported, self.answers],
+                       env={"HOME": str(self.root)}, check=True, cwd=self.root, timeout=5)
+        reply = json.loads(self.answers.read_bytes())
+        first, second = [r["output"] for r in reply["answers"]]
+        first["evidence"][2] = first["evidence"][0]  # Daily value right, one row repeated.
+        second["numbers"]["issued"] += 10  # All six citations right, sum wrong.
+        original = self.finished(self.submit(self.review(reply))["id"])
+        run = original["id"]
+        self.assertEqual([(j["numbers_ok"], j["evidence_ok"], j["correct_cells"], j["passed"])
+                          for j in original["jobs"]], [(True, False, 5, False), (False, True, 6, False)])
+        review = self.cli("preview-regrade", run)
+        self.assertEqual((review["rule"], review["passed"]), ("refund-numbers-v1", 1))
+        self.cli("regrade", run, "--digest", "0" * 64, error="Review")
+        self.cli("show", run, "--grade", review["rule"], error="Save")
+        self.assertFalse(list(self.exported.parent.glob("grade-*.json")))
+        result = self.cli("regrade", run, "--digest", review["digest"])
+        self.assertEqual([j["passed"] for j in result["jobs"]], [True, False])
+        self.assertEqual(result["model_calls"], 0)
+        self.assertEqual(self.cli("show", run), original)
+
+    def test_regrading_partial_results_cannot_invent_coverage(self):
+        self.export()
+        data = self.returned()
+        data["answers"].pop()
+        run = self.finished(self.submit(self.review(data))["id"])["id"]
+        review = self.cli("preview-regrade", run)
+        result = self.cli("regrade", run, "--digest", review["digest"])
+        self.assertEqual((result["status"], result["graded"], result["total"]), ("incomplete", 1, 2))
+        self.assertNotIn("passed", result["jobs"][1])
+        self.assertIsNone(result["grade"]["scores"][1])
+
+    def test_offline_rule_on_the_original_recorded_data_does_not_run_another_job(self):
+        for file, rule in (("sidework-experiment.yaml.example", "refund-issued-v1"),
+                           ("words.yaml", "word-tokens-v1"), ("customs.yml", "customs-today-v1")):
+            with self.subTest(file=file):
+                self.path = self.folder / file
+                preview = self.cli("preview", self.path)
+                request = self.cli("confirm", self.path, "--digest", preview["digest"], "--key", uuid4().hex)
+                run = request["id"]
+                original = self.finished(run)
+                review = self.cli("preview-regrade", run)
+                self.assertEqual(review["rule"], rule)
+                changed = self.cli("regrade", run, "--digest", review["digest"])
+                self.assertEqual(changed["passed"], original["passed"])
+                self.assertEqual(changed["events"], original["events"])
+                self.assertEqual(changed["model_calls"], 0)
+                self.assertEqual(self.cli("show", run), original)

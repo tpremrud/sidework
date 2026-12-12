@@ -58,9 +58,15 @@ def command(argv, home):
     confirm.add_argument("--approve-live")
     confirm.add_argument("--queue-only", action="store_true")
     commands.add_parser("list")
+    commands.add_parser("preview-regrade", help="Compare a second local rule on saved answers").add_argument("id")
+    regrade = commands.add_parser("regrade", help="Save a linked local grade without relaunching jobs")
+    regrade.add_argument("id")
+    regrade.add_argument("--digest", required=True)
     for action in ("show", "work", "cancel", "resume"):
         sub = commands.add_parser(action)
         sub.add_argument("id")
+        if action == "show":
+            sub.add_argument("--grade", help="Open a saved linked rule by ID")
         if action == "resume":
             sub.add_argument("--if-current")
     args = parser.parse_args(argv)
@@ -85,6 +91,9 @@ def command(argv, home):
             return manifest
         if args.action == "list":
             return read_runs(home)
+        if args.action in ("preview-regrade", "regrade") or (args.action == "show" and args.grade is not None):
+            from experiment_regrade import linked
+            return linked(home, args.id, confirmed=getattr(args, "digest", None), rule=getattr(args, "grade", None))
         if args.action == "show":
             return read_runs(home, args.id)
         if args.action in ("cancel", "resume"):
