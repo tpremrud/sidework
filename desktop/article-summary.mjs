@@ -29,11 +29,11 @@ export function storedSummary(reading) {
     if (!file.isFile() || file.size > 8192) return;
     const data = JSON.parse(readFileSync(path, 'utf8'));
     if (data.source !== reading.url || data.algorithmHash !== algorithm || data.bodyHash !== reading.bodyHash
-        || data.method !== 'opening-and-closing' || !['Local', 'Archil'].includes(data.origin)
+        || data.method !== 'opening-and-closing' || data.origin !== 'Local'
         || !Array.isArray(data.extracts) || data.extracts.length !== 2) return;
     const [first, last] = data.extracts;
     if (!data.extracts.every(text => typeof text === 'string' && text.length)
-        || first.length + last.length > 400 || !reading.body[0].startsWith(first)
+        || first === last || [...first, ...last].length > 400 || !reading.body[0].startsWith(first)
         || !reading.body.at(-1).endsWith(last) || data.extractHash !== digest(first + '\n' + last)) return;
     return {summary: first + ' … ' + last, origin: data.origin};
   } catch {

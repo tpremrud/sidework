@@ -2,6 +2,8 @@
 import json
 from hashlib import sha256
 from pathlib import Path
+import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -50,3 +52,42 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run()['outcome'] == 'created'
     assert len(list(root.glob('*.summary.json'))) == 2
 print('PASS · missing, title only, changed body, wrong source, exact extract, cached, repair, changed worker')
+
+# Check both sides of the same cache with an authored article in a disposable build.
+with tempfile.TemporaryDirectory() as tmp:
+    fixture = runpy.run_path(str(WORKER.parent / 'test/reader-contents.py'))
+    app, _, digest = fixture['stage'](Path(tmp))
+    articles = Path(tmp) / 'articles'
+    articles.mkdir()
+    body = fixture['sample_body']()
+    (articles / (digest + '.json')).write_text(json.dumps(dict(url=fixture['URL'], body=body)))
+
+    def request():
+        return subprocess.run(['node', '--input-type=module', '-e', """
+            import {mutnovsky} from './desktop/article.mjs';
+            import {storedContents} from './desktop/article-store.mjs';
+            import {summarize} from './desktop/article-summary.mjs';
+            const reading = storedContents(mutnovsky.url);
+            if (reading.summary) throw new Error('Invalid cache shown');
+            const repaired = await summarize(reading);
+            if (repaired.origin !== 'Local') throw new Error('Wrong source');
+        """], cwd=app, env=dict(os.environ, SIDEWORK_DATA_DIR=tmp),
+            capture_output=True, text=True, timeout=8)
+
+    assert request().returncode == 0
+    [cached] = list(articles.glob('*.summary.json'))
+    valid = json.loads(cached.read_text())
+    long = [body[0], body[-1]]
+    assert len(long[0]) + len(long[1]) > 400
+    failures = []
+    for case, bad in [
+        ('foreign', dict(valid, origin='Archil')),
+        ('oversize', dict(valid, padding=' ' * 8192)),
+        ('too long', dict(valid, extracts=long, extractHash=sha256('\n'.join(long).encode()).hexdigest())),
+        ('malformed', dict(valid, extracts={s: 0 for s in valid['extracts']})),
+    ]:
+        cached.write_text(json.dumps(bad))
+        if request().returncode or json.loads(cached.read_text())['extracts'] != valid['extracts']:
+            failures.append(case)
+    assert not failures, failures
+print('PASS · foreign, oversized, long and malformed cached extracts rejected and repaired locally')

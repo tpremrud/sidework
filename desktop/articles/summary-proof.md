@@ -2,6 +2,8 @@
 
 Explore's **m** runs the [local worker](../article-summary.py). It extracts the opening and closing sentences and labels them as a local extract. This separate [Archil execution](https://docs.archil.com/compute/serverless-execution) tested whether a short-lived worker could save the same result for a different process to read. Opening an article never dispatches that cloud job.
 
+The measurements below refer to [the worker used for the live check](https://github.com/tpremrud/sidework/blob/715737e10c75894b95308e47b1bb108cbced4aa3/desktop/article-summary.py). A later local revision tightened cache validation and has a new digest. Explore accepts only local records. A network-disabled replay of the recorded article with worker `b73fd54d904911e70fd7c5b751bdc606e5fda603d110f424658e7d77730c43ec` produced the same two-sentence digest and the repeat left the file unchanged.
+
 ## Live measurement
 
 At 09:00 UTC on December 12, 2026, five default calls used one temporary directory on an existing test Disk. Each completed with HTTP 200 and exit code 0. The column for response bytes measures HTTP bodies before parsing, excluding headers.

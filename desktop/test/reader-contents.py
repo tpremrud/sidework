@@ -41,6 +41,11 @@ syncBuiltinESMExports();
 """
 
 
+def sample_body():
+    return [f'The mountain has a summit numbered {i}. ' +
+            'Snow on the ridge reflects sunlight. ' * 5 + f'End of paragraph {i}.' for i in range(1, 6)]
+
+
 def stage(directory, receipt=None):
     target = directory / 'app'
     folder = target / 'desktop'
@@ -55,8 +60,7 @@ def stage(directory, receipt=None):
     if receipt:
         return target, receipt.read_bytes(), META['bodyHash']
     # The temporary build accepts our own five paragraphs. Production keeps its reviewed digest.
-    body = [f'The mountain has a summit numbered {i}. ' +
-            'Snow on the ridge reflects sunlight. ' * 5 + f'End of paragraph {i}.' for i in range(1, 6)]
+    body = sample_body()
     digest = sha256('\n\n'.join(body).encode()).hexdigest()
     (folder / 'articles/mutnovsky.json').write_text(json.dumps(dict(META, bodyHash=digest)))
     text = '\n\n'.join([f'# Mutnovsky Volcano - NASA Science\nURL: {URL}\nAuthor: NASA Earth Observatory',

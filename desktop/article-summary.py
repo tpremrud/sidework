@@ -10,9 +10,9 @@ import sys
 import tempfile
 
 
-def read_record(path):
+def read_record(path, limit):
     metadata = path.lstat()
-    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 32768:
+    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > limit:
         raise ValueError("Unavailable article record")
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -31,26 +31,28 @@ def produce(root, url, version, algorithm, origin):
         raise ValueError("Invalid article version")
     if not re.fullmatch(r"[0-9a-f]{64}", algorithm):
         raise ValueError("Invalid worker version")
-    record = read_record(root / (version + ".json"))
+    record = read_record(root / (version + ".json"), 32_768)
     body = record.get("body")
     if (record.get("url") != url or not isinstance(body, list) or len(body) < 2
             or sha256("\n\n".join(body).encode()).hexdigest() != version):
         raise ValueError("No matching body")
     target = root / f"{version}.{algorithm}.summary.json"
-    identity = dict(source=url, bodyHash=version, algorithmHash=algorithm, method="opening-and-closing")
+    identity = dict(source=url, bodyHash=version, algorithmHash=algorithm, method="opening-and-closing", origin=origin)
     try:
-        saved = read_record(target)
+        saved = read_record(target, 8192)
         first, last = saved["extracts"]
         if (all(saved.get(key) == value for key, value in identity.items())
-                and saved["origin"] in ("Local", "Archil")
-                and first and last and body[0].startswith(first) and body[-1].endswith(last)
+                and isinstance(saved["extracts"], list)
+                and all(isinstance(s, str) and s for s in (first, last))
+                and first != last and len(first) + len(last) <= 400
+                and body[0].startswith(first) and body[-1].endswith(last)
                 and saved["extractHash"] == sha256((first + "\n" + last).encode()).hexdigest()):
             return {"outcome": "cached", "extractHash": saved["extractHash"]}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         pass
     excerpts = extract(body)
     checksum = sha256("\n".join(excerpts).encode()).hexdigest()
-    result = dict(identity, origin=origin, extracts=excerpts, extractHash=checksum,
+    result = dict(identity, extracts=excerpts, extractHash=checksum,
                   createdAt=datetime.now(timezone.utc).isoformat())
     temp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=root, delete=False)
     try:
