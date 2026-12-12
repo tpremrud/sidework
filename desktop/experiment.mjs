@@ -15,6 +15,7 @@ const styles = {
 };
 const command = (...args) => runtime(['experiment', ...args]);
 const evidencePages = new Set(['grid', 'pair', 'details', 'source', 'attempts']);
+const listFailure = 'Could not read saved runs.';
 const example = join(root, 'examples/experiments/sidework-experiment.yaml.example');
 const token = () => randomUUID().replaceAll('-', '');
 
@@ -151,12 +152,13 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     readEvidence().then(items => {
       if (stopped || !activeNow.current) return;
       setHistory(items);
+      setNotice(current => current === listFailure ? '' : current);
       setSelected(id => items.some(r => r.id === id) ? id : null);
     }).catch(() => {
       if (!stopped) {
         setHistory([]);
         setSelected(null);
-        setNotice('Could not read saved runs.');
+        setNotice(listFailure);
       }
     });
     return () => { stopped = true; };
