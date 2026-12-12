@@ -41,7 +41,10 @@ def check_return(library, width, height):
     with PTY['terminal'](ROOT, library, width, height) as fd:
         press(b'', 'Projects')
         press(b'\t', 'Earthrise')
-        press(b'\r', 'SIDEWORK SUMMARY')
+        opening = page(press(b'\r', 'SIDEWORK SUMMARY'))
+        press(b'\t\x1b[B', 'Daily project brief')
+        after_burst = page(press(b'\t', 'o original'))
+        assert after_burst == opening, (opening, after_burst)
         at_end = page(press(b'\x1b[F', 'under the clouds'))
         assert 'ORIGINAL' in ''.join(at_end)
         press(b'\t', 'Daily project brief')

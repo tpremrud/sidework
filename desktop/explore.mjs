@@ -1,5 +1,5 @@
 import {existsSync} from 'node:fs';
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Box, Text, useInput, useIsScreenReaderEnabled, usePaste, useStdout} from 'ink';
 import {article, earthrise, readingFor} from './article.mjs';
 import {ArticleImage, supportsGraphics} from './graphics.mjs';
@@ -38,6 +38,18 @@ function readShelf() {
 
 function line(text, kind, key) {
   return h(Text, {key, wrap: 'truncate-end', ...style[kind]}, text || ' ');
+}
+
+// Ink may deliver several keys before React commits a tab switch.
+function usePaneInput(active, canSwitch, onKey) {
+  const leaving = useRef(false);
+  useLayoutEffect(() => { leaving.current = false; }, [active, canSwitch]);
+  useInput((input, key) => {
+    if (key.eventType === 'release') return;
+    if (key.tab && canSwitch) leaving.current = true;
+    if (leaving.current || key.tab || key.escape) return;
+    onKey(input, key);
+  }, {isActive: active});
 }
 
 function Reader({active, articleRow, delivery, width, height, top, left}) {
@@ -98,13 +110,14 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
   const visible = Math.max(1, height - 1);
   const last = Math.max(0, lines.length - visible);
   const start = Math.min(resumeLine(lines, position), last);
-  useInput((input, key) => {
-    if (key.ctrl || key.meta || key.eventType === 'release') return;
+  usePaneInput(active, true, (input, key) => {
+    if (key.ctrl || key.meta) return;
     const step = key.downArrow || input === 'j' ? 1 : key.upArrow || input === 'k' ? -1 : 0;
     const delta = key.pageDown ? visible : key.pageUp ? -visible : step;
     if (delta || key.home || key.end) {
       const from = Math.min(resumeLine(lines, cursor.current), last);
       const next = key.home ? 0 : key.end ? last : Math.max(0, Math.min(last, from + delta));
+      if (next === from && delta) return;
       const {block, offset} = lines[next];
       cursor.current = {block, offset};
       setPosition(cursor.current);
@@ -118,7 +131,7 @@ function Reader({active, articleRow, delivery, width, height, top, left}) {
     if (input === 'o') {
       openOriginal(original).then(() => setOpenNote('Opened original.'), () => setOpenNote('Could not open original. Use the link above.'));
     }
-  }, {isActive: active});
+  });
   if (!active) return null;
   const screen = [];
   const imageStart = Math.max(start, imageRow ?? 0);
@@ -235,8 +248,8 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(editing==='topic')setDraft(old=>(old+text).slice(0,120));
     else {if(!editing)setEditing('links'); setDraft(old=>((editing?old:'')+text).slice(0,340000));}
   },{isActive:active&&!detail});
-  useInput((input,key)=>{
-    if(key.eventType==='release'||key.escape||key.tab||busy||state===empty)return;
+  usePaneInput(active && !detail, !editing, (input,key)=>{
+    if(busy||state===empty)return;
     if(editing) {
       if(key.return) {
         const action=editing;
@@ -280,7 +293,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     }
     else if(input==='s')change(()=>feedback('save'));
     else if(input==='d')change(()=>feedback(filter==='Dismissed'?'restore':'dismiss'));
-  },{isActive:active&&!detail});
+  });
   if(detail&&opened)return h(Reader,{key:opened.url,active,articleRow:opened,delivery,width,height,top,left});
   if(!active)return null;
   if(state===empty)return line('Loading reading list…','quiet');
