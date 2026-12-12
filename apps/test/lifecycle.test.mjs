@@ -9,7 +9,7 @@ import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {registerApp} from '../registry.mjs';
 
-async function counter(t) {
+async function counter(t, sharedLibrary) {
   const tmp = await realpath(await mkdtemp(join(tmpdir(), 'sidework-preview-')));
   const launched = new Set();
   t.after(async () => {
@@ -31,8 +31,8 @@ async function counter(t) {
     files: ['server.mjs'], saveFile: 'save.txt',
   }));
   const oldLibrary = process.env.SIDEWORK_DATA_DIR;
-  process.env.SIDEWORK_DATA_DIR = join(tmp, 'library');
-  t.after(() => {
+  process.env.SIDEWORK_DATA_DIR = sharedLibrary || join(tmp, 'library');
+  if (!sharedLibrary) t.after(() => {
     if (oldLibrary === undefined) delete process.env.SIDEWORK_DATA_DIR;
     else process.env.SIDEWORK_DATA_DIR = oldLibrary;
   });
@@ -62,7 +62,7 @@ async function counter(t) {
     assert.equal(await call.ended, 1);
     assert.equal((await state()).status, 'error');
   }
-  return {root, tmp, dir: app.dir, invoke, address, state, toggle, operations, rejectOpen};
+  return {root, tmp, library: env.SIDEWORK_DATA_DIR, dir: app.dir, invoke, address, state, toggle, operations, rejectOpen};
 }
 
 test('reuse a running preview, stop it, and resume the saved app in another process', {timeout: 30_000}, async t => {
@@ -469,4 +469,38 @@ test('Open cannot reuse a live tunnel after Stop was accepted', {timeout: 15_000
   await invoke('stop').ended;
   assert.equal(await later.ended, 0);
   assert.equal((await operations()).filter(op => op === 'create').length, 1);
+});
+
+test('switching between two pending apps reuses the first launch when returning', {timeout: 15_000}, async t => {
+  const a = await counter(t);
+  const b = await counter(t, a.library);
+  async function pending(app) {
+    await app.toggle('hold-read');
+    const call = app.invoke('open');
+    while (!(await app.operations().catch(() => [])).includes('reading')) await delay(20);
+    return call;
+  }
+
+  const first = await pending(a);
+  const second = await pending(b);
+  const again = a.invoke('open');
+  await b.toggle('hold-read', false);
+  const bUrl = await b.address(second);
+  await a.toggle('hold-read', false);
+  const aUrl = await a.address(first);
+  assert.equal(await a.address(again), aUrl);
+  assert.equal(await again.ended, 0);
+  assert.notEqual(aUrl, bUrl);
+  assert.notEqual((await a.state()).owner, (await b.state()).owner);
+  assert.equal(await (await fetch(aUrl, {method: 'POST'})).text(), '1');
+  assert.equal(await (await fetch(bUrl)).text(), '0');
+  await a.invoke('stop').ended;
+  assert.equal(await first.ended, 0);
+  assert.equal(await (await fetch(bUrl, {method: 'POST'})).text(), '1');
+  await b.invoke('stop').ended;
+  assert.equal(await second.ended, 0);
+  for (const app of [a, b]) {
+    assert.deepEqual(await app.operations(), ['mkdir', 'create', 'reading', 'run', 'stop']);
+    assert.equal((await app.state()).status, 'stopped');
+  }
 });
