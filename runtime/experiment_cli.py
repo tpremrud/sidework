@@ -40,6 +40,9 @@ def command(argv, home):
     parser = argparse.ArgumentParser(prog="sidework.py experiment")
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("preview").add_argument("path")
+    packets = commands.add_parser("requests", help="Inspect exact proposed Responses request bodies offline")
+    packets.add_argument("path")
+    packets.add_argument("--digest", required=True)
     send = commands.add_parser("export", help="Save a data-only assignment without starting a job")
     send.add_argument("path")
     send.add_argument("--digest", required=True)
@@ -71,6 +74,11 @@ def command(argv, home):
             sub.add_argument("--if-current")
     args = parser.parse_args(argv)
     try:
+        if args.action == "requests":
+            from experiment_responses import inspect_packets
+            manifest, cases = plan(args.path)
+            require(args.digest == manifest["digest"], "Inputs changed. Review the preview again.")
+            return inspect_packets(manifest, cases)
         if args.action == "export":
             from experiment_exchange import export
             return export(home, args.path, args.digest, args.key)
