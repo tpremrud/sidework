@@ -55,6 +55,10 @@ export function readEvents(value, timeKey) {
   return {events, invalidEvents:events.length !== value.length};
 }
 
+function withHistory(app) {
+  return {...app, ...readEvents(app.events, 'time')};
+}
+
 export function useAppPreviews(active, viewingId, setNotice) {
   const [apps, setApps] = useState([]);
   const [registryLoaded, setRegistryLoaded] = useState(false);
@@ -86,7 +90,7 @@ export function useAppPreviews(active, viewingId, setNotice) {
         let skipped = 0;
         const listed = await listApps(count => { skipped = count; });
         if (alive) {
-          setApps(listed.map(app => ({...app, ...readEvents(app.events, 'time')})));
+          setApps(listed.map(withHistory));
           setRegistryError(skipped ? skipped + ' app registration' + (skipped === 1 ? '' : 's') + ' could not be read.' : '');
         }
       } catch {
@@ -144,7 +148,7 @@ export function useAppPreviews(active, viewingId, setNotice) {
 
   async function addApp(folder) {
     const app = await registerApp(folder);
-    setApps((await listApps()).map(item => ({...item, ...readEvents(item.events, 'time')})));
+    setApps((await listApps()).map(withHistory));
     return app;
   }
 

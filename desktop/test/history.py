@@ -143,6 +143,39 @@ def damaged_files(home):
         see("› Garden")
 
 
+def damaged_events(home, width, height):
+    app, library, _ = fixture(home, False)
+    state = next((library / "apps").glob("*/state.json"))
+    data = json.loads(state.read_text())
+    event = data["events"][0]
+    data["events"] = [event] * 15 + [
+        None, dict(event, phase="Saved file restored", detail="PRIVATE_RESTORE"),
+        dict(event, phase="Private preview opened", detail="End of log"),
+    ]
+    state.write_text(json.dumps(data))
+    with terminal(app, library, width, height) as fd:
+        def see(word):
+            frame = read_frame(fd, width, height, lambda f: word in f)
+            assert not any(text in frame for text in (
+                "Saved file restored", "PRIVATE_RESTORE", "Same save", "No sandbox events")), frame
+            return frame
+
+        see("› Garden")
+        os.write(fd, b"l")
+        see("Invalid event")
+        os.write(fd, b"\x1b[F")
+        assert "Restore not verified" in see("End of log")
+        os.write(fd, b"\x1b[H")
+        see("Invalid event")
+        os.write(fd, b"\x1b")
+        see("› Garden")
+        state.write_text(json.dumps(dict(data, events=None)))
+        os.write(fd, b"l")
+        read_frame(fd, width, height, lambda f: "Invalid event" in f and "Fixture ready" not in f
+                   and "No sandbox events" not in f)
+        print(f"PASS {width}×{height} · damaged and null logs withhold the restore verdict")
+
+
 def chat_link(home, width, height):
     app, library, binding = fixture(home, True)
     tools, calls = home / "bin", library / "calls"
@@ -363,6 +396,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         fast_switch(Path(directory))
     for size in [(34, 18), (95, 28)]:
+        with tempfile.TemporaryDirectory() as directory:
+            damaged_events(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:
             chat_link(Path(directory), *size)
         with tempfile.TemporaryDirectory() as directory:

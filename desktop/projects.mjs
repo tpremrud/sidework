@@ -450,7 +450,7 @@ export function Projects(props) {
           (row.snapshot && value.snapshot !== row.snapshot)) {
         value={id:row.id,status:'unavailable',error:'This attempt’s saved evidence is unavailable.'};
       }
-      setOpenedRun({...value, ...readEvents(value.events ?? [], 'at'),
+      setOpenedRun({...value, ...readEvents(value.events === undefined ? [] : value.events, 'at'),
         listedAttempt:row.attempt, listedStatus:row.status});
     }
     runtime(['show',row.id]).then(present)
@@ -843,8 +843,11 @@ export function Projects(props) {
       add('Run history', 'label');
       if (!app?.events.length && !app?.invalidEvents) add('No sandbox events recorded yet.');
       for (const event of app?.events || []) {
-        add(event.phase + ' · ' + new Date(event.time).toLocaleTimeString(), 'label');
-        if (event.detail) add(event.detail);
+        // Only the recovery renderer can establish a match across a complete sequence.
+        const unverified = event.phase === 'Saved file restored';
+        const phase = unverified ? 'Restore not verified' : event.phase;
+        add(phase + ' · ' + new Date(event.time).toLocaleTimeString(), 'label');
+        if (!unverified && event.detail) add(event.detail);
       }
     } else if (app) {
       const status = {ready: 'Ready to open', starting: 'Starting sandbox…', running: 'Private preview running',
