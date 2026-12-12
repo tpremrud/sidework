@@ -1,8 +1,8 @@
 import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
-import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput, usePaste, useStdout} from 'ink';
-import {root, runtime, visibleText} from './job-client.mjs';
+import {pythonJob, root, runtime, visibleText} from './job-client.mjs';
 import {canResume, experimentView, reviewLiveResume} from './experiment-view.mjs';
 
 export {experimentResult} from './experiment-view.mjs';
@@ -18,19 +18,25 @@ const evidencePages = new Set(['grid', 'pair', 'details', 'source', 'attempts'])
 const example = join(root, 'examples/experiments/sidework-experiment.yaml.example');
 const token = () => randomUUID().replaceAll('-', '');
 
-// A late response may describe bytes that have since changed. Never display an expired read.
-async function readEvidence(id) {
-  let timer;
-  try {
-    const deadline = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error('Evidence check expired')), 2500);
-    });
-    const data = await Promise.race([id ? command('show', id) : command('list'), deadline]);
-    if (id && data.id !== id) throw new Error('Unexpected run');
-    return data;
-  } finally {
-    clearTimeout(timer);
-  }
+// Cancel only a saved-evidence read. The active controller, submissions and ordinary jobs keep their own lifetimes.
+function useEvidenceReader(active, page, selected) {
+  const reader = useRef(null);
+  useLayoutEffect(() => () => reader.current?.abort(), [active, page, selected]);
+  return useCallback(async id => {
+    reader.current?.abort();
+    const request = new AbortController();
+    reader.current = request;
+    try {
+      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(2500)]);
+      const args = id ? ['experiment', 'show', id] : ['experiment', 'list'];
+      const data = await pythonJob('runtime/sidework.py', args, '', signal);
+      signal.throwIfAborted();
+      if (id && data.id !== id) throw new Error('Unexpected run');
+      return data;
+    } finally {
+      if (reader.current === request) reader.current = null;
+    }
+  }, []);
 }
 
 export function experimentHelp() {
@@ -51,6 +57,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const [requestedPage, setPage] = useState('home');
   const [history, setHistory] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [checkingSelection, setCheckingSelection] = useState(false);
   const [path, setPath] = useState('');
   const [plan, setPlan] = useState(null);
   const [run, setRun] = useState(null);
@@ -78,6 +85,8 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const page = active && rechecking && visibleRun ? 'checking'
     : run?.status === 'damaged' || stalePrompt ? 'grid' : requestedPage;
 
+  const readEvidence = useEvidenceReader(active, page, selected);
+
   function ignoreRestOfBatch() {
     leaving.current = true;
     queueMicrotask(() => { leaving.current = !activeNow.current; });
@@ -89,6 +98,11 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     reviewed.current = next === 'authorize' ? plan?.key : next === 'restart' ? run?.cursor : null;
     // An explicit inspection must read again, even when a periodic read is in flight.
     if (run?.finished_at && evidencePages.has(page) && evidencePages.has(next)) setRechecking(true);
+    if (next === 'home') {
+      setRun(null);
+      setHistory(null);
+    }
+    setCheckingSelection(false);
     setPage(next);
     setScroll(0);
     setNotice('');
@@ -125,6 +139,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
         setBusy('');
       }
       setHistory(null);
+      setCheckingSelection(false);
       setRechecking(true);
       setPage(page => page === 'authorize' ? 'preview' : ['restart', 'cancel'].includes(page) ? 'grid' : page);
     }
@@ -144,7 +159,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       }
     });
     return () => { stopped = true; };
-  }, [page, active]);
+  }, [page, active, readEvidence]);
 
   useEffect(() => {
     if (!active || !rechecking) return;
@@ -165,7 +180,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       if (!stopped && activeNow.current) setRechecking(false);
     });
     return () => { stopped = true; };
-  }, [active, rechecking, visibleRun]);
+  }, [active, rechecking, visibleRun, readEvidence]);
 
   useEffect(() => {
     if (!visibleRun || run.finished_at || run.status === 'damaged' || (active && rechecking)) return;
@@ -205,6 +220,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       stopped = true;
       clearTimeout(timer);
       if (readingHistory) {
+        setCheckingSelection(false);
         setHistory(items => items?.map(item => item === watched
           ? {...item, status: 'damaged', graded: 0, passed: 0} : item));
       } else {
@@ -219,14 +235,16 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
           withhold();
           return;
         }
-        timer = setTimeout(verify, 1500);
+        if (checkingSelection) setCheckingSelection(false);
+        else timer = setTimeout(verify, 1500);
       } catch {
         withhold();
       }
     }
-    timer = setTimeout(verify, 1500);
+    if (checkingSelection) verify();
+    else timer = setTimeout(verify, 1500);
     return () => { stopped = true; clearTimeout(timer); };
-  }, [active, busy, rechecking, watched, readingHistory]);
+  }, [active, busy, rechecking, watched, readingHistory, checkingSelection, readEvidence]);
 
   async function perform(message, task, success, onError, {canLeave = true} = {}) {
     if (pending.current) return;
@@ -288,7 +306,6 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
         return;
       }
       // A launch may have succeeded even when the reply was lost.
-      setHistory(null);
       go('home');
       setNotice('Check saved runs. ' + reason);
     }, {canLeave: false});
@@ -308,10 +325,6 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     pending.current = null;
     setBusy('');
     if (page === 'home') return onClose();
-    if (page === 'grid' || page === 'checking') {
-      setRun(null);
-      setHistory(null);
-    }
     const destination = {authorize: 'preview', files: 'preview', details: 'grid', cancel: 'grid', restart: 'grid', pair: 'grid', attempts: 'pair', source: 'pair'};
     go(destination[page] || 'home');
   }
@@ -327,7 +340,8 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   }
 
   const opening = page === 'home' && selected && busy;
-  const view = experimentView({page: opening ? 'checking' : page, history, selected, path, plan, run, index, width, height, scroll, notice, busy, resized});
+  const view = experimentView({page: opening ? 'checking' : page, history, selected, checkingSelection,
+    path, plan, run, index, width, height, scroll, notice, busy: opening ? '' : busy, resized});
   usePaste(paste, {isActive: active});
 
   useInput((input, key) => {
@@ -370,7 +384,12 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       if (delta) {
         ignoreRestOfBatch();
         const ids = [null, ...history.map(r => r.id)];
-        setSelected(ids[Math.min(ids.length - 1, Math.max(0, ids.indexOf(selected) + delta))]);
+        const next = ids[Math.min(ids.length - 1, Math.max(0, ids.indexOf(selected) + delta))];
+        if (next !== selected) {
+          const item = history.find(row => row.id === next);
+          setCheckingSelection(Boolean(item?.finished_at && item.status !== 'damaged'));
+          setSelected(next);
+        }
       } else if (input === 'n' || (!selected && key.return)) {
         setPath('');
         go('path');

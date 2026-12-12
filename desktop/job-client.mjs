@@ -8,10 +8,10 @@ export const root = fileURLToPath(new URL('..', import.meta.url));
 export function dataRoot() {
   return process.env.SIDEWORK_DATA_DIR || join(process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'sidework');
 }
-export function pythonJob(file, args = [], input = '') {
+export function pythonJob(file, args = [], input = '', signal) {
   return new Promise((resolve, reject) => {
     const child = execFile(process.env.SIDEWORK_PYTHON || 'python3', ['-B',join(root,file),...args],
-      {timeout:150_000, maxBuffer:8*1024*1024}, (error, stdout, stderr) => {
+      {timeout:150_000, maxBuffer:8*1024*1024, ...(signal ? {signal, killSignal: 'SIGKILL'} : {})}, (error, stdout, stderr) => {
         let result;
         try { result = JSON.parse(stdout); } catch { /* A process error may have only stderr. */ }
         if (error || result === undefined) {

@@ -433,7 +433,7 @@ function attempts(add, run, index) {
   }
 }
 
-export function experimentView({page, history, selected, path, plan, run, index, width, height, scroll, notice, busy, resized}) {
+export function experimentView({page, history, selected, checkingSelection, path, plan, run, index, width, height, scroll, notice, busy, resized}) {
   const lines = [];
   const actions = [];
   function add(text, role = 'normal', clip = false) {
@@ -457,10 +457,11 @@ export function experimentView({page, history, selected, path, plan, run, index,
       for (const item of history) {
         const current = selected === item.id;
         add(item.name, current ? 'title' : 'normal', true);
-        add(coverage(item), current ? 'accent' : 'normal');
+        const checking = current && checkingSelection;
+        add(checking ? 'Checking saved evidence…' : coverage(item), current ? 'accent' : 'normal');
         const when = date(item.submitted_at).slice(0, -6) + ' ' + time(item.submitted_at).slice(0, 8);
         add((current ? '› ' : '  ') + short(item.id) + '  ' + when, current ? 'selected' : 'quiet', true);
-        add(origin(item) + ' · ' + label(item.status), 'quiet', true);
+        add(origin(item) + ' · ' + label(checking ? 'checking' : item.status), 'quiet', true);
       }
     }
     if (history.length) hint('↑↓ Select a saved run');

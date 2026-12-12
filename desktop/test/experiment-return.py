@@ -73,7 +73,8 @@ class Recovery(unittest.TestCase):
 
         with patch("subprocess.Popen", side_effect=watch):
             self.fd = terminal.__enter__()
-        self.addCleanup(terminal.__exit__, None, None, None)
+        self.close_pane = lambda: terminal.__exit__(None, None, None)
+        self.addCleanup(self.close_pane)
         self.show(None, "› Snake")
         for _ in range(3):
             self.show(b"j", "› ")
@@ -340,9 +341,9 @@ args = sys.argv[1:]
 if args[2:3] == ["experiment"]:
     with (home / "calls").open("a") as stream:
         print(args[3], file=stream)
-    if args[3] == "show" and (home / "calls").read_text().splitlines().count("show") == 2:
+    if args[3] == "show" and (home / "armed").exists() and not (home / "checked").exists():
         previous = subprocess.check_output([sys.executable, *args])
-        (home / "checked").touch()
+        (home / "checked").write_text(str(os.getpid()))
         for _ in range(160):
             if (home / "release").exists():
                 break
@@ -354,6 +355,7 @@ os.execv(sys.executable, [sys.executable, *args])
         wrapper.chmod(0o700)
         with patch.object(sys, "executable", str(wrapper)):
             self.open_run(self.width, self.height)
+        (self.parent / "armed").touch()
         if inspect:
             os.write(self.fd, b"\r")
         for _ in range(100):
@@ -366,13 +368,11 @@ os.execv(sys.executable, [sys.executable, *args])
 
     def test_late_explicit_read_cannot_display_an_expired_match(self):
         path, original = self.delay_second_read(inspect=True)
-        time.sleep(2.8)
+        self.addCleanup((self.parent / "release").touch)
+        raw = self.drain(2.8)
+        self.assert_reader_stopped()
         (self.parent / "release").touch()
-        raw = bytearray()
-        deadline = time.monotonic() + 0.6
-        while time.monotonic() < deadline:
-            if select.select([self.fd], [], [], 0.05)[0]:
-                raw.extend(os.read(self.fd, 65536))
+        raw.extend(self.drain(0.3))
         self.assertNotIn(b"Match", raw)
         self.assertIn(b"Evidence unavailable", raw)
         path.write_bytes(original)
@@ -381,7 +381,9 @@ os.execv(sys.executable, [sys.executable, *args])
 
     def test_late_read_cannot_revive_a_damaged_pair_or_poll_in_explore(self):
         path, original = self.delay_second_read()
+        self.addCleanup((self.parent / "release").touch)
         self.show(b"\r", "Evidence unavailable")
+        self.assert_reader_stopped()
         (self.parent / "release").touch()
         time.sleep(0.3)
         path.write_bytes(original)
@@ -395,6 +397,109 @@ os.execv(sys.executable, [sys.executable, *args])
         self.show(b"\t", "a Attempts", "· Match")
         self.assertEqual(calls.read_text().splitlines(), prior + ["show"])
         self.assertEqual(read_runs(self.home, self.run), json.loads(original))
+
+    def drain(self, seconds):
+        # Keep the PTY writable so Ink can finish rendering and process cancellation.
+        raw = bytearray()
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if select.select([self.fd], [], [], 0.03)[0]:
+                try:
+                    data = os.read(self.fd, 65536)
+                except OSError:
+                    break
+                if not data:
+                    break
+                raw.extend(data)
+        return raw
+
+    def assert_reader_stopped(self):
+        pid = int((self.parent / "checked").read_text())
+        for _ in range(30):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.02)
+        self.fail("A finished-record read is still blocking exit")
+
+    def test_back_during_pending_inspection_releases_the_read(self):
+        path, original = self.delay_second_read(inspect=True)
+        self.addCleanup((self.parent / "release").touch)
+        self.show(b"\x1b", "Saved runs", "Local · Damaged")
+        self.assert_reader_stopped()
+        path.write_bytes(original)
+        self.show(b"\r", self.run[:6], "4 matched", "Inspect pair")
+
+    def test_read_stops_on_tab_and_quit(self):
+        path, original = self.delay_second_read()
+        self.addCleanup((self.parent / "release").touch)
+        self.show(b"\t", "Earthrise")
+        self.assert_reader_stopped()
+        path.write_bytes(original)
+        (self.parent / "checked").unlink()
+        os.write(self.fd, b"\t")
+        for _ in range(100):
+            if (self.parent / "checked").exists():
+                break
+            time.sleep(0.03)
+        self.assertTrue((self.parent / "checked").exists())
+        start = time.monotonic()
+        self.close_pane()  # The terminal helper presses q and drains the PTY through exit.
+        self.assertLess(time.monotonic() - start, 1.15)
+        self.assert_reader_stopped()
+        self.assertEqual(self.child.returncode, 0)
+        self.assertEqual(read_runs(self.home, self.run), json.loads(original))
+
+    def test_back_from_path_waits_for_a_fresh_selected_history_entry(self):
+        work(self.home, self.run)
+        wrapper = self.parent / "slow-list"
+        wrapper.write_text("""#!/usr/bin/env python3
+from pathlib import Path
+import os, sys, time
+args = sys.argv[1:]
+if args[2:4] == ["experiment", "list"] and (Path.home() / "slow").exists():
+    time.sleep(0.4)
+os.execv(sys.executable, [sys.executable, *args])
+""")
+        wrapper.chmod(0o700)
+        with patch.object(sys, "executable", str(wrapper)):
+            self.open_run(self.width, self.height)
+        self.show(b"\x1b", "› " + self.run[:6], "4 matched")
+        self.show(b"n", "Paste the path")
+        path = self.data / "receipt.json"
+        original = path.read_bytes()
+        path.write_bytes(original + b" ")
+        (self.parent / "slow").touch()
+        os.write(self.fd, b"\x1b")
+        raw = self.drain(1.3)
+        self.assertNotIn(b"4 matched", raw)
+        self.assertIn(b"Damaged", raw)
+        path.write_bytes(original)
+        self.show(b"\r", self.run[:6], "4 matched", "Inspect pair")
+
+    def test_new_selection_hides_an_old_match_immediately(self):
+        work(self.home, self.run)
+        self.open_run(self.width, self.height)
+        self.show(b"\x1b", "› " + self.run[:6], "4 matched")
+        self.show(b"k", "› Choose YAML")
+        receipt = self.data / "receipt.json"
+        raw = receipt.read_bytes()
+        receipt.unlink()
+        seen = bytearray()
+        read = os.read
+
+        def record(fd, size):
+            data = read(fd, size)
+            if fd == self.fd:
+                seen.extend(data)
+            return data
+
+        with patch("os.read", side_effect=record):
+            self.show(b"j", "› " + self.run[:6], "Local · Damaged")
+        self.assertNotIn(b"4 matched", seen)
+        receipt.write_bytes(raw)
+        self.show(b"\r", "4 matched", "Inspect pair")
 
     def test_selected_history_rechecks_only_the_original_run(self):
         work(self.home, self.run)
@@ -465,6 +570,10 @@ if __name__ == "__main__":
                             ("test_late_read_cannot_revive_a_damaged_pair_or_poll_in_explore", False),
                             ("test_late_explicit_read_cannot_display_an_expired_match", False),
                             ("test_selected_history_rechecks_only_the_original_run", False),
+                            ("test_back_during_pending_inspection_releases_the_read", False),
+                            ("test_read_stops_on_tab_and_quit", False),
+                            ("test_back_from_path_waits_for_a_fresh_selected_history_entry", False),
+                            ("test_new_selection_hides_an_old_match_immediately", False),
                             ("test_recheck_history_before_returning", False),
                             ("test_recheck_grid_before_returning", False),
                             ("test_recheck_pair_before_returning", False),
