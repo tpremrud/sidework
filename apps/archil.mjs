@@ -126,7 +126,9 @@ async function run() {
   async function releaseWriter() {
     const token = state.writer.token;
     assert.match(token, /^[0-9a-f-]{36}$/);
-    const result = await disk.exec('rmdir -- ' + quote(writer + '/' + token) + ' && rmdir -- ' + quote(writer));
+    const own = quote(writer + '/' + token);
+    const release = 'rmdir -- ' + own + ' && rmdir -- ' + quote(writer);
+    const result = await disk.exec(state.writer.claiming ? 'if test -d ' + own + '; then ' + release + '; fi' : release);
     assert.equal(result.exitCode, 0);
     delete state.writer;
   }
@@ -145,7 +147,7 @@ async function run() {
     const owned = await archil.sandboxes.list({labels: {sidework: state.owner}});
     const candidates = owned.filter(item => item.name === name);
     assert.ok(candidates.length <= 1);
-    if (action === 'open') {
+    if (action === 'open' || state.writer?.claiming) {
       // Re-registering an image changes the sandbox name but shares the save.
       assert.ok(owned.every(item => item.status === 'stopped'), 'A previous sandbox may still be running');
     }
@@ -212,12 +214,19 @@ async function run() {
     }
     const existing = await findSandbox();
     if (action === 'stop') {
-      assert.ok(existing, 'Could not confirm the recorded sandbox');
       if (state.directoryReady) assert.ok(state.writer?.token, 'No writer to stop in this library');
       if (state.writer?.token) {
         disk = await archil.disks.get(ARCHIL_DISK_ID);
         assert.equal(disk.id, ARCHIL_DISK_ID);
+        if (state.writer.claiming) {
+          await releaseWriter();
+          return;
+        }
+        assert.match(state.writer.token, /^[0-9a-f-]{36}$/);
+        const owned = await disk.exec('test -d ' + quote(writer + '/' + state.writer.token));
+        assert.equal(owned.exitCode, 0, 'The save belongs to another preview');
       }
+      assert.ok(existing, 'Could not confirm the recorded sandbox');
       sandbox = existing;
       return;
     }
@@ -238,11 +247,16 @@ async function run() {
     if (stopRequested()) return;
     // Copies of a library do not share SQLite locks. Only one mkdir can claim the save.
     stage = 'reserve the save for one writer';
+    state.writer = {token: generation, saveFile: app.saveFile, claiming: true};
+    await publish(statePath, state);
     const claim = await disk.exec('mkdir -- ' + quote(writer) + ' && mkdir -- ' + quote(writer + '/' + generation));
-    assert.equal(claim.exitCode, 0, 'Another preview holds the save');
+    if (claim.exitCode !== 0) {
+      delete state.writer;
+      throw new Error('Another preview holds the save');
+    }
     state.sandboxName = name;
     state.sandboxId = existing?.id;
-    state.writer = {token: generation, saveFile: app.saveFile};
+    delete state.writer.claiming;
     await publish(statePath, state);
     if (stopRequested()) {
       await releaseWriter();
@@ -327,6 +341,7 @@ async function run() {
         error.message === 'Saved file receipt is inconsistent' ||
         error.message === 'Saved file changed while stopped' ||
         error.message === 'Previously verified save is missing') message = error.message + '.';
+    else if (state.writer?.claiming) message = 'Save reservation unconfirmed. Retry Stop app.';
     else if (stage === 'reserve the save for one writer') message = 'Save busy. Stop the original preview before retrying.';
     else if (error.message === 'A previous sandbox may still be running') message = 'Stop unconfirmed. Retry Stop app before opening.';
     else if (Number.isInteger(error.status)) message += ' Archil returned HTTP ' + error.status + '.';

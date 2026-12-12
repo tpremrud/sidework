@@ -345,3 +345,24 @@ for (const fault of ['block-run', 'rewrite-on-run']) {
     assert.ok(!failed.events.some(event => event.phase === 'Saved file restored'));
   });
 }
+
+test('a lost reply after reserving a save can release only its own reservation', {timeout: 15_000}, async t => {
+  const {tmp, toggle, invoke, rejectOpen, address, operations, state} = await counter(t);
+  await toggle('lost-claim');
+  await rejectOpen();
+  await toggle('lost-claim', false);
+  await rejectOpen();
+  assert.deepEqual(await operations(), ['mkdir']);
+  assert.match((await state()).events.at(-1).detail, /Stop app/);
+  assert.equal(await invoke('stop').ended, 0);
+  const retry = invoke('open');
+  await address(retry);
+  await invoke('stop').ended;
+  assert.equal(await retry.ended, 0);
+  const foreign = join(tmp, '.sidework-writer', 'other-library');
+  await mkdir(foreign, {recursive: true});
+  await rejectOpen();
+  await invoke('stop').ended;
+  await writeFile(join(foreign, 'intact'), 'untouched');
+  assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop']);
+});

@@ -88,8 +88,9 @@ export class Archil {
       assert.ok(!local.includes(prefix));
       try {
         execFileSync('/bin/sh', ['-c', local], {stdio: 'ignore'});
-        return {exitCode: 0};
       } catch { return {exitCode: 1}; }
+      if (command.startsWith('mkdir') && await flag('lost-claim')) throw new Error('lost response');
+      return {exitCode: 0};
     }
     if (command.includes('sha256sum')) {
       assert.match(command, /\/mnt\/archil\/sidework\/apps\/[a-f0-9]{24}\/save.txt/);
