@@ -273,8 +273,15 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
   const entries=[...all.values()].filter(a=>filter==='Dismissed'?a.dismissed:
     !a.dismissed && (filter==='Inbox'||(filter==='Saved'?a.saved:a.is_read)));
   const latest = !listError && state.briefs[0];
+  const receipts = listError ? [] : briefLines(state.briefs);
   const delivery = useBriefDelivery({briefs: state === empty ? null : state.briefs, active, detail});
-  const quietBrief = latest?.status === 'ready' && (latest.new_count ?? latest.count) === 0;
+  const quietBrief = receipts.length === 2 && latest?.status === 'ready' && (latest.new_count ?? latest.count) === 0;
+  const arrivals = new Set(state.briefs.flatMap(brief =>
+    brief.status === 'ready' && Array.isArray(brief.new_urls) ? brief.new_urls : []));
+  if (filter === 'Inbox' && arrivals.size) {
+    const rank = row => row.url === featured.url ? 0 : arrivals.has(row.url) ? 1 : 2;
+    entries.sort((a, b) => rank(a) - rank(b));
+  }
   const savedPreview = filter === 'Inbox' && quietBrief
     ? entries.find(item => item.saved && readingFor(item.url)) || entries.find(item => item.saved)
     : null;
@@ -382,6 +389,16 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     line(editing==='topic'?'Edit the topic, then press Enter.':'One URL per line. Optionally add a tab and title.','quiet'),
     line('› '+visibleText(draft).slice(-Math.max(6,width-4)),'selected'),
     line(busy?'Saving…':notice,'quiet'));
+  const msg=busy ? 'Saving…' : listError || notice || state.warning || legacy.warning;
+  const hints = [];
+  if (screen === 'articles') {
+    hints.push('a paste · x views · t topics');
+    if (selected) {
+      const actions = (readingFor(selected.url) ? '↵ read' : '↵ view') + (filter==='Dismissed' ? ' · d restore' : ' · s save');
+      hints.unshift(actions + (filter!=='Dismissed' && selected.url!==article.url ? ' · d dismiss' : ''));
+    }
+  }
+  const count=Math.max(1,height-hints.length-(msg?1:0));
   const lines=[];let marker=0;
   const add=(text,kind)=>lines.push(line(rowText(text,width),kind,lines.length));
   const pick=(text,selected)=>{if(selected)marker=lines.length;add((selected?'› ':'  ')+text,selected?'selected':undefined);};
@@ -397,7 +414,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
     if(subscription)add('Next collection '+new Date(subscription.due*1000).toLocaleString(),'quiet');
   }else{
     add('Reading list · '+filter,'title');
-    if (!listError) for (const text of briefLines(state.briefs)) add(text, 'quiet');
+    for (const text of receipts) add(text, 'quiet');
     if (filter === 'Inbox' && quietBrief && !savedPreview) add('No saved articles.', 'quiet');
     if (!entries.length) {
       add(filter === 'Saved' ? 'No saved articles.' : 'No articles here yet.','quiet');
@@ -420,23 +437,17 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       add(item.url === article.url ? 'Included sample · Readable' : availability+' · '+stage,'label');
       if (reading?.summary) {
         add('Summary available','quiet');
-        const [first, second, ...rest] = wrapParagraph(visibleText(reading.summary), Math.min(width,64));
-        add(first,'quiet');
-        if (second) add(rest.length ? rowText(second+'…',Math.min(width,64)) : second,'quiet');
+        const limit = Math.min(width, 64);
+        const parts = wrapParagraph(visibleText(reading.summary), limit);
+        const reserve = articleIndex < entries.length - 1 ? 1 : 0;
+        const room = Math.min(2, Math.max(0, count - lines.length + articleIndex - reserve));
+        parts.slice(0, room).forEach((part, index) => {
+          add(index === room - 1 && parts.length > room ? rowText(part + '…', limit) : part, 'quiet');
+        });
       }
       marker=lines.length-1;
     }
   }
-  const msg=busy ? 'Saving…' : listError || notice || state.warning || legacy.warning;
-  const hints = [];
-  if (screen === 'articles') {
-    hints.push('a paste · x views · t topics');
-    if (selected) {
-      const actions = (readingFor(selected.url) ? '↵ read' : '↵ view') + (filter==='Dismissed' ? ' · d restore' : ' · s save');
-      hints.unshift(actions + (filter!=='Dismissed' && selected.url!==article.url ? ' · d dismiss' : ''));
-    }
-  }
-  const count=Math.max(1,height-hints.length-(msg?1:0));
   const start=Math.max(0,marker-count+1);
   return h(Box,{width,height,flexDirection:'column',overflow:'hidden'},lines.slice(start,start+count),
     msg || hints.length ? h(Box,{marginTop:'auto',flexDirection:'column'},

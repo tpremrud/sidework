@@ -23,12 +23,33 @@ function outcome(brief) {
   return newArticles(added) + (count === added ? '' : ' · ' + count + ' found');
 }
 
+function currentChecks(briefs) {
+  return briefs.filter((brief, index) => briefs.findIndex(b => b.topic === brief.topic) === index);
+}
+
+function failed(brief) {
+  return brief.status === 'failed' || brief.status === 'interrupted';
+}
+
 export function briefLines(briefs) {
   const latest = briefs[0];
   if (!latest) return [];
-  const lines = [outcome(latest), date(latest) + ' · ' + visibleText(latest.name)];
-  if (latest.status !== 'ready') {
-    const last = latest.last_good ?? briefs.find(brief => brief.topic === latest.topic && brief.status === 'ready');
+  const current = currentChecks(briefs);
+  const problem = current.find(failed);
+  const quiet = latest.status === 'ready' && latest.new_count === 0;
+  const summary = quiet && current.length > 1
+    ? 'Latest check · ' + (latest.count ? latest.count + ' known' : '0 found')
+    : outcome(latest);
+  const lines = [summary, date(latest) + ' · ' + visibleText(latest.name)];
+  if (problem && problem !== latest) {
+    lines.push((problem.status === 'failed' ? 'Failed' : 'Interrupted') + ' · ' + visibleText(problem.name));
+  } else if (quiet) {
+    const earlier = current.find(brief => brief.status === 'ready' && brief.new_count);
+    if (earlier) lines.push('Earlier · ' + earlier.new_count + ' added · ' + visibleText(earlier.name));
+  }
+  const incomplete = problem || (latest.status === 'collecting' && latest);
+  if (incomplete) {
+    const last = incomplete.last_good ?? briefs.find(brief => brief.topic === incomplete.topic && brief.status === 'ready');
     if (last) lines.push('Last good · ' + date(last));
   }
   return lines;
@@ -42,9 +63,13 @@ export function deliveryBadge(viewed, briefs) {
   if (!latest) return '';
   const count = changes.reduce((total, brief) =>
     total + (brief.status === 'ready' ? brief.new_count ?? 0 : 0), 0);
+  const problems = currentChecks(changes).filter(failed);
+  if (problems.length) {
+    if (!count && problems.length === 1) return outcome(problems[0]) + ' · Esc';
+    const label = problems.every(b => b.status === 'interrupted') ? 'interrupted' : 'failed';
+    return (count ? count + ' new · ' : '') + problems.length + ' ' + label + ' · Esc';
+  }
   if (count) return newArticles(count) + ' · Esc to list';
-  if (latest.status === 'collecting') return outcome(latest);
-  if (latest.status !== 'ready') return outcome(latest) + ' · Esc';
   return outcome(latest);
 }
 
