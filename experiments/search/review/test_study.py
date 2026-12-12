@@ -11,6 +11,7 @@ from build_study_packet import build
 from prepare_household_draws import EXCLUSIONS, FAMILIES
 from prepare_study import json_line, sha
 from score_study import regrade, score
+from score_failure import diagnostic
 
 
 def rating(exact, substitute, complement, irrelevant):
@@ -18,9 +19,9 @@ def rating(exact, substitute, complement, irrelevant):
                 irrelevant=irrelevant, reason="Scripted control.")
 
 
-def fixture():
+def fixture(size=25):
     cases, requests, responses = [], [], []
-    for index in range(25):
+    for index in range(size):
         case_id = f"pair-{index:03}"
         views = [
             {"id": case_id + "-1", "a": "before", "b": "after"},
@@ -105,6 +106,46 @@ class ScoreTest(unittest.TestCase):
                 self.assertEqual(value["urgent_losses"], expected)
                 self.assertEqual(value["case_ids"], result["frozen_queue_ids"])
                 self.assertEqual(value["pin"]["id"], result["frozen_queue_ids"][0])
+
+    def test_verified_failure_remains_withheld_and_preserves_the_manual_slot(self):
+        manifest, requests, _, responses = fixture(200)
+        invalid = next(row for row in responses if row["id"] == "pair-117-2")
+        text = json.loads(invalid["text"])
+        text["b"]["irrelevant"] += 2
+        invalid["text"] = json.dumps(text)
+        packet, strict = diagnostic(json_line(manifest), requests, order_independent_response_bytes(responses), "pair-117")
+        self.assertEqual(strict["status"], "withheld")
+        self.assertEqual(strict["coverage"]["pairs_complete"], 199)
+        self.assertEqual(packet["malformed_slot_sums"], {"a": 100, "b": 102})
+        cli = Path(__file__).resolve().parents[3] / "runtime/search_review.py"
+        data = json_line(packet)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "failure.json"
+            path.write_bytes(data)
+            observed = {}
+            for rule in ("priority", "irrelevant"):
+                out = subprocess.run([
+                    sys.executable, "-IB", str(cli), "study-verify", str(path), "--sha256", sha(data),
+                    "--rule", rule, "--case", "pair-117",
+                ], capture_output=True, check=True)
+                value = json.loads(out.stdout)
+                self.assertEqual(value["kind"], "fixture")
+                self.assertEqual(value["status"], "withheld")
+                self.assertFalse(value["recommend_second_trial"])
+                self.assertEqual(value["diagnostic_status"], "verified")
+                self.assertEqual(value["case_ids"][0], "pair-117")
+                self.assertEqual(value["inspection"]["inspection"], "manual")
+                self.assertEqual(value["manual_first"]["inspections"], 1)
+                self.assertEqual(value["model_assisted"]["inspections"], 19)
+                observed[rule] = value["queue_sha256"]
+            self.assertEqual(observed["priority"], observed["irrelevant"])
+            path.write_bytes(data.replace(b"totaling 102", b"totaling 100"))
+            bad = subprocess.run([
+                sys.executable, "-IB", str(cli), "study-verify", str(path), "--sha256", sha(data),
+                "--rule", "priority",
+            ], capture_output=True, check=False)
+            self.assertEqual(bad.returncode, 1)
+            self.assertEqual(set(json.loads(bad.stdout)), {"status", "error"})
 
     def test_pilot_does_not_grade(self):
         manifest, _, pilot, responses = fixture()

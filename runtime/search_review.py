@@ -177,19 +177,24 @@ def verify_study(path, expected_sha, rule, pin=None, inspect=None):
     if not DIGEST.fullmatch(expected_sha):
         raise ValueError("trusted packet digest must be a lowercase SHA-256")
     packet, actual = read_json(path, expected_sha)
-    if packet["schema"] != "sidework.search-triage.packet.v1":
+    failed = packet["schema"] == "sidework.search-triage.failure.v1"
+    if not failed and packet["schema"] != "sidework.search-triage.packet.v1":
         raise ValueError("unsupported study packet")
-    coverage = packet["coverage"]
-    scored = coverage["pairs_complete"]
-    if (not coverage["stream_valid"] or scored != coverage["pairs_expected"]
-            or 2 * scored != coverage["valid_completions"] or 2 * scored != coverage["responses_expected"]
-            or coverage["failures_by_status"] or coverage["unexpected"] or coverage["duplicate"]
-            or coverage["malformed_envelopes"]):
-        raise ValueError("study coverage is incomplete")
-    if packet["kind"] not in {"prospective", "fixture"} or (packet["kind"] == "prospective" and scored != 200):
+    coverage = packet["strict_coverage"] if failed else packet["coverage"]
+    expected = coverage["pairs_expected"]
+    valid = coverage["valid_completions"]
+    if (not coverage["stream_valid"] or coverage["unexpected"] or coverage["duplicate"]
+            or coverage["malformed_envelopes"] or coverage["responses_expected"] != 2 * expected):
+        raise ValueError("study coverage is invalid")
+    unavailable = 1 if failed else 0
+    if (coverage["pairs_complete"] != expected - unavailable or valid != 2 * expected - unavailable
+            or coverage["failures_by_status"] != ({"malformed": 1} if failed else {})):
+        raise ValueError("study coverage differs from the verified snapshot")
+    if packet["kind"] not in {"prospective", "fixture"} or (packet["kind"] == "prospective" and expected != 200):
         raise ValueError("unexpected evidence kind or sample size")
     provenance = packet["provenance"]
-    names = {"manifest_sha256", "requests_sha256", "responses_sha256", "grade_sha256", "source_sha256"}
+    grade_key = "strict_score_sha256" if failed else "grade_sha256"
+    names = {"manifest_sha256", "requests_sha256", "responses_sha256", grade_key, "source_sha256"}
     if set(provenance) != names or any(not DIGEST.fullmatch(value) for value in provenance.values()):
         raise ValueError("study provenance is incomplete")
     queue = packet["queue"]
@@ -197,9 +202,11 @@ def verify_study(path, expected_sha, rule, pin=None, inspect=None):
     if len(ids) != 20 or len(set(ids)) != 20 or sha(canonical(ids)) != packet["queue_sha256"]:
         raise ValueError("frozen study queue changed")
     cases = {}
-    for row in queue:
-        if (not re.fullmatch(r"pair-[0-9]{3}", row["id"]) or type(row["query"]) is not str
-                or type(row["risk_floor"]) is not int or not 0 <= row["risk_floor"] <= 10_000):
+    for index, row in enumerate(queue):
+        manual = failed and index == 0
+        risk = row["risk_floor"]
+        valid_risk = risk is None if manual else type(risk) is int and 0 <= risk <= 10_000
+        if (not re.fullmatch(r"pair-[0-9]{3}", row["id"]) or type(row["query"]) is not str or not valid_risk):
             raise ValueError("invalid queued case")
         for product in (row["before"], row["after"]):
             if (set(product) != FIELDS | {"label"} or product["label"] not in set(LABEL_ORDER)
@@ -210,7 +217,7 @@ def verify_study(path, expected_sha, rule, pin=None, inspect=None):
             raise ValueError("queued labels differ from the transition")
         cases[row["id"]] = {**row, "in_filter": category in RULES[rule][0] | RULES[rule][1]}
     priority, reverse = RULES["priority"]
-    qualifies = (sum(row["transition"] in priority for row in queue) >= 5
+    qualifies = (not failed and sum(row["transition"] in priority for row in queue) >= 5
                  and not any(row["transition"] in reverse for row in queue))
     if packet["recommend_second_trial"] is not qualifies:
         raise ValueError("frozen priority verdict differs from the queue")
@@ -229,6 +236,24 @@ def verify_study(path, expected_sha, rule, pin=None, inspect=None):
         "pin": cases[pin] if pin is not None else None,
         "inspection": cases[inspect] if inspect is not None else None,
     }
+    if failed:
+        if (packet["status"] != "withheld" or packet["failure_id"] != queue[0]["id"] + "-2"
+                or queue[0]["inspection"] != "manual"
+                or any(row["inspection"] != "model" for row in queue[1:])
+                or sorted(packet["malformed_slot_sums"].values()) != [100, 102]):
+            raise ValueError("quarantine or failure provenance differs")
+        manual_losses = int(queue[0]["transition"] in losses)
+        manual_reverse = int(queue[0]["transition"] in gains)
+        result.update(
+            status="withheld", diagnostic_status="verified", reason=packet["reason"], failure_id=packet["failure_id"],
+            manual_first={"inspections": 1, "priority_losses_found": manual_losses, "reverse_flags": manual_reverse},
+            model_assisted={"inspections": 19, "priority_losses_found": result["urgent_losses"] - manual_losses,
+                            "reverse_flags": result["reverse_gains"] - manual_reverse},
+            bounds_original_20=packet["bounds_original_20"], risk_ties_at_cutoff=packet["risk_ties_at_cutoff"],
+        )
+        for view, values in (("manual_first", result["manual_first"]), ("model_assisted", result["model_assisted"])):
+            if any(packet[view][rule][key] != value for key, value in values.items()):
+                raise ValueError("narrow recount disagrees with saved diagnostic")
     return {**result, "output_sha256": sha(canonical(result))}
 
 

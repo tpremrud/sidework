@@ -4,7 +4,7 @@ The compact US historical packet represents **8,956 queries and 1,455 changed fi
 
 From the repository root, use Python 3.11 or newer. The reader and scorer use the standard library.
 
-```sh
+```bash
 packet=experiments/search/review/fixtures/historical-us-v1.json
 pin=678fd9a96dc98fbe9fc7b1af3bd262787eefc9837adab168b683f436139c4fa0
 python3 -IB runtime/search_review.py verify "$packet" --sha256 "$pin" \
@@ -19,7 +19,7 @@ The three public examples are `us:80253` (LED strips to blackout curtains), `us:
 
 ## Prepare a small offline follow-up
 
-```sh
+```bash
 examples=experiments/search/review/fixtures
 python3 -IB runtime/search_review.py handoff "$packet" --sha256 "$pin" \
   --case us:80253 --case us:91984
@@ -33,7 +33,7 @@ python3 -IB runtime/search_review.py grade "$packet" --sha256 "$pin" \
 
 Prepare the frozen adjacent-pair assignment from the saved US **training** scoring rows. Keep the request and response streams and the private label-bearing manifest outside the repository. The format check uses the first ten pairs and reports coverage without grading. A full grade requires 200 complete pairs. Ranking uses the smaller risk value of the two reversed views and a fixed hash tiebreaker. The first 20 IDs and their digest are preserved for the narrower regrade. The scorer counts uncovered, duplicate, refused and malformed outcomes and withholds a verdict if coverage is incomplete.
 
-```sh
+```bash
 study=experiments/search/review/score_study.py
 python3 "$study" manifest.json format-check-20.jsonl pilot-responses.jsonl \
   --manifest-sha256 "$manifest_pin" --format-check
@@ -47,7 +47,7 @@ A fresh verifier can mount the files read-only inside its execution environment.
 
 For a fair Python control, give the reviewer the same packet pin, case IDs, two documented commands and plain-text result files. Ask them to find the pink-light regression, keep the sewing-machine gain, reopen in a new process and recompute the narrower counts. Measure time, manual actions, returned bytes and additional calls on the same task. This measures the local scripted comparison. An interactive product claim needs a matched SideWork run.
 
-```sh
+```bash
 python3 -IB experiments/search/review/test_review.py
 python3 -B experiments/search/review/test_study.py
 ```
@@ -64,7 +64,7 @@ The offline draw produced 12 cases per locale. The Spanish set has two priority 
 
 After all responses settle, an independent file-only replay can build the compact inspection packet from the accepted grade:
 
-```sh
+```bash
 python3 experiments/search/review/build_study_packet.py \
   manifest.json requests.jsonl responses.jsonl score.json study-packet.json \
   --manifest-sha256 "$manifest_pin" --grade-sha256 "$score_pin"
@@ -73,3 +73,9 @@ python3 -IB runtime/search_review.py study-verify study-packet.json \
 ```
 
 Pin the packet digest from the first command in the caller's saved run. The second command displays the original 20-case queue, exact coverage, and the second-trial recommendation under the original gate. Use the same `--case` and `--pin` flags with IDs from `case_ids` to inspect the products. The narrower rule recounts the saved order. It leaves the recommendation tied to the original gate. Keep the compact prospective artifact separate from the historical fixture. Rebuild it only from a complete grade that an independent replay reproduces.
+
+## Inspect a withheld study
+
+A separate diagnostic can preserve a failed run's inspection value. The recorded US study was withheld when a complete response contained a distribution that added to 102. Before looking up that case's relevance labels, the diagnostic charged the whole pair as a human review and used the original risk order for the next 19. It also bounded the intended top 20 over the unknown orientation. The candidate stays withheld. No call repeats and no response is adjusted.
+
+Use `score_failure.py` with pinned original response and manifest digests to rebuild that diagnostic. `runtime/search_review.py study-verify` accepts its separate compact packet and returns `status: "withheld"` with `diagnostic_status: "verified"` only after an independent local recount. The original historical review and its counts continue to open from the historical packet.
