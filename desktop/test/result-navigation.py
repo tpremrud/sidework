@@ -3,7 +3,6 @@ from pathlib import Path
 import json
 import os
 import runpy
-import select
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -14,7 +13,7 @@ page_down, page_up = b"\x1b[6~", b"\x1b[5~"
 
 def check(library, width, height):
     replacement = ROOT / "snake/recovery/trial-3/trace.json"
-    with helper["terminal"](ROOT, library, width, height) as fd:
+    with helper["terminal"](ROOT, library, width, height, with_resize=True) as (fd, resize):
         see, press = helper["controls"](fd, width, height)
 
         see("› Snake", "Enter View restore")
@@ -30,8 +29,11 @@ def check(library, width, height):
             # All the evidence already fits at this size. End must leave it on the same card.
             assert "Move 3 saved" in top and "copy rejected" in top
             os.write(fd, end)
-            if select.select([fd], [], [], .2)[0]:
-                see("Move 3 saved", "copy rejected")
+            # When End is a no-op, Ink may send only a cursor escape, with no new frame.
+            resize(width - 1, height)
+            helper["read_frame"](fd, width - 1, height, lambda frame: "copy rejected" in frame)
+            resize(width, height)
+            see("Move 3 saved", "copy rejected", "─" * (width - 4))
         history = press(b"l", "Snake trace excerpt", "Home/End")
         if replacement.exists():
             trace = json.loads(replacement.read_text())
