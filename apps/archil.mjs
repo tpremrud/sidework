@@ -7,9 +7,16 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getApp } from './registry.mjs';
 
-const [action, root] = process.argv.slice(2);
+const [action, root, expectedVersion] = process.argv.slice(2);
 assert.ok(['open', 'stop'].includes(action) && root, 'Use open or stop followed by a registered project folder');
 const app = await getApp(root);
+// Open uses this one immutable registration snapshot, even if the folder is registered again.
+if (action === 'open' && expectedVersion !== undefined && expectedVersion !== app.version) {
+  const message = 'App changed. Review it in Projects and open again.';
+  if (process.connected) await new Promise(done => process.send({type: 'preview-error', message}, done));
+  else console.error(message);
+  process.exit(1);
+}
 await mkdir(app.dir, {recursive: true, mode: 0o700});
 const statePath = join(app.dir, 'state.json');
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -47,15 +54,21 @@ async function healthy(url) {
 
 async function reuseTunnel() {
   if (!process.send) return;
+  const matches = state => expectedVersion === undefined || state.writer?.version === expectedVersion;
   let observed = null;
   const deadline = Date.now() + 75_000;
   while (Date.now() < deadline && process.connected) {
     const state = await readJson(statePath);
     if (state?.status === 'running' && state.stopVersion !== readVersion.get().version) break;
+    if (state?.status === 'running' && !matches(state)) {
+      notifyUI({type: 'preview-error', message: 'App changed. Stop the previous preview before opening this version.'});
+      process.exitCode = 1;
+      return;
+    }
     if (state?.status === 'running' && await healthy(state.url)) {
       const latest = await readJson(statePath);
       if (latest.generation === state.generation && latest.status === 'running' && latest.url === state.url &&
-          latest.stopVersion === readVersion.get().version) {
+          latest.stopVersion === readVersion.get().version && matches(latest)) {
         notifyUI({type: 'preview-ready', url: latest.url});
         return;
       }
@@ -347,6 +360,7 @@ async function run() {
       await record('Saved file restored', app.saveFile + ' · SHA-256 ' + restored, undefined, restored);
     }
     state.writer.ready = true;
+    state.writer.version = app.version;
     state.url = tunnel.url;
     await record('Private preview opened', 'Ready for play through the local tunnel', 'running');
     notifyUI({type: 'preview-ready', url: state.url});

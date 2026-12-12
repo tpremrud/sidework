@@ -12,6 +12,7 @@ const save = join(process.env.TEST_CLOUD, 'save.txt');
 const log = action => appendFile(join(process.env.TEST_CLOUD, 'operations'), action + '\n');
 const flag = name => readIfPresent(join(process.env.TEST_CLOUD, name));
 let server;
+if (await flag('watch-sdk')) await log('sdk');
 
 async function readIfPresent(file) {
   try { return await readFile(file, 'utf8'); }

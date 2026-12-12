@@ -39,6 +39,8 @@ Set `ARCHIL_REGION` and `ARCHIL_DISK_ID` to your existing regional Disk and set 
 4. Reopen Rex using the same SideWork data directory. Select the card and press **Enter** to resume the saved app.
 5. Use **l** on the card to read the lifecycle and save trace. Use **g** to choose or open the project's existing Codex chat.
 
+If Projects says **App changed**, review the updated registration and open it again. Stop an older preview before opening the new version. The controller accepts `open <root> [expectedVersion]` so Projects can pass the version it displayed. A stale selection fails before contacting Archil. Callers that omit the version retain the original behavior. `stop <root>` stays available for recovery.
+
 The preview URL is local to the Mac. Run the owner walkthrough in a fresh browser session to verify that the app retrieves its state from the Disk. Loading a prepared app trusts it to read and write its own mounted save directory.
 
 ## Check recovery

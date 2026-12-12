@@ -41,8 +41,8 @@ async function counter(t, sharedLibrary) {
     ARCHIL_API_KEY: 'fixture', SIDEWORK_ARCHIL_MODULES: sdk};
   const state = async () => JSON.parse(await readFile(join(app.dir, 'state.json')));
   const entrypoint = fileURLToPath(new URL('../archil.mjs', import.meta.url));
-  function invoke(action, library = env.SIDEWORK_DATA_DIR) {
-    const child = fork(entrypoint, [action, root], {env: {...env, SIDEWORK_DATA_DIR: library}, silent: true, execArgv: []});
+  function invoke(action, library = env.SIDEWORK_DATA_DIR, ...expected) {
+    const child = fork(entrypoint, [action, root, ...expected], {env: {...env, SIDEWORK_DATA_DIR: library}, silent: true, execArgv: []});
     launched.add(child);
     const ended = new Promise(resolve => child.once('exit', code => {launched.delete(child); resolve(code);}));
     const ready = new Promise(resolve => child.once('message', resolve));
@@ -62,8 +62,97 @@ async function counter(t, sharedLibrary) {
     assert.equal(await call.ended, 1);
     assert.equal((await state()).status, 'error');
   }
-  return {root, tmp, library: env.SIDEWORK_DATA_DIR, dir: app.dir, invoke, address, state, toggle, operations, rejectOpen};
+  return {version: app.version, root, tmp, library: env.SIDEWORK_DATA_DIR, dir: app.dir, invoke, address, state, toggle, operations, rejectOpen};
 }
+
+async function changeRegistration(root) {
+  const file = join(root, 'sidework-app.json');
+  const config = JSON.parse(await readFile(file));
+  await writeFile(file, JSON.stringify({...config, name: 'Another version'}));
+  return registerApp(root);
+}
+
+async function refused(call, reason) {
+  const reply = await Promise.race([call.ready, call.ended.then(() => null)]);
+  assert.equal(reply?.type, 'preview-error');
+  assert.match(reply.message, reason);
+  assert.equal(await call.ended, 1);
+}
+
+test('Open with a stale selection stops before state, SDK and sandbox work', {timeout: 15_000}, async t => {
+  const {root, version, dir, invoke, address, operations, state, toggle} = await counter(t);
+  const newer = await changeRegistration(root);
+  assert.notEqual(newer.version, version);
+  const files = await readdir(dir);
+  await toggle('watch-sdk');
+  for (const stale of [version, '', 'wrong']) {
+    await refused(invoke('open', undefined, stale), /App changed/);
+    assert.deepEqual(await readdir(dir), files);
+    await assert.rejects(operations(), {code: 'ENOENT'});
+  }
+  const fresh = invoke('open', undefined, newer.version);
+  await address(fresh);
+  assert.equal((await state()).events[0].detail, newer.name);
+  assert.deepEqual(await operations(), ['sdk', 'mkdir', 'create', 'run']);
+  assert.equal(await invoke('stop').ended, 0);
+  assert.equal(await fresh.ended, 0);
+});
+
+test('a source-only update refuses the old version and leaves stopped evidence intact', {timeout: 15_000}, async t => {
+  const {root, version, invoke, address, state, operations, toggle} = await counter(t);
+  const first = invoke('open', undefined, version);
+  await fetch(await address(first), {method: 'POST'});
+  await invoke('stop').ended;
+  assert.equal(await first.ended, 0);
+  const stopped = await state();
+  const before = await operations();
+  await writeFile(join(root, 'server.mjs'), 'same manifest, different file');
+  const current = await registerApp(root);
+  assert.notEqual(current.version, version);
+  await toggle('watch-sdk');
+  await refused(invoke('open', undefined, version), /App changed/);
+  assert.deepEqual(await operations(), before);
+  assert.deepEqual(await state(), stopped);
+});
+
+test('a new registration cannot reuse the previous version’s tunnel', {timeout: 15_000}, async t => {
+  const {root, version, invoke, address, state, operations} = await counter(t);
+  const first = invoke('open');
+  const url = await address(first);
+  const matching = invoke('open', undefined, version);
+  assert.equal(await address(matching), url);
+  assert.equal(await matching.ended, 0);
+  const newer = await changeRegistration(root);
+  const running = await state();
+  await refused(invoke('open', undefined, newer.version), /Stop the previous preview/);
+  await refused(invoke('open', undefined, version), /App changed/);
+  assert.deepEqual(await state(), running);
+  assert.deepEqual(await operations(), ['mkdir', 'create', 'run']);
+  assert.equal(await (await fetch(url)).text(), '0');
+  assert.equal(await invoke('stop', undefined, version).ended, 0);
+  assert.equal(await first.ended, 0);
+  const next = invoke('open', undefined, newer.version);
+  await address(next);
+  assert.equal(await invoke('stop').ended, 0);
+  assert.equal(await next.ended, 0);
+  assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop', 'start', 'run', 'stop']);
+});
+
+test('a guarded Open cannot assume the version of an older unmarked preview', {timeout: 15_000}, async t => {
+  const {version, dir, invoke, address, state, operations} = await counter(t);
+  const first = invoke('open', undefined, version);
+  const url = await address(first);
+  const previous = await state();
+  delete previous.writer.version;
+  await writeFile(join(dir, 'state.json'), JSON.stringify(previous));
+  await refused(invoke('open', undefined, version), /Stop the previous preview/);
+  const legacy = invoke('open');
+  assert.equal(await address(legacy), url);
+  assert.equal(await legacy.ended, 0);
+  assert.equal(await invoke('stop').ended, 0);
+  assert.equal(await first.ended, 0);
+  assert.deepEqual(await operations(), ['mkdir', 'create', 'run', 'stop']);
+});
 
 test('reuse a running preview, stop it, and resume the saved app in another process', {timeout: 30_000}, async t => {
   const {invoke, address, state} = await counter(t);
