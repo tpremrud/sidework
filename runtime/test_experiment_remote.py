@@ -85,7 +85,7 @@ class Workflow(Approved):
             response = encoded(result).decode()
         else:
             self.assertEqual((name.removesuffix("-readback"), paths), ("confirm-receipt", {"receipt": "receipt"}))
-            response = digest(disk.files[path("receipt", "verified.json")])
+            response = "a" * 64 if self.fault == "wrong-hash" else digest(disk.files[path("receipt", "verified.json")])
         release.record(name, "completed", output=response)
         return response
 
@@ -144,15 +144,73 @@ class Workflow(Approved):
         self.assertEqual(self.log.count("producer-1"), 1)
         self.assertTrue(self.approval.read()["calls"]["producer-1"]["reconciled"])
 
+    def assert_terminal_failure(self, operation, crash=False):
+        self.advance()
+        before = {p: p.read_bytes() for p in self.saved.glob("job-*")}
+        self.assertEqual(len(before), 2)
+
+        def fail_check(*args):
+            release, name = args[2:4]
+            if name != operation:
+                return self.dispatch(*args)
+            self.log.append(name)
+            release.intent(name)
+            release.record(name, "running")
+            release.record(name, "failed", exit=1, reason="failed")
+            if crash:
+                raise SystemExit(77)
+            raise ValueError("command failed")
+
+        with patch("experiment_remote.call", fail_check):
+            if crash:
+                with self.assertRaises(SystemExit):
+                    self.advance()
+            else:
+                report = self.advance()
+        calls = self.log[:]
+        with patch("experiment_remote.connection", side_effect=AssertionError("Cannot dispatch again")):
+            if crash:
+                report = self.advance()
+            self.assertEqual((report["status"], report["graded"], report["passed"]), ("incomplete", 0, 0))
+            self.assertEqual(self.advance(), report)
+        self.assertIn("failed", report["jobs"][0]["error"].lower())
+        self.assertEqual(report["model_calls"], 2)
+        self.assertTrue(all(j["state"] == "failed" and j["output_hash"] for j in report["jobs"]))
+        self.assertEqual(report, json.loads((self.saved / "receipt.json").read_bytes()))
+        self.assertEqual(before, {p: p.read_bytes() for p in before})
+        self.assertEqual(self.log, calls)
+        self.assertEqual(calls.count(operation), 1)
+        self.assertNotIn("archil_sha", report)
+
+    def test_terminal_verifier_failure_preserves_both_answers(self):
+        self.assert_terminal_failure("verify-0")
+
+    def test_terminal_readback_failure_does_not_confirm_receipt(self):
+        self.assert_terminal_failure("confirm-receipt")
+
+    def test_crash_after_terminal_failure_does_not_repeat_verification(self):
+        self.assert_terminal_failure("verify-0", crash=True)
+
     def test_verifier_disagreement_cannot_be_published_as_a_match(self):
         self.fault = "fabricated"
         self.advance()
         report = self.advance()
         self.assertEqual(report["graded"], 0)
         self.assertNotIn("confirm-receipt", self.log)
-        self.assertNotEqual(report["status"], "complete")
-        self.advance()
+        self.assertEqual(report["status"], "incomplete")
+        self.assertIn("Verification failed", report["jobs"][1]["error"])
+        self.assertEqual(self.advance(), report)
         self.assertEqual(self.log.count("verify-0"), 1)
+
+    def test_wrong_confirmed_digest_keeps_both_jobs_ungraded(self):
+        self.fault = "wrong-hash"
+        self.advance()
+        report = self.advance()
+        self.assertEqual((report["status"], report["graded"]), ("incomplete", 0))
+        self.assertIn("Receipt confirmation failed", report["jobs"][0]["error"])
+        self.assertEqual(self.advance(), report)
+        self.assertEqual(self.log.count("confirm-receipt"), 1)
+        self.assertFalse((self.saved / "archil-receipt.json").exists())
 
     def test_cleanup_rejects_same_size_replaced_worker_outputs_even_with_stale_metadata(self):
         from experiment_disk import Vault

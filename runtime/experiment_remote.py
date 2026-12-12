@@ -120,6 +120,16 @@ def cached_or_send(client, vault, name, command, mounts):
     return call(client, vault.disk, vault.release, name, command, mounts)
 
 
+def reject_response(release, operation):
+    # The acknowledged bytes are immutable. Preserve them and record why resume must stop.
+    with release.update() as state:
+        calls = state["calls"]
+        call = calls.get(operation + "-readback", calls[operation])
+        require(call["status"] == "completed", "Check the original response")
+        state["rejected_check"] = operation
+    raise ValueError("Confirmed response disagrees with the saved evidence")
+
+
 def review(db, client, vault, run, case, index, pair):
     manifest = vault.release.manifest
     doc = {"case": case, "expected": {}}
@@ -146,7 +156,10 @@ def review(db, client, vault, run, case, index, pair):
     if stopped(db, run):
         return None
     response = cached_or_send(client, vault, f"verify-{index}", command, paths)
-    return compare(doc, outputs, response)
+    try:
+        return compare(doc, outputs, response)
+    except (ValueError, TypeError, KeyError, IndexError, RecursionError):
+        reject_response(vault.release, f"verify-{index}")
 
 
 def accept(db, run, results, checksum, calls):
@@ -193,7 +206,8 @@ def verify_saved(db, client, vault, run, cases, entries):
             return
         report, grades = reviewed
         ids = {report["verifier"], *(entry["worker"] for entry in report["entries"].values())}
-        require(not workers.intersection(ids), "Verification machine was reused")
+        if workers.intersection(ids):
+            reject_response(release, f"verify-{index}")
         workers.update(ids)
         reports.append(report)
         results.update(grades)
@@ -206,10 +220,27 @@ def verify_saved(db, client, vault, run, cases, entries):
     if stopped(db, run):
         return
     result = cached_or_send(client, vault, "confirm-receipt", command, {"receipt": "receipt"})
-    require(result == checksum and vault.read(RECEIPT) == data, "Final read-only verification disagreed")
+    if result != checksum:
+        reject_response(release, "confirm-receipt")
+    require(vault.read(RECEIPT) == data, "Final read-only verification disagreed")
     save(manifest, run, "archil-receipt.json", data)
     accept(db, run, results, checksum, release.read()["calls"])
     release.transition("claimed", "verified")
+
+
+def finish_failed_check(db, release, run):
+    """A terminal failure or rejected reply cannot succeed by resuming the same operation."""
+    state = release.read()
+    failed = next((k for k, v in state["calls"].items() if k.startswith(("verify-", "confirm-receipt"))
+                   and v["status"] == "failed"), state.get("rejected_check"))
+    if not failed:
+        return False
+    release.ensure_stopped()
+    step = "Verification" if failed.startswith("verify-") else "Receipt confirmation"
+    for job in jobs(db, run):
+        if job["state"] in ("saved", "verifying", "recovering"):
+            move(db, job, "failed", error=step + " failed. Answer preserved.")
+    return True
 
 
 def execute(home, db, run, manifest, cases):
@@ -226,6 +257,8 @@ def execute(home, db, run, manifest, cases):
         require(proof["detail"] == confirmation["output"], "Receipt changed")
         if release.read()["phase"] == "claimed":
             release.transition("claimed", "verified")
+        return True
+    if finish_failed_check(db, release, run):
         return True
     if get_run(db, run)["canceled"] and all(j["state"] == "queued" for j in jobs(db, run)):
         return stopped(db, run)
@@ -255,5 +288,9 @@ def execute(home, db, run, manifest, cases):
                         with db:
                             event(db, run, "paused_after_save", detail="Saved on Archil. Resume to verify.")
                         return False
-            verify_saved(db, client, vault, run, cases, entries)
+            try:
+                verify_saved(db, client, vault, run, cases, entries)
+            except ValueError:
+                if not finish_failed_check(db, release, run):
+                    raise
             return True
