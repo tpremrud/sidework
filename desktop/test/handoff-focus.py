@@ -71,7 +71,10 @@ def evidence(home, width, height):
             os.write(fd, b"\x1b")
             screen = helpers["read_frame"](fd, width, height,
                 lambda f: "Check good" in f and ("All checks passed" in f or "verified" in f))
-            assert ("verified" in screen) == damaged and "PRIVATE" not in screen, screen
+            verdict = "The saved result could not be verified." if damaged else "All checks passed"
+            status = "invalid" if damaged else "ready"
+            assert f"3/3 Garden {status} Check good {verdict}" in " ".join(screen.split()), screen
+            assert ("All checks passed" in screen) != damaged and "PRIVATE" not in screen, screen
         press(b"\x1b", "› Garden")
         print(f"PASS {width}×{height} · handoffs withhold unrelated evidence and raw verification errors")
 
