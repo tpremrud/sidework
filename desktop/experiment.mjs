@@ -47,7 +47,13 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   const activeNow = useRef(active);
   const visibleRun = run?.id;
 
+  function ignoreRestOfBatch() {
+    leaving.current = true;
+    queueMicrotask(() => { leaving.current = !activeNow.current; });
+  }
+
   function go(next) {
+    ignoreRestOfBatch();
     onEditingChange(next === 'path');
     setPage(next);
     setScroll(0);
@@ -180,8 +186,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     // Ink may deliver a second key before the next pane is mounted.
     if (key.tab || key.escape || (page !== 'path' && input === 'q')) {
       if (key.tab && page === 'path') return;
-      leaving.current = true;
-      queueMicrotask(() => { leaving.current = !activeNow.current; });
+      ignoreRestOfBatch();
       if (key.escape) back();
       return;
     }
@@ -203,6 +208,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     if (page === 'home') {
       if (!history) return;
       if (delta) {
+        ignoreRestOfBatch();
         const ids = [null, ...history.map(r => r.id)];
         setSelected(ids[Math.min(ids.length - 1, Math.max(0, ids.indexOf(selected) + delta))]);
       } else if (input === 'n' || (!selected && key.return)) {
@@ -225,7 +231,10 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       else if (run.finished_at && input === 'r') preview(run.manifest.reads[0]);
       else if (!run.finished_at && input === 'x') go('cancel');
       else if (!run.finished_at && input === 'u') perform('Checking saved work…', () => command('resume', run.id), () => go('grid'));
-      else if (delta) setIndex(i => Math.max(0, Math.min(run.cases.length - 1, i + delta)));
+      else if (delta) {
+        ignoreRestOfBatch();
+        setIndex(i => Math.max(0, Math.min(run.cases.length - 1, i + delta)));
+      }
       return;
     } else if (page === 'cancel' && input === 'y') {
       perform('Stopping queued work…', () => command('cancel', run.id), () => go('grid'));

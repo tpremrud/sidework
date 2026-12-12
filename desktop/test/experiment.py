@@ -88,7 +88,10 @@ exec python3 "$@"
         assert saved_runs() == 0
         assert not list(library.rglob("experiment-*.lock"))
         assert not (inputs / "results").exists()
-        key(b"d", "preview-files", "Reads")
+        os.write(fd, b"\x1b[200~Enter\ry\x1b[201~")
+        time.sleep(0.15)
+        assert saved_runs() == 0
+        key(b"d\x1b[13u", "preview-files", "Reads")
         key(b"\x1b", None, "Run locally")
         key(b"\x1b[27u\x1b[13u", "cancel", "Choose YAML")
         assert saved_runs() == 0
@@ -120,7 +123,7 @@ exec python3 "$@"
     original = files[0].read_bytes()
     with H["terminal"](ROOT, library, width, height) as fd:
         open_launcher()
-        key(b"j", "history", "› " + receipt["id"][:6])
+        key(b"j\x1b[13u", "history", "› " + receipt["id"][:6])
         key(b"\r", "reopen", receipt["id"][:6], "1,356")
         # Opening a finished record has no progress to announce.
         returned = key(b"\t", "reopened-reader", "Reading list")
