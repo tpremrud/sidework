@@ -104,8 +104,10 @@ exec python3 "$@"
         wait("submitting", "Saving this run")
         os.write(fd, b"\t")
         wait_for_badge()
-        key(b"\t", "complete", "1,356", "2 of 2", "Inspect")
-        key(b"\r", "pair", "82,265", "3,260", "1,356")
+        key(b"\t", "complete", "Reference · Issued 1,356", "2 of 2", "Inspect")
+        pair = key(b"\r", "pair", "82,265", "3,260", "1,356")
+        assert "Grading rule" in pair and "counts once" in pair
+        assert "↑↓ More" not in pair
         key(b"s", "source", "224", "1,066", "29", "37", "Daily Treasury Statement", "Tables II and V")
         key(b"\x1b", None, "82,265")
         key(b"\x1b", None, "Inspect")

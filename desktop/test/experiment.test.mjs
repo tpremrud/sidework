@@ -73,6 +73,7 @@ for (const width of [30, 91]) {
       const path = '/Library/long directory/' + 'p'.repeat(i) + '/sidework-experiment.yaml.example';
       const visible = screen(run, width, {page: 'path', path});
       assert.match(visible, /\.yaml\.example▏/);
+      assert.doesNotMatch(visible, /^\/.{0,2}$/m);
       assert.ok(visible.replaceAll('\n', '').includes(path));
     }
     const preview = screen(run, width, {page: 'preview', plan: run.manifest});
@@ -197,3 +198,34 @@ test('same-total misses and same-name runs stay distinguishable when narrow', ()
     assert.match(view, /\d{2}:\d{2}:55/);
   }
 });
+
+for (const width of [30, 91]) {
+  test('a completed miss labels the reference and exposes the full grading rule at ' + width, () => {
+    const run = fixture(1);
+    const scope = 'Check all three amounts and every cited daily row. Explanations are outside the grade.';
+    run.manifest.display = {summary: 'amount', labels: {first: 'Base', second: 'Extra', amount: 'Total'}, scope};
+    run.manifest.provenance = 'Public statements';
+    Object.assign(run, {backend: 'archil-exec', graded: 2, status: 'complete', finished_at: stamp});
+    run.cases[0].units = 'USD millions';
+    for (const job of run.jobs) Object.assign(job, {
+      state: 'complete', passed: false, numbers_ok: false, evidence_ok: false,
+      reference: {first: 1244, second: 112, amount: 1356}, answer: {first: 1254, second: 112, amount: 1366},
+    });
+    const grid = screen(run, width);
+    assert.match(grid, /Reference · Total 1,356/);
+    assert.match(grid, /Live · Archil.*123456.*Complete/);
+    assert.match(grid, /with-note\s+Done · Miss|Done · Miss\s+Done · Miss/);
+    const top = screen(run, width, {page: 'pair'});
+    assert.match(top, /USD millions/);
+    assert.match(top, /1,366/);
+    assert.match(top, /s Source.*a Attempts/);
+    assert.match(top, /Public statements/);
+    if (width === 30) {
+      assert.match(top, /↑↓ More/);
+      assert.doesNotMatch(top, /Check all/);
+    }
+    const bottom = screen(run, width, {page: 'pair', scroll: 999});
+    assert.ok(bottom.replaceAll('\n', ' ').includes(scope), bottom);
+    assert.match(bottom, /Live · Archil/);
+  });
+}

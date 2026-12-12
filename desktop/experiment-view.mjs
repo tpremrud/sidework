@@ -48,6 +48,14 @@ function pathRows(text, width) {
     }
     line = segment + line;
   }
+  // Avoid a lone slash above the first full line. Keep the suffix on the last row.
+  if (rows.length && stringWidth(line) < 4) {
+    for (const {segment} of characters.segment(rows[0])) {
+      line += segment;
+      rows[0] = rows[0].slice(segment.length);
+      if (stringWidth(line) >= Math.floor(width / 2)) break;
+    }
+  }
   return [line, ...rows];
 }
 
@@ -207,8 +215,14 @@ function compare(add, run, index, width) {
     const fields = Object.entries(display.labels);
     add(fields.map(([key, title]) => title + ' ' + shown(job.answer[key])).join('   '));
   }
+  const source = origin(run) + ' · ' + run.manifest.provenance;
+  if (stringWidth(source) <= width) add(source, 'quiet');
+  else {
+    add(origin(run), 'quiet');
+    add(run.manifest.provenance, 'quiet');
+  }
+  add('Grading rule', 'title');
   add(display.scope, 'quiet');
-  add(origin(run) + ' · ' + run.manifest.provenance, 'quiet');
 }
 
 const markers = {
@@ -238,10 +252,13 @@ function grid(add, run, index, width, available) {
   const reference = run.jobs.find(j => j.case_index === index && j.reference)?.reference;
   add(run.name, 'title', true);
   if (reference) {
-    add(display.labels[display.summary] + ' ' + shown(reference[display.summary]) + ' ' + run.cases[index].units, 'accent');
+    const total = 'Reference · ' + display.labels[display.summary] + ' ' + shown(reference[display.summary]);
+    const withUnits = total + ' ' + run.cases[index].units;
+    add(stringWidth(withUnits) <= width ? withUnits : total, 'accent');
   }
   add(coverage(run), run.finished_at && run.graded !== run.total ? 'warning' : 'title');
-  add(origin(run) + ' · ' + short(run.id) + ' · ' + label(run.status));
+  const status = [origin(run), short(run.id), label(run.status)];
+  add(status.join(stringWidth(status.join(' · ')) <= width ? ' · ' : ' '));
   add(date(run.submitted_at) + ' · ' + elapsed(run.elapsed_seconds), 'quiet');
   if (run.started_at) add('Started   ' + time(run.started_at), 'quiet');
   if (run.finished_at) add('Finished  ' + time(run.finished_at), 'quiet');
@@ -449,7 +466,7 @@ export function experimentView({page, history, selected, path, plan, run, index,
     else hint('x Cancel queued · u Resume');
   } else if (page === 'pair') {
     compare(add, run, index, width);
-    hint('s Source · a Attempts');
+    hint(lines.length >= height ? '↑↓ More  s Source  a Attempts' : 's Source · a Attempts');
   } else if (page === 'source') {
     evidence(add, run, index);
     hint('↑↓ Scroll · Esc Pair');
