@@ -64,6 +64,9 @@ def connect():
           id TEXT PRIMARY KEY, topic TEXT NOT NULL REFERENCES topics(id), slot INTEGER NOT NULL,
           started INTEGER NOT NULL, finished INTEGER, status TEXT NOT NULL, note TEXT, artifact TEXT,
           count INTEGER DEFAULT 0, UNIQUE(topic, slot));
+        CREATE TABLE IF NOT EXISTS brief_updates (
+          sequence INTEGER PRIMARY KEY, brief TEXT NOT NULL UNIQUE REFERENCES briefs(id),
+          new_urls TEXT);
         CREATE TABLE IF NOT EXISTS articles (
           url TEXT PRIMARY KEY, title TEXT NOT NULL, published TEXT, first_seen INTEGER NOT NULL,
           is_read INTEGER NOT NULL DEFAULT 0, saved INTEGER NOT NULL DEFAULT 0, dismissed INTEGER NOT NULL DEFAULT 0);
@@ -198,11 +201,10 @@ def tick(db, now, collector=None, requested=None):
             raise ValueError("Unknown discovery backend")
         if brief["topic"] != topic:
             raise ValueError("Unexpected topic from collector")
-        by_url = {
-            link(a["url"]): a
-            for a in brief["articles"][:3]
-            if clean(a.get("title", ""))
-        }
+        by_url = {}
+        for item in brief["articles"][:3]:
+            if clean(item.get("title", "")):
+                by_url.setdefault(link(item["url"]), item)
         if not by_url:
             raise ValueError("No usable source links")
         with db:
@@ -214,24 +216,30 @@ def tick(db, now, collector=None, requested=None):
             )
             if cur.rowcount != 1:
                 raise ValueError("Collection claim expired")
+            new_urls = []
             for url, item in by_url.items():
-                db.execute(
+                added = db.execute(
                     """INSERT INTO articles(url,title,published,first_seen) VALUES(?,?,?,?)
-                           ON CONFLICT(url) DO UPDATE SET title=excluded.title,
-                           published=COALESCE(excluded.published,articles.published)""",
-                    (
-                        url,
-                        clean(item["title"]),
-                        clean(item.get("published", "")) or None,
-                        finished,
-                    ),
+                       ON CONFLICT(url) DO NOTHING""",
+                    (url, clean(item["title"]), clean(item.get("published") or "") or None, finished),
                 )
+                if added.rowcount:
+                    new_urls.append(url)
+                    fragment = urlsplit(item["url"]).fragment
+                    if fragment:
+                        db.execute("INSERT INTO article_anchors VALUES(?,?)", (url, fragment))
                 db.execute("INSERT INTO mentions VALUES(?,?)", (ident, url))
+            db.execute(
+                "INSERT INTO brief_updates(brief,new_urls) VALUES(?,?)",
+                (ident, json.dumps(new_urls)),
+            )
         return {
             "id": ident,
             "status": "ready",
             "topic": topic,
             "count": len(by_url),
+            "new_count": len(new_urls),
+            "new_urls": new_urls,
             "artifact": artifact,
         }
     except Exception as exc:
@@ -310,9 +318,15 @@ def show(db):
     ]
     briefs = [
         dict(row)
-        for row in db.execute("""SELECT b.*,t.name FROM briefs b JOIN topics t ON t.id=b.topic
+        for row in db.execute("""SELECT b.*,t.name,u.sequence,u.new_urls
+                  FROM briefs b JOIN topics t ON t.id=b.topic
+                  LEFT JOIN brief_updates u ON u.brief=b.id
                   ORDER BY started DESC, b.rowid DESC LIMIT 30""")
     ]
+    for brief in briefs:
+        added = brief["new_urls"]
+        brief["new_urls"] = json.loads(added) if added is not None else None
+        brief["new_count"] = len(brief["new_urls"]) if added is not None else None
     mentions = {}
     for row in db.execute(
         "SELECT m.url,b.topic FROM mentions m JOIN briefs b ON b.id=m.brief GROUP BY m.url,b.topic"
