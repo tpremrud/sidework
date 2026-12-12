@@ -35,8 +35,8 @@ const examples = [
 function loadRecord() {
   try {
     return {record: readProjectRecord()};
-  } catch (error) {
-    return {error: error.message};
+  } catch {
+    return {error: 'Could not read the saved Django source files.'};
   }
 }
 
@@ -138,7 +138,7 @@ function Recording({width, height, active, detail, setDetail}) {
   }
 
   const detailHint = sourceURL && detail ? 'o open original' : '';
-  const status = detail ? (notice || detailHint) : 'Enter inspect · Esc back';
+  const status = detail ? (notice || detailHint) : (record ? 'Enter inspect · Esc back' : 'Esc back');
   const visibleCount = Math.max(1, rows - (status ? 1 : 0));
   const lastOffset = Math.max(0, content.length - visibleCount);
   const start = detail ? Math.min(offset, lastOffset) : Math.max(0, selectedLine - visibleCount + 1);
@@ -190,7 +190,11 @@ function eligible(r) {
 async function snakePreview() {
   try {
     const record = JSON.parse(await readFile(join(dataRoot(), 'snake-preview.json'), 'utf8'));
-    if (record?.project !== 'Snake' || !Array.isArray(record.events)) throw new Error('Invalid preview');
+    if (record?.project !== 'Snake' || typeof record.status !== 'string' ||
+        !Array.isArray(record.events) || record.events.some(event => typeof event?.phase !== 'string' ||
+          (event.detail != null && typeof event.detail !== 'string'))) {
+      throw new Error('Invalid preview');
+    }
     return record;
   } catch (error) {
     if (error.code === 'ENOENT') return null;
@@ -199,8 +203,10 @@ async function snakePreview() {
 }
 
 export function Projects(props) {
-  const {active,detail,setDetail,width,height,panel,setPanel}=props;
+  const {active,setDetail,width,height,panel,setPanel}=props;
   const [sample,setSample]=useState(false);
+  // The Django walkthrough owns the detail key while it is open.
+  const detail = props.detail && !sample;
   const [runs,setRuns]=useState([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [recording, setRecording] = useState(null);
@@ -276,17 +282,27 @@ export function Projects(props) {
   const appRows = apps.map(app => ({
     id: 'app-' + app.id, appId: app.id, kind: 'app', headline: app.name + ' · ' + appAction(app.status),
   }));
-  const loading = !historyLoaded || !registryLoaded;
+  const pending = !historyLoaded || !registryLoaded;
+  const [showPartial, setShowPartial] = useState(false);
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setShowPartial(true), 1000);
+    return () => clearTimeout(timer);
+  }, [pending]);
+  const loading = pending && !showPartial;
   const work = [...appRows, ...previews, ...live];
   if (liveResearch) work.push(researchRow);
   const rows = [...work, ...recordedResults,
     {id: 'example', kind: 'example', headline: 'Django · Release walkthrough'}, setupEntry];
   if (!liveResearch) rows.push(researchRow);
-  // A poll that discovers an app must not turn "see recording" into "start sandbox".
+  // A refresh may reorder or remove rows. Never redirect a passive action to a paid launch.
+  const selected = rows.find(r => r.id === chosen) ||
+    (chosen ? rows.find(r => r.kind !== 'app') : rows[0]);
   useEffect(() => {
-    if (!loading && !chosen && work.length === 0) setChosen(recordedResults[0].id);
-  }, [loading, chosen, work.length]);
-  const selected=rows.find(r=>r.id===chosen) || rows[0];
+    if (!loading && chosen !== selected.id) {
+      setChosen(previous => previous === chosen ? selected.id : previous);
+    }
+  }, [loading, chosen, selected.id]);
   const openDetail=detail ? pinnedDetail : null;
   const current=openDetail?.entry || selected;
   const history=openDetail?.history || liveHistory;
@@ -452,13 +468,13 @@ export function Projects(props) {
     }
     if(key.eventType==='release'||key.ctrl||key.meta||key.tab)return;
     if (key.escape) {
-      if (sample && !detail) setSample(false);
+      if (sample && !props.detail) setSample(false);
       setConfirm(null);
       if (panel) setScroll(0);
       else setOlder(false);
       return;
     }
-    if(sample){if(input==='v'&&!detail)setSample(false);return;}
+    if(sample){if(input==='v'&&!props.detail)setSample(false);return;}
     if(confirm){
       if(key.return)act(confirm);else if(input==='n')setConfirm(null);
       return;
@@ -558,6 +574,7 @@ export function Projects(props) {
     add('Opening this app runs its declared command and uploads its listed files to your Archil sandbox.', 'muted');
     add('Folder', 'label');
     add(folder || '/path/to/project');
+    selectedLine = lines.length - 1;
   }else if(detail && panel==='chats'){
     add('Link an existing Codex chat','title');
     if (!chats) add('Looking for chats in this folder…');
@@ -658,6 +675,7 @@ export function Projects(props) {
     if (live.length) {
       add(activeCount?activeCount+' new project '+(activeCount===1?'result':'results'):'Up to date','muted');
     }
+    if (pending) add('Still checking your projects…', 'muted');
     if(runtimeError)add(runtimeError,'muted');
     if(registryError)add(registryError,'muted');
     for(const entry of rows){
@@ -719,7 +737,7 @@ export function Projects(props) {
     }
     feedback.push('Enter run · n cancel');
   }else{
-    if(notice)feedback.push(notice);
+    if (notice) feedback.push(notice);
     if (!loading && !detail && !sample) {
       const action = current.action || (isApp && app ? appAction(app.status) :
         current.kind === 'example' ? 'Open walkthrough' : 'View result');
@@ -749,7 +767,7 @@ export function Projects(props) {
       if(actions.length)feedback.push(actions.join(' · '));
     }
   }
-  const footer=feedback.flatMap(text=>wrapParagraph(visibleText(text),width)).slice(-height);
+  const footer=feedback.flatMap(text=>wrapParagraph(visibleText(text),width)).slice(1-height);
   const space=height-footer.length;
   const last=Math.max(0,lines.length-space);
   const start=detail&&panel!=='chats'?Math.min(scroll,last):Math.max(0,selectedLine-space+1);

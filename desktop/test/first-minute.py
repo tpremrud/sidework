@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import runpy
 import shutil
+import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,6 +33,10 @@ def check(app, library, width, height):
             return screen(*expected)
 
         screen('› Snake · Score 1 restored', 'Enter View restore trace', 'Recorded on Archil')
+        press(b'v', 'Django compatibility')
+        press(b'\r', 'RECORDED SOURCE')
+        press(b'\x1b', 'Django compatibility')
+        press(b'\x1b', '› Snake', 'Enter View restore trace')
         game = press(b'\r', 'Enter Compare Treasury answers', '3 rounds matched')
         assert 'Sandbox stopped and restarted' in game
         assert game.count('Move 2 · Score 1') == 2 and 'move 3' in game, game
@@ -83,11 +88,22 @@ def check(app, library, width, height):
 def returning(app, library, width, height):
     capture = runpy.run_path(str(ROOT / 'desktop/test/project-replay.py'))['capture']
     capture(library, '3.11 and 3.12')
-    (library / 'snake-preview.json').write_text('FAKE_PRIVATE_METADATA')
+    for invalid in ('FAKE_PRIVATE_METADATA', '{"project":"Snake","status":"Stopped","events":[null]}'):
+        (library / 'snake-preview.json').write_text(invalid)
+        with HELPERS['terminal'](app, library, width, height) as fd:
+            frame = HELPERS['read_frame'](fd, width, height, lambda f: 'Snake preview unavailable.' in f)
+            assert '› Django sources collected' in frame and 'FAKE' not in frame, frame
+    # A local registration in a second process must not change the meaning of Enter.
     with HELPERS['terminal'](app, library, width, height) as fd:
-        frame = HELPERS['read_frame'](fd, width, height, lambda f: 'Snake preview unavailable.' in f)
-        assert '› Django sources collected' in frame and 'FAKE' not in frame, frame
-    print(f'PASS · {width}×{height} · broken preview stays private and healthy work stays first')
+        HELPERS['read_frame'](fd, width, height, lambda f: '› Django sources collected' in f)
+        subprocess.run(['node', '--input-type=module', '-e',
+                        'import {registerApp} from "./apps/registry.mjs"; await registerApp("./snake");'],
+                       cwd=ROOT, env=dict(os.environ, SIDEWORK_DATA_DIR=str(library)), check=True)
+        frame = HELPERS['read_frame'](fd, width, height, lambda f: 'Snake · Open app' in f)
+        assert '› Django sources collected' in frame and 'Enter View result' in frame, frame
+    with HELPERS['terminal'](app, library, width, height) as fd:
+        HELPERS['read_frame'](fd, width, height, lambda f: '› Snake · Open app' in f)
+    print(f'PASS · {width}×{height} · damaged data, late app registration, stable selection, real work first')
 
 
 if __name__ == '__main__':
