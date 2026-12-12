@@ -46,6 +46,8 @@ def inspect(app, library, width, height):
         save(width, "projects", choose_review(see, press))
         overview = press(b"\r", "107 losses", "114 gains", "1,455", "8,956", "US", "0 model calls",
                          "pink lights", "sewing machine", "Enter inspect", "Esc back")
+        assert "221 flagged" in overview and "1,234 outside" in overview, overview
+        assert "Two cases" in overview or "two examples" in overview, overview
         save(width, "overview", overview)
         loss = press(b"\r", "pink lights", "Old #1", "Exact", "New #1", "Irrelevant", "Led Strip", "Curtains")
         save(width, "loss", loss)
@@ -56,6 +58,7 @@ def inspect(app, library, width, height):
         save(width, "win", win)
         press(b"\x1b", "› Win")
         receipt = press(b"i", "Amazon", "181,701", "1,455", "0.6951", "0.6986")
+        assert "Loss" in receipt and "reverse" in receipt and "1,234 outside" in receipt, receipt
         save(width, "receipt", receipt)
         press(b"\x1b", "› Win")
         press(b"\x1b", "› Review search changes")
@@ -81,11 +84,17 @@ def decision(app, library, width, height):
         press(b"\r", "› Win", "Pinned", "107 losses")
         smaller = press(b"r", "› Win", "80 losses", "75 gains", "Pinned", "Outside filter",
                         "pink lights", "r Original rule")
+        assert "155 flagged" in smaller and "1,300 outside" in smaller, smaller
+        assert "1,234" not in smaller and "114 gains" not in smaller, smaller
         save(width, "narrow", smaller)
         newer = json.loads(state.read_bytes())
         assert newer["rule"] == "irrelevant" and newer["pin"] == original["pin"]
         assert newer["grades"]["priority"] == original["grades"]["priority"]
         assert newer["grades"]["irrelevant"] != original["grades"]["priority"]
+        receipt = press(b"i", "1,300 outside", "irrelevant only", "80 losses", "75 gains")
+        assert "complement" not in receipt, receipt
+        save(width, "narrow-rule", receipt)
+        press(b"\x1b", "› Win", "Outside filter")
         press(b"\r", "Jade 20", "Outside filter")
         press(b"\t", "Reading list")
         press(b"\t", "Jade 20", "Outside filter")

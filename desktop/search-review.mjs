@@ -20,14 +20,20 @@ export const searchEntry = installed
   ? {id:'search-review', kind:'search-review', headline:'Review search changes', action:'Check saved US results'}
   : null;
 
+function breakdown(add, result) {
+  const flagged = result.urgent_losses + result.reverse_gains;
+  add(count(flagged) + ' flagged · ' + count(result.changed_first - flagged) + ' outside');
+  add(count(result.urgent_losses) + ' losses · ' + count(result.reverse_gains) + ' gains', 'label');
+}
+
 function overview(add, {result, selection}, wide) {
   const {focus, pin} = selection;
-  add('Ship the new search ranking?', 'title');
+  add(wide ? 'Ship the new search ranking?' : 'Ship? Two cases aren’t enough', 'title');
   add('Historical US · Amazon ESCI', 'muted');
   add(mean(result));
   add(count(result.changed_first) + ' of ' + count(result.queries) + ' #1s changed');
-  add(result.urgent_losses + ' losses · ' + result.reverse_gains + ' gains', 'label');
   add(result.rule === 'priority' ? 'Exact ↔ complement/irrelevant' : 'Exact ↔ irrelevant only', 'muted');
+  breakdown(add, result);
   if (wide) add('');
   function row(id, text, change) {
     const selected = focus === id;
@@ -35,9 +41,9 @@ function overview(add, {result, selection}, wide) {
     add(change, undefined, 2);
   }
   row(lossId, 'Loss · pink lights', 'LED strips → curtains');
-  row(winId, 'Win · sewing machine', 'Book → Viking Jade 20');
-  if (!result.pin.in_filter) add((pin ? 'Pinned' : 'Example') + ' · Outside filter', 'label', 2);
-  else if (pin) add('Pinned · Keep this win', 'label', 2);
+  const movement = result.pin.in_filter ? 'Book → Viking Jade 20'
+    : wide ? 'Book → Viking Jade 20 · Outside filter' : 'Book→machine  Outside filter';
+  row(winId, 'Win · sewing machine' + (pin ? '  Pinned' : ''), movement);
   if (wide) {
     add('');
     add('Keeping the new order loses the lights. Rolling it back loses the machine.');
@@ -63,20 +69,21 @@ function caseDetail(add, item, pin) {
 
 function receipt(add, {result, selection}) {
   add('Saved US search · Dec 8, 2026', 'title');
+  add(result.rule === 'priority' ? 'Loss · Exact becomes complement or irrelevant.' : 'Loss · Exact → irrelevant only');
+  add('Gains are the reverse.');
+  add(count(result.changed_first) + ' changed first results');
+  breakdown(add, result);
   add('Amazon ESCI · US test split');
   add(count(result.queries) + ' searches');
   add(count(result.judged_pairs) + ' judged pairs');
-  add(count(result.changed_first) + ' changed first results');
   add(mean(result), 'label');
+  add('The score stays fixed across both rules.');
   add('Higher scores put relevant products nearer the top.');
   add('Old · Title only');
   add('New · Title, brand and color');
   add('Only previously judged products competed.');
   add('Historical replay · Local');
   add('0 model calls · No uploads');
-  add(result.rule === 'priority' ? 'Loss · Exact to complement or irrelevant.' : 'Loss · Exact to irrelevant only.');
-  add('Gains are the reverse. The average score stays fixed.');
-  add(count(result.urgent_losses) + ' losses · ' + count(result.reverse_gains) + ' gains');
   add(selection.pin ? 'Pinned win · ' + selection.pin : 'No pinned win');
   add('Verifier v' + result.scorer_version + ' · ' + result.rule);
   add(result.run_id);
