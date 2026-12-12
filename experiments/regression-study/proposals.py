@@ -13,18 +13,18 @@ MAX_CHECKS = 8
 MAX_BYTES = 16384
 
 
-def schema():
+def schema(*, events=EVENTS, checks=CHECKS, steps=LIMIT, maximum=MAX_CHECKS):
     step = {
         "type": "object", "additionalProperties": False, "required": ["event", "expect"],
         "properties": {
-            "event": {"type": "string", "enum": list(EVENTS)},
-            "expect": {"type": "array", "maxItems": MAX_CHECKS,
-                       "items": {"type": "string", "enum": list(CHECKS)}},
+            "event": {"type": "string", "enum": list(events)},
+            "expect": {"type": "array", "maxItems": maximum,
+                       "items": {"type": "string", "enum": list(checks)}},
         },
     }
     return {
         "type": "object", "additionalProperties": False, "required": ["steps"],
-        "properties": {"steps": {"type": "array", "minItems": 1, "maxItems": LIMIT, "items": step}},
+        "properties": {"steps": {"type": "array", "minItems": 1, "maxItems": steps, "items": step}},
     }
 
 
@@ -39,28 +39,6 @@ def parse(text):
         return json.loads(text, object_pairs_hook=unique, parse_constant=lambda _: None)
     except (RecursionError, json.JSONDecodeError) as error:
         raise ValueError("invalid JSON") from error
-
-
-def decode(text):
-    if not isinstance(text, str) or len(text.encode()) > MAX_BYTES:
-        raise ValueError("invalid payload size or type")
-    data = parse(text)
-    if not isinstance(data, dict) or set(data) != {"steps"}:
-        raise ValueError("expected steps only")
-    steps = data["steps"]
-    if not isinstance(steps, list) or not 1 <= len(steps) <= LIMIT:
-        raise ValueError("invalid walk length")
-    for step in steps:
-        if not isinstance(step, dict) or set(step) != {"event", "expect"}:
-            raise ValueError("invalid step")
-        if step["event"] not in EVENTS:
-            raise ValueError("unknown event")
-        checks = step["expect"]
-        if (not isinstance(checks, list) or len(checks) > MAX_CHECKS
-                or any(check not in CHECKS for check in checks) or len(set(checks)) != len(checks)):
-            raise ValueError("invalid checks")
-    expected([step["event"] for step in steps])
-    return steps
 
 
 def expected(events):
@@ -100,7 +78,29 @@ def expected(events):
     return history
 
 
-def responses(lines, ids):
+def decode(text, *, events=EVENTS, allowed=CHECKS, limit=LIMIT, maximum=MAX_CHECKS, validate=expected):
+    if not isinstance(text, str) or len(text.encode()) > MAX_BYTES:
+        raise ValueError("invalid payload size or type")
+    data = parse(text)
+    if not isinstance(data, dict) or set(data) != {"steps"}:
+        raise ValueError("expected steps only")
+    steps = data["steps"]
+    if not isinstance(steps, list) or not 1 <= len(steps) <= limit:
+        raise ValueError("invalid walk length")
+    for step in steps:
+        if not isinstance(step, dict) or set(step) != {"event", "expect"}:
+            raise ValueError("invalid step")
+        if step["event"] not in events:
+            raise ValueError("unknown event")
+        checks = step["expect"]
+        if (not isinstance(checks, list) or len(checks) > maximum
+                or any(check not in allowed for check in checks) or len(set(checks)) != len(checks)):
+            raise ValueError("invalid checks")
+    validate([step["event"] for step in steps])
+    return steps
+
+
+def responses(lines, ids, decoder=decode):
     """Bind a complete response file to a frozen assignment before starting any terminal."""
     assignments = {key: {"status": "missing"} for key in ids}
     if len(assignments) != len(ids):
@@ -120,7 +120,7 @@ def responses(lines, ids):
             assignments[key] = {"status": "failed"}
         else:
             try:
-                assignments[key] = {"status": "completed", "steps": decode(row["text"])}
+                assignments[key] = {"status": "completed", "steps": decoder(row["text"])}
             except ValueError as error:
                 assignments[key] = {"status": "invalid", "reason": str(error)}
     return assignments

@@ -7,7 +7,7 @@ import re
 
 from grading import grade, summarize, TRIALS
 from pane import replay, SIZES, VERSIONS
-from proposals import MAX_BYTES, parse, responses, schema
+from proposals import MAX_BYTES, decode, parse, responses, schema
 
 
 def walk(*lines):
@@ -34,7 +34,7 @@ def controls():
     }
 
 
-def frozen_ids(raw, digest):
+def frozen_ids(raw, digest, contract=schema):
     if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("request digest mismatch")
     ids = []
@@ -42,7 +42,7 @@ def frozen_ids(raw, digest):
         row = parse(line)
         if (not isinstance(row, dict) or set(row) != {"id", "input", "max_output_tokens", "schema"}
                 or not isinstance(row["id"], str) or not re.fullmatch("[a-z0-9][a-z0-9-]{0,63}", row["id"])
-                or row["id"] in ids or row["schema"] != schema()
+                or row["id"] in ids or row["schema"] != contract()
                 or not isinstance(row["input"], str) or not 0 < len(row["input"].encode()) <= MAX_BYTES
                 or type(row["max_output_tokens"]) is not int or not 512 <= row["max_output_tokens"] <= 8192):
             raise ValueError("invalid request")
@@ -74,8 +74,8 @@ def score(proposal, folder):
     return {**summarize(rows), "trials": rows}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def load_walks(description, baselines, contract=schema, decoder=decode):
+    parser = argparse.ArgumentParser(description=description)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--controls", action="store_true")
     source.add_argument("--requests", type=Path)
@@ -86,27 +86,32 @@ def main():
     if args.controls:
         if args.responses or args.sha256:
             parser.error("controls take no response file or digest")
-        proposals = {k: {"status": "completed", "steps": s} for k, s in controls().items()}
+        proposals = {k: {"status": "completed", "steps": s} for k, s in baselines().items()}
         origin = {"source": "offline-controls"}
     else:
         if not args.responses or not args.sha256:
             parser.error("provide --sha256 and --responses")
-        ids = frozen_ids(args.requests.read_bytes(), args.sha256)
+        ids = frozen_ids(args.requests.read_bytes(), args.sha256, contract)
         raw = args.responses.read_bytes()
         if len(raw) > 2 * 1024 * 1024:
             parser.error("response file too large")
-        proposals = responses(raw.decode().splitlines(), ids)
+        proposals = responses(raw.decode().splitlines(), ids, decoder)
         origin = {"source": "imported-proposals", "requests": args.sha256,
                   "responses": hashlib.sha256(raw).hexdigest()}
     args.out.mkdir(mode=0o700)
+    return args.out, origin, proposals
+
+
+def main():
+    output, origin, proposals = load_walks(__doc__, controls)
     reports = {}
     for index, (key, proposal) in enumerate(proposals.items(), 1):
         report = proposal
         if proposal["status"] == "completed":
-            report = score(proposal["steps"], args.out / f"walk-{index}")
+            report = score(proposal["steps"], output / f"walk-{index}")
         reports[key] = report
         print(key, json.dumps({k: v for k, v in report.items() if k != "trials"}), flush=True)
-    (args.out / "report.json").write_text(json.dumps({**origin, "reports": reports}, indent=2) + "\n")
+    (output / "report.json").write_text(json.dumps({**origin, "reports": reports}, indent=2) + "\n")
 
 
 if __name__ == "__main__":
