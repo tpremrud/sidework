@@ -1,24 +1,16 @@
-import {lstatSync, statSync} from 'node:fs';
+import React, {useEffect, useRef, useState} from 'react';
+import {Box, Text, useApp, useInput} from 'ink';
+import {archilCli, displayName, regions, SetupError} from './archil-cli.mjs';
+import {checkRunners, keySource, privateDisks} from './archil-runners.mjs';
+import {lastDisk, rememberDisk} from './archil-selection.mjs';
+import {rowText, wrapParagraph} from './text.mjs';
+import {statSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const setupEntry = {
-  id: 'archil-setup', kind: 'setup', headline: 'Set up Archil', action: 'Check local setup',
+  id: 'archil-setup', kind: 'setup', headline: 'Connect to Archil', action: 'Choose a connection',
 };
-
-function keySource(env) {
-  // The launcher gives ARCHIL_API_KEY precedence, including over the README's key file.
-  if (env.ARCHIL_API_KEY) return env.ARCHIL_API_KEY.trim() ? 'Environment' : 'Empty env';
-  if (!env.SIDEWORK_ARCHIL_KEY_FILE) return 'Missing';
-  try {
-    const file = lstatSync(env.SIDEWORK_ARCHIL_KEY_FILE);
-    if (!file.isFile() || !(file.mode & 0o400)) return 'Check file';
-    if (file.uid !== process.getuid() || file.mode & 0o077) return 'Not private';
-    return file.size ? 'Private file' : 'Empty';
-  } catch {
-    return 'Check file';
-  }
-}
 
 function runtimeInstalled(env) {
   const modules = env.SIDEWORK_ARCHIL_MODULES || env.SNAKE_ARCHIL_MODULES ||
@@ -42,7 +34,7 @@ export function localSetup(env = process.env) {
 }
 
 export function setupDetail(add, setup) {
-  add('Set up Archil', 'title');
+  add('Connect to Archil', 'title');
   add('Local · Account unchecked');
   add('');
   const setting = (label, status) => add(label.padEnd(16) + status);
@@ -74,4 +66,216 @@ export function setupDetail(add, setup) {
   add('');
   add('This checks local file metadata and settings only. The app uses a regional key, a Disk ID and a matching region. Never paste credentials into Projects.');
   add('To change environment settings, restart SideWork from the configured shell.');
+}
+
+const h = React.createElement;
+const accent = '#89c7b6';
+const methods = ['Use existing profile', 'Sign in with browser', 'Use private key', 'Stay local'];
+const home = () => ({step:'home', index:0, last:lastDisk()});
+const diskTag = disk => '…' + disk.id.split('-')[1].slice(-8);
+
+function chooseDisk(disks, identity) {
+  const last = lastDisk();
+  const index = Math.max(0, disks.findIndex(d => d.id === last?.id && d.region === last.region));
+  return {step:'disks', index, disks, ...identity};
+}
+
+function runnerSteps(runner) {
+  const common = ['Use a regional key in your shell. Never paste it here.', 'Set ARCHIL_REGION and'];
+  return runner === 'app' ? [
+    ...common, 'ARCHIL_DISK_ID for this Disk.', 'Use a private key file with', 'SIDEWORK_ARCHIL_KEY_FILE',
+    'Install the app runtime', 'npm ci --prefix apps', 'Restart from that shell.',
+  ] : [
+    ...common, 'SIDEWORK_ARCHIL_DISK_ID', 'Use the owner-only file', '~/.config/sidework/archil-api-key',
+    'Set SIDEWORK_PYTHON to Python with archil==0.26.0.', 'Restart from that shell.',
+  ];
+}
+
+function screen(page, width) {
+  const {step, profile, disk, account} = page;
+  const options = '↑↓ Choose · Enter Select';
+  const back = 'Esc Back';
+  const steps = '1 App steps · 2 Job steps';
+  switch (step) {
+    case 'home':
+      return {title:'Connect to Archil', lines:['Local · Account unchecked',
+        ...(page.last ? ['Last Disk ' + diskTag(page.last), page.last.region + ' · Unchecked'] : []), ''],
+        choices:methods, after:['', 'No app or job will start.'], footer:[options, 'Esc Projects']};
+    case 'consent':
+      return {title:'Sign in with browser', lines:[
+        'Approval creates a regional API key for your account or organization on this Mac.',
+        '', 'Archil saves a new profile and makes it the CLI default.', '',
+        'Approve in the browser, then return here to choose a Disk.',
+      ], footer:['b Open browser · Esc Cancel']};
+    case 'pending':
+      return {title:page.title, lines:page.browser ? [
+        'Approve in the browser on this Mac, then return here.', '',
+        'Cancelling stops the wait. An approved key may still exist.',
+      ] : ['Reading settings or Disk metadata only.', 'No compute started.'], footer:['Esc Cancel']};
+    case 'error':
+      return {title:'Connection paused', lines:[page.message, '',
+        ...(page.browser ? ['If you approved, check the default profile and console API keys before trying again.'] : []),
+        'Last Disk unchanged.'], footer:['Enter Choose another way', 'Esc Projects']};
+    case 'profiles':
+      return {title:'Choose profile', lines:['Using it keeps your default.', ''],
+        choices:page.profiles.map(p => displayName(p.name, 'Private profile') + (p.current ? ' · default' : '')),
+        after:['', 'Enter checks the profile and lists its Disks.'], footer:[options, back]};
+    case 'disks': {
+      const current = page.disks[page.index];
+      const lines = profile ? [
+        rowText('CLI account · ' + account, width), 'Region · ' + profile.region, 'Profile key accepted',
+      ] : [
+        'App key · ' + keySource(process.env), 'Job key · ' + keySource(process.env, 'job'),
+        ...(process.env.ARCHIL_API_KEY ? ['Env key overrides files.'] : []),
+        'Region · ' + (current?.region || 'Set ARCHIL_REGION'),
+      ];
+      const choices = page.disks.map(d => {
+        const label = d.name || (d.id === process.env.ARCHIL_DISK_ID ?
+          d.id === process.env.SIDEWORK_ARCHIL_DISK_ID ? 'App + job' : 'App' : 'Job');
+        const tag = diskTag(d);
+        return rowText(label, width - tag.length - 3) + ' ' + tag;
+      });
+      return {title:profile ? 'Choose Disk' : 'Use private key', lines:[...lines, ''], choices,
+        after:current ? [current.available === false ? 'Disk unavailable' : ''] :
+          ['Set the region and a Disk ID in your shell. Restart here.'],
+        footer:[...(current ? ['↑↓ Choose · Enter Review'] : []), ...(!profile ? [steps] : []), back]};
+    }
+    case 'review':
+      return {title:'Verify access', lines:[
+        rowText(disk.name || 'Configured Disk', width), diskTag(disk) + ' · ' + disk.region, '',
+        'Read Disk metadata with ' + (profile ? 'this profile and matching runner keys.' : 'matching runner keys.'),
+        'Save the Disk choice locally. Runner settings stay as they are.', 'No compute starts.',
+      ], footer:['Enter Verify access', back]};
+    case 'result': {
+      const {app, job} = page.runners;
+      const count = [app, job].filter(x => x === 'Visible').length;
+      return {title:profile || count ? 'Disk visible' : 'Disk not verified', lines:[
+        ...(profile ? [rowText('CLI account · ' + account, width)] : ['Private key · No CLI login']),
+        rowText((disk.name || 'Disk') + ' ' + diskTag(disk), width), disk.region, '',
+        count === 2 ? '2 of 2 runners verified' : 'Incomplete · ' + count + ' of 2 verified',
+        'App  ' + app, 'Job  ' + job,
+        ...(count < 2 ? ['Runner setup required', 'CLI keys stay with the CLI.'] : []),
+        'Compute untested.',
+        ...(page.saveFailed ? ['Choice could not be saved.'] : []),
+      ], footer:[steps, 'c Change · Esc Projects']};
+    }
+    case 'steps':
+      return {title:page.runner === 'app' ? 'App setup' : 'Job setup', lines:runnerSteps(page.runner), footer:[steps, back]};
+  }
+}
+
+export function ArchilSetup({width, height, onClose, onSwitch}) {
+  const [page, setPage] = useState(home);
+  const pending = useRef(null);
+  const {exit} = useApp();
+  const cli = archilCli();
+  useEffect(() => () => pending.current?.abort(), []);
+
+  async function request(title, action, browser = false) {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setPage({step:'pending', title, browser});
+    try {
+      const next = await action(controller.signal);
+      controller.signal.throwIfAborted();
+      if (next.step === 'result' && (next.profile || Object.values(next.runners).includes('Visible'))) {
+        try { rememberDisk(next.disk); }
+        catch { next.saveFailed = true; }
+      }
+      setPage(next);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        const message = error instanceof SetupError ? error.message : 'Check your settings and try again.';
+        setPage({step:'error', message, browser});
+      }
+    } finally {
+      if (pending.current === controller) pending.current = null;
+    }
+  }
+
+  async function browse(profile, signal) {
+    const {account, disks} = await cli.browse(profile, signal);
+    if (!disks.length) throw new SetupError('No Disks in this region. Try another profile or stay local.');
+    return chooseDisk(disks, {profile, account});
+  }
+
+  function select() {
+    const {step, index} = page;
+    if (step === 'home') {
+      if (index === 0) return request('Finding profiles', async signal => {
+        const profiles = await cli.profiles(signal);
+        if (!profiles.length) throw new SetupError('No saved profiles. Try browser sign-in or a private key.');
+        return {step:'profiles', profiles, index:Math.max(0, profiles.findIndex(p => p.current))};
+      });
+      if (index === 1) return setPage({step:'consent'});
+      if (index === 2) return setPage(chooseDisk(privateDisks()));
+      return onClose();
+    }
+    if (step === 'profiles') return request('Checking profile', signal => browse(page.profiles[index], signal));
+    if (step === 'disks' && page.disks[index] && page.disks[index].available !== false) {
+      return setPage({step:'review', disk:page.disks[index], previous:page, profile:page.profile});
+    }
+    if (step === 'review') return request('Checking Disk access', async signal => {
+      const {profile, disk, previous} = page;
+      const target = profile ? await cli.verify(profile, disk, signal) : disk;
+      const runners = await checkRunners(target, signal);
+      return {step:'result', profile, account:previous.account, disk:target, runners};
+    });
+    if (step === 'error') setPage(home());
+  }
+
+  const view = screen(page, width);
+  const choices = view.choices || [];
+  const small = width < 30 || height < 14;
+  useInput((input, key) => {
+    if (key.eventType === 'release' || key.ctrl || key.meta) return;
+    if (key.escape || key.tab || input === 'q') {
+      pending.current?.abort();
+      if (key.tab) return (onSwitch || onClose)();
+      if (input === 'q') return exit();
+      if (small || ['home','result','error'].includes(page.step)) return onClose();
+      if (page.step === 'pending') return setPage({step:'error', message:'Cancelled.', browser:page.browser});
+      return setPage(page.previous || home());
+    }
+    if (small || pending.current || page.step === 'pending') return;
+    if ((page.step === 'result' || page.step === 'steps' || (page.step === 'disks' && !page.profile)) &&
+        (input === '1' || input === '2')) {
+      return setPage({step:'steps', runner:input === '1' ? 'app' : 'job', previous:page.previous || page});
+    }
+    if (input === 'c' && page.step === 'result') return setPage(home());
+    const step = key.downArrow || input === 'j' ? 1 : key.upArrow || input === 'k' ? -1 : 0;
+    if (step && choices.length) {
+      return setPage(p => ({...p, index:Math.max(0, Math.min(choices.length - 1, p.index + step))}));
+    }
+    if (key.eventType === 'repeat') return;
+    if (page.step === 'consent' && input === 'b') {
+      return request('Waiting for approval', async signal => {
+        const profile = await cli.login(signal);
+        signal.throwIfAborted();
+        return browse(profile, signal);
+      }, true);
+    }
+    if (key.return) select();
+  });
+
+  if (small) return h(Text, null, 'Enlarge to 34×18 · Esc back');
+  const wrap = lines => lines.flatMap(line => wrapParagraph(line, width));
+  const before = wrap(view.lines);
+  const after = wrap(view.after || []);
+  const footer = wrap(view.footer);
+  const room = height - footer.length - before.length - after.length - 1;
+  const start = Math.max(0, (page.index || 0) - room + 1);
+  const text = (line, i) => h(Text, {key:i, wrap:'truncate-end'}, line || ' ');
+  return h(Box, {width, height, flexDirection:'column', overflow:'hidden'},
+    h(Text, {bold:true, color:accent}, view.title),
+    before.map(text),
+    choices.slice(start, start + room).map((label, i) => {
+      const selected = start + i === page.index;
+      return h(Text, {key:i, bold:selected, color:selected ? accent : undefined, wrap:'truncate-end'},
+        (selected ? '› ' : '  ') + rowText(label, width - 2));
+    }),
+    after.map(text),
+    h(Box, {marginTop:'auto', flexDirection:'column'},
+      footer.map((line, i) => h(Text, {key:i, color:accent, wrap:'truncate-end'}, line))));
 }

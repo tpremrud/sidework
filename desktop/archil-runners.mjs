@@ -32,6 +32,7 @@ export function keySource(env, runner = 'app') {
 }
 
 function probe(runner, target, signal, env) {
+  if (!env.ARCHIL_REGION) return 'Set region';
   if (env.ARCHIL_REGION !== target.region || !regions.includes(target.region)) return 'Wrong region';
   const variable = diskVariables[runner];
   if (!isDiskId(env[variable])) return 'Set Disk ID';
