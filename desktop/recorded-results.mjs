@@ -125,6 +125,10 @@ function restoreTrace(add, {events, rounds, error}, history) {
     add('Trace SHA-256', 'muted');
     add(traceHash, 'muted');
     add('Verifier revision 2e80e2b', 'muted');
+    add('');
+    add('How Dec 9 was tested', 'label');
+    add('On Dec 9, 2026 the standalone Snake verifier compared the saved bytes with the file on Disk. After each restart, a new Chrome browser context loaded the exact board before the next move. Archil confirmed the final stop.');
+    add('The trace preserves the comparison results. To play a separate game, follow the live app instructions.', 'muted');
     replacementDetail(add, true);
     return;
   }
@@ -143,10 +147,6 @@ function restoreTrace(add, {events, rounds, error}, history) {
   add('');
   add('All ' + rounds.length + ' rounds matched  ↓ Dec 12', 'title');
   replacementDetail(add, false);
-  add('');
-  add('How Dec 9 was tested', 'label');
-  add('On Dec 9, 2026 the standalone Snake verifier compared the saved bytes with the file on Disk. After each restart, a new Chrome browser context loaded the exact board before the next move. Archil confirmed the final stop.');
-  add('The trace preserves the comparison results. To play a separate game, follow the live app instructions.', 'muted');
 }
 
 const billion = millions => '$' + (millions / 1000).toFixed(3) + 'B';

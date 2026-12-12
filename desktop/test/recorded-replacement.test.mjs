@@ -34,10 +34,12 @@ test('Dec 12 replacement stays separate from the three Dec 9 restart rounds', as
   assert.match(text, /paused board in 4.35 s/);
   assert.match(text, /Move 3 saved on Disk/);
   assert.match(text, /byte.*rejected/i);
+  assert.match(text, /copy rejected$/);
   const {text: history} = render(true);
   assert.match(history, /Snake trace excerpt[\s\S]+Verifier revision 2e80e2b/);
   assert.match(history, /08:33:27.*fe2dd967[\s\S]+08:33:29.*8a3d6ca3/);
   assert.match(history, /3b11191da6fb6b65/);
+  assert.match(history, /On Dec 9, 2026 the standalone Snake verifier[\s\S]+Recorded on Archil · Dec 12/);
 });
 
 test('missing or altered replacement files withhold only that result and recover on retry', async t => {
