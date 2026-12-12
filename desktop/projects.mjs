@@ -97,6 +97,15 @@ function exampleLines(example, record) {
   return lines;
 }
 
+function jumpOffset(key, current, last, rows) {
+  if (key.home) return 0;
+  if (key.end) return last;
+  const direction = key.pageDown ? 1 : key.pageUp ? -1 : 0;
+  if (!direction) return null;
+  const distance = Math.max(1, rows - 1);
+  return Math.min(last, Math.max(0, Math.min(current, last) + direction * distance));
+}
+
 function Recording({width, height, active, detail, setDetail, canHandleInput, deferInput}) {
   const [{record, error}] = useState(loadRecord);
   const [selection, setSelection] = useState(0);
@@ -157,6 +166,12 @@ function Recording({width, height, active, detail, setDetail, canHandleInput, de
     if (!canHandleInput() || !record || key.ctrl || key.meta || key.tab || key.eventType === 'release') return;
     const step = key.downArrow || input === 'j' ? 1 : key.upArrow || input === 'k' ? -1 : 0;
     if (detail) {
+      const jump = jumpOffset(key, offset, lastOffset, visibleCount);
+      if (jump !== null) {
+        deferInput();
+        setOffset(jump);
+        return;
+      }
       if (step) setOffset(value => Math.max(0, Math.min(lastOffset, Math.min(value, lastOffset) + step)));
       if (input === 'p' && example?.hasEarlier && !previous) {
         setPrevious(true);
@@ -192,7 +207,11 @@ export function projectsHelp({width,detail,panel}) {
   if(panel==='add-app')return 'Esc back';
   if(panel==='manual-chat')return 'Enter link · Esc cancel';
   if(panel==='chats')return 'Esc cancel';
-  if(detail)return '↑↓ scroll · Esc back';
+  if (detail) {
+    if (width < 30) return '↑↓ · Home/End · Esc back';
+    return width < 53 ? '↑↓ PgUp/Dn Home/End · Esc back'
+      : '↑↓ scroll · PgUp/PgDn page · Home/End jump · Esc back';
+  }
   return width<29?'↑↓ move · q':width<48?'↑↓ move · q quit':'↑↓ select · v Django walkthrough';
 }
 function date(iso) {
@@ -701,7 +720,13 @@ export function Projects(props) {
         }
         return;
       }
-      if(step)setScroll(s=>Math.max(0,Math.min(last,s+step)));
+      const jump = jumpOffset(key, scroll, last, space);
+      if (jump !== null) {
+        props.deferInput();
+        setScroll(jump);
+        return;
+      }
+      if (step) setScroll(s => Math.max(0, Math.min(last, Math.min(s, last) + step)));
       if (historyOpen) {
         if (input === 'l') {
           if (panel === 'list-history') setDetail(false);
