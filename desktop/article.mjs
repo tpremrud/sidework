@@ -1,5 +1,6 @@
 import {fileURLToPath} from 'node:url';
 import record from './articles/earthrise.json' with {type: 'json'};
+import volcano from './articles/mutnovsky.json' with {type: 'json'};
 
 export const article = {
   title: 'Why stars leave arcs',
@@ -19,8 +20,14 @@ export const earthrise = {
   imagePath: fileURLToPath(new URL('./articles/earthrise.png', import.meta.url)),
 };
 
-export function readingFor(value) {
+export const mutnovsky = {
+  ...volcano,
+  imagePath: fileURLToPath(new URL('./articles/mutnovsky.png', import.meta.url)),
+};
+
+export function readingFor(value, saved) {
   if (value === article.url) return article;
+  if (value === mutnovsky.url) return saved;
   const url = new URL(value);
   if (url.username || url.password) return;
   // Only tracking parameters and the document fragment can vary on this reviewed resource.
