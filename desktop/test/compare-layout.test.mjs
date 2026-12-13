@@ -9,13 +9,17 @@ for (const width of [30,91]) {
         const exact = rule === 'exact';
         const base = {name:'Current',passed:exact?5681:7642,metrics:{}};
         const job = {name:'Keep brand',passed:exact?5688:7643,metrics:{},gained:143,lost:136,critical:30};
-        const result = {backend,rule,count:8956,jobs:[base,job],run:'a'.repeat(32)};
+        const result = {backend,rule,count:8956,jobs:[base,job],graded:[rule],run:'a'.repeat(32)};
         const row = {id:'q006',title:'Case',actual:'Kit',ok:false,outcome:'lost'};
         const {lines} = view({panel:'card',result,job,row},width);
         const top = lines.slice(0,4).map(([text])=>text).join('\n');
         assert.ok(top.includes(job.passed+'/8956') && top.includes(backend==='local'?'Local':'Archil'),top);
         assert.ok(top.includes(rule) && !top.includes('…'),top);
-        if (exact) assert.ok(top.includes('143 gains · 136 losses') && top.includes('5681 · 30 critical'),top);
+        if (exact) {
+          assert.ok(lines.some(([s])=>s.includes('143 gains · 136 losses')));
+          const info = view({panel:'info',result,job,row},width);
+          assert.ok(info.lines.some(([s])=>s.includes('5681 · 30 critical')));
+        }
       });
     }
   }
@@ -43,6 +47,6 @@ test('Single gains and losses in the local search walkthrough', () => {
   const row = {id:'q005',title:'Backpack',actual:'Day pack',ok:false,outcome:'lost'};
   for (const width of [30,91]) {
     const {lines} = view({panel:'card',result,job,row},width);
-    assert.equal(lines[3][0], '1 gain · 1 loss');
+    assert.ok(lines.some(([s])=>s.includes('1 gain · 1 loss')));
   }
 });

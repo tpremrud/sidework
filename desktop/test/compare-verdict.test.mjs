@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import stringWidth from 'string-width';
+import {view} from '../compare-view.mjs';
+
+function fixture() {
+  const base = {id:'base',name:'Current release',passed:5681,metrics:{}};
+  const job = {id:'a',name:'Keep brand',passed:5738,gained:170,lost:113,critical:36,
+    previous_gained:89,previous_lost:39,metrics:{}};
+  const row = {id:'q1295',title:'beads without holes',ok:false,actual:'gray beads',snippet:'Hole: 5mm',
+    before:'Beads without holes',outcome:'lost',expected:'Solid beads'};
+  const protectedRow = {id:'q002',title:'sewing machines husqvarna viking',ok:true,
+    actual:'Jade 20 Sewing Machine',outcome:'kept'};
+  const result = {backend:'archil',jobs:[base,job],count:8956,name:'Search',parent:'parent',
+    changed:'a',rule:'exact',rules:['exact','acceptable'],graded:['exact'],pair_rule:'exact',
+    rows:[row,protectedRow],pair_check:{rows:[{id:'q002',ok:true}]},
+    policy:{kind:'search',verdict:'Hold',reason:'36 critical losses',checks:[{label:'No critical losses',ok:false}]}};
+  return {panel:'card',job,result,row,protectedRow};
+}
+
+function render(state,width) {
+  const {lines,keys} = view(state,width);
+  const text = [...lines.map(([s])=>s),...keys];
+  for (const line of text) assert.ok(stringWidth(line)<=width,line);
+  if (state.panel==='card') assert.ok(text.length<=(width===30?14:24),text.join('\n'));
+  return text.join('\n');
+}
+
+for (const width of [30,91]) {
+  test('Decision and both cases survive a repair notice at '+width, () => {
+    const state = fixture();
+    state.repairNotice='Fix ready · t Review';
+    const screen = render(state,width);
+    assert.match(screen,/^HOLD.*36 critical losses/);
+    for (const word of ['Current release','exact','5738/8956','FIX','q1295','Hole: 5mm',
+      'KEEP','q002','Jade 20','x losses','a History',state.repairNotice]) assert.ok(screen.includes(word),screen);
+    assert.ok(!screen.includes('r rule'));
+    if (width===91) assert.match(screen,/FIX.*KEEP/);
+    assert.match(render({...state,panel:'info'},width),/No critical losses/);
+    state.result.policy=null;
+    state.protectedRow.ok=false;
+    delete state.repairNotice;
+    const manual = render(state,width);
+    assert.match(manual,/^REVIEW/);
+    assert.match(manual,/CHECK/);
+    assert.doesNotMatch(manual,/t Preview/);
+  });
+}
+
+test('Cumulative receipts describe each recorded operation once', () => {
+  const state = fixture();
+  state.panel='trace';
+  const worker = boot=>({state:'completed',exit:0,boot,started:'T1',finished:'T2'});
+  const original = {jobs:{'producer-0':worker('base-boot'),'producer-1':worker('candidate-boot'),
+    verify:worker('grade-boot')},verifier:'verify',staged_bytes:100};
+  const grade = {...original,jobs:{...original.jobs,regrade:worker('regrade-boot')},verifier:'regrade'};
+  const child = {jobs:{...grade.jobs,'producer-pair':worker('pair-boot'),
+    'producer-revision':worker('revision-boot'),review:worker('review-boot')},verifier:'review',staged_bytes:124};
+  state.result.history=[{phase:'Original',cloud:original},{phase:'Alternate',cloud:grade},{phase:'Repair',cloud:child}];
+  state.result.cloud=child;
+  for (const width of [30,91]) {
+    const text = render(state,width);
+    assert.match(text,/7 jobs · 7 exited 0/);
+    assert.match(text,/124 bytes staged/);
+    assert.equal(text.match(/base-boot/g)?.length,1);
+    assert.match(text,/Reused Current release/);
+    assert.match(text,/Regraded saved outputs/);
+  }
+});
+
+test('Local history, missing cloud evidence and full source text', () => {
+  const state = fixture();
+  state.panel='trace';
+  assert.match(render(state,30),/Archil.*unavailable/);
+  state.result.backend='local';
+  const history=render(state,30);
+  assert.match(history,/Local run/);
+  assert.match(history,/Reused Current release/);
+  assert.doesNotMatch(history,/exited 0/);
+  state.panel='detail';
+  state.row.actual_full='Blue beads with a 5 mm hole and a waxed finish';
+  assert.ok(render(state,30).split(/\s+/).join(' ').includes(state.row.actual_full));
+});
+
+test('CI policy and a visible selection at phone width', () => {
+  const state = fixture();
+  Object.assign(state.job,{name:'Skip leak probes',id:'swapped',passed:5});
+  delete state.job.previous_lost;
+  Object.assign(state.result,{parent:null,rule:'standard',backend:'local',count:9,policy:{
+    kind:'ci',verdict:'Hold',reason:'2 required files missed',checks:[]}});
+  state.result.jobs[0].name='Legacy glob';
+  Object.assign(state.row,{title:'test/leakers/test_ink_pool.py',id:'probe1',actual:'Skip',snippet:null});
+  const screen = render(state,30);
+  for (const text of ['Skip leak probes','Legacy glob','probe1','test_ink_pool.py','t  Preview for Codex'])
+    assert.ok(screen.includes(text),screen);
+});

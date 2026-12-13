@@ -1,3 +1,4 @@
+import {decision, trace, verdictCard} from './compare-verdict.mjs';
 import {backend, remote} from './compare-data.mjs';
 import {wrapParagraph, rowText} from './text.mjs';
 
@@ -137,51 +138,34 @@ export function view(state, width) {
     if (plan.changes?.length) keys.push('d Review code vs baseline');
     keys.push('Enter run · a '+(remote(plan)?'Local':'Archil'));
   } else if (panel === 'card' && row) {
-    title((job.previous_lost!=null?'Revised · ':'')+job.name);
-    const score = job.passed+'/'+r.count;
-    const context = backend(r)+' · '+r.rule;
-    const room = width-score.length-context.length;
-    line(score+(room>=8?' pass · ':room>=3?' · ':'  ')+context,'active');
-    line('Base '+r.jobs[0].passed+' · '+job.critical+' critical',job.critical?'warn':'muted');
-    const changes = job.gained+(job.gained===1?' gain':' gains')+' · '+job.lost+(job.lost===1?' loss':' losses');
-    line(changes,job.lost?'warn':'active');
-    if (job.previous_lost!=null) {
-      line('Parent +'+job.previous_gained+' −'+job.previous_lost+(job.previous_lost>0?' · x losses':' · '+r.parent.slice(0,6)));
-      if (pairRegression) line('Pair pass → full suite fail','warn');
-      else if (r.pair_rule===r.rule) line('Pair passed · full suite done','active');
-      else line(r.pair_rule?'Original pair · '+r.pair_rule:'Pair passed · original rule','muted');
-    } else {
-      for (const text of wrapParagraph(clean(metrics(job.metrics)),width,2)) line(text,'muted');
-    }
-    line('');
-    line('› '+label(row)+' · '+row.id,'active');
-    line(row.title);
-    line('Got · '+row.actual);
-    line(pin?'Pin · '+pin.id+' · '+label(pin):'p Pin a passing case',pin&&!pin.ok?'warn':'muted');
-    line(pin?.id===row.id?'p Unpin':row.ok?'p Pin · n next loss':eligible(state)?'t Prepare repair':'w Find passing case');
-    if (width>=70) {
-      line('');
-      title('Against '+r.jobs[0].name+' · '+r.name);
-      for (const item of r.jobs) {
-        line((item===job?'› ':'  ')+item.name+'   '+item.passed+'/'+r.count+'   '+metrics(item.metrics),
-          item===job?'active':'muted');
-      }
-      line('Run '+r.run.slice(0,8)+' · '+(r.cloud?'Archil '+r.cloud.verifier+' finished':'Saved locally'),'muted');
-    }
-    keys.push('↑↓ case · n loss · Enter view',ruleChoices(r).length>1?'c candidate · r rule · i info':'c candidate · i info');
+    verdictCard(state,{width,line,keys,clean},{
+      ready:eligible(state), switchRule:ruleChoices(r).length>1, pairRegression
+    });
   } else if (panel === 'detail') {
     title(label(row)+' · '+row.id);
     if (row.previous_ok && !row.ok) add('Parent pass → fail','warn');
     add(row.title);
     add('Expected · '+row.expected);
     add('Actual · '+row.actual,'active');
+    if (row.actual_full && row.actual_full!==row.actual) add(row.actual_full);
     add(row.detail);
     if (row.previous!=null) add('Parent · '+row.previous+' · '+(row.previous_ok?'Pass':'Fail'));
     add('Baseline · '+row.before+' · '+(row.before_ok?'Pass':'Fail'));
+    add(r.jobs[0].name,'muted');
     add(job.name+' · '+r.rule);
-    if (pin) add('Pin · '+pin.id+' · '+label(pin));
+    if (pin) {
+      add('Pin · '+pin.id+' · '+label(pin));
+      add(pin.title);
+      add(pin.actual_full || pin.actual);
+    }
+    keys.push('a History');
     keys.push(eligible(state)?'t Prepare repair':row.ok?(pin?.id===row.id?'p Unpin':'p Pin this pass'):'Esc · w find passing case');
+  } else if (panel === 'trace') {
+    trace(r,{add,line,keys});
   } else if (panel === 'info') {
+    const policy = decision(r);
+    add(policy.verdict+' · '+policy.reason,policy.verdict==='Hold'?'warn':'title');
+    for (const check of policy.checks || []) add((check.ok?'Pass':'Fail')+' · '+check.label,check.ok?'muted':'warn');
     title(r.name);
     add(backend(r)+' · '+r.rule+' · '+r.count+' cases','active');
     add('Saved grades · '+r.graded.join(', '));
@@ -198,6 +182,7 @@ export function view(state, width) {
       }
       if (r.previous_metrics) add('Parent · '+metrics(r.previous_metrics));
     }
+    add('Base '+r.jobs[0].passed+' · '+job.critical+' critical');
     for (const [i,j] of r.jobs.entries()) {
       add((i?'':'Base · ')+j.name+' · '+j.passed+'/'+r.count, j===job?'active':'title');
       if (i) add('+'+j.gained+' −'+j.lost+' · '+j.critical+' critical');
@@ -224,6 +209,7 @@ export function view(state, width) {
       add('Output · '+j.output_sha256);
     }
     keys.push('↑↓ scroll · Home / End');
+    keys.push('a History');
   } else if (panel === 'grade') {
     title('Grade saved outputs');
     add(r.rule+' → '+state.nextRule,'active');
