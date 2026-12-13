@@ -19,6 +19,10 @@ export function remoteRevision(result) {
 
 export function view(state, width) {
   const {panel, runs, index, plan, result:r, row, protectedRow:pin, job} = state;
+  // A selector can behave differently when the other cases are present.
+  const pairRegression = (panel==='card' || panel==='info') && r.parent &&
+    job.id===r.changed && r.pair_rule===r.rule &&
+    r.pair_check?.rows.some(test=>test.ok && r.rows.some(item=>item.id===test.id && !item.ok));
   const lines = [], keys = [];
   const line = (value, tone) => lines.push([rowText(clean(value), width),tone]);
   const add = (value, tone) => wrapParagraph(clean(value),width).forEach(text => line(text,tone));
@@ -143,7 +147,8 @@ export function view(state, width) {
     line(changes,job.lost?'warn':'active');
     if (job.previous_lost!=null) {
       line('Parent +'+job.previous_gained+' −'+job.previous_lost+(job.previous_lost>0?' · x losses':' · '+r.parent.slice(0,6)));
-      if (r.pair_rule===r.rule) line('Pair passed · full suite done','active');
+      if (pairRegression) line('Pair pass → full suite fail','warn');
+      else if (r.pair_rule===r.rule) line('Pair passed · full suite done','active');
       else line(r.pair_rule?'Original pair · '+r.pair_rule:'Pair passed · original rule','muted');
     } else {
       for (const text of wrapParagraph(clean(metrics(job.metrics)),width,2)) line(text,'muted');
@@ -183,8 +188,9 @@ export function view(state, width) {
     if (remote(r)) add('Rule changes on original run only · one alternate.','muted');
     if (r.parent) {
       add('Revision of '+r.parent.slice(0,8)+' · '+r.changed);
-      const comparePair = job.id===r.changed && r.pair_rule!==r.rule;
-      add('Original · '+(r.pair_rule || 'prior rule')+(comparePair?' → '+r.rule:''),'title');
+      const comparePair = pairRegression || (job.id===r.changed && r.pair_rule!==r.rule);
+      if (pairRegression) add('Pair → full suite · '+r.rule,'warn');
+      else add('Original · '+(r.pair_rule || 'prior rule')+(comparePair?' → '+r.rule:''),'title');
       for (const test of r.pair_check.rows) {
         const active = comparePair && r.rows.find(item=>item.id===test.id);
         add('Pair · '+test.id+' · '+(test.ok?'Pass':'Fail')+
