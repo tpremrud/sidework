@@ -97,6 +97,16 @@ def feedback(app, library, size):
             assert "Incomplete" not in notice and "exact" not in notice, notice
         press(b"g", "2 of 2 exact")
         press(b"\x1b", "g Check")
+        verifier = app / "runtime/search_review.py"
+        clean = verifier.read_bytes()
+        try:
+            verifier.write_bytes(b"")
+            failed = press(b"g", "Check unavailable", "No grade")
+            assert "Invalid reply" not in failed and "exact" not in failed
+        finally:
+            verifier.write_bytes(clean)
+        press(b"g", "2 of 2 exact")
+        press(b"\x1b", "g Check")
         reply.write_text(json.dumps(source).replace('"us:80253":', '"us:80253":null,"us:80253":'))
         press(b"g", "Invalid reply")
         reply.write_bytes(b"x" * 65537)
@@ -109,8 +119,6 @@ def feedback(app, library, size):
         reply.unlink()
         press(b"g", "0 of 2")
 
-        verifier = app / "runtime/search_review.py"
-        clean = verifier.read_bytes()
         guide = folder / "TASK.md"
         original = guide.read_bytes()
         try:

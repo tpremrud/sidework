@@ -99,7 +99,10 @@ export async function gradeAnswer(review, files, example, signal) {
     const missing = !ids.length ? 'both cases' : ids.includes(winId) ? 'pink lights' : 'sewing machine';
     return {issue:'Incomplete · ' + ids.length + ' of 2\nMissing ' + missing};
   }
-  const result = await score('grade', ['--assignment', input.assignment, '--reply', input.reply], signal);
+  // The reply is structurally complete and all choices belong to their cases at this point.
+  const result = await score('grade', ['--assignment', input.assignment, '--reply', input.reply], signal)
+    .catch(() => null);
+  if (!result) return {issue:'Check unavailable · No grade'};
   const answer = {example, digest:input.digest, result};
   checkReview(review);
   check(answerVersion(files, example) === input.digest && result.status === 'graded' && result.assignment_sha256 === taskHash
