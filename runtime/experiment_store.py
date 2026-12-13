@@ -399,7 +399,8 @@ def controller_present(home, run):
 def inspect_run(home, db, row):
     try:
         report = snapshot(db, row)
-        if report["status"] == "running" and not controller_present(home, row["id"]):
+        claimed = report["status"] == "queued" and "hosted" in report["manifest"]
+        if (claimed or report["status"] == "running") and not controller_present(home, row["id"]):
             # The process has gone away. Keep the durable last step for reconciliation.
             report["status"] = "interrupted"
             for job in report["jobs"]:

@@ -432,6 +432,8 @@ function grid(add, run, index, width, available) {
   }
   if (run.finished_at && run.manifest.hosted && run.unresolved_attempts) {
     add('Call unconfirmed. No retry.', 'warning');
+  } else if (run.finished_at && run.manifest.hosted && run.jobs.every(j => jobState(j) === 'not sent')) {
+    add('No requests sent.', 'warning');
   } else if (run.jobs.some(j => j.error && j.state === 'failed')) add('Inspect the failed job', 'warning', true);
 }
 

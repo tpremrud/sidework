@@ -489,7 +489,7 @@ class StopAndReturn(ControllerFixture):
 
     def test_hard_stops_only_settle_saved_work_on_keyless_reopen(self):
         from experiment_offers import PAIR
-        for stop, calls, checked in (("loss", 1, 0), ("committed", 1, 1), ("written", 1, 1),
+        for stop, calls, checked in (("claimed", 0, 0), ("loss", 1, 0), ("committed", 1, 1), ("written", 1, 1),
                                      ("saved", 1, 1), ("receipt", 2, 2)):
             with self.subTest(stop=stop):
                 log = self.root / (stop + ".log")
@@ -519,12 +519,14 @@ class StopAndReturn(ControllerFixture):
                 self.assertEqual((result["graded"], len(result["charges"])), (checked, calls))
                 if saved:
                     self.assertEqual(receipt.read_bytes(), saved)
+                if stop == "claimed":
+                    self.assertEqual([job["error"] for job in result["jobs"]], ["Not sent", "Not sent"])
                 if stop == "loss":
                     self.assertEqual(result["jobs"][0]["error"], "Call unconfirmed. No retry.")
                     self.cli("preview-regrade", offer, error="Restore")
                 self.cli("resume", offer)
                 self.assertEqual(self.cli("show", offer), result)
-                self.assertEqual(log.read_text().splitlines(), PAIR[:calls])
+                self.assertEqual(log.read_text().splitlines() if log.exists() else [], PAIR[:calls])
                 with database(self.home) as db:
                     self.assertFalse(db.execute("SELECT 1 FROM experiment_replies").fetchall())
         self.assert_private()
@@ -549,7 +551,7 @@ def crash_fixture(path, reviewed, stop, logfile):
     def after_save(*args):
         os._exit(71)
 
-    target = {"loss": {}, "committed": {"experiment_hosted.save": after_save},
+    target = {"claimed": {"experiment_provider.dispatch": after_save}, "loss": {}, "committed": {"experiment_hosted.save": after_save},
               "written": {"experiment_hosted.save": publish}, "saved": {"experiment_hosted.verify_saved": after_save},
               "receipt": {"experiment_executor.save": publish}}[stop]
     for name, action in target.items():

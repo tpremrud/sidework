@@ -48,13 +48,13 @@ def exercise(width, height, home):
         assert not (files / "results").exists()
 
     @contextmanager
-    def offer(seconds=45, *, lose_reply=False):
+    def offer(seconds=45, *, stop=None):
         preview = cli("preview", path)
         assert not preview["availability"]["ready"]
-        if lose_reply:
+        if stop:
             code = ("import sys;sys.path.insert(0,sys.argv[1]);"
                     "from test_experiment_provider import crash_fixture;crash_fixture(*sys.argv[2:])")
-            args = ["-c", code, ROOT / "runtime", path, preview["digest"], "loss", home / "attempts"]
+            args = ["-c", code, ROOT / "runtime", path, preview["digest"], stop, home / (stop + "-attempts")]
         else:
             args = [ROOT / "runtime/test_experiment_provider.py", path, "--digest", preview["digest"],
                     "--wait-seconds", str(seconds)]
@@ -196,7 +196,7 @@ def exercise(width, height, home):
     with H["terminal"](ROOT, library, width, height) as fd:
         see, key = H["controls"](fd, width, height)
         enter()
-        with offer(lose_reply=True) as (process, failed):
+        with offer(stop="loss") as (process, failed):
             key(b"\r", "Paste")
             key(b"\x1b[200~" + str(path).encode() + b"\x1b[201~", ".yaml")
             key(b"\r", "Enter Review")
@@ -210,9 +210,21 @@ def exercise(width, height, home):
         report = cli("show", failed)
         assert report["model_calls"] == 0 and report["reserved_attempts"] == 1
         assert report["unresolved_attempts"] == 1 and report["jobs"][1]["attempt"] == 0
-        assert (home / "attempts").read_text().splitlines() == report["manifest"]["hosted"]["requests"][:1]
+        assert (home / "loss-attempts").read_text().splitlines() == report["manifest"]["hosted"]["requests"][:1]
         assert len(cli("list")) == 2
-    print("PASS", width, "orphan, disarm, expiry, stale, consent, intercepted regrade, cold reopen, lost reply")
+
+        with offer(stop="claimed") as (process, claimed):
+            key(b"r", "Enter Review")
+            key(b"\r", "y Simulate")
+            save("unstarted", key(b"y", "Queue saved", "u Check saved"))
+            assert process.communicate(timeout=4) == (b"", b"") and process.returncode == 71
+        save("not-sent", key(b"u", "0 of 2 graded", "Not sent", "No requests sent.", "r New preview"))
+        report = cli("show", claimed)
+        assert report["reserved_attempts"] == report["confirmed_replies"] == report["model_calls"] == 0
+        assert report["status"] == "incomplete" and all(j["attempt"] == 0 for j in report["jobs"])
+        assert not (home / "claimed-attempts").exists()
+        assert len(cli("list")) == 3
+    print("PASS", width, "orphan, disarm, expiry, stale, consent, intercepted regrade, cold reopen, lost reply, stopped before send")
 
 
 for size in ((34, 18), (95, 28)):
