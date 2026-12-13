@@ -19,7 +19,7 @@ def row(c):
     id = c["id"]
     got = results[id]
     want = labels[id]
-    return dict(id=id,actual=str(got),expected=str(want),detail=sys.argv[4],
+    return dict(id=id,actual=str(got),expected=str(want),detail=sys.argv[4],severity="critical" if not got else "other",
                 ok=got == want or (got == 2 and sys.argv[4] == 'any'))
 rows = list(map(row, cases['cases']))
 print(json.dumps(dict(rows=rows, metrics=dict(misses=sum(not r['ok'] for r in rows)))))
@@ -103,6 +103,9 @@ class Comparison(unittest.TestCase):
         self.assertEqual(first, other)
         view = self.wait(first["run"])
         self.assertEqual(view["status"], "complete", view)
+        self.assertEqual(
+            [(j["lost"], j["gained"], j["critical"]) for j in view["jobs"]], [(0, 0, 0), (1, 1, 1)]
+        )
         self.assertEqual([r["outcome"] for r in view["rows"]], ["lost", "gained", "miss"])
         self.source.rename(self.root / "gone")
         self.assertEqual(len(self.cli("list")["runs"]), 1)
@@ -206,6 +209,9 @@ class Comparison(unittest.TestCase):
         child = self.revise(run, pair)
         self.assertEqual(child["status"], "complete")
         self.assertEqual(child["parent"], run)
+        self.assertEqual(
+            (child["jobs"][1]["previous_lost"], child["jobs"][1]["previous_gained"]), (0, 1)
+        )
         self.assertEqual(log.read_text(), "2\n2\n3\n")
         self.assertEqual(child["jobs"][0], old["jobs"][0])
         self.assertEqual([r["ok"] for r in child["rows"]], [True, True, False])

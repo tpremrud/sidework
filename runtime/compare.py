@@ -60,6 +60,7 @@ def describe(file, archil=False):
         rule=cfg["rules"][0],
         parent=None,
         engine=engine(),
+        python=sys.version.split()[0],
     )
     if archil:
         import comparison_archil
@@ -382,6 +383,8 @@ def show(db, run, rule=None, candidate=None):
         blocker=record["blocker"],
         digest=record["plan"],
         receipt=None,
+        engine=plan["engine"],
+        python=plan.get("python"),
     )
     for c in cfg["candidates"]:
         slot = c["id"]
@@ -419,6 +422,20 @@ def show(db, run, rule=None, candidate=None):
         job["passed"] = sum(r["ok"] for r in score["rows"])
         index[job["id"]] = {r["id"]: r for r in score["rows"]}
     baseline = index[view["jobs"][0]["id"]]
+    for job in view["jobs"]:
+        current = index[job["id"]]
+        losses = [current[k] for k in baseline if baseline[k]["ok"] and not current[k]["ok"]]
+        job.update(
+            lost=len(losses),
+            gained=sum(not baseline[k]["ok"] and current[k]["ok"] for k in baseline),
+            critical=sum(r.get("severity") == "critical" for r in losses),
+        )
+        if job["id"] == plan.get("changed"):
+            prior = receipt["previous"]["rows"]
+            job.update(
+                previous_lost=sum(r["ok"] and not current[r["id"]]["ok"] for r in prior),
+                previous_gained=sum(not r["ok"] and current[r["id"]]["ok"] for r in prior),
+            )
     for key, title in plan["titles"].items():
         old = baseline[key]
         new = index[selected][key]
@@ -448,7 +465,14 @@ def regrade(run, rule, approve):
         require(rule in plan["config"]["rules"], "Unknown rule")
         if db.execute("SELECT 1 FROM grades WHERE run=? AND rule=?", (run, rule)).fetchone():
             report(db, run, plan, rule)
-        elif plan["backend"] == "archil":
+            return dict(run=run)
+        else:
+            require(
+                plan["engine"] == engine(),
+                "Controller changed. Open a saved grade or start a new comparison.",
+            )
+            report(db, run, plan, plan["rule"])
+        if plan["backend"] == "archil":
             require(approve == run, "Confirm one additional Archil verifier")
             import comparison_archil
 
@@ -519,6 +543,9 @@ def revise(args):
         )
         require(raw == encode(current) + b"\n", "Repair request belongs to a different result")
         _, plan = lookup(db, args.run)
+        require(
+            plan["engine"] == engine(), "Controller changed. Start a new comparison before revising."
+        )
         files = verify_inputs(plan)
     path = Path(args.file).expanduser().absolute()
     require(path.suffix == ".py", "Select a revised Python file")

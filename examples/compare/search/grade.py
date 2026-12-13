@@ -65,6 +65,7 @@ def grade(data, labels, output, rule):
         rows.append({
             "id": key, "ok": label in accepted, "expected": expected,
             "actual": display(products[first]), "detail": f"{NAMES[label]} · nDCG@10 {score:.4f}",
+            "severity": "critical" if label == "I" else "standard",
             "relevance": label, "ndcg": score,
         })
     metrics = {
