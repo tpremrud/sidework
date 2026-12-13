@@ -56,6 +56,12 @@ def compare(folder, size):
         press(b"\r", "Parent · Skip", "Actual · Include", "Baseline")
         press(b"\x1b", "Pair passed")
         press(b"i", "Pair · root", "Pair · probe1")
+        press(b"\x1b", "Pair passed")
+        press(b"r", "no-leaks", "Enter grade")
+        press(b"\r", "no-leaks", "probe1", "7/9")
+        press(b"i", "Pair · probe1 · Pass → Fail", "Pair · root · Pass → Pass")
+        press(b"\x1b", "7/9")
+        press(b"\x1b", "recorded", "Enter verify run")
 
 
 def own(folder, size):
@@ -153,7 +159,8 @@ run = '2'*32
 jobs = [dict(name=k, id=k, file=k+'.py', sha256='x', state='saved', passed=1,
              gained=0,lost=0,critical=0,metrics={},output_sha256='x') for k in ['base','trial']]
 plan = dict(name='Stub',path='/example',backend='archil',digest='1'*64,count=1,
-            rules=['first','second'],candidates=jobs,files=[],calls=4,cap_usd=1)
+            rules=['first','second'],candidates=jobs,files=[],calls=4,cap_usd=1,region='test-region',
+            changes=[dict(id='trial',file='trial.py',diff='+print(1)')])
 if action=='list':
     data=dict(runs=[])
 elif action=='preview':
@@ -173,7 +180,11 @@ print(json.dumps(data))
         with H["terminal"](app, folder / "sim", *size, with_resize=True) as (fd, resize):
             see, press = choose(fd, size)
             press(b"1", "Local", "Enter run")
-            press(b"a", "Archil", "4 calls", "$1 series")
+            press(b"a", "Archil", "4 calls", "$1 series", "test-region", "d Review code")
+            press(b"d", "Changes vs base.py", "+print(1)")
+            os.write(fd,b"\r")
+            time.sleep(.15)
+            press(b"\x1b", "Enter run", "Archil")
             other = (95,28) if size[0]==34 else (34,18)
             resize(*other)
             H["controls"](fd,*other)[0]("Compare implementations", "Enter preview")

@@ -119,7 +119,7 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     // A resized confirmation or a return from Explore always requires fresh review.
     if (panel==='menu' || panel==='path') {
       if (state.wait) perform(menu);
-    } else if (panel==='plan') perform(menu);
+    } else if (panel==='plan' || panel==='changes') perform(menu);
     else if (['grade','retry','chat','revision','repair'].includes(panel)) perform(live=>load(live,choice));
     else if (choice) perform(live=>load(live,choice,panel,true));
     return () => { epoch.current++; };
@@ -241,6 +241,7 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     if (key.escape) {
       if (panel==='path') onEditingChange(false);
       if (short || panel==='menu') return onClose();
+      if (panel==='changes') return go({...state,panel:'plan'});
       if (state.pair && panel!=='saved' && panel!=='repair') return repair();
       if (choice && panel!=='card') return perform(live=>load(live,choice));
       return perform(menu);
@@ -266,6 +267,7 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
       select(row,protectedRow===row?null:row.id);
     else if (panel==='card' && (row || input==='r')) cardKey(input,step);
     else if (panel==='grade' && input==='r') changeRule();
+    else if (panel==='plan' && input==='d' && plan.changes?.length) go({...state,panel:'changes'});
     else if (panel==='plan' && input==='a') preview(plan.path,!remote(plan));
     else {
       if (key.home || key.end) scroll(key.home?0:end);

@@ -33,7 +33,7 @@ export function view(state, width) {
       const active = index === i+3;
       if (active) selected = lines.length+1;
       line((active?'› ':'  ')+(run.parent?'Revision · ':'')+run.name,active?'active':null);
-      line('  '+backend(run)+' · '+run.status+' · '+run.run.slice(0,6),'muted');
+      line('  '+backend(run)+' · '+ (run.status==='complete'?'recorded':run.status) +' · '+run.run.slice(0,6),'muted');
     });
     keys.push(index<3?'Enter preview · r refresh':'Enter verify run · r refresh');
   } else if (panel==='path') {
@@ -94,11 +94,20 @@ export function view(state, width) {
     add('Source · '+plan.candidates.find(c=>c.id===plan.changed).sha256);
     add('Plan · '+plan.digest);
     keys.push('Enter run · PgDn review diff');
+  } else if (panel === 'changes') {
+    title('Changes vs '+plan.candidates[0].file);
+    for (const change of plan.changes) {
+      add(change.id+' · '+change.file,'title');
+      for (const part of (change.diff || 'No line changes').split('\n'))
+        add(part.replaceAll('\t','⇥   '),part.startsWith('+')?'active':part.startsWith('-')?'warn':null);
+    }
+    keys.push('Esc plan · PgDn more');
   } else if (panel === 'plan') {
     title(plan.name);
     line(backend(plan)+' · '+plan.count+' cases · '+plan.rules[0]);
     line('Max '+plan.calls+' calls · $'+plan.cap_usd+(remote(plan)?' series cap':' · no upload'),'active');
     add('Only run trusted Python code.','warn');
+    if (remote(plan) && plan.region) add('Region · '+plan.region);
     if (remote(plan)) add('Uploads code, cases, labels and grader. Keep Mac awake.');
     for (const [i,c] of plan.candidates.entries()) add((i ? c.id : 'Base')+' · '+c.name+' · '+c.file);
     add('Rules · '+plan.rules.join(', '),'muted');
@@ -109,6 +118,7 @@ export function view(state, width) {
       add(file.sha256,'muted');
     }
     add('Plan SHA-256'); add(plan.digest,'muted');
+    if (plan.changes?.length) keys.push('d Review code vs baseline');
     keys.push('Enter run · a '+(remote(plan)?'Local':'Archil'));
   } else if (panel === 'card' && row) {
     title((job.previous_lost!=null?'Revised · ':'')+job.name);
@@ -120,7 +130,8 @@ export function view(state, width) {
     line(job.gained+' gains · '+job.lost+' losses',job.lost?'warn':'active');
     if (job.previous_lost!=null) {
       line('Parent +'+job.previous_gained+' −'+job.previous_lost+' · '+r.parent.slice(0,6));
-      line('Pair passed · full suite done','active');
+      if (r.pair_rule===r.rule) line('Pair passed · full suite done','active');
+      else line(r.pair_rule?'Original pair · '+r.pair_rule:'Pair passed · original rule','muted');
     } else {
       for (const text of wrapParagraph(clean(metrics(job.metrics)),width,2)) line(text,'muted');
     }
@@ -157,7 +168,13 @@ export function view(state, width) {
     add('Saved grades · '+r.graded.join(', '));
     if (r.parent) {
       add('Revision of '+r.parent.slice(0,8)+' · '+r.changed);
-      for (const test of r.pair_check.rows) add('Pair · '+test.id+' · '+(test.ok?'Pass':'Fail'));
+      const comparePair = job.id===r.changed && r.pair_rule!==r.rule;
+      add('Original · '+(r.pair_rule || 'prior rule')+(comparePair?' → '+r.rule:''),'title');
+      for (const test of r.pair_check.rows) {
+        const active = comparePair && r.rows.find(item=>item.id===test.id);
+        add('Pair · '+test.id+' · '+(test.ok?'Pass':'Fail')+
+          (active?' → '+(active.ok?'Pass':'Fail'):''),active && !active.ok?'warn':null);
+      }
       if (r.previous_metrics) add('Parent · '+metrics(r.previous_metrics));
     }
     for (const [i,j] of r.jobs.entries()) {

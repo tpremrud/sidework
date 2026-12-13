@@ -20,3 +20,19 @@ for (const width of [30,91]) {
     }
   }
 }
+
+for (const width of [30,91]) {
+  test('Separate the original pair from the active revision grade at '+width, () => {
+    const job = {id:'a',name:'Selector',metrics:{},passed:7,previous_lost:0,previous_gained:2};
+    const rows = [{id:'probe1',ok:false,outcome:'lost'}, {id:'root',ok:true}];
+    const result = {name:'CI',run:'12345678',parent:'abcdefgh',changed:'a',jobs:[job],rows,
+      rule:'no-leaks',graded:['standard','no-leaks'],count:9,pair_rule:'standard',receipt:'x',
+      pair_check:{rows:rows.map(({id})=>({id,ok:true}))}};
+    const show = panel => view({panel,result,job,row:rows[0]},width).lines.map(([s])=>s).join('\n');
+    assert.match(show('card'),/Original pair · standard/);
+    assert.match(show('info'),/Pair · probe1 · Pass → Fail/);
+    assert.match(show('info'),/Pair · root · Pass → Pass/);
+    const menu = view({panel:'menu',index:3,runs:[{...result,status:'complete'}]},width);
+    assert.ok(menu.lines.some(([s])=>s.includes('recorded')));
+  });
+}
