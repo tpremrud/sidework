@@ -452,7 +452,7 @@ def regrade(run, rule, approve):
             require(approve == run, "Confirm one additional Archil verifier")
             import comparison_archil
 
-            with comparison_archil.session(plan, run) as remote:
+            with comparison_archil.session(plan, run, rule) as remote:
                 save_grade(db, run, plan, files, rule, remote)
         else:
             save_grade(db, run, plan, files, rule)
