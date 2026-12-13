@@ -1,5 +1,5 @@
 import {execFile, spawnSync} from 'node:child_process';
-import {lstatSync, mkdirSync, readdirSync} from 'node:fs';
+import {lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {promisify} from 'node:util';
 import {dataRoot, root, visibleText} from './job-client.mjs';
@@ -100,7 +100,8 @@ function readView(folder) {
     if (!info) return null;
     requireCheck(info.isDirectory());
   }
-  if (!inspect(file)) return null;
+  // A published directory without its decision is damage, never an invitation to reset it.
+  requireCheck(inspect(file)?.isFile());
   const bytes = readSmall(file);
   const {checksum, ...fields} = JSON.parse(bytes);
   requireCheck(checksum === sha(JSON.stringify(fields)) && fields.schema === 'sidework.search-view.v1'
@@ -113,23 +114,38 @@ function commit(folder, previous, fields) {
   const body = JSON.stringify({...fields, checksum}) + '\n';
   const hash = sha(body);
   if (previous?.hash !== hash) {
-    for (const path of [views, folder]) {
-      mkdirSync(path, {mode:0o700, recursive:true});
-      requireCheck(inspect(path).isDirectory());
+    mkdirSync(views, {mode:0o700, recursive:true});
+    requireCheck(inspect(views).isDirectory());
+    // First publish the complete directory so an interrupted first open cannot leave a blank pin.
+    const dest = previous ? folder : mkdtempSync(join(views, '.opening-'));
+    try {
+      requireCheck(inspect(dest)?.isDirectory());
+      const saved = spawnSync(python, ['-IB', join(root, 'desktop/search-review-save.py'), dest, previous?.hash ?? '-'],
+        {input:body, env, timeout:1500, killSignal:'SIGKILL'});
+      requireCheck(saved.status === 0);
+      if (!previous) {
+        requireCheck(readView(dest)?.hash === hash);
+        renameSync(dest, folder);
+      }
+    } catch (error) {
+      if (!previous) rmSync(dest, {recursive:true, force:true});
+      throw error;
     }
-    const saved = spawnSync(python, ['-IB', join(root, 'desktop/search-review-save.py'), folder, previous?.hash ?? '-'],
-      {input:body, env, timeout:1500, killSignal:'SIGKILL'});
-    requireCheck(saved.status === 0);
   }
   requireCheck(readView(folder)?.hash === hash);
   return hash;
 }
 
+export class SelectionChanged extends Error {}
+
 export async function openCheck(id, signal, change = {}) {
   requireCheck(digest(id));
   const folder = join(views, id);
   const previous = readView(folder);
-  if (change.expected) requireCheck(change.expected === previous?.hash);
+  if (change.expected) {
+    requireCheck(previous);
+    if (change.expected !== previous.hash) throw new SelectionChanged();
+  }
   const saved = previous?.fields;
   const chosen = 'candidate' in change ? change.candidate : saved?.candidate ?? null;
   requireCheck(chosen === null || digest(chosen));

@@ -1,7 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
 import {sha} from './search-review-data.mjs';
-import {listChecks, openCheck} from './search-checks-data.mjs';
+import {listChecks, openCheck, SelectionChanged} from './search-checks-data.mjs';
 import {middleText, rowText, wrapParagraph} from './text.mjs';
 
 export {hasChecks} from './search-checks-data.mjs';
@@ -29,11 +29,29 @@ function context({run, index, pinned}) {
   return {row, result, next, canPin, win};
 }
 
+// For similar product IDs reveal the differing characters instead of three identical abbreviations.
+function productLabels(products, width) {
+  const values = [...new Set(products)];
+  const labels = new Map(values.map(id => [id, middleText(id, width)]));
+  if (new Set(labels.values()).size === values.length) return labels;
+  const group = values.filter(id => values.some(other => id !== other && labels.get(id) === labels.get(other)));
+  let at = 0;
+  while (group.every(id => id[at] === group[0][at])) at++;
+  const from = Math.max(0, at - Math.floor(width / 2));
+  for (const id of group) labels.set(id, '…' + rowText(id.slice(from), width - 1));
+  // A third ID can differ further along. Preserve equality even in this case.
+  if (new Set(labels.values()).size !== values.length) {
+    values.forEach((id, i) => labels.set(id, (i + 1) + ' ' + rowText(labels.get(id), width - 2)));
+  }
+  return labels;
+}
+
 function card(add, page, width) {
   const {run, index, pinned} = page;
   const {candidate, counts, total} = run;
   const {row, result, next, canPin, win} = context(page);
-  const value = (label, text) => add(label.padEnd(10) + middleText(text, width - 10));
+  const products = productLabels([row.expected, row.after, result ? result.actual : row.before].filter(Boolean), width - 10);
+  const value = (label, id) => add(label.padEnd(10) + (products.get(id) ?? '— Missing'));
   const newer = candidate && next ? ' · New v' + next.version : '';
   add(title(run, width - newer.length) + newer, 'title');
   if (!candidate) {
@@ -54,7 +72,7 @@ function card(add, page, width) {
   value('Expected', row.expected);
   if (!result) value('Before', row.before);
   value('After', row.after);
-  if (result) value('Actual', result.actual ?? '— Missing');
+  if (result) value('Actual', result.actual);
   if (pinned >= 0) {
     const original = run.rows[pinned];
     const checked = candidate?.rows.find(item => item.id === original.id);
@@ -119,6 +137,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
   const [scroll, setScroll] = useState(0);
   const [cursor, setCursor] = useState(null);
   const target = useRef('auto');
+  const retained = useRef(null);
   const pending = useRef(null);
   const short = width < 30 || height < 14;
 
@@ -138,18 +157,21 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
         id = items[0].run_id;
         target.current = id;
       }
-      return openCheck(id, signal, change);
+      const expected = retained.current?.id === id ? retained.current.hash : undefined;
+      return openCheck(id, signal, {expected, ...change});
     }
     read().then(result => {
       if (signal.aborted) return;
       if (result.items) {
         target.current = null;
         setCursor(last => last ?? result.items[0]?.run_id ?? null);
+      } else {
+        retained.current = {id:result.run.run_id, hash:result.hash};
       }
       setPage(result);
-    }, () => {
+    }, error => {
       if (signal.aborted) return;
-      setPage({failed:true});
+      setPage({failed:true, changed:error instanceof SelectionChanged, attempts:(page?.attempts ?? 0) + 1});
       setPanel('card');
       setScroll(0);
     });
@@ -177,8 +199,13 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
     add('Enlarge pane to 34×18');
   } else if (!page) {
     add('Checking local files…');
+  } else if (page.changed) {
+    add('Selection changed', 'title');
+    add('Refresh to open the saved case and version for this set.');
+    actions = ['r Refresh · m Sets'];
   } else if (page.failed) {
     add('Checks unavailable', 'title');
+    if (page.attempts > 1) add('Retry ' + (page.attempts - 1) + ' failed');
     add('Restore the saved files or close a second review, then retry.');
     actions = ['r Retry · m Sets'];
   } else if (items) {
@@ -219,14 +246,20 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
       if (step) setScroll(Math.max(0, Math.min(last, start + step)));
       return;
     }
-    if (input === 'r') return load(target.current);
+    if (input === 'r') {
+      if (page.changed) retained.current = null;
+      return load(target.current);
+    }
     if (input === 'm' && !items) {
       setCursor(page.run?.run_id ?? null);
       return load(null);
     }
     if (page.failed) return;
     if (items) {
-      if (key.return && chosen >= 0) return load(cursor);
+      if (key.return && chosen >= 0) {
+        retained.current = null;
+        return load(cursor);
+      }
       if (step && items.length) setCursor(items[Math.max(0, Math.min(items.length - 1, chosen + step))].run_id);
       return;
     }
