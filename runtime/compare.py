@@ -189,17 +189,25 @@ def pair_evidence(db, run):
     return json.loads(get(digest))
 
 
-def precheck(db, run, plan, files, remote):
+def precheck(db, run, plan, files, remote, lease):
     cfg = plan["config"]
     changed = plan["changed"]
     job = next(c for c in cfg["candidates"] if c["id"] == changed)
     inputs = case_bytes(dict(files=files, config=cfg), plan["check_ids"])
     code = files[job["file"]]
-    output = remote.check(changed, code, inputs) if remote else execute(code, inputs)
+    saved = pair_evidence(db, run)
+    if saved:
+        require(saved["input_sha256"] == sha(inputs), "Changed pair")
+        output = get(saved["output_sha256"])
+    else:
+        output = remote.check(changed, code, inputs) if remote else execute(code, inputs, lease=lease)
     result = grade(files[cfg["grader"]], inputs, files[cfg["references"]], output, plan["rule"])
     payload = dict(input_sha256=sha(inputs), output_sha256=put(output), rows=result["rows"])
-    with db:
-        event(db, run, "pair", digest=put(encode(payload)))
+    if saved:
+        require(saved == payload, "Pair evidence changed")
+    else:
+        with db:
+            event(db, run, "pair", digest=put(encode(payload)))
     if not all(r["ok"] for r in result["rows"]):
         finish(db, run, "pair_failed", "The repair missed a selected case. Full run skipped.")
         return False
@@ -243,7 +251,7 @@ def retry(run, approve):
     return dict(run=run)
 
 
-def collect(db, run, plan, files, remote=None):
+def collect(db, run, plan, files, remote=None, lease=None):
     cfg = plan["config"]
     inputs = files[cfg["cases"]]
     existing = outputs(db, run)
@@ -252,7 +260,7 @@ def collect(db, run, plan, files, remote=None):
     todo = [c for c in cfg["candidates"] if c["id"] not in existing]
     if remote:
         remote.prepare(files, todo)
-    if plan["parent"] and todo and not precheck(db, run, plan, files, remote):
+    if plan["parent"] and todo and not precheck(db, run, plan, files, remote, lease):
         return
     with ThreadPoolExecutor(max_workers=3) as pool:
         pending = {}
@@ -264,7 +272,7 @@ def collect(db, run, plan, files, remote=None):
             f = (
                 pool.submit(remote.run, slot, code, inputs)
                 if remote
-                else pool.submit(execute, code, inputs)
+                else pool.submit(execute, code, inputs, lease=lease)
             )
             pending[f] = slot
         failures = []
@@ -305,7 +313,7 @@ def worker(run, fd):
                 with comparison_archil.session(plan, run) as remote:
                     collect(db, run, plan, files, remote)
             else:
-                collect(db, run, plan, files)
+                collect(db, run, plan, files, lease=fd)
         except Exception as exc:
             reason = (
                 str(exc)

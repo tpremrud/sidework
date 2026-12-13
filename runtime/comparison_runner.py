@@ -189,7 +189,7 @@ def _capture(process):
     return bytes(result)
 
 
-def _run(script, code, files, *args):
+def _run(script, code, files, *args, lease=None):
     _require(isinstance(code, bytes) and 0 < len(code) <= _CODE, "Invalid script size")
     try:
         with tempfile.TemporaryDirectory() as folder:
@@ -201,7 +201,8 @@ def _run(script, code, files, *args):
                 [sys.executable, "-IB", script, *files, *args], cwd=root,
                 env={"HOME": folder, "TMPDIR": folder, "LC_ALL": "C"},
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                start_new_session=True,
+                # An interrupted controller cannot allow a retry while this child is still running.
+                start_new_session=True, pass_fds=(lease,) if lease is not None else (),
             ) as process:
                 try:
                     return _capture(process)
@@ -224,10 +225,10 @@ def _check_output(output, ids):
     _require(_object(output, _OUTPUT).keys() == ids, "Output must cover exactly the input cases")
 
 
-def execute(code: bytes, inputs: bytes) -> bytes:
+def execute(code: bytes, inputs: bytes, *, lease=None) -> bytes:
     """Run a candidate with just the public cases and return its exact stdout."""
     ids = _ids(inputs)
-    output = _run("candidate.py", code, {"cases.json": inputs})
+    output = _run("candidate.py", code, {"cases.json": inputs}, lease=lease)
     _check_output(output, ids)
     return output
 

@@ -256,3 +256,114 @@ if not flag.exists():
         self.assertEqual(self.wait(run)["status"], "complete")
         self.cli("retry", run, "--approve", run, reject=True)
         self.assertEqual(witness.read_text(), "1")
+
+    def test_completed_pair_survives_interrupted_full_check(self):
+        run = self.start()["run"]
+        pair = self.pair(run)
+        witness = self.root / "counts"
+        self.testcode.write_text(
+            f"""from pathlib import Path
+import json,sys
+flag=Path({str(witness)!r})
+amount=len(json.load(open(sys.argv[1]))['cases'])
+with flag.open('a') as f:print(amount,file=f)
+if amount==3 and len(flag.read_text().splitlines())==2:sys.exit(7)
+"""
+            + program(dict.fromkeys(self.ids, 1))
+        )
+        child = self.revise(run, pair)
+        self.assertEqual(child["status"], "incomplete")
+        self.cli("retry", child["run"], "--approve", child["run"])
+        self.assertEqual(self.wait(child["run"])["status"], "complete")
+        self.assertEqual(witness.read_text(), "2\n3\n3\n")
+
+    def test_controller_interruption_with_a_live_candidate_blocks_early_retry(self):
+        # This disposable controller exits without the normal Popen teardown.
+        # The still-running script must keep the attempt lock until it exits.
+        release = self.root / "release"
+        started = self.root / "started"
+        self.testcode.write_text(
+            f"""from pathlib import Path
+import time
+started=Path({str(started)!r})
+if not started.exists():
+    started.touch()
+    until=time.monotonic()+5
+    while time.monotonic()<until and not Path({str(release)!r}).exists():time.sleep(.01)
+"""
+            + self.testcode.read_text()
+        )
+        result = self.drop_controller("running", started)
+        try:
+            self.assertTrue(started.exists())
+            self.cli("retry", result, "--approve", result, reject=True)
+        finally:
+            release.touch()
+        self.assertEqual(self.wait(result)["status"], "interrupted")
+        self.cli("retry", result, "--approve", result)
+        self.assertEqual(self.wait(result)["status"], "complete")
+
+    def test_reconcile_file_published_before_ack(self):
+        witness = self.root / "counts"
+        for script in (self.source / "current.py", self.testcode):
+            script.write_text(
+                f"with open({str(witness)!r},'a') as f: print({script.name!r},file=f)\n"
+                + script.read_text()
+            )
+        result = self.drop_controller("published", witness)
+        self.assertEqual(self.wait(result)["status"], "interrupted")
+        self.cli("retry", result, "--approve", result)
+        self.assertEqual(self.wait(result)["status"], "complete")
+        self.assertEqual(sorted(witness.read_text().splitlines()), ["current.py", "test.py"])
+
+    def drop_controller(self, stage, marker):
+        setup = """import os,sys,time,threading
+sys.path.insert(0,sys.argv[1])
+from pathlib import Path
+import compare as c
+p,files=c.describe(sys.argv[2])
+c.launch=lambda *args:None
+run=c.submit(p,files,c.sha(c.encode(p)),sys.argv[3])["run"]
+print(run,flush=True)
+if sys.argv[4]=="published":
+    real=c.put
+    def stopped(raw):
+        d=real(raw)
+        # Interrupt at the last candidate, after durable publication but before SQL acknowledgment.
+        if len(list(Path(sys.argv[5]).read_text().splitlines()))==2 and stopped.count==1:os._exit(71)
+        stopped.count+=1
+        return d
+    stopped.count=0
+    c.put=stopped
+else:
+    def stop():
+        for i in range(500):
+            if Path(sys.argv[5]).exists():os._exit(71)
+            time.sleep(.01)
+    threading.Thread(target=stop,daemon=True).start()
+with c.exclusive(run) as fd:c.worker(run,fd)
+"""
+        # A pipe held by a child would mask the live-candidate interval.
+        with (self.root / "run").open("w") as out:
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-IB",
+                    "-c",
+                    setup,
+                    str(CLI.parent),
+                    str(self.manifest),
+                    self.key,
+                    stage,
+                    str(marker),
+                ],
+                env={
+                    "HOME": str(self.root),
+                    "PATH": os.defpath,
+                    "SIDEWORK_DATA_DIR": str(self.library),
+                },
+                stdout=out,
+                timeout=15,
+            )
+        self.assertEqual(proc.returncode, 71)
+        return (self.root / "run").read_text().strip()
