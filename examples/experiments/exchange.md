@@ -7,7 +7,7 @@ A SideWork account and a model key are unnecessary. The built-in calculator is a
 1. Choose **Run experiment → e** for the bundled numeric replay or preview another YAML. Press **x** to review the export. Press **Enter** to save a task. Keep that task folder in place.
 2. Give your agent only a copy of `task.json` and the [return instructions](#return-instructions). Save the answer file in a **separate folder**. To try the local calculator, run the command in the next section with the displayed task path.
 3. Press **i**, paste the returned JSON path, then **Enter** to review. Check the assignment ID and available count. Press **Enter** again to grade. If you left Projects, reopen the same YAML and press **i** at the preview.
-4. Open the saved result and press **g**. Check the new rule and press **Enter** to save the linked grade. **o** returns to the original. After reopening, **g** offers that same saved grade.
+4. Open the saved result and press **g**. Check the new rule and press **Enter** to save the linked grade. **o** returns to the original. After reopening, **g** offers that same saved grade. For refund answers with citations, press **→** at the preview to [check the six daily cells](#check-both-spellings-of-the-daily-column).
 
 ## Try the local calculator
 
@@ -117,3 +117,29 @@ Substitute the digest and rule from the first command. The new grade is a separa
 | Whitespace-separated tokens | Tokens containing a letter or digit |
 
 For a quick sensitivity check, use a **new** assignment and the calculator. Before importing, change one component of an answer while leaving the correct issued total. Import the result once. The original check catches the inconsistent split. The total-only rule ignores it. The recorded June pair misses under either rule.
+
+## Check both spellings of the daily column
+
+Try the [recorded Luna pair](../agents/README.md#replay-two-saved-luna-answers) with a fresh export of [refunds-luna.yaml](refunds-luna.yaml). Leave the paid controller off. This creates a new imported run. The prompt asks for the **Today** column. One answer used `today`, the other `Today`. Both gave the right three amounts and six cells. The strict check recognized only the lowercase label.
+
+| In the saved result | Rule | What it checks | Replay |
+| --- | --- | --- | --- |
+| Enter | `refund-citations-v1` | All amounts and six unique daily cells labeled `today` | 1/2 |
+| g then Enter | `refund-numbers-v1` | All amounts, ignoring citations | 2/2 |
+| g then → then Enter | `refund-daily-case-v2` | All amounts and the same six cells, allowing `today` or `Today` | 2/2 |
+
+**→** previews the daily check. **←** returns to numbers only. Review the rule before pressing **Enter** to save or reopen it. **Enter** on the result compares the two answers. **s** shows their citations as submitted. Press **Esc** back to the result, then **o** to restore the original view. Saved runs always list the original grade.
+
+The strict view shows **Today vs today** only when that single spelling change would fix the entire answer. The daily check rejects `TODAY`, other periods, repeated or missing rows, and wrong values. The numeric replay under **e** contains no citations and cannot use this check. A spelling difference on one question says nothing about whether the analyst note helps.
+
+For the CLI, use the same Bash or Zsh session and `experiment` function [defined above](#try-the-local-calculator). Replace `RUN_ID` with the saved run ID. Inspect the preview and use its digest for `DAILY_DIGEST`. The optional `--explain` read identifies affected job slots in `daily.spelling_only`, starting at zero.
+
+```text
+experiment show RUN_ID --explain
+experiment preview-regrade RUN_ID --rule refund-daily-case-v2
+experiment regrade RUN_ID --rule refund-daily-case-v2 --digest DAILY_DIGEST
+experiment show RUN_ID --grade refund-daily-case-v2
+experiment show RUN_ID
+```
+
+All checks run locally without a key or a new request. Keep both the library and the run folder. If a file changes, restore the original bytes and check again. Neither linked grade replaces the original receipt or the other grade.

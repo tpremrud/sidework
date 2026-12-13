@@ -33,6 +33,8 @@ These are the three numbers each worker submitted in [the saved Archil compariso
 
 Press **x** on the preview to [export a task](exchange.md), then **i** to review an agent’s answers. Press **g** on a completed result to try a different grading rule with no new model calls. The example calculator needs only Python. The task omits the recorded answers. An imported result is labeled user-supplied.
 
+For a separate example with saved citations, [replay two Luna answers offline](../agents/README.md#replay-two-saved-luna-answers). Both cite the same six values. The original check rejected a capital letter in the column name. [Compare both spellings](exchange.md#check-both-spellings-of-the-daily-column) while keeping the original grade.
+
 ## Try another task
 
 Open [customs.yml](customs.yml) beside [customs.jsonl](customs.jsonl) to compare daily and month-to-date gross deposits on two dates. All four saved answers match those fields. Gross deposits include some excise taxes. Those rows cannot establish net tariff revenue. [words.yaml](words.yaml) and [words.jsonl](words.jsonl) are a separate synthetic control with one match and one miss.
