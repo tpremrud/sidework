@@ -189,6 +189,56 @@ def response(slot):
                     "content": [{"type": "output_text", "text": json.dumps(answer)}]}]})
 
 class StopAndReturn(ControllerFixture):
+    def test_killed_before_approval_retires_only_that_offer_and_burns_its_reservation(self):
+        plan = self.cli("preview", self.path)
+        reservation = uuid4().hex
+        code = ("import sys;sys.path.insert(0,sys.argv[1]);"
+                "from experiment_provider import serve;from sidework import home_path;"
+                "serve(home_path(),*sys.argv[2:],'0.10','synthetic',transport=lambda *_:sys.exit(90))")
+        with subprocess.Popen([sys.executable, "-IB", "-c", code, str(Path(__file__).parent),
+                               self.path, plan["digest"], reservation], env=self.env) as proc:
+            try:
+                abandoned = self.active(proc)
+                stale = self.grant(abandoned, plan)
+            finally:
+                proc.kill()
+                proc.wait(timeout=4)
+        self.assertFalse(self.cli("preview", self.path)["availability"]["ready"])
+        self.cli(*stale, error="Reservation")
+        with self.assertRaisesRegex(ValueError, "already used"):
+            serve(self.home, self.path, plan["digest"], reservation, "0.10", "never-reveal", transport=self.no_send)
+        with self.armed(self.no_send) as (current, _, future, _):
+            self.assertNotEqual(current, abandoned)
+            self.cli(*stale, error="Reservation")
+            self.cli("disarm", abandoned, "--digest", plan["digest"], error="Reservation")
+            with self.assertRaisesRegex(ValueError, "active controller"):
+                serve(self.home, self.path, plan["digest"], uuid4().hex, "0.10", "never-reveal", transport=self.no_send)
+            self.assertEqual(self.active(), current)
+            self.cli("disarm", current, "--digest", plan["digest"])
+            self.assertEqual(future.result(timeout=3)["sent"], 0)
+        with self.assertRaisesRegex(ValueError, "already used"):
+            serve(self.home, self.path, plan["digest"], reservation, "0.10", "never-reveal", transport=self.no_send)
+        self.assertEqual(self.cli("list"), [])
+        self.assertFalse((self.folder / "results").exists())
+        with database(self.home) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM experiment_charges").fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT count(*) FROM experiment_jobs").fetchone()[0], 0)
+        self.assert_private()
+
+    def test_missing_lock_does_not_allow_replacement_of_a_waiting_controller(self):
+        with self.armed(self.no_send) as (offer, args, future, _):
+            lock = self.home / f"experiment-{offer}.lock"
+            hidden = lock.rename(self.root / "hidden")
+            try:
+                with self.assertRaisesRegex(ValueError, "Cannot verify"):
+                    serve(self.home, self.path, args[3], uuid4().hex, "0.10", "never-reveal", transport=self.no_send)
+            finally:
+                hidden.rename(lock)
+            self.assertEqual(self.active(), offer)
+            self.cli("disarm", offer, "--digest", args[3])
+            self.assertEqual(future.result(timeout=3)["sent"], 0)
+        self.assertEqual(self.cli("list"), [])
+
     def test_declined_or_expired_never_send_or_reuse_permission(self):
         for which in ("decline", "expire"):
             with self.subTest(which=which), self.armed(self.no_send, seconds=2) as (offer, args, fut, reservation):
@@ -697,4 +747,7 @@ def offline():
 
 
 if __name__ == "__main__":
-    offline()
+    try:
+        offline()
+    except (ValueError, OSError, KeyboardInterrupt):
+        sys.exit("Simulation stopped. Check the active offer, preview and saved runs.")

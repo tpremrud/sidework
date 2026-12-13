@@ -71,6 +71,7 @@ To decline an unconfirmed offer instead, use `experiment disarm OFFER_ID --diges
 ## After a failure or key removal
 
 - Before confirmation, **Esc** on review disarms the offer. Quitting the app alone leaves the separate foreground process to expire. It cannot send without approval.
+- If the foreground process exits before approval, check saved runs and refresh the preview. An unlocked offer can be replaced with a fresh reservation and a new approval. The old ID stays used. A waiting controller still owns its offer. If its lock cannot be verified, wait for expiry.
 - After confirmation, **x** then **y** cancels queued work. Active requests can finish. Approval must still be current before each send. A reserved attempt consumes its allowance even if the reply is lost. No request is retried.
 - Use `experiment list` and `experiment show RUN_ID` to inspect checked and expected counts, reservations, distinct replies and unresolved attempts. A response with unconfirmed identity, storage or usage stops the pair. A refusal, invalid layout or wrong answer stays distinct. A wrong answer in the required format can be graded and the pair can continue.
 - If the controller died, **u Check saved** or `experiment resume RUN_ID` settles the existing hosted run locally. It can finish writing a saved answer or receipt. No further request is sent. Missing answers stay ungraded. A changed file hides the verdict until the exact bytes are restored.

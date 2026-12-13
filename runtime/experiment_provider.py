@@ -145,7 +145,7 @@ def serve(home, path, reviewed, reservation, limit_usd, key, *, transport=None, 
     run = uuid4().hex
     with database(home, create=True) as db, controller(home, run):
         deadline = time.monotonic() + wait_seconds
-        arm(db, run, reservation, original, mode, time.time() + wait_seconds)
+        arm(db, home, run, reservation, original, mode, time.time() + wait_seconds)
         try:
             if not waiting(db, run, deadline):
                 return {"status": "closed", "sent": 0}

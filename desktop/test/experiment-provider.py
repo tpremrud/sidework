@@ -87,6 +87,22 @@ def exercise(width, height, home):
         none()
         save("packets", key(b"d", "Proposed requests", "gpt-6-luna", "store false"))
         key(b"\x1b", "r Refresh")
+        # A dead fixture must never lend an old y to a new controller.
+        with offer() as (_, abandoned):
+            key(b"r", "Enter Review")
+            key(b"\r", "y Simulate")
+        assert not cli("preview", path)["availability"]["ready"]
+        with offer() as (process, current):
+            assert current != abandoned
+            save("abandoned", key(YES, "r Refresh", "reservation"))
+            none()
+            assert cli("preview", path)["availability"]["approval"] == current
+            key(b"r", "Enter Review")
+            key(b"\r", "Esc Disarm")
+            key(b"\x1b", "Offer disarmed", "r Refresh")
+            assert result(process)["intercepted"] == []
+            none()
+
         with offer() as (process, _):
             save("offer", key(b"r", "Simulated · No API", "Enter Review"))
             save("disarm", key(ENTER + YES, "Simulate this pair?", "y Simulate", "Esc Disarm"))
@@ -170,7 +186,7 @@ def exercise(width, height, home):
         key(b"\r", "Evidence ✗")
         assert cli("show", run) == checked
         assert len(cli("list")) == 1
-    print("PASS", width, "disarm, expiry, stale, consent, 2 intercepted replies, regrade, cold reopen, restore")
+    print("PASS", width, "orphan, disarm, expiry, stale, consent, 2 intercepted replies, regrade, cold reopen, restore")
 
 
 for size in ((34, 18), (95, 28)):

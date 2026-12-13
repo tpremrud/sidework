@@ -51,7 +51,7 @@ def reviewed_packets(manifest, cases):
     return packets
 
 
-def arm(db, run, reservation, manifest, mode, expires):
+def arm(db, home, run, reservation, manifest, mode, expires):
     require(re.fullmatch("[a-f0-9]{32}", reservation), "Use a unique reservation ID")
     route(mode)
     token = digest(reservation.encode())
@@ -59,8 +59,20 @@ def arm(db, run, reservation, manifest, mode, expires):
         db.execute("BEGIN IMMEDIATE")
         require(not db.execute("SELECT 1 FROM experiment_offers WHERE reservation=?", (token,)).fetchone(),
                 "Reservation already used")
-        require(not db.execute("SELECT 1 FROM experiment_offers WHERE plan=? AND phase=? AND expires>?",
-                               (manifest["digest"], ARMED, time.time())).fetchone(), "An active controller is waiting")
+        # The owner locks its unique ID before inserting the offer. A killed process
+        # leaves that file unlocked. Never transfer approval or recycle its reservation.
+        prior = db.execute("SELECT id,expires FROM experiment_offers WHERE plan=? AND phase=?",
+                           (manifest["digest"], ARMED)).fetchall()
+        for row in prior:
+            old = row["id"]
+            require(re.fullmatch("[a-f0-9]{32}", old), CHANGED)
+            lock = home / f"experiment-{old}.lock"
+            if lock.is_file() and not lock.is_symlink():
+                require(not controller_present(home, old), "An active controller is waiting")
+            else:
+                require(row["expires"] <= time.time(), "Cannot verify the previous controller. Wait for expiry.")
+                continue  # An expired offer cannot be claimed. Leave its ambiguous record untouched.
+            db.execute("UPDATE experiment_offers SET phase='abandoned' WHERE id=? AND phase=?", (old, ARMED))
         db.execute("INSERT INTO experiment_offers(id,reservation,plan,mode,expires,phase) VALUES(?,?,?,?,?,?)",
                    (run, token, manifest["digest"], mode, expires, ARMED))
 
