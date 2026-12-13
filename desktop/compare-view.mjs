@@ -139,7 +139,8 @@ export function view(state, width) {
     const room = width-score.length-context.length;
     line(score+(room>=8?' pass · ':room>=3?' · ':'  ')+context,'active');
     line('Base '+r.jobs[0].passed+' · '+job.critical+' critical',job.critical?'warn':'muted');
-    line(job.gained+' gains · '+job.lost+' losses',job.lost?'warn':'active');
+    const changes = job.gained+(job.gained===1?' gain':' gains')+' · '+job.lost+(job.lost===1?' loss':' losses');
+    line(changes,job.lost?'warn':'active');
     if (job.previous_lost!=null) {
       line('Parent +'+job.previous_gained+' −'+job.previous_lost+(job.previous_lost>0?' · x losses':' · '+r.parent.slice(0,6)));
       if (r.pair_rule===r.rule) line('Pair passed · full suite done','active');

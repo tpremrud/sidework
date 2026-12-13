@@ -36,3 +36,13 @@ for (const width of [30,91]) {
     assert.ok(menu.lines.some(([s])=>s.includes('recorded')));
   });
 }
+
+test('Single gains and losses in the local search walkthrough', () => {
+  const job = {name:'Keep brand',passed:7,metrics:{},gained:1,lost:1,critical:0};
+  const result = {backend:'local',rule:'exact',count:8,jobs:[job],run:'a'.repeat(32)};
+  const row = {id:'q005',title:'Backpack',actual:'Day pack',ok:false,outcome:'lost'};
+  for (const width of [30,91]) {
+    const {lines} = view({panel:'card',result,job,row},width);
+    assert.equal(lines[3][0], '1 gain · 1 loss');
+  }
+});
