@@ -61,6 +61,8 @@ export function handoff(state,{width,line,title,add,keys,clean,closed}) {
   const {panel,pair,link,task}=state;
   const saved=panel==='saved';
   const request=!task && pair.offer;
+  const summary=task?.summary && 'Codex · '+task.summary;
+  const summaryAfterCases=task?.phase==='ready' && width<52 && summary && stringWidth(summary)>2*width;
   if (panel==='payload') {
     title('Outgoing request · Codex');
     add('ChatGPT sign-in · uses quota');
@@ -85,7 +87,7 @@ export function handoff(state,{width,line,title,add,keys,clean,closed}) {
       add(stopReasons.get(task.failure) || 'No cause recorded.','warn');
       add('No automatic retry. Use a manual revision.','muted');
     } else if (task.phase!=='declined') add('No automatic retry. Check Codex and use manual import.','warn');
-    if (task.summary) add('Codex · '+task.summary);
+    if (summary && !summaryAfterCases) add(summary);
   } else if (request) {
     line('Fresh Codex job · ChatGPT','warn');
     line('Uses quota · 2 cases + answers','warn');
@@ -95,7 +97,7 @@ export function handoff(state,{width,line,title,add,keys,clean,closed}) {
   }
   if (!request) add(pair.file+' · '+pair.rule,'muted');
   for (const [role,item] of [['FIX',pair.loss],['KEEP',pair.pin]]) {
-    const compact = width<52 && !saved;
+    const compact = width<52 && (!saved || summaryAfterCases);
     const tone=role==='FIX'?'warn':'active';
     const id=role.padEnd(5)+' '+item.id;
     const excerpt=(value,room=width-6)=>answer({snippet:clean(value)},room);
@@ -111,6 +113,7 @@ export function handoff(state,{width,line,title,add,keys,clean,closed}) {
     if (prior) line('Was   '+excerpt(prior),'muted');
     else if (item.expected!=null) line('Want  '+excerpt(item.expected),'muted');
   }
+  if (summaryAfterCases) add(summary);
   if (!saved) keys.push('Enter save only · Esc back');
   if (request) {
     keys.push('c Ask Codex · o View request');

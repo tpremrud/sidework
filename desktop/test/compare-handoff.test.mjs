@@ -64,3 +64,13 @@ test('Diff shortens only the generated destination filename and retains the full
   assert.ok(whole.includes('-returna+++'+hash+'.py'));
   assert.ok(whole.includes('Source·'+hash));
 });
+
+test('A long Codex explanation leaves both reviewed cases visible on the narrow screen',()=>{
+  const summary='Use the words after a negative expression to avoid kits when the shopper wants a case without the tools. Keep the score for ordinary queries.';
+  const {lines,keys}=view({panel:'saved',result:{},task:{phase:'ready',summary},pair},30);
+  const first=lines.slice(0,14-keys.length).map(([s])=>s).join('\n');
+  for (const fact of ['Fix ready','Original project unchanged','q006','without hooks','q002','atlas sewing machine'])
+    assert.ok(first.includes(fact),first);
+  assert.match(keys[0],/Enter review diff/);
+  assert.ok(lines.map(([s])=>s).join(' ').includes(summary));
+});
