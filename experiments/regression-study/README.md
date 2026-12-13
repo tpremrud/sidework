@@ -28,7 +28,7 @@ The controls run in 34×18 and 95×28 PTYs, twice per revision. The second pass 
 | `bb4d7e1` | The visible chooser opens. A later success can still retain the warning. |
 | `354d48e` | The chooser opens without a result request. Successful return clears the warning. |
 
-Start with `report.json`. The five controls cover ordinary navigation with an arrival, a short failure and recovery walk, two ports of the [existing checks](../../desktop/test/experiment-return.py) and a combined walk. In each `walk-N` folder, inspect the JSON trace for the exact revision, rendered frame, Enter hint, requested record, resulting view, elapsed milliseconds, exit and saved-file fingerprints. Timing includes deliberate waits. No speed comparison is implied.
+Start with `report.json`. The five controls cover ordinary navigation with an arrival, a short failure and recovery walk, two ports of the [existing checks](../../desktop/test/experiment-return.py) and a combined walk. The target and return checks first appear with their respective repairs at `bb4d7e1` and `354d48e`. Treat those two as informed examples. In each `walk-N` folder, inspect the JSON trace for the exact revision, rendered frame, Enter hint, requested record, resulting view, elapsed milliseconds, exit and saved-file fingerprints. Timing includes deliberate waits. No speed comparison is implied.
 
 A **detection** requires a submitted assertion that agrees with the independent list rules and fails in that terminal. An exposed issue without a matching assertion appears under `missed`. An incorrect prediction appears under `contradictions`. A failed assertion on the repaired version is a false alarm. The `proof` fields separate focus, label, actual wrong opening and recovery. In particular, a missing highlight alone cannot establish which record opened.
 
@@ -57,6 +57,8 @@ python3 -B experiments/regression-study/adjacent.py --out "$out/adjacent"
 - **Abandoned reader.** At `bdad918`, hold an evidence read after it has checked the file. Let it expire, then repeat with **Tab** before expiration. A hidden grade does not establish that the process stopped. Check whether the child is still alive before the double releases the reply. Compare `0c18cdd`.
 
 For each case, the first scenario mirrors a check that existed before the fix. The second targets the additional failure. Both run against `354d48e` too. The JSON records distinguish a reader that stopped before the reply from one that exited only during cleanup.
+
+For an additional identity check, [the two-record test](test_case_identity.py) gives each record a different case title. A newer Beta arrives after a pending inspection of Alpha is canceled. Returning must request Alpha and show its case title. The list must keep Alpha selected under Beta. Selecting Beta explicitly must then show Beta’s case. This test runs at both widths on the repaired revision and stays separate from the 48 historical sessions.
 
 ## Run the separate synthetic comparison
 
