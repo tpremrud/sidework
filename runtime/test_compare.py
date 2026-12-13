@@ -219,3 +219,34 @@ class Comparison(unittest.TestCase):
         path = Path(pair["path"])
         path.write_bytes(path.read_bytes() + b" ")
         self.cli(*args, reject=True)
+
+    def test_interrupted_candidate_can_resume_without_repeating_sibling(self):
+        marker = self.root / "once"
+        original = self.testcode.read_bytes()
+        self.testcode.write_text(
+            f"""from pathlib import Path
+import os, signal
+flag = Path({str(marker)!r})
+if not flag.exists():
+    flag.touch()
+    os.kill(os.getpid(),signal.SIGKILL)
+"""
+            + original.decode()
+        )
+        baseline = self.source / "current.py"
+        witness = self.root / "witness"
+        baseline.write_text(
+            f"with open({str(witness)!r},'a') as log: log.write('1')\n" + baseline.read_text()
+        )
+        stopped = self.start()
+        run = stopped["run"]
+        self.assertEqual(stopped["status"], "incomplete")
+        self.assertEqual(stopped["jobs"][0]["state"], "saved")
+        self.assertEqual(stopped["jobs"][1]["state"], "failed")
+        self.assertEqual(stopped["rows"], [])
+        self.source.rename(self.root / "moved")
+        self.cli("retry", run, "--approve", "x", reject=True)
+        self.cli("retry", run, "--approve", run)
+        self.assertEqual(self.wait(run)["status"], "complete")
+        self.cli("retry", run, "--approve", run, reject=True)
+        self.assertEqual(witness.read_text(), "1")

@@ -205,6 +205,43 @@ def precheck(db, run, plan, files, remote):
     return True
 
 
+def retry(run, approve):
+    require(run == approve, "Confirm the exact comparison")
+    with closing(database(True)) as db, exclusive(run) as fd:
+        record, plan = lookup(db, run)
+        require(
+            plan["backend"] == "local",
+            "Reconcile remote attempts with the operator. No automatic resends.",
+        )
+        require(record["status"] in ("incomplete", "running"), "This run cannot be retried")
+        require(plan["engine"] == engine(), "Controller changed. Start a new comparison.")
+        verify_inputs(plan)
+        saved = outputs(db, run)
+        for value in saved.values():
+            get(value)
+        # A controller may be killed after publication but before acknowledging the output.
+        with db:
+            entries = db.execute(
+                "SELECT data FROM events WHERE run=? AND kind='publishing' ORDER BY rowid DESC", (run,)
+            )
+            for entry in entries:
+                info = json.loads(entry["data"])
+                slot, value = info["slot"], info["sha256"]
+                if slot not in saved and (directory() / "objects" / checked_id(value, 64)).exists():
+                    get(value)
+                    db.execute("INSERT INTO outputs VALUES(?,?,?)", (run, slot, value))
+                    event(db, run, "recovered", slot=slot, sha256=value)
+                    saved[slot] = value
+            if db.execute("SELECT 1 FROM grades WHERE run=?", (run,)).fetchone():
+                report(db, run, plan, plan["rule"])
+                finish(db, run, "complete")
+                return dict(run=run)
+            db.execute("UPDATE runs SET status='running',blocker='' WHERE id=?", (run,))
+            event(db, run, "retry")
+        launch(run, fd)
+    return dict(run=run)
+
+
 def collect(db, run, plan, files, remote=None):
     cfg = plan["config"]
     inputs = files[cfg["cases"]]
@@ -233,7 +270,10 @@ def collect(db, run, plan, files, remote=None):
         for f in as_completed(pending):
             slot = pending[f]
             try:
-                digest = put(f.result())
+                result = f.result()
+                with db:
+                    event(db, run, "publishing", slot=slot, sha256=sha(result))
+                digest = put(result)
             except Exception:
                 with db:
                     event(db, run, "failed", slot=slot)
@@ -535,6 +575,7 @@ def arguments():
     p = command("regrade", "run")
     p.add_argument("--rule", required=True)
     p.add_argument("--approve")
+    command("retry", "run").add_argument("--approve", required=True)
     command("list")
     command("_worker", "run", "fd")
     for name in ("preview", "run"):
@@ -552,6 +593,8 @@ def arguments():
 def main(args):
     if args.action == "_worker":
         return worker(args.run, int(args.fd))
+    if args.action == "retry":
+        return retry(args.run, args.approve)
     if args.action == "revise":
         return revise(args)
     if args.action == "pair":
