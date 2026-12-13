@@ -114,6 +114,14 @@ def submit(plan, files, digest, key):
             if old:
                 require(old["plan"] == token, "Confirmation already used")
                 return dict(run=old["id"])
+            if plan["backend"] == "archil":
+                import comparison_archil
+
+                # An operator grant is unique to one plan, even across two app windows.
+                same = db.execute("SELECT id FROM runs WHERE plan=?", (token,)).fetchone()
+                if same:
+                    return dict(run=same["id"])
+                comparison_archil.check_grant(plan, run)
             db.execute(
                 "INSERT INTO runs VALUES(?,?,?,?,?,'running','')", (run, key, token, snapshot, now())
             )

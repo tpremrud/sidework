@@ -45,6 +45,11 @@ def folder():
     return root
 
 
+def binding(root):
+    file_info = root.stat()
+    return sha(encode([str(root), file_info.st_dev, file_info.st_ino]))
+
+
 def init(dest):
     require(
         set(dest) == {"region", "disk", "name"}
@@ -56,7 +61,10 @@ def init(dest):
     root = folder()
     root.mkdir(mode=0o700)
     doc = dict(
-        target=dest, prefix="sidework-compare/" + uuid4().hex, expires=int(time.time()) + 3 * 3600
+        target=dest,
+        directory=binding(root),
+        prefix="sidework-compare/" + uuid4().hex,
+        expires=int(time.time()) + 3 * 3600,
     )
     publish(root / "scope.json", encode(doc))
     with closing(sqlite3.connect(root / "budget.db")) as db, db:
@@ -90,6 +98,9 @@ class Ledger:
             "Private operator directory required",
         )
         self.doc = json.loads(read(self.root / "scope.json", 4096))
+        require(
+            self.doc.get("directory") == binding(self.root), "Return to the original operator folder"
+        )
         self.operations = ()
 
     @contextmanager
@@ -189,7 +200,14 @@ def preview(plan):
     )
 
 
-def claim(ledger, plan, run, rule=None):
+def check_grant(plan, run):
+    """Check before queuing. The detached worker must claim again under the lock."""
+    ledger = Ledger()
+    with ledger.lock():
+        claim(ledger, plan, run, check_only=True)
+
+
+def claim(ledger, plan, run, rule=None, *, check_only=False):
     require(preview(plan) == plan["cloud"], "Archil plan changed")
     phase = "regrade" if rule else "revise" if plan["parent"] else "compare"
     digest = sha(encode(plan))
@@ -220,7 +238,8 @@ def claim(ledger, plan, run, rule=None):
             ledger.operations = tuple(
                 "producer-" + str(i) for i in range(len(plan["config"]["candidates"]))
             ) + ("verify",)
-        state["claimed"][phase] = dict(run=checked_id(run), at=now(), digest=digest)
+        if not check_only:
+            state["claimed"][phase] = dict(run=checked_id(run), at=now(), digest=digest)
 
 
 @contextmanager

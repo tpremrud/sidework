@@ -31,6 +31,16 @@ class Operator(unittest.TestCase):
         self.plan["cloud"] = ca.preview(self.plan)
         self.token = sha(encode(self.plan))
 
+    def test_copied_operator_state_cannot_replay_the_grant(self):
+        import shutil
+
+        self.ledger.arm("compare", self.token)
+        copy = self.base / "copy"
+        shutil.copytree(self.root, copy)
+        with patch.dict(os.environ, {"SIDEWORK_COMPARISON_RELEASE": str(copy)}):
+            with self.assertRaises(ValueError):
+                ca.claim(ca.Ledger(), self.plan, "1" * 32)
+
     def test_preview_closed_until_armed(self):
         self.assertEqual(self.plan["cloud"]["calls"], 3)
         with patch.object(ca, "target") as target:
@@ -142,8 +152,13 @@ class Operator(unittest.TestCase):
         ):
             plan, files = compare.describe(source / "comparison.json", True)
             digest = sha(encode(plan))
+            with self.assertRaisesRegex(ValueError, "arm"):
+                compare.submit(plan, files, digest, "0" * 32)
+            self.assertEqual(compare.history()["runs"], [])
             self.ledger.arm("compare", digest)
             run = compare.submit(plan, files, digest, "1" * 32)["run"]
+            self.assertEqual(compare.submit(plan, files, digest, "b" * 32), dict(run=run))
+            self.assertEqual(len(compare.history()["runs"]), 1)
             with exclusive(run) as fd:
                 compare.worker(run, fd)
             with closing(database()) as db:
