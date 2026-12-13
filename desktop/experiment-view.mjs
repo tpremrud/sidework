@@ -261,6 +261,14 @@ function provenance(run) {
 const spellingOnly = (run, job) => run.daily?.spelling_only.includes(job.slot);
 const spellingReason = 'Strict · Today vs today';
 
+function strictColumnNote(run, job) {
+  if (spellingOnly(run, job)) return spellingReason;
+  // Presentation only. A second error can keep the answer wrong after fixing the label.
+  if (!run.grade && run.daily && job.citations?.some(cell => cell.includes(' · Today · '))) {
+    return 'Strict requires today';
+  }
+}
+
 function compare(add, run, index, width) {
   const {display} = run.manifest;
   const pair = run.jobs.slice(index * 2, index * 2 + 2);
@@ -290,9 +298,10 @@ function compare(add, run, index, width) {
       if (changed) add(previous, 'accent');
     }
     if (job.error && job.error !== grade) add(job.error, 'warning');
-    if (spellingOnly(run, job)) {
-      add('Numbers ✓ · ' + job.correct_cells + '/6 accepted');
-      add(spellingReason, 'warning');
+    const columnNote = strictColumnNote(run, job);
+    if (columnNote) {
+      add('Numbers ' + (job.numbers_ok ? '✓' : '✗') + ' · ' + job.correct_cells + '/6 accepted');
+      add(columnNote, 'warning');
     } else if (run.grade?.rule === 'refund-daily-case-v2' && typeof job.numbers_ok === 'boolean') {
       add('Numbers ' + (job.numbers_ok ? '✓' : '✗') + ' · ' + job.correct_cells + '/6 cells');
       if (job.citation_issues.length) add(job.citation_issues.join(', '), 'warning');
@@ -539,11 +548,14 @@ function evidence(add, run, index) {
   for (const job of pair) {
     if (!job.citations) continue;
     const ignored = run.grade?.rule === 'refund-numbers-v1';
-    const accepted = job.correct_cells + (spellingOnly(run, job) ? ' accepted' : ' correct cells');
+    const columnNote = strictColumnNote(run, job);
+    const accepted = job.correct_cells + (columnNote ? ' accepted' : ' correct cells');
     add(job.variant + ' · ' + (ignored ? 'Unscored citations' : accepted), 'title');
     for (const citation of job.citations) add(citation);
-    if (spellingOnly(run, job)) add(spellingReason, 'warning');
-    else if (!ignored && job.citation_issues.length) add(job.citation_issues.join(', '), 'warning');
+    if (columnNote) add(columnNote, 'warning');
+    const issues = job.citation_issues.filter(issue => !columnNote
+      || (issue !== 'Wrong period' && issue !== 'Missing daily cells'));
+    if (!ignored && issues.length) add(issues.join(', '), 'warning');
   }
   add(run.manifest.display.question);
 }
@@ -750,6 +762,12 @@ export function experimentView({page, history, selected, checkingSelection, path
     add('Run ' + short(run.id), 'quiet');
     hint('Enter Check again');
     if (rule) hint('o Original grade');
+  } else if (page === 'grade-review' && grade.unavailable) {
+    add('Grade unavailable', 'warning');
+    add(grade.rule, 'title');
+    add('Restore the linked grade and its evaluator, or check the other rule.');
+    hint(grade.rule === run.daily.rule ? '← Numbers only' : '→ Daily cells');
+    hint('Enter Check again · Esc Back');
   } else if (page === 'grade-review') {
     add(grade.saved ? 'View saved grade?' : 'Change grading rule?', 'title');
     add('Run ' + short(run.id) + ' · ' + grade.graded + ' of ' + grade.total + ' graded');

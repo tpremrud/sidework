@@ -498,6 +498,12 @@ for (const width of [30, 91]) {
     const other = screen(run, width, {page: 'pair'});
     assert.doesNotMatch(other, /Today vs today/);
     if (width === 91) assert.match(other, /Wrong period/);
+    run.jobs[1].numbers_ok = false;
+    run.jobs[1].citations = ['II_BUS_EFT · Today · 224'];
+    const arithmetic = screen(run, width, {page: 'pair'});
+    assert.match(arithmetic, /Numbers ✗/);
+    assert.match(arithmetic, /Strict requires today/);
+    assert.doesNotMatch(arithmetic, /Wrong period|Today vs today/);
     const review = {page: 'grade-review', grade: {graded: 2, total: 2, passed: 2, original_passed: 1,
       original_rule: 'refund-citations-v1', rule: 'refund-numbers-v1', scope: 'All three amounts. Ignore citations.'}};
     assert.match(screen(run, width, review), /→ Daily cells/);

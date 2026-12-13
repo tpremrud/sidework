@@ -14,6 +14,7 @@ const styles = {
   selected: {color: 'black', backgroundColor: accent, bold: true}, warning: {color: '#ffba80'},
 };
 const command = (...args) => runtime(['experiment', ...args]);
+const showOriginal = id => command('show', id, '--explain');
 const evidencePages = new Set(['grid', 'pair', 'details', 'source', 'attempts', 'grade-review']);
 const editing = page => page === 'path' || page === 'answer-path';
 const credentialLike = /(?:sk-|glpat-|xox[baprs]-|github_pat_|gh[pousr]_)[\w-]{8,}/i;
@@ -214,7 +215,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     let timer;
     async function refresh() {
       try {
-        const next = await command('show', visibleRun, '--explain');
+        const next = await showOriginal(visibleRun);
         if (stopped) return;
         setRun(prev => prev?.id === visibleRun && (next.cursor >= prev.cursor || next.status === 'damaged') ? next : prev);
         setNotice('');
@@ -256,7 +257,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     }
     async function verify() {
       try {
-        if (page === 'grade-review') {
+        if (page === 'grade-review' && !grade.unavailable) {
           const latest = await readEvidence(watched.id, {previewGrade: true, previewRule});
           if (stopped) return;
           if (latest.digest !== grade.digest || latest.saved !== grade.saved) return withhold();
@@ -359,7 +360,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       const approval = plan.inference ? ['--approve-openai', plan.availability.approval]
         : plan.spec.compute.backend === 'archil-exec' ? ['--approve-live', plan.availability.approval] : [];
       const request = await command('confirm', plan.reads[0], '--digest', plan.digest, '--key', plan.key, ...approval);
-      return command('show', request.id, '--explain');
+      return showOriginal(request.id);
     }, record => {
       if (record.finished_at && !activeNow.current) onBadge(true);
       open(record);
@@ -402,7 +403,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     perform('Saving returned answers…', async () => {
       const request = await command('import', plan.reads[0], handoff.file,
         '--digest', handoff.digest, '--key', handoff.key);
-      return command('show', request.id, '--explain');
+      return showOriginal(request.id);
     }, record => {
       if (record.finished_at && !activeNow.current) onBadge(true);
       open(record);
@@ -424,7 +425,12 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       setGrade(result);
       go('grade-review');
     }, reason => {
-      // A failed rule change must not leave Enter pointing at the previous preview.
+      // A damaged sidecar must not strand its intact sibling or offer the previous action.
+      if (dailyRule && reason.includes('linked grade')) {
+        setGrade({unavailable: true, rule: target || 'refund-numbers-v1'});
+        go('grade-review');
+        return;
+      }
       setPage('grid');
       setNotice(reason);
       if (!reason.includes('linked grade')) setRechecking(true);
@@ -553,7 +559,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     if (page === 'export' && key.return) return exportTask();
     if (page === 'import' && key.return) return acceptAnswers();
     if (page === 'grade-review') {
-      if (key.return) return changeGrade();
+      if (key.return) return grade.unavailable ? reviewGrade(previewRule) : changeGrade();
       if (dailyRule && (key.leftArrow || key.rightArrow)) {
         ignoreRestOfBatch();
         if (key.rightArrow && !previewRule) return reviewGrade(dailyRule);

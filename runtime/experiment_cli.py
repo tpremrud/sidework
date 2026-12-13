@@ -36,6 +36,29 @@ def availability(manifest):
         return {"ready": False, "reason": reason}
 
 
+def daily_view(report):
+    """The original Archil receipt filters out Today. Render from verified bytes, never arbitrary model text."""
+    if report.get("backend") != "archil-exec" or not ("daily" in report or "grade" in report):
+        return report
+    import json
+    from experiment_store import checked_bytes, output_name
+    from experiment_verifier import unique
+    for job in report["jobs"]:
+        if job["state"] != "complete":
+            continue
+        raw = checked_bytes(report["manifest"], report["id"], output_name(job), job["output_hash"])
+        answer = json.loads(json.loads(raw, object_pairs_hook=unique)["raw"], object_pairs_hook=unique)
+        rows = {row["id"] for row in report["cases"][job["case_index"]]["rows"]}
+        job["citations"] = [
+            f"{cell['row']} · {cell['column']} · {cell['value']:,}"
+            for cell in answer["evidence"][:12]
+            if type(cell) is dict and set(cell) == {"row", "column", "value"}
+            and type(cell["row"]) is str and cell["row"] in rows
+            and cell["column"] in ("today", "Today", "mtd", "fytd") and type(cell["value"]) is int
+        ]
+    return report
+
+
 def command(argv, home):
     parser = argparse.ArgumentParser(prog="sidework.py experiment")
     commands = parser.add_subparsers(dest="action", required=True)
@@ -124,15 +147,16 @@ def command(argv, home):
         if args.action in ("preview-regrade", "regrade") or (args.action == "show" and args.grade is not None):
             if getattr(args, "rule", None) == RULE or getattr(args, "grade", None) == RULE:
                 from experiment_daily import linked as daily_grade
-                return daily_grade(home, args.id, confirmed_digest=getattr(args, "digest", None),
-                                   reopen=args.action == "show")
+                result = daily_grade(home, args.id, confirmed_digest=getattr(args, "digest", None),
+                                     reopen=args.action == "show")
+                return daily_view(result)
             from experiment_regrade import linked
             return linked(home, args.id, confirmed_digest=getattr(args, "digest", None), rule=getattr(args, "grade", None))
         if args.action == "show":
             result = read_runs(home, args.id)
             if args.explain:
                 from experiment_daily import explain
-                return explain(result)
+                return daily_view(explain(result))
             return result
         if args.action in ("cancel", "resume"):
             run = read_runs(home, args.id)

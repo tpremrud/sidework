@@ -101,9 +101,15 @@ def exercise(width, height, home):
         enter()
         key(b"j", "› " + run[:6])
         key(b"\r", "1 matched", "g Regrade")
-        key(b"g", "→ Daily cells", "Enter View saved grade")
+        other = task.parent / "grade-refund-numbers-v1.json"
+        saved_numbers = other.read_bytes()
+        other.write_bytes(saved_numbers + b" ")
+        held = save("numbers-damaged", key(b"g", "Grade unavailable", "→ Daily cells", "Enter Check again"))
+        assert "2 matched" not in held
         key(RIGHT, DAILY, "Enter View saved grade")
         save("reopen", key(b"\r", "o Original grade", "2 matched"))
+        assert other.read_bytes() == saved_numbers + b" "
+        other.write_bytes(saved_numbers)
         for file in (linked, task.parent / "job-2-attempt-1.json"):
             raw = file.read_bytes()
             file.write_bytes(raw + b" ")
