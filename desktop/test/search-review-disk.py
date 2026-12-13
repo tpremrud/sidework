@@ -22,6 +22,7 @@ def check(app, profile, width, height):
                       "107 → 80", "114 → 75", "0 new model calls", "939", "6,763,001")
         save(width, "disk", first)
         end = press(b"\x1b[F", "Disk first grade", "Trace", "248139f9", "1df1e685")
+        assert "Incomplete trial · 199 of 200" in end, end
         save(width, "disk-hashes", end)
         for name in ("trace.json", "receipt.json"):
             file = app / DISK / name
