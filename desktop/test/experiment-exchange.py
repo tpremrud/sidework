@@ -81,6 +81,12 @@ def exercise(width, height, home):
         key(paste(answers), "answers.json")
         save("review-answers", key(b"\r", "Import answers?", "2 of 2 ready", "Enter Grade locally"))
         assert count() == 0
+        conflict = job / "receipt.json"
+        conflict.write_bytes(answers.read_bytes())
+        save("reserved", key(b"\r", "reserved", "Choose answers"))
+        assert count() == 0 and conflict.read_bytes() == answers.read_bytes()
+        conflict.unlink()
+        key(b"\r", "Enter Grade locally")
         os.write(fd, paste("Enter\ry"))
         time.sleep(.15)
         assert count() == 0

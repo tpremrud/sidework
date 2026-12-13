@@ -105,6 +105,7 @@ def submit(home, manifest, cases, key, *, approved_id=None, returned=None):
             require(not db.execute("SELECT 1 FROM experiments WHERE id=?", (run,)).fetchone(),
                     "This task already has a return. Open the saved run.")
             checked_bytes(manifest, run, "task.json", manifest["hashes"]["assignment"])
+            check_return_folder(manifest, run)
             save(manifest, run, "received.json", returned)
         db.execute("""INSERT INTO experiments(id,confirmation,manifest,cases,status,submitted_at)
                       VALUES(?,?,?,?,'queued',?)""",
@@ -152,6 +153,16 @@ def result_dir(manifest, run, create=False):
     path = Path(manifest["results"]) / run
     with directory(path.anchor, path.parts[1:], create) as fd:
         yield fd
+
+
+def check_return_folder(manifest, run):
+    """Do not consume a fresh assignment if another writer used a reserved output name."""
+    with result_dir(manifest, run) as folder:
+        for name in os.listdir(folder):
+            name = name.casefold()
+            require(name not in ("received.json", "receipt.json") and
+                    not name.startswith(("grade-", "job-", ".pending-")),
+                    "Task folder has reserved files. Keep replies in a separate folder.")
 
 
 def save(manifest, run, name, data):

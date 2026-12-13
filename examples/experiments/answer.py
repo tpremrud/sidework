@@ -47,6 +47,10 @@ if __name__ == "__main__":
     parser.add_argument("task", type=Path)
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
+    name = args.destination.name.casefold()
+    if (name in ("task.json", "received.json", "receipt.json") or name.startswith(("grade-", "job-", ".pending-"))) \
+            and args.destination.parent.samefile(args.task.resolve().parent):
+        parser.error("Reserved task filename. Write your answers in a separate folder.")
     with args.task.open("rb") as stream:
         raw = stream.read(1_048_577)
     if len(raw) > 1_048_576:

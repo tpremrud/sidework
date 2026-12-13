@@ -622,7 +622,8 @@ export function experimentView({page, history, selected, checkingSelection, path
     add('Task saved · ' + short(handoff.id), 'title');
     add('Give only task.json to your agent. Keep the original here.');
     for (const row of pathRows(handoff.path, width, false)) add(row, 'accent', true);
-    add('Return a JSON file using the guide in examples/experiments/exchange.md.');
+    add('Save answers in a separate folder.');
+    add('See examples/experiments/exchange.md.');
     add('Task SHA-256', 'quiet');
     add(handoff.task_sha256);
     hint('i Import answers · ↑↓ Scroll');

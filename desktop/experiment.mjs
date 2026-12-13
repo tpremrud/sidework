@@ -405,7 +405,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       open(record);
     }, reason => {
       // A lost acknowledgement can mean a finished import. Never create another job in response.
-      if (reason.startsWith('Inputs changed')) {
+      if (reason.startsWith('Inputs changed') || reason.startsWith('Task folder has reserved files')) {
         go('answer-path');
         setNotice(reason);
       } else {

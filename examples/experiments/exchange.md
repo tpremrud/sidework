@@ -5,7 +5,7 @@ A SideWork account and a model key are unnecessary. The built-in calculator is a
 ## Use Projects
 
 1. Choose **Run experiment → e** for the bundled numeric replay or preview another YAML. Press **x** to review the export. Press **Enter** to save a task. Keep that task folder in place.
-2. Give your agent only a copy of `task.json` and the [return instructions](#return-instructions). To try the local calculator, run the command in the next section with the displayed task path.
+2. Give your agent only a copy of `task.json` and the [return instructions](#return-instructions). Save the answer file in a **separate folder**. To try the local calculator, run the command in the next section with the displayed task path.
 3. Press **i**, paste the returned JSON path, then **Enter** to review. Check the assignment ID and available count. Press **Enter** again to grade. If you left Projects, reopen the same YAML and press **i** at the preview.
 4. Open the saved result and press **g**. Check the new rule and press **Enter** to save the linked grade. **o** returns to the original. After reopening, **g** offers that same saved grade.
 
@@ -37,6 +37,8 @@ python3 -I -B examples/experiments/answer.py "$task" "$out"
 experiment preview-import "$file" "$out"
 ```
 
+Keep the original task folder for SideWork. It needs `received.json`, `receipt.json` and the `job-`, `grade-` and `.pending-` names. If you accidentally put an answer there under a reserved name, the preview or import stops before creating a run. Check saved runs first. Move only the file you created to a separate folder and preview it there. Leave existing evidence alone.
+
 Review the agent name, coverage, number of gradable entries and hashes. Importing consumes this assignment even if some jobs are missing. To test a different agent, export a new task with a new confirmation ID. Replace `RETURN_DIGEST` with the digest from **preview-import**.
 
 ```bash
@@ -49,6 +51,10 @@ experiment show RUN_ID
 Open **Projects → Run experiment**, select the saved run and press **Enter**, then **d**. The full run ID must match `experiment show`. If the run is absent, check that both shells use the same library. The result for the calculator should be two matches. The recorded submissions have two misses. The local scorer checks each independently. Import and inspection send no requests, even for the Luna or Archil templates. The local cost is zero. Any cost the other agent reports is unverified.
 
 If a reply is lost, check `experiment list` first. A repeat using the same inputs, digest and confirmation ID identifies the same operation. The exact returned bytes, normalized answers and receipt are kept inside the original task directory. Keep it with your library. An edited task, answer or receipt invalidates the result. Restore the exact bytes to recover it. The hashes check for changes, and cannot authenticate an outside agent or defeat replacement of both the library and its evidence.
+
+## Optional local recipient
+
+The [local Qwen example](../agents/README.md) accepts the same June numeric task. Use a fresh export for it. You supply the model and local tools.
 
 ## Return instructions
 

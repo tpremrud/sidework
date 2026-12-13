@@ -6,7 +6,7 @@ from uuid import uuid4
 from experiment_catalog import NOTE, NOTE_HASH, pinned
 from experiment_plan import plan, require
 from experiment_producer import task_text
-from experiment_store import checked_bytes, database, save
+from experiment_store import check_return_folder, checked_bytes, database, save
 from worker import digest, encoded
 
 BUNDLED = Path(__file__).resolve().parents[1] / "examples/experiments"
@@ -95,11 +95,14 @@ def review(home, path, answer_file):
         row = db.execute("SELECT * FROM experiment_exports WHERE id=?", (run,)).fetchone()
         require(row and row["plan"] == manifest["digest"], "Unknown assignment or changed inputs")
         require(row["task"] == bundle["task_sha256"], "Returned task hash does not match")
+        submitted = db.execute("SELECT 1 FROM experiments WHERE id=?", (run,)).fetchone()
     task = assignment(manifest, cases, run)
     try:
         require(checked_bytes(manifest, run, "task.json", row["task"]) == encoded(task), "Task changed")
     except (ValueError, OSError):
         raise ValueError("Restore the exported task file") from None
+    if not submitted:  # Repeated delivery must still identify an existing confirmation.
+        check_return_folder(manifest, run)
     outputs = validate_return(task, bundle)
     frozen = []
     stride = len(task["variants"])

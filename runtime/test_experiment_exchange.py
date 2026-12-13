@@ -177,6 +177,49 @@ class Exchange(unittest.TestCase):
         self.submit(preview, error="changed inputs")
         self.assertEqual(self.cli("list"), [])
 
+    def test_reserved_files_block_return_before_review_and_after_preview_without_consuming_it(self):
+        from experiment_exchange import review
+        from experiment_store import submit
+        self.export()
+        folder = self.exported.parent
+        reply = self.returned()
+        preview = self.review(reply)
+        home = self.root / "private/runtime"
+        manifest, cases, raw = review(home, self.path, str(self.answers))
+        for name in ("receipt.json", "job-1-attempt-1.json", "RECEIVED.json", "grade-refund-issued-v1.json",
+                     ".pending-return", "JOB-2-ATTEMPT-1.JSON"):
+            with self.subTest(name=name):
+                conflict = folder / name
+                conflict.write_bytes(raw)
+                selected = conflict if conflict.suffix == ".json" else self.answers
+                self.cli("preview-import", self.path, selected, error="reserved")
+                self.submit(preview, error="reserved")
+                with self.assertRaisesRegex(ValueError, "reserved"):
+                    submit(home, manifest, cases, uuid4().hex, returned=raw)
+                self.assertEqual(self.cli("list"), [])
+                self.assertEqual(conflict.read_bytes(), raw)
+                conflict.unlink()
+        link = folder / "receipt.json"
+        link.symlink_to(self.root / "missing")
+        self.review(reply, error="reserved")
+        self.assertTrue(link.is_symlink())
+        link.unlink()
+        self.assertEqual(list(folder.iterdir()), [self.exported])
+        (folder / "notes.txt").write_text("keep")
+        result = self.finished(self.submit(preview)["id"])
+        self.assertEqual((result["graded"], result["passed"]), (2, 2))
+        self.assertEqual((folder / "notes.txt").read_text(), "keep")
+
+    def test_example_agent_rejects_reserved_filenames_in_the_task_directory(self):
+        self.export()
+        for name in ("receipt.json", "JOB-1-attempt-1.json", "received.json", "grade-refund-issued-v1.json"):
+            output = self.exported.with_name(name)
+            process = subprocess.run([sys.executable, "-IB", self.folder / "answer.py", self.exported, output],
+                                     env=self.env, capture_output=True, timeout=3)
+            self.assertNotEqual(process.returncode, 0)
+            self.assertIn(b"separate folder", process.stderr)
+            self.assertFalse(output.exists())
+
     def test_partial_returns_do_not_count_as_wrong_and_damage_clears_all_grades(self):
         self.export()
         returned = self.returned()
