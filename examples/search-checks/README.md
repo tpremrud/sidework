@@ -53,3 +53,15 @@ If several first results satisfy a query, add an optional `alternatives` array t
 ```
 
 Run `show RUN_ID --candidate CANDIDATE_ID --rule accepted` to recount the same before, after and candidate IDs against the target plus its approved alternatives. Use `--rule target` to return to the original rule. This example treats a glass kettle as an approved substitution. A candidate returning it now matches this query, and the newer baseline's switch to the steel kettle stops counting as a gain. Both rules use the same denominator and keep missing results visible. The export still contains just query IDs, query text and the assignment digest. The immutable snapshot and candidate bytes stay the same when you switch rules.
+
+## Make two regression examples
+
+Select a lost win or new regression from a saved candidate and a different saved gain to protect. The protected result must still match under the rule you choose. Use the two query IDs with the same run and candidate you inspected.
+
+```bash
+python3 -IB runtime/search_checks.py pair RUN_ID --candidate CANDIDATE_ID --rule accepted --case=REGRESSION_ID --pin=PROTECTED_ID
+```
+
+The command prints just two examples, the regression first and the protected gain second. Both deliberately disclose the expected and observed product IDs for use in local regression tests. With the accepted rule, the pair also gives every approved alternative for those two queries. With the target rule, the alternatives arrays are empty. Keep using `export` for a label-free assignment.
+
+The command verifies the saved evidence and prints the exact snapshot, candidate and assignment fingerprints. The same verified inputs produce identical UTF-8 bytes. The command only reads the library. Review the two examples before using them in another process.

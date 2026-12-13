@@ -19,6 +19,7 @@ SNAPSHOT = "sidework.search-checks.snapshot.v1"
 ASSIGNMENT = "sidework.search-checks.assignment.v1"
 REPLY = "sidework.search-checks.reply.v1"
 CANDIDATE = "sidework.search-checks.candidate.v1"
+REGRESSION = "sidework.search-regression.v1"
 FILE_LIMIT = 262_144
 SNAPSHOT_LIMIT = 1_048_576
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
@@ -239,6 +240,34 @@ def show(root, run_id, candidate_id=None, rule="target"):
     )
 
 
+def regression_pair(root, run_id, candidate_id, rule, case_id, pin_id):
+    require(case_id != pin_id, "Choose different regression and protected cases.")
+    run = show(root, run_id, candidate_id, rule)
+    candidate = run["candidate"]
+    baseline = {row["id"]: row for row in run["rows"]}
+    reviewed = {row["id"]: row for row in candidate["rows"]}
+    require(case_id in baseline and pin_id in baseline, "Both cases must belong to this run.")
+    require(reviewed[case_id]["outcome"] in ("lost_win", "new_regression"),
+            "The selected case must be a lost win or new regression under this rule.")
+    pinned = baseline[pin_id]
+    require(any(outcome(pinned, mode) == "gained" for mode in ("target", "accepted"))
+            and matches_rule(pinned, reviewed[pin_id]["actual"], rule),
+            "The protected case must be a gain that still matches in this candidate under this rule.")
+
+    cases = []
+    for role, row_id in (("regression", case_id), ("protected", pin_id)):
+        row = reviewed[row_id]
+        alternatives = baseline[row_id].get("alternatives", []) if rule == "accepted" else []
+        cases.append({
+            "role": role, "alternatives": alternatives,
+            **{key: row[key] for key in ("id", "query", "expected", "actual", "outcome")},
+        })
+    return {
+        "schema": REGRESSION, "label": "Disclosed regression examples", "rule": rule, "cases": cases,
+        **{key: candidate[key] for key in ("run_id", "candidate_id", "version", "assignment_sha256")},
+    }
+
+
 def assignment(run_id, rows):
     public = {"schema": ASSIGNMENT, "rows": [{"id": row["id"], "query": row["query"]} for row in rows]}
     return {**public, "assignment_sha256": sha(canonical({**public, "run_id": run_id}))}
@@ -402,6 +431,12 @@ def main():
     grading.add_argument("run_id")
     grading.add_argument("reply", type=Path)
     grading.add_argument("--version", type=int, choices=(1, 2), default=1)
+    pair = commands.add_parser("pair", help="Read two intentionally disclosed regression examples.")
+    pair.add_argument("run_id")
+    pair.add_argument("--candidate", required=True)
+    pair.add_argument("--rule", choices=("target", "accepted"), required=True)
+    pair.add_argument("--case", required=True)
+    pair.add_argument("--pin", required=True)
     args = parser.parse_args()
     try:
         root = store()
@@ -414,6 +449,8 @@ def main():
             data = assignment(args.run_id, snapshot["rows"])
         elif args.command == "check":
             data = check_reply(root, args.run_id, args.reply, args.version)
+        elif args.command == "pair":
+            data = regression_pair(root, args.run_id, args.candidate, args.rule, args.case, args.pin)
         else:
             data = show(root, args.run_id, args.candidate, args.rule)
     except (Invalid, OSError) as error:

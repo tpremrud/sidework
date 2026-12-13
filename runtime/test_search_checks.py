@@ -34,12 +34,15 @@ class PersonalSearchTest(unittest.TestCase):
         self.source.write_text("".join(json.dumps(row) + "\n" for row in GOLDEN), encoding="utf-8")
         self.env = {"PATH": os.environ["PATH"], "SIDEWORK_DATA_DIR": str(self.root / "data")}
 
-    def call(self, *argv, status=0):
+    def wire(self, *argv, status=0):
         result = subprocess.run([sys.executable, "-IB", str(CLI), *map(str, argv)],
                                 env=self.env, capture_output=True, check=False, timeout=5)
         self.assertEqual(result.returncode, status, result.stderr or result.stdout)
         self.assertEqual(result.stderr, b"")
-        return json.loads(result.stdout)
+        return result.stdout
+
+    def call(self, *argv, status=0):
+        return json.loads(self.wire(*argv, status=status))
 
     def invalid(self, *argv):
         value = self.call(*argv, status=1)
@@ -306,6 +309,76 @@ class PersonalSearchTest(unittest.TestCase):
         self.source.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
         run = self.import_run()
         self.assertEqual((run["total"], len(run["rows"][0]["alternatives"])), (100, 100))
+
+    def test_pair_discloses_only_selected_rows_and_the_active_rule(self):
+        rows = [GOLDEN[0], {**GOLDEN[1], "alternatives": ["kettle-glass"]},
+                {**GOLDEN[2], "alternatives": ["chair-walnut"]}, GOLDEN[3]]
+        self.source.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        run_id = self.import_run()["run_id"]
+        reply = self.reply(run_id, {"chair": "chair-pine", "kettle": "kettle-glass"})
+        first = self.call("check", run_id, reply)
+        reply = self.reply(run_id, {"chair": "chair-pine", "kettle": "kettle-steel"})
+        second = self.call("check", run_id, reply, "--version", 2)
+        self.source.unlink()
+        reply.unlink()
+        state = self.root / "data" / "search-checks" / run_id
+        before = {path.name: path.read_bytes() for path in state.iterdir()}
+        task = self.wire("export", run_id)
+        self.invalid("pair", run_id, "--candidate", first["candidate_id"], "--rule", "target",
+                     "--case=chair", "--pin=kettle")
+        for grade, rule, alternates in ((first, "accepted", [["chair-walnut"], ["kettle-glass"]]),
+                                        (second, "target", [[], []])):
+            with self.subTest(rule=rule):
+                command = ("pair", run_id, "--candidate", grade["candidate_id"], "--rule", rule,
+                           "--case=chair", "--pin=kettle")
+                raw = self.wire(*command)
+                self.assertEqual(raw, self.wire(*command))
+                packet = json.loads(raw)
+                self.assertEqual(raw, (json.dumps(packet, ensure_ascii=False, sort_keys=True,
+                                                 separators=(",", ":")) + "\n").encode())
+                self.assertEqual(set(packet), {"schema", "label", "run_id", "candidate_id", "assignment_sha256",
+                                               "version", "rule", "cases"})
+                self.assertEqual(packet["schema"], "sidework.search-regression.v1")
+                self.assertEqual(packet["label"], "Disclosed regression examples")
+                self.assertEqual(packet["rule"], rule)
+                self.assertEqual([packet[key] for key in ("run_id", "candidate_id", "assignment_sha256", "version")],
+                                 [grade[key] for key in ("run_id", "candidate_id", "assignment_sha256", "version")])
+                self.assertEqual(packet["cases"], [
+                    {"role": "regression", "id": "chair", "query": "oak chair", "expected": "chair-oak",
+                     "actual": "chair-pine", "alternatives": alternates[0], "outcome": "new_regression"},
+                    {"role": "protected", "id": "kettle", "query": "steel kettle", "expected": "kettle-steel",
+                     "actual": "kettle-glass" if rule == "accepted" else "kettle-steel",
+                     "alternatives": alternates[1], "outcome": "still_right"},
+                ])
+        self.assertEqual(self.wire("export", run_id), task)
+        self.assertEqual({path.name: path.read_bytes() for path in state.iterdir()}, before)
+
+    def test_pair_refuses_wrong_role_crossed_candidate_and_changed_evidence(self):
+        rows = [*GOLDEN, {"id": "spoon", "query": "wooden spoon", "expected": "spoon-wood",
+                          "before": "spoon-silver", "after": "spoon-wood"}]
+        self.source.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        run_id = self.import_run()["run_id"]
+        other = self.call("import", self.source, "--name", "Other release")["run_id"]
+        reply = self.reply(run_id, {"chair": "chair-oak", "kettle": "kettle-steel", "spoon": "spoon-silver"})
+        grade = self.call("check", run_id, reply)
+        cmd = ("pair", run_id, "--candidate", grade["candidate_id"], "--rule", "target")
+        good = (*cmd, "--case=spoon", "--pin=kettle")
+        self.assertEqual(self.call(*good)["cases"][0]["outcome"], "lost_win")
+        self.invalid(*cmd, "--case=chair", "--pin=kettle")
+        self.invalid(*cmd, "--case=mug", "--pin=kettle")
+        self.invalid(*cmd, "--case=spoon", "--pin=chair")
+        self.invalid(*cmd, "--case=spoon", "--pin=spoon")
+        self.invalid(*cmd, "--case=spoon", "--pin=missing")
+        self.invalid("pair", other, *good[2:])
+        state = self.root / "data" / "search-checks" / run_id
+        for name, label, replacement in (("snapshot.json", b"wooden spoon", b"silver spoon"),
+                                         ("candidate-1.json", b"spoon-silver", b"spoon-copper")):
+            path = state / name
+            original = path.read_bytes()
+            path.write_bytes(original.replace(label, replacement, 1))
+            self.invalid(*good)
+            path.write_bytes(original)
+        self.assertEqual(self.call(*good)["cases"][0]["outcome"], "lost_win")
 
 
 if __name__ == "__main__":
