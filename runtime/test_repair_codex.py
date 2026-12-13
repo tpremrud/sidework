@@ -1,5 +1,6 @@
 """Only synthetic executables and temporary profiles. Never invoke installed Codex."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import sys
@@ -28,6 +29,21 @@ class Transport(unittest.TestCase):
     def install(self, script):
         self.program.write_text(f"#!{sys.executable} -I\n" + script)
         self.program.chmod(0o700)
+
+    def test_profile_documents_are_hidden_or_the_job_stays_local(self):
+        profile = Path(os.environ["CODEX_HOME"])
+        (profile / "AGENTS.md").write_text("Do not share this profile text.")
+        (profile / "skills").mkdir()
+        with patch.object(sys, "platform", "linux"), self.assertRaises(ValueError):
+            cli.login_profile()
+        with patch.object(sys, "platform", "darwin"), patch.object(os, "access", return_value=True):
+            prefix = cli.context_guard(str(profile), "/tmp/job", "/opt/bin/codex")
+        self.assertEqual(prefix[0], "/usr/bin/sandbox-exec")
+        self.assertIn("PROFILE=" + str(profile), prefix)
+        self.assertIn("JOB=/tmp/job", prefix)
+        self.assertIn("PROGRAM=/opt/bin/codex", prefix)
+        self.assertNotIn("Do not share", repr(prefix))
+        self.assertIn("deny file-read-data file-write*", prefix[-1])
 
     def test_pin_resolved_executable_without_launch(self):
         self.install("open(__file__ + '.launched', 'w').close()")
@@ -92,6 +108,21 @@ class Transport(unittest.TestCase):
             cli.call(cli.locate(), b"test prompt")
         self.assertEqual((self.root / "calls").read_text(), "login ")
 
+    def test_document_filter_diagnostic_only_in_trusted_position(self):
+        diagnostic = {"type":"item.completed", "item":{"type":"error", "message":
+            "Failed to read global AGENTS.md instructions from `/empty/AGENTS.md`: Operation not permitted (os error 1)"}}
+        def wire(item):
+            return b"\n".join(map(lambda e: json.dumps(e).encode(), [
+                {"type":"thread.started"}, item, {"type":"turn.started"},
+                {"type":"item.completed", "item":{"type":"agent_message", "text":"done"}},
+                {"type":"turn.completed"}]))
+        self.assertEqual(cli._events(wire(diagnostic), "/empty"), b"done")
+        with self.assertRaises(ValueError):
+            cli._events(wire(diagnostic), "/different")
+        diagnostic["item"]["type"] = "command_execution"
+        with self.assertRaises(ValueError):
+            cli._events(wire(diagnostic), "/empty")
+
     def test_rejects_tool_or_uncertain_completion_without_retry(self):
         bad = [
             FAKE.replace("agent_message", "command_execution"),
@@ -151,13 +182,16 @@ if args == ["login", "status"]:
     print("Logged in using ChatGPT", file=sys.stderr)
     sys.exit(0)
 assert args[0] == "exec" and args[-1] == "-"
+assert args[args.index("--model")+1] == "gpt-5.6-luna"
 assert sys.stdin.buffer.read() == b"test prompt"
 assert {"--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config"} <= set(args)
 assert not set(args) & {"--ignore-rules", "--trust", "--approve-for-me", "--dangerously-bypass-approvals-and-sandbox"}
 assert args[args.index("--sandbox")+1] == "read-only"
 assert {'model_reasoning_effort="low"', 'web_search="disabled"', 'forced_login_method="chatgpt"'} <= set(args)
 assert {args[i+1] for i, a in enumerate(args) if a == "--disable"} >= set(
-    "shell_tool unified_exec apps plugins hooks multi_agent multi_agent_v2 computer_use image_generation memories shell_snapshot sleep_tool".split())
+    "shell_tool unified_exec apps plugins hooks multi_agent multi_agent_v2 computer_use image_generation memories shell_snapshot sleep_tool view_image goals browser_use remote_plugin skill_mcp_dependency_install".split())
+assert 'include_environment_context=false' in args
+assert 'project_doc_max_bytes=0' in args
 schema = json.loads(Path(args[args.index("--output-schema")+1]).read_bytes())
 assert schema == dict(type="object", required=["request","summary","source"], additionalProperties=False,
                       properties={k: {"type":"string"} for k in ("request","summary","source")})

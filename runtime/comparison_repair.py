@@ -140,13 +140,17 @@ def offer(pair):
                 sha(prompt),
                 cli,
                 profile,
+                repair_codex.MODEL,
                 str(directory()),
                 sha(read(Path(__file__).resolve())),
                 sha(read(HERE / "repair_codex.py")),
             ]
         )
     )
-    return dict(prompt=prompt.decode(), digest=digest, cli=cli, profile=profile)
+    return dict(
+        prompt=prompt.decode(), digest=digest, cli=cli, profile=profile,
+        model=repair_codex.MODEL,
+    )
 
 
 def find(db, key):

@@ -53,12 +53,16 @@ def locate() -> dict:
     raise ValueError("Codex executable unavailable")
 
 
+# The default model can advertise subagents even with both agent flags off.
+# Keep the tested CLI model explicit. Never fall back to a different model.
+MODEL = "gpt-5.6-luna"
 _LIMIT = 128 * 1024
 _TIMEOUT = 180
 _DISABLED = (
     "shell_tool", "unified_exec", "apps", "plugins", "hooks", "multi_agent",
     "multi_agent_v2", "computer_use", "image_generation", "memories",
-    "shell_snapshot", "sleep_tool",
+    "shell_snapshot", "sleep_tool", "view_image", "goals", "browser_use",
+    "remote_plugin", "skill_mcp_dependency_install",
 )
 _FIELDS = ["request", "summary", "source"]
 _SCHEMA = {
@@ -74,6 +78,47 @@ def _require(valid):
         raise ValueError("Invalid Codex transport response")
 
 
+def context_guard(profile, temp=None, program=None):
+    """Restrict a populated CLI profile to authentication and model metadata.
+
+    ChatGPT login stays with the installed CLI. SideWork never opens, copies
+    or links credentials. Sandbox parameters keep paths out of policy syntax.
+    Recheck after status as first use can initialize an empty profile.
+    """
+    root = Path(profile)
+    if not any(root.iterdir()):
+        return []
+    guard = "/usr/bin/sandbox-exec"
+    if sys.platform != "darwin" or not os.access(guard, os.X_OK):
+        raise ValueError("Scoped Codex needs macOS. Save locally.")
+    if not temp or not program:
+        return []
+    paths = {
+        "PROFILE": root, "JOB": temp, "PROGRAM": program,
+        "LOGIN": root / "auth.json", "MODELS": root / "models_cache.json",
+        "CACHE": root / "tmp", "INSTALL": root / "installation_id",
+        "MIGRATION": root / ".sandbox_migration",
+    }
+    prefix = [guard]
+    for key, path in paths.items():
+        prefix.extend(["-D", key + "=" + str(path)])
+    # Keep system libraries, OS services and the CLI transport available.
+    policy = """
+        (version 1)
+        (allow default)
+        (deny file-read-data file-write*
+            (subpath "/Users") (subpath "/Volumes")
+            (subpath "/private/tmp") (subpath "/private/var/folders")
+            (subpath (param "PROFILE")))
+        (allow file-read-data (literal (param "PROGRAM")) (literal (param "PROFILE"))
+            (literal (param "MODELS")) (literal (param "LOGIN")))
+        (allow file-read-data file-write* (subpath (param "JOB"))
+            (literal (param "INSTALL")) (literal (param "MIGRATION"))
+            (subpath (param "CACHE")))
+    """
+    return [*prefix, "-p", policy]
+
+
 def _run(identity, args, cwd, env, deadline, prompt=None):
     """Drain one bounded event stream. Never pass input to the status probe."""
     login = prompt is None
@@ -86,8 +131,9 @@ def _run(identity, args, cwd, env, deadline, prompt=None):
             raise RuntimeError("Codex executable changed")
         if time.monotonic() >= deadline:
             raise TimeoutError
+        prefix = [] if login else context_guard(env["CODEX_HOME"], env["TMPDIR"], identity["path"])
         with subprocess.Popen(
-            [identity["path"], *args], cwd=cwd, env=env, stdin=source,
+            [*prefix, identity["path"], *args], cwd=cwd, env=env, stdin=source,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT if login else subprocess.DEVNULL,
             start_new_session=True,
         ) as proc:
@@ -120,11 +166,22 @@ def _unique(pairs):
     return obj
 
 
-def _events(stream):
+def _events(stream, profile_path=None):
     """Accept a single completed turn. An unrecognized item could be a tool."""
     events = [json.loads(line.decode("utf-8"), object_pairs_hook=_unique)
               for line in stream.splitlines()]
     _require(len(events) >= 4 and all(isinstance(e, dict) for e in events))
+    # macOS reports our deliberate document denial as a pre-turn diagnostic.
+    # No generic warning, tool event, or post-start error is accepted.
+    if profile_path and events[1].get("type") == "item.completed":
+        item = events[1].get("item")
+        expected = (
+            f"Failed to read global AGENTS.md instructions from `{profile_path}/AGENTS.md`: "
+            "Operation not permitted (os error 1)"
+        )
+        _require(isinstance(item, dict) and item.get("type") == "error"
+                 and item.get("message") == expected)
+        del events[1]
     _require(events[0].get("type") == "thread.started"
              and events[1].get("type") == "turn.started"
              and events[-1].get("type") == "turn.completed")
@@ -155,6 +212,7 @@ def login_profile():
     if not path.is_absolute() or not path.is_dir():
         raise ValueError("Set up Codex ChatGPT login first.")
     path = path.resolve(strict=True)
+    context_guard(path)
     info = path.stat()
     return dict(path=str(path), device=info.st_dev, inode=info.st_ino)
 
@@ -188,16 +246,19 @@ def call(identity: dict, prompt: bytes, *, profile=None) -> bytes:
             reply = root / "last.json"
             _require(not os.path.lexists(reply))
             args = [
-                "exec", "--json", "-o", str(reply), "--output-schema", str(schema),
+                "exec", "--model", MODEL, "--json", "-o", str(reply), "--output-schema", str(schema),
                 "--skip-git-repo-check", "--ephemeral", "--ignore-user-config",
                 "--sandbox", "read-only", "-c", 'model_reasoning_effort="low"',
+                "-c", "sqlite_home=" + json.dumps(str(root / "db")),
+                "-c", "log_dir=" + json.dumps(str(root / "logs")),
+                "-c", "include_environment_context=false", "-c", "project_doc_max_bytes=0",
                 "-c", 'web_search="disabled"', "-c", 'forced_login_method="chatgpt"',
             ]
             for name in _DISABLED:
                 args.extend(["--disable", name])
             _require(profile == login_profile())
             events = _run(identity, [*args, "-"], cwd, env, deadline, prompt)
-            return _read_reply(reply, _events(events))
+            return _read_reply(reply, _events(events, profile["path"]))
     except (TimeoutError, subprocess.TimeoutExpired):
         raise RuntimeError("Codex timed out") from None
     except (ValueError, OSError, RecursionError, subprocess.SubprocessError):

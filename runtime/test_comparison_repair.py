@@ -121,6 +121,7 @@ class Repair(unittest.TestCase):
         old = (self.source / "a.py").read_bytes()
         preview = self.cli("preview", *self.keys)
         self.assertFalse(self.sent.exists() or Path(preview["path"]).exists())
+        self.assertEqual(preview["offer"]["model"], "gpt-5.6-luna")
         self.ask(preview)
         self.wait(preview)
         (prompt,) = self.sent.read_text().splitlines()
