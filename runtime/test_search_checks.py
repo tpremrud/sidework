@@ -52,6 +52,8 @@ class PersonalSearchTest(unittest.TestCase):
 
     def test_import_counts_and_reopens_without_original_source(self):
         run = self.import_run()
+        self.assertEqual(run["run_id"], "9d149f1d14e8beca33cc821c5ad2cb023c04ccc74dcdb4c603ab0de905efdfaf")
+        self.assertNotIn("rule", run)
         self.assertEqual(run["counts"], {"lost": 1, "gained": 1, "stayed_right": 1, "both_wrong": 1})
         self.assertEqual((run["before_matches"], run["after_matches"], run["selected_id"]), (2, 2, "lamp"))
         self.assertEqual(run, self.import_run())
@@ -246,6 +248,64 @@ class PersonalSearchTest(unittest.TestCase):
                     os.close(master)
                     if slave is not None:
                         os.close(slave)
+
+    def test_accepted_rule_regrades_the_same_candidate_and_frozen_snapshot(self):
+        rows = [
+            {**GOLDEN[0], "alternatives": ["lamp-green"]},
+            {**GOLDEN[1], "alternatives": ["kettle-glass"]},
+            GOLDEN[2],
+            {**GOLDEN[3], "alternatives": ["mug-glass"]},
+        ]
+        self.source.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        run_id = self.import_run()["run_id"]
+        assignment = self.call("export", run_id)
+        self.assertEqual(assignment["rows"], [{"id": row["id"], "query": row["query"]} for row in rows])
+        reply = self.reply(run_id, {"lamp": "lamp-green", "kettle": "kettle-glass", "chair": "chair-pine"})
+        graded = self.call("check", run_id, reply)
+        path = self.root / "data" / "search-checks" / run_id
+        original = {entry.name: entry.read_bytes() for entry in path.iterdir()}
+        self.source.unlink()
+        reply.unlink()
+
+        selection = ["show", run_id, "--candidate", graded["candidate_id"]]
+        target = self.call(*selection)
+        accepted = self.call(*selection, "--rule", "accepted")
+        self.assertEqual(self.call(*selection, "--rule", "target"), target)
+        self.assertEqual(target["candidate"], graded)
+        self.assertEqual((target["rule"], accepted["rule"]), ("target", "accepted"))
+        self.assertEqual((target["before_matches"], target["after_matches"], target["total"]), (2, 2, 4))
+        self.assertEqual((accepted["before_matches"], accepted["after_matches"], accepted["total"]), (3, 3, 4))
+        self.assertEqual([row["outcome"] for row in accepted["rows"]],
+                         ["lost", "stayed_right", "stayed_right", "gained"])
+        self.assertEqual([row.get("alternatives") for row in accepted["rows"]],
+                         [["lamp-green"], ["kettle-glass"], None, ["mug-glass"]])
+        self.assertEqual(graded["matched"], 0)
+        self.assertEqual(accepted["candidate"]["matched"], 2)
+        self.assertEqual(accepted["candidate"]["rule"], "accepted")
+        self.assertEqual([row["outcome"] for row in accepted["candidate"]["rows"]],
+                         ["fixed_loss", "still_right", "new_regression", "missing"])
+        for key in ("candidate_id", "run_id", "assignment_sha256", "version", "coverage", "total"):
+            self.assertEqual(graded[key], accepted["candidate"][key])
+        self.assertEqual(self.call("export", run_id), assignment)
+        self.assertEqual({entry.name: entry.read_bytes() for entry in path.iterdir()}, original)
+        (path / "snapshot.json").write_bytes(original["snapshot.json"].replace(b'lamp-green', b'lamp-black', 1))
+        self.invalid(*selection, "--rule", "accepted")
+        self.invalid(*selection)
+
+    def test_alternatives_are_bounded_distinct_product_ids(self):
+        values = ["other", [None], ["lamp-blue"], ["same", "same"], ["../file"],
+                  [f"alternate-{i}" for i in range(101)]]
+        for value in values:
+            with self.subTest(value=str(value)[:40]):
+                row = {**GOLDEN[0], "alternatives": value}
+                self.source.write_text(json.dumps(row) + "\n", encoding="utf-8")
+                self.invalid("import", self.source, "--name", "Catalog sample")
+        self.assertEqual(self.call("list")["runs"], [])
+        rows = [{**GOLDEN[0], "id": f"row-{i}", "alternatives": [f"{j:03d}-" + "a" * 60 for j in range(100)]}
+                for i in range(100)]
+        self.source.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        run = self.import_run()
+        self.assertEqual((run["total"], len(run["rows"][0]["alternatives"])), (100, 100))
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ ASSIGNMENT = "sidework.search-checks.assignment.v1"
 REPLY = "sidework.search-checks.reply.v1"
 CANDIDATE = "sidework.search-checks.candidate.v1"
 FILE_LIMIT = 262_144
+SNAPSHOT_LIMIT = 1_048_576
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 UNSAFE = re.compile(
@@ -30,6 +31,7 @@ UNSAFE = re.compile(
     re.IGNORECASE,
 )
 ROW_KEYS = {"id", "query", "expected", "before", "after"}
+ROW_KEYS_WITH_ALTERNATIVES = ROW_KEYS | {"alternatives"}
 REVIEW_OUTCOMES = ("lost", "gained", "stayed_right", "both_wrong")
 CANDIDATE_OUTCOMES = ("fixed_loss", "lost_win", "new_regression", "corrected_other", "still_right", "wrong", "missing")
 
@@ -88,7 +90,7 @@ def checked_rows(rows):
     require(type(rows) is list and 1 <= len(rows) <= 100, "Provide 1 to 100 golden-set rows.")
     ids = set()
     for row in rows:
-        require(type(row) is dict and set(row) == ROW_KEYS,
+        require(type(row) is dict and set(row) in (ROW_KEYS, ROW_KEYS_WITH_ALTERNATIVES),
                 "Each row needs id, query, expected, before and after.")
         identifier = checked_string(row["id"], "Query ID", 64, identifier=True)
         require(identifier.casefold() not in ids, "Query IDs must be distinct even ignoring case.")
@@ -96,6 +98,13 @@ def checked_rows(rows):
         checked_string(row["query"], "Query", 120)
         for field in ("expected", "before", "after"):
             checked_string(row[field], "Product ID", 64, identifier=True)
+        alternatives = row.get("alternatives", [])
+        require(type(alternatives) is list and len(alternatives) <= 100, "Provide up to 100 alternative product IDs.")
+        seen = {row["expected"]}
+        for value in alternatives:
+            product_id = checked_string(value, "Alternative product ID", 64, identifier=True)
+            require(product_id not in seen, "Alternative product IDs must be distinct and exclude the expected ID.")
+            seen.add(product_id)
     return rows
 
 
@@ -151,13 +160,13 @@ def publish(path, data):
             except OSError as error:
                 if error.errno != errno.EEXIST:
                     raise
-    require(read_file(path) == data, "This saved artifact already has different evidence.")
+    require(read_file(path, limit=len(data)) == data, "This saved artifact already has different evidence.")
 
 
 def import_run(root, path, name):
     name = checked_string(name, "Run name", 64)
     try:
-        lines = read_file(path).decode("utf-8").removesuffix("\n").split("\n")
+        lines = read_file(path, limit=SNAPSHOT_LIMIT).decode("utf-8").removesuffix("\n").split("\n")
     except UnicodeDecodeError:
         raise Invalid("Provide a UTF-8 JSONL file.") from None
     require(1 <= len(lines) <= 100, "Provide 1 to 100 golden-set rows.")
@@ -173,7 +182,7 @@ def import_run(root, path, name):
 
 def snapshot_from(root, run_id):
     check = directory(directory(root) / require_digest(run_id))
-    raw = read_file(check / "snapshot.json")
+    raw = read_file(check / "snapshot.json", limit=SNAPSHOT_LIMIT)
     require(sha(raw) == run_id, "The saved snapshot failed its integrity check.")
     state = parse(raw)
     require(type(state) is dict and set(state) == {"schema", "name", "rows"}
@@ -184,11 +193,21 @@ def snapshot_from(root, run_id):
     return check, state
 
 
-def outcome(row):
-    a = row["before"] == row["expected"]
-    b = row["after"] == row["expected"]
+def matches_rule(row, actual, rule):
+    return actual == row["expected"] or (rule == "accepted" and actual in row.get("alternatives", ()))
+
+
+def outcome(row, rule):
+    was_right = matches_rule(row, row["before"], rule)
+    is_right = matches_rule(row, row["after"], rule)
     return {(True, False): "lost", (False, True): "gained",
-            (True, True): "stayed_right", (False, False): "both_wrong"}[a, b]
+            (True, True): "stayed_right", (False, False): "both_wrong"}[was_right, is_right]
+
+
+def rule_fields(rows, rule):
+    if rule == "accepted" or any(row.get("alternatives") for row in rows):
+        return {"rule": rule}
+    return {}
 
 
 def result(**fields):
@@ -199,15 +218,15 @@ def overview(run_id, state):
     return {"run_id": run_id, "name": state["name"], "total": len(state["rows"])}
 
 
-def show(root, run_id, candidate_id=None):
+def show(root, run_id, candidate_id=None, rule="target"):
     check, state = snapshot_from(root, run_id)
-    versions = saved_versions(check, run_id, state["rows"])
+    versions = saved_versions(check, run_id, state["rows"], rule)
     selected = None
     if candidate_id is not None:
         require_digest(candidate_id)
         selected = next((item for item in versions if item["candidate_id"] == candidate_id), None)
         require(selected is not None, "Candidate does not belong to this run.")
-    rows = [{**row, "outcome": outcome(row)} for row in state["rows"]]
+    rows = [{**row, "outcome": outcome(row, rule)} for row in state["rows"]]
     counts = Counter(row["outcome"] for row in rows)
     first = next((row["id"] for row in rows if row["outcome"] == "lost"), rows[0]["id"])
     return result(
@@ -216,6 +235,7 @@ def show(root, run_id, candidate_id=None):
         counts={kind: counts[kind] for kind in REVIEW_OUTCOMES}, selected_id=first, rows=rows,
         candidates=[{key: item[key] for key in ("version", "candidate_id")} for item in versions],
         latest_candidate_id=versions[-1]["candidate_id"] if versions else None, candidate=selected,
+        **rule_fields(state["rows"], rule),
     )
 
 
@@ -236,30 +256,31 @@ def results_from(rows, entries):
     return results
 
 
-def candidate_outcome(row, actual):
+def candidate_outcome(row, actual, matches, rule):
     if actual is None:
         return "missing"
-    before = outcome(row)
-    if actual == row["expected"]:
-        return {"lost": "fixed_loss", "both_wrong": "corrected_other"}.get(before, "still_right")
-    return {"gained": "lost_win", "stayed_right": "new_regression"}.get(before, "wrong")
+    transition = outcome(row, rule)
+    if matches:
+        return {"lost": "fixed_loss", "both_wrong": "corrected_other"}.get(transition, "still_right")
+    return {"gained": "lost_win", "stayed_right": "new_regression"}.get(transition, "wrong")
 
 
-def candidate_result(rows, supplied, run_id, candidate_id, version, task_sha):
+def candidate_result(rows, supplied, run_id, candidate_id, version, task_sha, rule):
     entries = []
     matches = 0
     for row in rows:
         actual = supplied.get(row["id"])
-        matches += actual == row["expected"]
+        matched = matches_rule(row, actual, rule)
+        matches += matched
         entries.append({
             "id": row["id"], "query": row["query"], "expected": row["expected"], "actual": actual,
-            "outcome": candidate_outcome(row, actual),
+            "outcome": candidate_outcome(row, actual, matched, rule),
         })
     counts = Counter(row["outcome"] for row in entries)
     return result(
         run_id=run_id, candidate_id=candidate_id, version=version, assignment_sha256=task_sha,
         coverage="incomplete" if counts["missing"] else "complete", matched=matches, total=len(rows),
-        counts={kind: counts[kind] for kind in CANDIDATE_OUTCOMES}, rows=entries,
+        counts={kind: counts[kind] for kind in CANDIDATE_OUTCOMES}, rows=entries, **rule_fields(rows, rule),
     )
 
 
@@ -276,7 +297,7 @@ def read_pin(marker):
     return require_digest(pin[:-1])
 
 
-def saved_candidate(check, run_id, rows, version):
+def saved_candidate(check, run_id, rows, version, rule="target"):
     marker, body = candidate_paths(check, version)
     if not present(marker) and not present(body):
         return None
@@ -293,12 +314,12 @@ def saved_candidate(check, run_id, rows, version):
             "Saved candidate belongs to different evidence.")
     supplied = results_from(rows, payload["results"])
     require(canonical(payload) == raw, "Invalid saved candidate.")
-    return candidate_result(rows, supplied, run_id, candidate_id, version, task_sha)
+    return candidate_result(rows, supplied, run_id, candidate_id, version, task_sha, rule)
 
 
-def saved_versions(check, run_id, rows):
-    first = saved_candidate(check, run_id, rows, 1)
-    second = saved_candidate(check, run_id, rows, 2)
+def saved_versions(check, run_id, rows, rule="target"):
+    first = saved_candidate(check, run_id, rows, 1, rule)
+    second = saved_candidate(check, run_id, rows, 2, rule)
     require(first is not None or second is None, "The first candidate version is missing.")
     return [item for item in (first, second) if item is not None]
 
@@ -375,6 +396,7 @@ def main():
     opened = commands.add_parser("show")
     opened.add_argument("run_id")
     opened.add_argument("--candidate")
+    opened.add_argument("--rule", choices=("target", "accepted"), default="target")
     commands.add_parser("export").add_argument("run_id")
     grading = commands.add_parser("check")
     grading.add_argument("run_id")
@@ -393,7 +415,7 @@ def main():
         elif args.command == "check":
             data = check_reply(root, args.run_id, args.reply, args.version)
         else:
-            data = show(root, args.run_id, args.candidate)
+            data = show(root, args.run_id, args.candidate, args.rule)
     except (Invalid, OSError) as error:
         message = str(error) if isinstance(error, Invalid) else "Could not access the local search-check file."
         sys.stdout.buffer.write(canonical(invalid_result(message)))

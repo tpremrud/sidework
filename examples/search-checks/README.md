@@ -14,7 +14,7 @@ The command accepts 1–100 rows. Use short printable query text and identifiers
 
 ## Try a local search process
 
-From the repository root in Bash with Python 3.11 or newer, run this in a disposable collection.
+From the repository root in Bash with Python 3.11 or newer, run this in a disposable collection. Projects uses the desktop's own library, so this example stays out of it. To see this exact run and both candidates in Projects, set a shared `SIDEWORK_DATA_DIR` when launching the desktop and replace the example's `export SIDEWORK_DATA_DIR=...` line with that same directory. If the desktop uses its default library, omit the export and run with `SIDEWORK_DATA_DIR` unset. The `collection` directory still holds the task and reply files.
 
 ```bash
 (
@@ -40,6 +40,16 @@ Use your own local search process with the exported JSON when testing a differen
 {"schema":"sidework.search-checks.reply.v1","assignment_sha256":"<digest from task>","results":[{"id":"lamp","actual":"lamp-blue"}]}
 ```
 
-Omitted IDs appear as missing. Unknown or duplicate IDs and a digest from a different task reject the reply. Version 1 is preserved after checking it. Use `check RUN_ID REPLY --version 2` for a second candidate. An exact retry can restore a candidate whose write stopped after its slot was reserved.
+Omitted IDs appear as missing. Unknown or duplicate IDs and a digest from a different task reject the reply. Version 1 is preserved after checking it. Use `check RUN_ID REPLY --version 2` for a second candidate. An exact retry can restore a candidate whose write stopped after its slot was reserved. When both bodies are missing and their pins are intact, check both original replies. The first restore still reports invalid until the second is restored.
 
 Run `list` to recover the run ID and `show RUN_ID --candidate CANDIDATE_ID` to open a selected grade. Ordinary `show RUN_ID` shows the historical comparison and the available candidate IDs. Each process checks the saved bytes before returning results. The import and reply files can be removed after a successful check. The saved evidence stays in `$SIDEWORK_DATA_DIR/search-checks/`, or the standard SideWork data directory when the override is absent.
+
+## Compare with approved alternatives
+
+If several first results satisfy a query, add an optional `alternatives` array to that row before import. Use at most 100 distinct safe result IDs, excluding `expected`. The JSONL file must be at most 1 MiB.
+
+```json
+{"id":"kettle","query":"steel kettle","expected":"kettle-steel","alternatives":["kettle-glass"],"before":"kettle-glass","after":"kettle-steel"}
+```
+
+Run `show RUN_ID --candidate CANDIDATE_ID --rule accepted` to recount the same before, after and candidate IDs against the target plus its approved alternatives. Use `--rule target` to return to the original rule. This example treats a glass kettle as an approved substitution. A candidate returning it now matches this query, and the newer baseline's switch to the steel kettle stops counting as a gain. Both rules use the same denominator and keep missing results visible. The export still contains just query IDs, query text and the assignment digest. The immutable snapshot and candidate bytes stay the same when you switch rules.
