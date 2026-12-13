@@ -58,6 +58,9 @@ class Workflow(Approved):
             note = (self.folder / "treasury/analyst-v1.md").read_bytes() if slot else b""
             cells = [{"row": r["id"], "column": "today", "value": r["cells"]["today"]}
                      for r in row["case"]["rows"] if r["id"].endswith(("_EFT", "_CHECK"))]
+            if self.fault == "title-case":
+                for cell in cells:
+                    cell["column"] = "Today"
             numbers = {"eft": 1290, "checks": 66, "issued": 1356 + slot}
             answer = json.dumps({"numbers": numbers, "evidence": cells})
             if self.fault == "bad-answer" and slot:
@@ -122,6 +125,30 @@ class Workflow(Approved):
         receipt.write_bytes(saved + b" ")
         damaged = read_runs(self.home, self.run_id)
         self.assertEqual((damaged["status"], damaged["graded"]), ("damaged", 0))
+
+    def test_daily_view_shows_verified_archil_rows_without_replacing_the_filtered_receipt(self):
+        from experiment_cli import command
+
+        self.fault = "title-case"
+        self.advance()
+        original = self.advance()
+        self.assertEqual([j["citations"] for j in original["jobs"]], [[], []])
+        receipt = (self.saved / "receipt.json").read_bytes()
+        trace = self.log.copy()
+        explain = command(["show", self.run_id, "--explain"], self.home)
+        self.assertEqual(explain["daily"]["spelling_only"], [0])  # The second total is also wrong.
+        args = [self.run_id, "--rule", "refund-daily-case-v2"]
+        preview = command(["preview-regrade", *args], self.home)
+        linked = command(["regrade", *args, "--digest", preview["digest"]], self.home)
+        self.assertEqual([j["passed"] for j in linked["jobs"]], [True, False])
+        self.assertEqual(linked, command(["show", self.run_id, "--grade", preview["rule"]], self.home))
+        for report in (explain, linked):
+            for job in report["jobs"]:
+                self.assertEqual(len(job["citations"]), 6)
+                self.assertTrue(all(" · Today · " in row for row in job["citations"]))
+        self.assertEqual(self.log, trace)
+        self.assertEqual(command(["show", self.run_id], self.home), original)
+        self.assertEqual((self.saved / "receipt.json").read_bytes(), receipt)
 
     def test_shutdown_during_preparation_has_no_recorded_dispatch(self):
         with patch("experiment_remote.Vault.put", side_effect=SystemExit(77)), self.assertRaises(SystemExit):

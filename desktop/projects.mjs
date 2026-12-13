@@ -18,6 +18,8 @@ import {checkTreasury, readTreasury} from './treasury.mjs';
 import stringWidth from 'string-width';
 import {wrapParagraph, rowText, middleText} from './text.mjs';
 import {holdForRead, navigationKey} from './input-batch.mjs';
+import {SearchReview, searchEntry} from './search-review.mjs';
+import {SearchChecks, checksEntry, hasChecks} from './search-checks.mjs';
 
 const {ArchilSetup, localSetup, setupDetail, setupEntry} = setupView;
 const experimentURL = new URL('./experiment.mjs', import.meta.url);
@@ -202,9 +204,11 @@ function Recording({width, height, active, detail, setDetail, canHandleInput, de
   );
 }
 
-export function projectsHelp({width,detail,panel}) {
+export function projectsHelp({width,detail,panel,checkHint}) {
   if (panel === 'setup') return '';
   if (panel === 'experiment') return experimentHelp({width});
+  if (panel === 'search-checks') return checkHint ? 'Esc back · ' + checkHint : 'Esc back';
+  if (panel === 'search-review') return 'Esc back · 0 model calls here';
   if(panel==='add-app')return 'Esc back';
   if(panel==='manual-chat')return 'Enter link · Esc cancel';
   if(panel==='chats')return 'Esc cancel';
@@ -271,6 +275,7 @@ export function Projects(props) {
   // The Django walkthrough owns the detail key while it is open.
   const detail = props.detail && !sample;
   const [runs,setRuns]=useState([]);
+  const [checksVisible, setChecksVisible] = useState(hasChecks);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [recording, setRecording] = useState(null);
   const [recordedResults, setRecordedResults] = useState(readRecordedResults);
@@ -352,6 +357,7 @@ export function Projects(props) {
       setSnake(preview.status === 'fulfilled' ? preview.value : null);
       if (preview.status === 'rejected') warnings.push('Snake preview unavailable.');
       setRuntimeError(warnings.join(' '));
+      setChecksVisible(hasChecks());
       setHistoryLoaded(true);
     }
     refresh();const timer=setInterval(refresh,3500);
@@ -383,6 +389,8 @@ export function Projects(props) {
   const rows = [...work, ...recordedResults,
     {id: 'example', kind: 'example', headline: 'Django · Release walkthrough'}, setupEntry];
   if (Experiment) rows.push(experimentEntry);
+  if (searchEntry) rows.push(searchEntry);
+  if (checksVisible) rows.push(checksEntry);
   if (!liveResearch) rows.push(researchRow);
   const selected = selectedCard(rows, chosen) ??
     {kind:'missing', headline:'Selection unavailable'};
@@ -832,7 +840,7 @@ export function Projects(props) {
     } else if (input==='l' && canLink) {
       openSelected('list-history');
     } else if(key.return && current.kind !== 'missing'){
-      if (current.kind === 'experiment') return openSelected('experiment');
+      if (['experiment', 'search-review', 'search-checks'].includes(current.kind)) return openSelected(current.kind);
       if (current.kind === 'setup') {
         if (ArchilSetup) return openSelected('setup');
         setSetup(localSetup());
@@ -1050,6 +1058,7 @@ export function Projects(props) {
       if (current.kind === 'missing') feedback.push('↑↓ select another project');
       else if (appPending) feedback.push('Enter View progress');
       else feedback.push((card?.action.key ?? 'Enter') + ' ' + action);
+      if (['search-review', 'search-checks'].includes(current.kind) && height >= 8) feedback.push('Local · $0 · No uploads');
       if (canLink && height < 8) feedback.push('l run history · a add app');
       else {
         if (canLink) feedback.push('l run history');
@@ -1102,6 +1111,11 @@ export function Projects(props) {
   useEffect(()=>{
     if(active&&!sample&&!detail&&shownIds !== '[]')markPresented(JSON.parse(shownIds)).catch(e=>setNotice(e.message));
   },[active,sample,detail,shownIds]);
+  if (panel === 'search-review' || panel === 'search-checks') {
+    const Content = panel === 'search-review' ? SearchReview : SearchChecks;
+    return h(Content, {active, width, height, canHandleInput:props.canHandleInput, onCheckHint:props.onCheckHint,
+      deferInput:props.deferInput, onClose:props.onClose});
+  }
   if (panel === 'experiment') {
     return h(Box, {width, height, display: active ? 'flex' : 'none'},
       h(Experiment, {active, width, height, canHandleInput:props.canHandleInput, onClose:props.onClose, onEditingChange:props.onEditingChange, onBadge:props.onBadge}));

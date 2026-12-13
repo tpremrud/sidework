@@ -1,31 +1,126 @@
 # SideWork
 
-In Rex, use **Projects** to inspect a restored game or check two answers against the same data. Switch to **Explore** to read while work finishes.
+SideWork runs beside your coding agent in the terminal. Review saved results, change the rule and hand a failing case to any agent.
+
+Would you ship a search change that puts a sewing machine ahead of a book but replaces LED strips with curtains? Use **Projects** to keep the win in view while you investigate the loss.
+
+[Your own data](examples/search-checks/README.md) · [Five-query walkthrough](#check-your-own-search-change) · [Original two cases](#inspect-the-original-search-change)
 
 ## Try SideWork without an account
 
-This is a private review build. Use a Mac with macOS 15 or later, [Rex](https://www.superlogical.com/rex/docs/installation), Git, [Node.js 24](https://nodejs.org/en/download) with npm and Python 3.10 or later. Open a local pane at least 34 columns by 18 rows.
-
-Start at the root of the supplied Git checkout on `codex/sidework-dec12-review`. Use two new sibling folders, `sidework-try` and `sidework-try-data`. The clone reads local commits only. Check that the two commit IDs match.
+[Set up the private checkout](#set-up-the-private-checkout) once. From `sidework-try`, load [two saved rankings for 100 selected queries](examples/release-review/README.md) into your local library. This replay costs **$0** and makes **0 model calls**.
 
 ```sh
-git branch --show-current
+env SIDEWORK_DATA_DIR="$PWD/../sidework-try-data" \
+  python3 -IB examples/release-review/replay.py
+```
+
+[Start SideWork](#start-sidework). In **Projects**, open **My search checks** below **Review search changes**. Use **↑↓** to select and **Enter** to open. Choose **Catalog replay · 7276737c** if several sets appear.
+
+1. Start on **Pink lights**. Curtains replaced LED strips as the first result. Press **↓** to see the sewing machine. Wait for **p Pin win**, then press **p**. Once you see **Pinned #2**, press **↑** to return to the lights.
+2. Press **c** for V1. Rolling back restores the lights but loses the machine. Press **c** again for V2. Both now match, yet only **49/100** first results match their target product IDs.
+3. Press **a** to count approved alternatives. The same answers now match **51/100**. Press **n** to see a loss under both rules. A search for a crochet case without hooks returns a hook kit.
+4. Press **Enter** on **6/100**, then **t** to preview the crochet case and the pinned sewing machine. These regression examples reveal both queries, expected and actual product IDs, and any approved alternatives. Press **End** for the hashes.
+5. To save the JSON, press **Enter** separately. The file stays in `../sidework-try-data/search-checks-pairs/`. Nothing is sent. Press **Esc** twice to return to the card, with or without saving.
+6. Quit with **q**, [start SideWork](#start-sidework) again and reopen the check. Look for **6/100**, **V2**, **Accepted IDs** and **Pinned #2**. Press **d**, then **Enter** to see why a four-wheel scooter counts under this rule.
+
+These 100 queries were selected to show tradeoffs. The count tells you how often the first product matches a saved ID. It cannot establish whether your search is better overall.
+
+If a saved reply is missing, close the review and [check the recovery instructions](examples/release-review/README.md#if-a-saved-answer-is-missing). Keep the same `SIDEWORK_DATA_DIR` line and add `--restore-missing` after `replay.py`. This can restore missing replies only when both original fingerprints are intact.
+
+### Inspect the original search change
+
+[Start SideWork](#start-sidework) without running the replay command, or press **Esc** until you return to **Projects**. The saved US comparison opens offline.
+
+1. In **Projects**, open **Review search changes** just below **Run experiment**. The average score rose. Across 8,956 searches, 1,455 changed their first result.
+2. Open **Loss · pink lights**. Compare the old LED strips with the new curtains. Press **Esc**, **↓**, then **Enter** to see the sewing machine replace a book.
+3. Press **Esc**. Wait for **p Pin win**, then press **p** unless you already see **Pinned**. From **221 flagged**, press **r** for **Irrelevant only**. Now **155** changes qualify. The machine stays **Pinned** but sits **Outside filter**.
+4. Press **i** for the December 8 search receipt. Press **d** for **Recorded Disk check**. Use **End** to see the hashes, then **Esc** twice to return to the overview. Press **q** to quit. [Start SideWork](#start-sidework) again and reopen **Review search changes**. The win stays pinned.
+
+The narrower rule changes the review queue. The rankings stay the same.
+
+### Verify the recorded recheck
+
+Two Archil workers saved the results and exited. Two more workers read both snapshots through read-only Disk mounts. The last worker verified the earlier grade and applied the narrower rule with no new source uploads or model calls. The **939 bytes** cover only the returned JSON, excluding its final newline. See the [recording](experiments/review-disk/README.md) for the initial upload, readbacks and cleanup.
+
+Run this local check from `sidework-try`. It recounts the changes and the 20 trial slots from the bundled summaries. Expect **107 losses and 114 gains** to become **80 losses and 75 gains**.
+
+```sh
+python3 -IB experiments/review-disk/verify.py --packets
+```
+
+From the search overview, press **s** to open a separate trial. The controller collected 400 replies before the Disk run. One totaled 102%, leaving 199 of 200 complete pairs. A tiebreak picked eight cases with zero predicted risk, including one loss. The trial verdict remains **withheld**. Press **Esc** to return to the search overview.
+
+### Check an external answer
+
+Press **t** on the search overview to inspect the two cases. **Enter** saves them locally without starting an agent. To try a saved reply without sharing anything, press **e**, then **Esc** to return.
+
+1. Give your agent only a copy of `TASK.md` from `../sidework-try-data/search-review/agent-v2/`. A hosted agent may send the text to its provider and incur charges.
+2. Keep the original files in place. Save the returned JSON beside them as `reply.json`. On the task screen, press **g** to check it. Look for **Imported reply**. SideWork checks the answer locally and cannot verify who wrote the file.
+
+An external agent received only `TASK.md` in one handoff. SideWork imported its reply and showed **2 of 2 exact**. Simply alternating positions gives the same score on this [two-case task](experiments/search/review/README.md#prepare-a-small-offline-follow-up).
+
+If you see **1 Prior task**, press **1** for the earlier task and **2** to return to v2.
+
+### Check your own search change
+
+Start with [five sample queries](examples/search-checks/golden.jsonl). From `sidework-try`, save them in the same local library as Projects.
+
+```sh
+env SIDEWORK_DATA_DIR="$PWD/../sidework-try-data" \
+  python3 -IB runtime/search_checks.py import examples/search-checks/golden.jsonl --name "Catalog sample"
+```
+
+[Start SideWork](#start-sidework). In **Projects → My search checks**, choose **Catalog sample** if several sets appear. The first result matched the target product ID on **3 of 5** queries before the change and **2 of 5** after. Press **w** to find the steel kettle. When **p Pin win** appears, press **p** to keep that gain in view. Press **↑** to return to the blue desk lamp.
+
+In a second terminal at `sidework-try`, try the [two local rankers](examples/search-checks/README.md#try-a-local-search-process). In the Bash example, replace the library line with `export SIDEWORK_DATA_DIR="$PWD/../sidework-try-data"`. Back in **Catalog sample**, press **r**, then **c** for each candidate. Both restore the lamp and lose the kettle match. The second also misses the oak chair and returns no result for the thermos.
+
+For your own comparison, change the filename and name in the import command. Use one JSON object per query with a unique `id`, the `query`, the target product ID in `expected` and the top product IDs in `before` and `after`. If multiple products are acceptable, [list the alternatives](examples/search-checks/README.md#compare-with-approved-alternatives) before import. An exported task includes query IDs and text. Keep private queries local.
+
+### Try a separate experiment
+
+Press **Esc** until the **Projects** list appears and open **Run experiment**. On **Choose YAML**, press **e**. Check for **Local · Numeric replay**, **$0.00**, **0 model calls**, and **No uploads**.
+
+- **Enter** grades the [two saved answers](examples/experiments/checked-pair.md) from December 12 against the June 12, 2024 statement. Both **1,396** and **1,366** miss **1,356** million dollars. At **2 of 2 graded · 0 matched**, press **Enter**, then **s**. Count each transfer once to get **224 + 1,066 + 29 + 37 = 1,356**.
+- **x** at the preview lets you review and export `task.json`. The [Python calculator](examples/experiments/exchange.md#use-projects) returns **1,356** for both inputs. Save the reply in a separate folder. Press **i** to review it before grading. On the result, press **g** to review a second rule, **Enter** to save it and **o** to return to the original grade.
+- **Optional local model.** Export a fresh task to [try Qwen2.5](examples/agents/README.md) with your own model and llama.cpp tools. The model runs separately. **0 model calls** covers only SideWork’s grading step.
+- **Saved Luna answers.** [Replay the pair offline](examples/agents/README.md#replay-two-saved-luna-answers) with a fresh `refunds-luna.yaml` export. Both replies cite the same six rows and values. The original grader accepts `today` and rejects `Today`, so it reports **1/2**. Press **g**, then **→**, then **Enter** for [Daily cells](examples/experiments/exchange.md#check-both-spellings-of-the-daily-column). You should see **2/2**. Both answers pass all six citation checks. Press **o** to return to the original grade. **g** then **Enter** checks numbers alone and skips citations.
+
+### Reopen the same result
+
+Leave `sidework-try-data` in place. Keep the output folder beside the YAML. The bundled experiment writes to `examples/experiments/results/`. In **Run experiment**, move down from **Choose YAML** to the saved run. Match its six characters to the result you want. **Enter** rechecks the receipt and outputs for **$0**. If you see **Evidence unavailable**, restore the original receipt and outputs before reopening.
+
+## Set up the private checkout
+
+For this private review, start at the root of the supplied Git checkout. On macOS 15 or later, open a local [Rex](https://www.superlogical.com/rex/docs/installation) pane at least 34 columns by 18 rows. Use Git, [Node.js 24](https://nodejs.org/en/download) with npm, and Python 3.11 or later for this walkthrough. Check which versions the pane uses.
+
+```sh
+node --version
+npm --version
+python3 --version
+```
+
+If `python3` is older, select Python 3.11 or later in your shell first. The desktop also accepts `SIDEWORK_PYTHON` as the full path to an interpreter. That setting leaves the shell’s `python3` unchanged.
+
+Use two new sibling folders, `sidework-try` and `sidework-try-data`. The clone copies the current local commit and skips uncommitted edits. Stop if a command fails or the two commit IDs differ.
+
+```sh
 git rev-parse HEAD
-git clone --no-hardlinks --single-branch --branch codex/sidework-dec12-review . ../sidework-try
+git clone --no-hardlinks --single-branch . ../sidework-try
 cd ../sidework-try
 git rev-parse HEAD
 ```
 
-Install the desktop dependencies and create a private library outside the checkout. Keep this library to reopen results.
+Install the desktop dependencies. npm may contact the package registry. Create a private library outside the checkout.
 
 ```sh
-npm ci --prefix desktop
+npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
 mkdir -m 700 ../sidework-try-data
 ```
 
 ### Start SideWork
 
-From `sidework-try`, run this command to open or return to your library.
+From `sidework-try`, run this command to open or return to your library. The offline walkthrough needs no sign-in.
 
 ```sh
 env -u ARCHIL_API_KEY -u ARCHIL_REGION -u ARCHIL_DISK_ID \
@@ -33,19 +128,40 @@ env -u ARCHIL_API_KEY -u ARCHIL_REGION -u ARCHIL_DISK_ID \
   SIDEWORK_DATA_DIR="$PWD/../sidework-try-data" npm --prefix desktop start
 ```
 
-### Three things to try offline
+[Return to the account-free trial](#try-sidework-without-an-account).
 
-Use **↑↓** to select, **Esc** to go back and **q** to quit outside a text field.
+### Read an article or check a restored game
 
-| Try | Press | Look for |
-| --- | --- | --- |
-| 1. Check a restored game | **Snake · Score 1 restored → Enter**. Press **End** at 34×18. Both fit at 95×28. | December 9 shows the same sandbox restarting. On December 12 a **new sandbox** recovered the paused board and saved move 3. |
-| 2. Preview an experiment | **Esc** to Projects. Select **Run experiment → Enter**. Press **e** on **Choose YAML**. | **Local · Recorded answers**, two jobs, **$0.00**, zero model calls. **Esc** cancels. **Enter** grades locally. |
-| 3. Read Earthrise | **Tab** to Explore. Open **Apollo 8’s Iconic Earthrise** with **Enter**. Scroll and press **Tab** twice. | The summary and NASA text open inside the reader. You return to the same passage. **Home** returns to the top. |
+- Press **Tab** for **Explore**. Open **Apollo 8’s Iconic Earthrise** with **Enter**. Scroll and press **Tab** twice. You return to the same passage. **Home** returns to the top.
+- Press **Tab** in the reader to return to **Projects**. Press **Esc** until you reach the project list. Select **Snake · Score 1 restored** and press **Enter**. December 9 shows the same sandbox restarting. Press **End** at 34×18 to see December 12. A new sandbox recovered the paused board and saved move 3. Both records fit at 95×28.
 
 **Check the evidence.** From the Snake result press lowercase **l**, then **End** for both sandbox fingerprints and the save hashes before launch and after move 3. **Home** returns to the top. Arrows also scroll. **Esc** returns from history to the Snake result. **Enter** then compares two Treasury answers. Press **Enter** again to [check the daily rows](desktop/receipts/README.md) on this Mac. Look for **$711.354B** and **Exact match**.
 
-**Recorded replacement vs. Resume.** Run `node snake/verify-recovery.mjs` offline to check all three recordings. **Resume** can reuse the original sandbox. Reproducing a replacement requires a [separate disposable trial](snake/recovery/README.md#live-use-and-ordinary-restart). The operator confirmed the first sandbox had stopped and was gone, then verified the same save in a different sandbox and a fresh browser before input.
+**Check the recorded replacement.** Run `node snake/verify-recovery.mjs` offline to check all three recordings. **Resume** can reuse the original sandbox. Reproducing a replacement requires a [separate disposable trial](snake/recovery/README.md#live-use-and-ordinary-restart). The operator confirmed the first sandbox had stopped and was gone, then verified the same save in a different sandbox and a fresh browser before input.
+
+### Use the same library in another shell
+
+The launch command sets the library for the app alone. Before you run [controller commands](examples/experiments/README.md#use-the-controller-directly), start in the same `sidework-try` folder. In every shell, run the block for that shell.
+
+**Bash or zsh**
+
+```bash
+export SIDEWORK_DATA_DIR="$PWD/../sidework-try-data"
+```
+
+**fish**
+
+```fish
+set -gx SIDEWORK_DATA_DIR "$PWD/../sidework-try-data"
+```
+
+After your first local run, list the saved results.
+
+```sh
+python3 -B runtime/sidework.py experiment list
+```
+
+On the experiment result in **Projects**, press **d** and scroll with **↓** until you see the full **Run ID**. At 34×18, read both lines as one ID. Match it to `id` in the list. If the ID is missing, check the library and checkout before you run anything again. Keep the same YAML path when you export and import a task. Look for **Imported** in the result name to distinguish a returned answer from a replay.
 
 ### Which experiment runs?
 
@@ -53,9 +169,9 @@ For a file in [examples/experiments/](examples/experiments/README.md), press **E
 
 | File | What the preview permits |
 | --- | --- |
-| [Local template](examples/experiments/sidework-experiment.yaml.example) · **e** | **Enter Run locally** grades saved refund answers without uploads. **2 of 2 graded · 0 matched** means both missed. **Enter** compares them. **s** shows the source. Keep your library and the `results/` folder beside the YAML. |
-| [Archil](examples/experiments/refunds-archil.yaml) | **Needs reservation** blocks two paid Qwen jobs. The **$1.20** cap includes setup, jobs and checks. With a separately approved, staged reservation and configured job runner, **Enter** opens live review. **y** there authorizes uploads and the paid run. **Esc** cancels. |
-| [Luna High](examples/experiments/refunds-luna.yaml) | **OpenAI · Preview only** shows two proposed requests and an estimate. No run action, model calls or uploads. |
+| [Local template](examples/experiments/sidework-experiment.yaml.example) · **e** | **Enter Run locally** checks the saved refund amounts for **$0.00**. Keep the YAML and `refunds.jsonl` together. The [earlier pair](examples/experiments/earlier/sidework-experiment.yaml.example) has its own folder. |
+| [Archil](examples/experiments/refunds-archil.yaml) | **Needs reservation** blocks two paid Qwen jobs. The **$1.20** cap includes setup, jobs, and checks. [Staging](examples/experiments/archil.md#for-the-operator) can cost money even if you cancel later. With an approved reservation and configured runner, **Enter** opens live review. **y** there authorizes uploads and the paid run. **Esc** cancels. |
+| [Luna High](examples/experiments/refunds-luna.yaml) | At **OpenAI · Preview only**, press **d** to inspect both requests for **$0**. [Rehearse without a key](examples/experiments/responses.md) in two shells. Look for **Simulated · No API**. Paid requests require a separate one-use foreground controller and fresh approval. The preview estimates **$0.02** for the pair with a **$0.10** limit. |
 
 ## Connect to Archil
 

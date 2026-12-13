@@ -60,7 +60,7 @@ class ExperimentTest(unittest.TestCase):
             ("version: 1", "version: &v 1\nalias: *v", "YAML"),
             ("version: 1", "version: 1\nshell: $(do-not-print)", "fields"),
             ("version: 1", "version: 1\napi_key: do-not-print", "fields"),
-            ("Check two saved refund answers", "sk-proj-do-not-print", "credential"),
+            ("Recheck the two June answers", "sk-proj-do-not-print", "credential"),
             ("cases: 1", "cases: true", "cases"),
             ("cases: 1", "cases: 2", "Dataset count"),
             ("./refunds.jsonl", "../outside.jsonl", "relative path"),
@@ -91,7 +91,7 @@ class ExperimentTest(unittest.TestCase):
             (original.replace("224", "225", 1), "disagree"),
             (original.replace("224", "true"), "amounts"),
             (original.replace("224", '224, "business_eft": 1', 1), "duplicate"),
-            (original.replace('"issued":82265', '"issued":1.5'), "amounts"),
+            (original.replace('"issued":1396', '"issued":1.5'), "amounts"),
             (original.replace("2024-06-12", r"\u001bdo-not-print"), "case ID"),
         ]:
             self.inputs.write_text(value)
@@ -124,7 +124,11 @@ class ExperimentTest(unittest.TestCase):
         run = self.wait_for_run(request["id"])
         self.assertEqual(run["status"], "complete")
         self.assertEqual((run["graded"], run["passed"], run["total"]), (2, 0, 2))
-        self.assertEqual([j["answer"]["issued"] for j in run["jobs"]], [82265, 3260])
+        self.assertEqual(run["manifest"]["provenance"], "Numeric replay")
+        self.assertEqual([j["answer"] for j in run["jobs"]], [
+            {"eft": 1330, "checks": 66, "issued": 1396},
+            {"eft": 1300, "checks": 66, "issued": 1366},
+        ])
         self.assertEqual(run["jobs"][0]["reference"], {"eft": 1290, "checks": 66, "issued": 1356})
         self.assertEqual(run["model_calls"], 0)
         self.assertLessEqual(run["submitted_at"], run["started_at"])
@@ -136,6 +140,13 @@ class ExperimentTest(unittest.TestCase):
         self.path.unlink()
         self.assertEqual(self.command("show", run["id"]), run)
         self.assertEqual(self.command("list")[0]["id"], run["id"])
+
+    def test_earlier_pair_remains_a_separate_recording(self):
+        self.path = self.folder / "earlier" / self.path.name
+        run = self.wait_for_run(self.confirm()["id"])
+        self.assertEqual(run["manifest"]["provenance"], "Recorded answers")
+        self.assertEqual([j["answer"]["issued"] for j in run["jobs"]], [82265, 3260])
+        self.assertEqual((run["model_calls"], run["graded"], run["passed"]), (0, 2, 0))
 
     def test_malformed_and_missing_files_after_preview_require_refresh(self):
         preview = self.command("preview", self.path)
@@ -243,7 +254,7 @@ class ExperimentTest(unittest.TestCase):
 
     def test_missing_job_or_changed_snapshot_blocks_execution(self):
         for sql in ("DELETE FROM experiment_jobs WHERE run=? AND slot=1",
-                    "UPDATE experiments SET cases=replace(cases,'82265','1356') WHERE id=?"):
+                    "UPDATE experiments SET cases=replace(cases,'1396','1356') WHERE id=?"):
             run = self.confirm(None, None, "--queue-only")["id"]
             self.corrupt(sql, run)
             self.command("work", run, error="damaged")
@@ -394,11 +405,11 @@ work(home_path(), sys.argv[2])
         self.command("preview", "~sidework-no-user-012345/x.yaml", error="folder")
 
     def test_an_edited_statement_cannot_borrow_the_recorded_label(self):
-        self.assertEqual(self.command("preview", self.path)["provenance"], "Recorded answers")
+        self.assertEqual(self.command("preview", self.path)["provenance"], "Numeric replay")
         case = json.loads(self.inputs.read_text())
         for table in ("table_II", "table_V"):
-            case[table].update(business_eft=0, individual_eft=3206)
-        case["table_V"].update(business_checks=0, individual_checks=54)
+            case[table].update(business_eft=0, individual_eft=1300)
+        case["table_V"].update(business_checks=0, individual_checks=66)
         self.inputs.write_text(json.dumps(case))
         run = self.wait_for_run(self.confirm()["id"])
         self.assertEqual(run["passed"], 1)

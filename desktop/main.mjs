@@ -16,6 +16,7 @@ function SideWork() {
   const [tab, setTab] = useState('Projects');
   const [projectDetail, setProjectDetail] = useState(false);
   const [projectPanel, setProjectPanel] = useState(null);
+  const [hint, setCheckHint] = useState(null);
   const [articleDetail, setArticleDetail] = useState(false);
   const [editing, setEditing] = useState(false);
   const [projectEditing, setProjectEditing] = useState(false);
@@ -34,10 +35,11 @@ function SideWork() {
     switching.current = true;
     setTab(inProjects ? 'Explore' : 'Projects');
   }
-  const delegated = projectPanel === 'experiment' || projectPanel === 'setup';
+  const delegated = ['experiment', 'search-review', 'search-checks', 'setup'].includes(projectPanel);
   function closeView() {
     deferInput();
     setProjectEditing(false);
+    setCheckHint(null);
     setProjectPanel(null);
     setProjectDetail(false);
     setBadge(false);
@@ -51,7 +53,7 @@ function SideWork() {
   useInput((input, key) => {
     if (key.eventType === 'release' || handoffs || switching.current) return;
     if (inProjects && delegated && !small) {
-      if (projectPanel === 'experiment' && !projectEditing) {
+      if (projectPanel !== 'setup' && !projectEditing) {
         if (key.tab) switchTab();
         if (input === 'q' && !key.meta && !key.ctrl) exit();
       }
@@ -85,8 +87,9 @@ function SideWork() {
     if (input === 'q' && !key.meta && !key.ctrl) exit();
   });
 
+  const checkHint = hint?.width === width && hint.height === height ? hint.text : '';
   const help = handoffs ? 'Esc back' : inProjects
-    ? (projectDetail ? '' : 'h handoffs · ') + projectsHelp({width, detail: projectDetail, panel: projectPanel})
+    ? (projectDetail ? '' : 'h handoffs · ') + projectsHelp({width, detail: projectDetail, panel: projectPanel, checkHint})
     : exploreHelp({width, detail: articleDetail, editing});
   const rule = () => h(Text, {dimColor: true, wrap: 'truncate-end'}, '─'.repeat(width));
   const compact = width < 32;
@@ -116,7 +119,7 @@ function SideWork() {
     h(Box, {height, width, flexDirection: 'column', overflow: 'hidden'},
       handoffs && h(Handoffs, {active:!small, close: () => setHandoffs(false), width, height, canHandleInput, deferInput}),
       h(Projects, {active: !handoffs && !small && inProjects, width, height, detail: projectDetail, setDetail: setProjectDetail, panel: projectPanel, setPanel: setProjectPanel,
-        delegated, canHandleInput, deferInput, onClose:closeView, onEditingChange:changeEditor, onBadge:setBadge, onSwitch:switchTab}),
+        delegated, canHandleInput, deferInput, onCheckHint:setCheckHint, onClose:closeView, onEditingChange:changeEditor, onBadge:setBadge, onSwitch:switchTab}),
       h(Explore, {active: !small && !inProjects, width, height, top: 3, left: 3, detail: articleDetail, setDetail: setArticleDetail, editing, setEditing})),
     !small && rule(),
     !small && h(Text, {wrap: 'truncate-end'}, help));

@@ -4,7 +4,7 @@ import {chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, w
 import {pathToFileURL} from 'node:url';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {checkRunners, privateDisks, summarizeRunners} from '../archil-runners.mjs';
+import {checkRunners, keySource, privateDisks, summarizeRunners} from '../archil-runners.mjs';
 
 const id = 'dsk-1234abcdef';
 const region = 'aws-us-east-1';
@@ -27,7 +27,10 @@ test('read only the selected key files and discard private diagnostics', async t
   mkdirSync(job, {recursive:true});
   const env = {HOME: home, PATH:process.env.PATH, ARCHIL_DISK_ID:id, SIDEWORK_ARCHIL_DISK_ID:id,
     ARCHIL_REGION:region, SIDEWORK_ARCHIL_KEY_FILE:join(home,'app-key'), SIDEWORK_PYTHON:join(home,'check')};
-  writeFileSync(env.SIDEWORK_ARCHIL_KEY_FILE,'NEVER-SHOW', {mode:0o644});
+  writeFileSync(env.SIDEWORK_ARCHIL_KEY_FILE,'NEVER-SHOW', {mode:0o600});
+  // A restrictive umask can remove the read bits this test needs at creation.
+  chmodSync(env.SIDEWORK_ARCHIL_KEY_FILE, 0o644);
+  assert.equal(keySource(env), 'Not private');
   writeFileSync(join(job, 'archil-api-key'),'NEVER-SHOW', {mode:0o600});
   writeFileSync(env.SIDEWORK_PYTHON, '#!/bin/sh\necho "$SIDEWORK_ARCHIL_DISK_ID" > "$HOME/seen"\necho NEVER-SHOW >&2\necho Visible\n', {mode:0o700});
   const target = {id,region};

@@ -10,7 +10,7 @@ import sys
 
 from experiment_plan import require
 from experiment_store import (checked_bytes, checked_read, database, event, frozen, get_run, jobs, move, output_name,
-                              pending_publication, result_dir, save, saved_answer, snapshot)
+                              pending_publication, publish_return, result_dir, save, saved_answer, snapshot)
 from store import now
 from worker import digest, encoded
 
@@ -39,10 +39,15 @@ def launch(home, run):
 
 def score(manifest, case, answer):
     spec = manifest["spec"]
-    require(digest(GRADER.read_bytes()) == manifest["hashes"]["grader"], "Scorer changed")
-    source = {k: v for k, v in case.items() if k != "saved_answers"}
+    if "exchange" in manifest or "hosted" in manifest:
+        from experiment_judge import version
+        grader, checksum = GRADER.with_name("experiment_judge.py"), version()
+    else:
+        grader, checksum = GRADER, digest(GRADER.read_bytes())
+    require(checksum == manifest["hashes"]["grader"], "Scorer changed")
+    source = {k: v for k, v in case.items() if k not in ("saved_answers", "returns")}
     data = encoded({"case": source, "answer": answer, "grader": spec["grader"]})
-    result = subprocess.run([sys.executable, "-I", "-B", str(GRADER)], input=data, env={},
+    result = subprocess.run([sys.executable, "-I", "-B", str(grader)], input=data, env={},
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
                             timeout=spec["compute"]["timeout_seconds"])
     return json.loads(result.stdout)
@@ -76,6 +81,10 @@ def run_local(home, manifest, cases, job):
                 move(db, job, "running")
                 save(manifest, run, output_name(job), data)
             move(db, job, "saved", output_hash=digest(data))
+            if "record" in output and output["record"]["status"] != "answered":
+                from experiment_records import REASONS
+                move(db, job, "failed", error=REASONS[output["record"]["status"]])
+                return
             move(db, job, "verifying")
             grade = score(manifest, case, answer)
             move(db, job, "complete", grade=grade)
@@ -144,10 +153,15 @@ def work(home, run):
                 return publish(db, run, manifest)
             if row["finished_at"] or snapshot(db, row)["status"] == "damaged":
                 return
+            if "exchange" in manifest and row["status"] == "queued":
+                publish_return(db, manifest, run)
             with db:
                 db.execute("""UPDATE experiments SET started_at=coalesce(started_at,?),status='running'
                               WHERE id=?""", (now(), run))
                 event(db, run, "started")
+            if "hosted" in manifest:
+                from experiment_hosted import settle
+                return settle(db, run, manifest, cases)
             if manifest["spec"]["compute"]["backend"] == "archil-exec":
                 from experiment_remote import execute
                 try:

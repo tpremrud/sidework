@@ -21,6 +21,20 @@ CREATE TABLE IF NOT EXISTS experiments(
     cases TEXT NOT NULL, status TEXT NOT NULL, submitted_at TEXT NOT NULL,
     started_at TEXT, finished_at TEXT, canceled INTEGER DEFAULT 0,
     peak INTEGER DEFAULT 0, receipt TEXT);
+CREATE TABLE IF NOT EXISTS experiment_offers(
+    id TEXT PRIMARY KEY, reservation TEXT UNIQUE NOT NULL, plan TEXT NOT NULL, mode TEXT NOT NULL,
+    expires REAL NOT NULL, phase TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS experiment_charges(
+    run TEXT NOT NULL, slot INTEGER NOT NULL, request TEXT NOT NULL, amount INTEGER NOT NULL,
+    at TEXT NOT NULL, PRIMARY KEY(run,slot));
+CREATE TABLE IF NOT EXISTS experiment_replies(
+    run TEXT NOT NULL, slot INTEGER NOT NULL, checksum TEXT NOT NULL, payload BLOB NOT NULL,
+    PRIMARY KEY(run,slot));
+CREATE TABLE IF NOT EXISTS experiment_grades(
+    run TEXT NOT NULL, rule TEXT NOT NULL, checksum TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(run, rule));
+CREATE TABLE IF NOT EXISTS experiment_exports(
+    id TEXT PRIMARY KEY, confirmation TEXT UNIQUE NOT NULL, plan TEXT NOT NULL, task TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS experiment_pending_returns(run TEXT PRIMARY KEY, payload BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS experiment_publications(run TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS experiment_jobs(
     run TEXT NOT NULL, slot INTEGER NOT NULL, case_index INTEGER NOT NULL,
@@ -67,7 +81,7 @@ def get_run(db, run):
     return row
 
 
-def submit(home, manifest, cases, key, *, approved_id=None):
+def submit(home, manifest, cases, key, *, approved_id=None, returned=None):
     require("inference" not in manifest, "OpenAI preview cannot be submitted")
     require(re.fullmatch("[0-9a-f]{32}", key), "Use a new confirmation key")
     with database(home, create=True) as db, db:
@@ -81,6 +95,21 @@ def submit(home, manifest, cases, key, *, approved_id=None):
         live = manifest["spec"]["compute"]["backend"] == "archil-exec"
         require(live == (approved_id is not None), "Missing or mismatched reservation")
         run = approved_id or uuid4().hex
+        if "hosted" in manifest:
+            from experiment_offers import claim
+            require(not live and "exchange" not in manifest, "Invalid provider selection")
+            run = claim(db, home, manifest)
+        if "exchange" in manifest:
+            from experiment_exchange import recheck_return
+            run = manifest["exchange"]["run"]
+            require(not live and returned and digest(returned) == manifest["hashes"]["returned"],
+                    "Check the returned file")
+            require(not db.execute("SELECT 1 FROM experiments WHERE id=?", (run,)).fetchone(),
+                    "This task already has a return. Open the saved run.")
+            recheck_return(manifest, returned)
+            checked_bytes(manifest, run, "task.json", manifest["hashes"]["assignment"])
+            check_return_folder(manifest, run)
+            db.execute("INSERT INTO experiment_pending_returns(run,payload) VALUES (?,?)", (run, returned))
         db.execute("""INSERT INTO experiments(id,confirmation,manifest,cases,status,submitted_at)
                       VALUES(?,?,?,?,'queued',?)""",
                    (run, key, json.dumps(manifest), json.dumps(cases), now()))
@@ -91,6 +120,10 @@ def submit(home, manifest, cases, key, *, approved_id=None):
                 db.execute("""INSERT INTO experiment_jobs(run,slot,case_index,variant,state)
                               VALUES(?,?,?,?,'queued')""", (run, slot, index, variant["id"]))
                 event(db, run, "queued", {"slot": slot, "attempt": 0})
+        if "exchange" in manifest:
+            # Own the exact accepted bytes and queue together before touching the destination.
+            db.commit()
+            publish_return(db, manifest, run)
         return run, True
 
 
@@ -127,6 +160,42 @@ def result_dir(manifest, run, create=False):
     path = Path(manifest["results"]) / run
     with directory(path.anchor, path.parts[1:], create) as fd:
         yield fd
+
+
+def check_return_folder(manifest, run, *, accepted=False):
+    """A queued return owns no job or grade files yet. Never adopt a foreign output."""
+    with result_dir(manifest, run) as folder:
+        for name in os.listdir(folder):
+            # A committed import can already have its exact checked return, or a
+            # temporary link left by a hard stop. Temporary links are never read.
+            if accepted and (name == "received.json" or name.startswith(".pending-")):
+                continue
+            name = name.casefold()
+            require(name not in ("received.json", "receipt.json") and
+                    not name.startswith(("grade-", "job-", ".pending-")),
+                    "Task folder has reserved files. Keep replies in a separate folder.")
+
+
+def pending_return(db, manifest, run):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='experiment_pending_returns'").fetchone():
+        return None  # Read-only history from before the return journal.
+    row = db.execute("SELECT payload FROM experiment_pending_returns WHERE run=?", (run,)).fetchone()
+    if row:
+        require(isinstance(row["payload"], bytes) and digest(row["payload"]) == manifest["hashes"]["returned"],
+                "Return journal changed")
+        return row["payload"]
+
+
+def publish_return(db, manifest, run):
+    """Finish a committed import without rereading agent files or overwriting evidence."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        check_return_folder(manifest, run, accepted=True)
+        raw = pending_return(db, manifest, run)
+        if raw is not None:
+            checked_bytes(manifest, run, "task.json", manifest["hashes"]["assignment"])
+            save(manifest, run, "received.json", raw)
+            db.execute("DELETE FROM experiment_pending_returns WHERE run=?", (run,))
 
 
 def save(manifest, run, name, data):
@@ -180,6 +249,8 @@ def frozen(db, row):
 
 
 def saved_answer(case, variant):
+    if "returns" in case:
+        return case["returns"][variant]
     return {"case_id": case["case_id"], "variant": variant, "answer": case["saved_answers"][variant]}
 
 
@@ -219,12 +290,33 @@ def snapshot(db, row, publishing=False):
     intervals, outputs = [], {}
     live = report["backend"] == "archil-exec"
     original = [dict(job) for job in entries] if live else []
+    hosted = "hosted" in manifest
+    imported = "exchange" in manifest
+    if imported:
+        try:
+            checked_bytes(manifest, run, "task.json", manifest["hashes"]["assignment"])
+            pending = None
+            if row["status"] == "queued":
+                check_return_folder(manifest, run, accepted=True)
+                pending = pending_return(db, manifest, run)
+            try:
+                checked_bytes(manifest, run, "received.json", manifest["hashes"]["returned"])
+            except FileNotFoundError:
+                # Only an unacknowledged, durably accepted return can recreate this file.
+                require(pending is not None, "Missing return")
+        except (ValueError, OSError):
+            report.update(status="damaged", error="Assignment or return changed")
     for job in entries:
-        if job["state"] != "complete" and not (live and job["output_hash"]):
+        if job["state"] != "complete" and not ((live or imported or hosted) and job["output_hash"]):
             continue
         try:
             raw = checked_bytes(manifest, run, output_name(job), job["output_hash"])
             payload = json.loads(raw)
+            if hosted:
+                from experiment_hosted import inspect_output
+                inspect_output(manifest, job, payload)
+                if job["state"] != "complete":
+                    continue
             if live:
                 outputs[str(job["slot"])] = raw
                 job.update({k: payload[k] for k in ("worker", "start_ns", "end_ns", "note_sha", "prompt_sha")})
@@ -232,12 +324,29 @@ def snapshot(db, row, publishing=False):
                 intervals.extend([(payload["start_ns"], 1), (payload["end_ns"], -1)])
                 if job["state"] != "complete":
                     continue
+            if imported:
+                from experiment_records import REASONS
+                require(raw == encoded(saved_answer(cases[job["case_index"]], job["variant"])), "Return changed")
+                job["record"] = payload["record"]
+                if job["state"] != "complete" and not row["finished_at"]:
+                    continue
+                if job["record"]["status"] != "answered":
+                    require(job["state"] == "failed" and job["error"] == REASONS[job["record"]["status"]]
+                            and job["grade"] is None, "Unconfirmed answer changed")
+                    continue
+                if job["state"] == "failed" and job["grade"] is None:
+                    continue
             grade = json.loads(job.pop("grade"))
             if not live:
                 case = cases[job["case_index"]]
-                require(raw == encoded(saved_answer(case, job["variant"])), "Saved answer changed")
-                job["answer"] = payload["answer"]
-                expected = evaluate(spec["grader"], case, job["answer"])
+                if imported or hosted:
+                    from experiment_judge import display_answer, judge
+                    expected = judge(spec["grader"], case, payload["answer"])
+                    job["answer"] = display_answer(spec["grader"], payload["answer"])
+                else:
+                    require(raw == encoded(saved_answer(case, job["variant"])), "Saved answer changed")
+                    job["answer"] = payload["answer"]
+                    expected = evaluate(spec["grader"], case, job["answer"])
                 require(encoded(grade) == encoded(expected), "Saved grade changed")
             job.update(grade)
             report["graded"] += 1
@@ -247,6 +356,9 @@ def snapshot(db, row, publishing=False):
             report["status"] = "damaged"
     report["events"] = [dict(e) for e in db.execute("""SELECT cursor,at,slot,attempt,state,detail
         FROM experiment_events WHERE run=? ORDER BY cursor""", (run,))]
+    if hosted:
+        from experiment_hosted import account
+        account(db, report)
     if report["backend"] == "archil-exec":
         # Count overlap in recorded model intervals, never just the size of the pool.
         live_count = 0
@@ -271,6 +383,8 @@ def snapshot(db, row, publishing=False):
         check_publication(db, row, report)
     if not publishing and (not row["receipt"] or report["status"] in ("damaged", "publishing", "failed")):
         report.update(graded=0, passed=0)
+        report["cases"] = [{k: v for k, v in case.items() if k not in ("returns", "saved_answers")}
+                           for case in cases]
         # Retain attempt identity, never expose an unconfirmed verdict as a completed card.
         report["jobs"] = [{**{k: j[k] for k in ("slot", "case_index", "variant", "attempt", "error", "output_hash")},
                            "state": "saved" if j["state"] == "complete" else j["state"]} for j in entries]
@@ -293,7 +407,8 @@ def controller_present(home, run):
 def inspect_run(home, db, row):
     try:
         report = snapshot(db, row)
-        if report["status"] == "running" and not controller_present(home, row["id"]):
+        claimed = report["status"] == "queued" and "hosted" in report["manifest"]
+        if (claimed or report["status"] == "running") and not controller_present(home, row["id"]):
             # The process has gone away. Keep the durable last step for reconciliation.
             report["status"] = "interrupted"
             for job in report["jobs"]:

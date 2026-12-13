@@ -82,6 +82,30 @@ for (const width of [30, 91]) {
   });
 }
 
+for (const width of [30, 91]) {
+  test('answer paths retain whitespace and partial work counts at ' + width, () => {
+    const run = fixture(1);
+    const path = '/Users/example/Projects/Monthly receipts/January & February/Returned answers.json';
+    const handoff = {id: 'abc123', path, task_sha256: 'f'.repeat(64), file: path, jobs: 2, available: 1,
+      received: 1, exchange: {run: 'aabbcc', producer: 'text-reader'}, hashes: {returned: 'b'.repeat(64)},
+      spec: {grader: 'whitespace-count-v1'}};
+    const saved = screen(run, width, {page: 'exported', handoff});
+    assert.ok(saved.replaceAll('\n', '').includes(path));
+    const preview = screen(run, width, {page: 'import', handoff});
+    assert.match(preview, /1 of 2 ready/);
+    assert.match(preview, /Incomplete · 1 missing/);
+    const declined = screen(run, width, {page: 'import', handoff: {...handoff, available: 0, received: 2}});
+    assert.match(declined, /0 of 2 ready to grade/);
+    assert.match(declined, /2 without answers/);
+    assert.doesNotMatch(declined, /0 missing/);
+    const mixed = screen(run, width, {page: 'import', handoff: {...handoff, available: 0}});
+    assert.match(mixed, /1 missing/);
+    assert.match(mixed, /1 without answers/);
+    assert.match(preview, /Enter Grade locally/);
+    assert.doesNotMatch(preview, /Run live|Run locally/);
+  });
+}
+
 test('wide markers respond to execution events, independently of match or miss', () => {
   const run = fixture(10);
   const a = screen(run, 91);
@@ -337,3 +361,161 @@ test('an unknown recovery state alone cannot prove a call was sent', () => {
     run.events.pop();
   }
 });
+
+test('Responses distinguishes approval from preview and withholds clipped actions', () => {
+  const run = fixture(1);
+  const plan = {...run.manifest, limits: {max_output_tokens: 8192},
+    inference: {enabled: true, max_openai_usd: '0.10', estimated_cents: 2, reason: 'Review required'}};
+  for (const mode of ['live', 'intercepted']) {
+    plan.availability = {ready: true, approval: '9'.repeat(32), expires: Date.now() / 1000 + 600, mode};
+    for (const width of [26, 30, 31, 32, 34, 91]) {
+      for (const height of [5, 9, 14, 24]) {
+        const settings = {page: 'authorize', width, height, run, plan, index: 0, scroll: 0};
+        const view = experimentView(settings);
+        const frame = [...view.rows, ...view.footer].map(r => r.text).join('\n');
+        assert.ok(view.rows.length + view.footer.length <= height);
+        if (height < 10) {
+          assert.equal(view.paidReady, false);
+          assert.doesNotMatch(frame, /y Send|y Simulate/);
+        } else {
+          assert.ok(view.paidReady, frame);
+          assert.match(frame, /Luna High/);
+          assert.match(frame, /2024-06-12/);
+          assert.match(frame, /0 retries/);
+          assert.match(frame, /Esc Disarm/);
+          if (mode === 'live') {
+            assert.match(frame, /api\.openai\.com/);
+            assert.match(frame, /2 paid requests/);
+            assert.match(frame, /Limit \$0.10/);
+            assert.match(frame, /public rows/i);
+            assert.match(frame, /analyst note/i);
+            assert.match(frame, /y Send/);
+          } else {
+            assert.match(frame, /0 model calls/);
+            assert.match(frame, /y Simulate/);
+            assert.doesNotMatch(frame, /y Send|2 paid requests/);
+          }
+        }
+      }
+    }
+  }
+  for (const state of [{mode: 'live', expires: 1}, {mode: 'unknown'}, {approval: null}, {ready: false}]) {
+    const copy = {...plan, availability: {...plan.availability, ...state}};
+    const preview = screen(run, 30, {page: 'preview', plan: copy});
+    assert.doesNotMatch(preview, /Enter Review|Run locally/);
+    assert.equal(experimentView({page: 'authorize', plan: copy, width: 91, height: 24, scroll: 0}).paidReady, false);
+  }
+});
+
+test('a pending or partial hosted job exposes recovery and keeps charges separate from grades', () => {
+  const run = fixture(1);
+  run.backend = 'openai-responses';
+  run.manifest.hosted = {mode: 'live', limit_usd: '0.10'};
+  run.reserved_attempts = 1;
+  run.confirmed_replies = 0;
+  run.unresolved_attempts = 1;
+  run.reserved_nano_usd = 50000000;
+  run.events = [{state: 'running', slot: 0}];
+  run.jobs[0].state = 'unknown';
+  for (const width of [30, 91]) {
+    run.status = 'running';
+    assert.doesNotMatch(screen(run, width), /u Resume|u Check saved/);
+    run.status = 'interrupted';
+    const current = screen(run, width);
+    assert.match(current, /u Check saved/);
+    assert.match(current, /No retry/);
+    assert.doesNotMatch(current, /Run live|Send|Continue/);
+  }
+  run.status = 'incomplete';
+  run.finished_at = stamp;
+  assert.match(screen(run, 30), /Incomplete · 0 of 2 graded/);
+  assert.match(experimentResult(run).provenance, /Live · OpenAI/);
+  run.backend = 'intercepted';
+  assert.match(experimentResult(run).provenance, /Simulated/);
+});
+
+for (const width of [30, 91]) {
+  test('lost replies and untouched work stay distinct at ' + width, () => {
+    const run = fixture(1);
+    Object.assign(run, {status: 'incomplete', finished_at: stamp, backend: 'intercepted',
+      unresolved_attempts: 1, events: []});
+    run.manifest.hosted = {};
+    for (const attached of [false, true]) {
+      Object.assign(run.jobs[0], {state: 'failed', error: 'Call unconfirmed. No retry.',
+        record: attached ? {status: 'uncertain'} : undefined});
+      Object.assign(run.jobs[1], {state: 'failed', error: 'Not sent',
+        record: attached ? {status: 'unsent'} : undefined});
+      const grid = screen(run, width);
+      if (width === 30) {
+        assert.match(grid, /documents\s+Unconfirmed/);
+        assert.match(grid, /with-note\s+Not sent/);
+      } else assert.match(grid, /2024-06-12\s+Unconfirmed\s+Not sent/);
+      assert.match(grid, /No retry/);
+      assert.match(grid, /r New preview/);
+      assert.doesNotMatch(grid, /Done ·|Review before rerun/);
+      const pair = screen(run, width, {page: 'pair'});
+      assert.match(pair, /documents · Unconfirmed/);
+      assert.match(pair, /with-note · Not sent/);
+      assert.match(pair, /Call unconfirmed. No retry./);
+      if (width === 91) assert.match(grid, /! Unconfirmed\s+– Not sent/);
+    }
+  });
+
+  test('show the complete linked rule before any changed verdict at ' + width, () => {
+    const run = fixture(1);
+    run.grade = {scope: 'Issued total only. Ignore the EFT and check split.', rule: 'refund-issued-v1',
+      saved: true, original_rule: 'refund-numbers-v1', graded: 2, total: 2, passed: 2, original_passed: 1};
+    run.manifest.display = {labels: {eft: 'EFT', checks: 'Checks', issued: 'Issued'}, summary: 'issued'};
+    run.cases[0].units = 'USD millions';
+    run.jobs.forEach((job, i) => Object.assign(job, {state: 'complete', passed: true, original_passed: !!i,
+      reference: {eft: 1290, checks: 66, issued: 1356}, answer: {eft: 1290, checks: i ? 66 : 0, issued: 1356}}));
+    const saved = screen(run, width, {page: 'grade-review', grade: run.grade});
+    assert.match(saved, /View saved grade\?/);
+    assert.doesNotMatch(saved, /Change grading/);
+    const pair = screen(run, width, {page: 'pair'});
+    assert.match(pair, /check split\.[\s\S]*Was a miss/);
+    assert.match(pair, /with-note · Match/);
+    if (width === 30) assert.equal(pair.match(/Issued 1,356/g)?.length, 3);
+  });
+}
+
+for (const width of [30, 91]) {
+  test('a strict spelling miss keeps the real outcome and one provider name at ' + width, () => {
+    const run = fixture(1);
+    Object.assign(run, {status: 'complete', backend: 'openai-responses', finished_at: stamp, graded: 2, passed: 1});
+    run.manifest.provenance = 'OpenAI · Luna High';
+    run.manifest.spec.grader = 'refund-citations-v1';
+    run.daily = {rule: 'refund-daily-case-v2', spelling_only: [1]};
+    run.jobs.forEach((job, slot) => Object.assign(job, {slot, state: 'complete', passed: !slot, numbers_ok: true,
+      evidence_ok: !slot, correct_cells: slot ? 0 : 6, citation_issues: slot ? ['Wrong period'] : [],
+      answer: {count: 4}, reference: {count: 4}}));
+    const pair = screen(run, width, {page: 'pair'});
+    assert.match(pair, /with-note · Miss/);
+    assert.match(pair, /Today vs today/);
+    assert.match(pair, /Live · OpenAI · Luna High/);
+    assert.doesNotMatch(pair, /Wrong period|OpenAI · OpenAI/);
+    run.daily.spelling_only = [];
+    const other = screen(run, width, {page: 'pair'});
+    assert.doesNotMatch(other, /Today vs today/);
+    if (width === 91) assert.match(other, /Wrong period/);
+    run.jobs[1].numbers_ok = false;
+    run.jobs[1].citations = ['II_BUS_EFT · Today · 224'];
+    run.jobs[1].remaining_issues = [];
+    const arithmetic = screen(run, width, {page: 'pair'});
+    assert.match(arithmetic, /Numbers ✗/);
+    assert.match(arithmetic, /Strict requires today/);
+    assert.doesNotMatch(arithmetic, /Wrong period|Today vs today/);
+    run.jobs[1].citations.push('II_IND_EFT · mtd · 1066');
+    run.jobs[1].remaining_issues = ['Missing daily cells', 'Wrong period'];
+    if (width === 91) {
+      const mixed = screen(run, width, {page: 'pair'});
+      assert.match(mixed, /Missing daily cells, Wrong period/);
+      assert.match(mixed, /Strict requires today/);
+    }
+    const review = {page: 'grade-review', grade: {graded: 2, total: 2, passed: 2, original_passed: 1,
+      original_rule: 'refund-citations-v1', rule: 'refund-numbers-v1', scope: 'All three amounts. Ignore citations.'}};
+    assert.match(screen(run, width, review), /→ Daily cells/);
+    delete run.daily;
+    assert.doesNotMatch(screen(run, width, review), /→ Daily cells/);
+  });
+}
