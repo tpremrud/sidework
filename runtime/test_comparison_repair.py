@@ -285,3 +285,46 @@ class Repair(unittest.TestCase):
         self.wait(p)
         self.cli("review", p["digest"], reject=True)
         self.assertEqual(len(self.cli("list", cli="compare.py")["runs"]), 1)
+
+    def test_preview_is_bound_to_the_login_profile(self):
+        preview = self.cli("preview", *self.keys)
+        other = self.root / "another profile"
+        other.mkdir()
+        self.env["CODEX_HOME"] = str(other)
+        self.cli(
+            "ask", *self.keys, "--approve", preview["offer"]["digest"], reject=True
+        )
+        self.assertFalse(self.sent.exists())
+
+    def test_worker_termination_reaps_own_cli_and_never_resends(self):
+        import signal
+
+        self.stub.write_text(
+            self.stub.read_text()
+            .replace(
+                "data = sys.stdin.buffer.read()",
+                "import os\n(here/'pid').write_text(str(os.getppid()))\ndata = sys.stdin.buffer.read()",
+            )
+            .replace(
+                "message = json.dumps",
+                "(here/'continued').touch()\nmessage = json.dumps",
+            )
+        )
+        hold = self.root / "wait"
+        hold.touch()
+        try:
+            p = self.cli("preview", *self.keys)
+            self.ask(p)
+            for _ in range(100):
+                if self.sent.exists():
+                    break
+                time.sleep(0.03)
+            self.assertTrue(self.sent.exists())
+            os.kill(int((self.root / "pid").read_text()), signal.SIGTERM)
+            self.wait(p, "unknown")
+        finally:
+            hold.unlink()
+            time.sleep(0.12)
+        self.assertFalse((self.root / "continued").exists())
+        self.ask(p)
+        self.assertEqual(len(self.sent.read_text().splitlines()), 1)

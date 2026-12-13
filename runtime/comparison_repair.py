@@ -5,6 +5,7 @@ from contextlib import closing
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import unicodedata
@@ -131,19 +132,21 @@ def offer(pair):
         plan, files = current_files(db, pair)
     prompt = request_bytes(pair, files, plan["config"])
     cli = repair_codex.locate()
+    profile = repair_codex.login_profile()
     digest = sha(
         encode(
             [
                 pair["digest"],
                 sha(prompt),
                 cli,
+                profile,
                 str(directory()),
                 sha(read(Path(__file__).resolve())),
                 sha(read(HERE / "repair_codex.py")),
             ]
         )
     )
-    return dict(prompt=prompt.decode(), digest=digest, cli=cli)
+    return dict(prompt=prompt.decode(), digest=digest, cli=cli, profile=profile)
 
 
 def find(db, key):
@@ -270,7 +273,14 @@ def proposal(key, code):
     return directory() / "repairs" / key / (sha(code) + ".py")
 
 
+def stop_worker(signum, frame):
+    # Unwind the transport's finally block and reap the running process group.
+    # A lost lease after starting cannot tell us what the service received.
+    raise SystemExit(128 + signum)
+
+
 def worker(key, fd):
+    signal.signal(signal.SIGTERM, stop_worker)
     require(
         os.path.samestat(os.fstat(fd), (directory() / "locks" / key[:32]).stat()),
         "Missing request lease.",
@@ -287,7 +297,9 @@ def worker(key, fd):
             pair = saved(key)
             task = offer(pair)
             require(task["digest"] == row["approval"], "Request changed.")
-            raw = repair_codex.call(task["cli"], task["prompt"].encode())
+            raw = repair_codex.call(
+                task["cli"], task["prompt"].encode(), profile=task["profile"]
+            )
             _, code = answer(raw, pair)
             if code:
                 publish(proposal(key, code), code)
@@ -306,7 +318,7 @@ def phase(row):
     if row["phase"] in ("queued", "started"):
         try:
             with exclusive(row["pair"][:32]):
-                return "interrupted"
+                return "unknown" if row["phase"] == "started" else "interrupted"
         except ValueError:
             return "working"
     return row["phase"]

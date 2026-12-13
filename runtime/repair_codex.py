@@ -149,7 +149,17 @@ def _read_reply(path, expected):
     return raw
 
 
-def call(identity: dict, prompt: bytes) -> bytes:
+def login_profile():
+    """Pin the chosen directory without opening credentials or inferring an account."""
+    path = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    if not path.is_absolute() or not path.is_dir():
+        raise ValueError("Set up Codex ChatGPT login first.")
+    path = path.resolve(strict=True)
+    info = path.stat()
+    return dict(path=str(path), device=info.st_dev, inode=info.st_ino)
+
+
+def call(identity: dict, prompt: bytes, *, profile=None) -> bytes:
     """Run one authorized job, never retrying a failed or uncertain invocation.
 
     CLI-internal transport behavior and account usage are outside this wrapper.
@@ -158,13 +168,12 @@ def call(identity: dict, prompt: bytes) -> bytes:
     if not isinstance(identity, dict) or not isinstance(prompt, bytes) or not prompt.strip():
         raise ValueError("Missing Codex identity or prompt")
     try:
-        profile = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-        if not profile.is_absolute() or not profile.is_dir():
-            raise ValueError("Missing Codex profile")
+        profile = profile or login_profile()
+        _require(profile == login_profile())
         deadline = time.monotonic() + _TIMEOUT
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()
-            env = {"HOME": str(root), "TMPDIR": str(root), "CODEX_HOME": str(profile),
+            env = {"HOME": str(root), "TMPDIR": str(root), "CODEX_HOME": profile["path"],
                    "PATH": "/usr/bin:/bin", "LC_ALL": "C"}
             status = root / "status"
             status.mkdir(mode=0o700)
@@ -186,6 +195,7 @@ def call(identity: dict, prompt: bytes) -> bytes:
             ]
             for name in _DISABLED:
                 args.extend(["--disable", name])
+            _require(profile == login_profile())
             events = _run(identity, [*args, "-"], cwd, env, deadline, prompt)
             return _read_reply(reply, _events(events))
     except (TimeoutError, subprocess.TimeoutExpired):
