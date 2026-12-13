@@ -13,6 +13,10 @@ export function ruleChoices(r) {
   return r.graded.length >= 2 ? rules.filter(rule=>r.graded.includes(rule)) : rules;
 }
 
+export function remoteRevision(result) {
+  return remote(result) && Boolean(result.parent);
+}
+
 export function view(state, width) {
   const {panel, runs, index, plan, result:r, row, protectedRow:pin, job} = state;
   const lines = [], keys = [];
@@ -78,7 +82,7 @@ export function view(state, width) {
       add(pair.path);
       keys.push('Enter save · two labeled cases');
     } else {
-      keys.push('v Check revision · End hashes');
+      keys.push(remoteRevision(r)?'Start a new comparison':'v Check revision · End hashes');
       if (link) keys.push('g Review linked chat');
     }
   } else if (panel==='chat') {
@@ -137,7 +141,7 @@ export function view(state, width) {
     line('Base '+r.jobs[0].passed+' · '+job.critical+' critical',job.critical?'warn':'muted');
     line(job.gained+' gains · '+job.lost+' losses',job.lost?'warn':'active');
     if (job.previous_lost!=null) {
-      line('Parent +'+job.previous_gained+' −'+job.previous_lost+' · '+r.parent.slice(0,6));
+      line('Parent +'+job.previous_gained+' −'+job.previous_lost+(job.previous_lost>0?' · x losses':' · '+r.parent.slice(0,6)));
       if (r.pair_rule===r.rule) line('Pair passed · full suite done','active');
       else line(r.pair_rule?'Original pair · '+r.pair_rule:'Pair passed · original rule','muted');
     } else {
@@ -161,6 +165,7 @@ export function view(state, width) {
     keys.push('↑↓ case · n loss · Enter view',ruleChoices(r).length>1?'c candidate · r rule · i info':'c candidate · i info');
   } else if (panel === 'detail') {
     title(label(row)+' · '+row.id);
+    if (row.previous_ok && !row.ok) add('Parent pass → fail','warn');
     add(row.title);
     add('Expected · '+row.expected);
     add('Actual · '+row.actual,'active');
@@ -200,6 +205,7 @@ export function view(state, width) {
       add('Scope · '+r.cloud.scope);
       for (const [name,digest] of Object.entries(r.cloud.uploads)) add(name+' · '+digest);
     }
+    if (r.parent) add('Parent run · '+r.parent);
     add('Run · '+r.run);
     add('Receipt · '+r.receipt);
     add('Plan · '+r.digest);

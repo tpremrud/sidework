@@ -3,7 +3,7 @@ import {openSessionLink} from './session-link.mjs';
 import React, {useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
 import {linked, pairArgs, savedFile, available, backend, compare, example, remember, remote, report, selection, token} from './compare-data.mjs';
-import {view, ruleChoices, eligible, retryable} from './compare-view.mjs';
+import {view, remoteRevision, ruleChoices, eligible, retryable} from './compare-view.mjs';
 
 export const compareEntry = available && {id:'compare',kind:'compare',headline:'Compare implementations',action:'Choose recipe'};
 const h = React.createElement;
@@ -101,6 +101,17 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
       const jobs = result.jobs.slice(1);
       const candidate = jobs[(jobs.indexOf(job)+1)%jobs.length].id;
       return perform(live=>load(live,{...choice,candidate}));
+    }
+    if (input==='x' && job.previous_lost>0) {
+      // Keep a single stable cycle across both severity groups, independent of the baseline.
+      const critical = [], other = [];
+      for (const item of rows) {
+        if (item.previous_ok && !item.ok)
+          (item.severity==='critical'?critical:other).push(item);
+      }
+      const losses = critical.concat(other);
+      if (losses.length) select(losses[(losses.indexOf(row)+1)%losses.length]);
+      return;
     }
     const pos = rows.indexOf(row);
     if (step) return select(rows[(pos+step+rows.length)%rows.length]);
@@ -261,7 +272,7 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
       if (step) return go({...state,index:Math.min(runs.length+2,Math.max(0,index+step))});
       if (input==='r') perform(menu);
     } else if (panel==='error' && input==='r') perform(menu);
-    else if (panel==='saved' && input==='v') edit(true);
+    else if (panel==='saved' && input==='v' && !remoteRevision(result)) edit(true);
     else if (panel==='saved' && input==='g' && state.link) go({...state,panel:'chat'});
     else if ((panel==='card'||panel==='detail') && input==='t' && eligible(state)) repair();
     else if ((panel==='card'||panel==='detail') && input==='p' && row?.ok)

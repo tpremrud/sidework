@@ -59,6 +59,8 @@ def compare(folder, size):
         press(b"\x1b", "Pair passed")
         press(b"r", "no-leaks", "Enter grade")
         press(b"\r", "no-leaks", "probe1", "7/9")
+        press(b"x", "probe2", "Pin · root", "x losses")
+        press(b"x", "probe1", "Pin · root")
         press(b"i", "Pair · probe1 · Pass → Fail", "Pair · root · Pass → Pass")
         press(b"\x1b", "7/9")
         press(b"\x1b", "recorded", "Enter verify run")
@@ -173,6 +175,25 @@ elif action=='show':
         data.update(rules=['first'],graded=['first'])
     if Path('child').exists():
         data.update(parent='3'*32,changed='trial',pair_rule='first',pair_check=dict(rows=[]))
+    if Path('losses').exists():
+        data.update(parent='3'*32,changed='trial',pair_rule='first',pair_check=dict(rows=[]))
+        jobs[1].update(previous_lost=4,previous_gained=1)
+        for name in ('ordinary','baseline','urgent','another','critical'):
+            base = name != 'urgent'
+            data['rows'].append(dict(id=name,title=name,ok=False,actual='wrong',expected='right',
+                detail='test',previous='prior',previous_ok=name!='baseline',before='base',
+                before_ok=base,outcome='lost' if base else 'miss',
+                severity='critical' if name in ('urgent','critical') else 'standard'))
+        data['count']=len(data['rows'])
+elif action=='pair':
+    import hashlib
+    path=Path('repair.json').resolve()
+    body=b'{"test":true}'
+    if '--save' in args:
+        path.write_bytes(body)
+    data=dict(run=run,file='trial.py',project=str(path.parent),rule='first',receipt='first',
+              source_sha256='x',path=str(path),digest=hashlib.sha256(body).hexdigest(),
+              loss=dict(id='urgent'),pin=dict(id='demo'),prompt='Test')
 else:
     if action=='regrade':
         Path('graded').touch()
@@ -218,6 +239,19 @@ print(json.dumps(data))
                     assert "original run" in info, info
                 marker.unlink()
                 press(b"\x1b", "Kept · demo", "r rule")
+            press(b"i", "Saved grades")
+            (app / "losses").touch()
+            press(b"\x1b", "Parent +1 −4", "x losses")
+            press(b"p", "Pin · demo")
+            for case in ("urgent", "critical", "ordinary", "another", "urgent"):
+                press(b"x", "· "+case, "Pin · demo")
+            press(b"\r", "Miss · urgent", "Parent pass → fail", "Baseline · base · Fail")
+            press(b"t", "Enter save")
+            saved = press(b"\r", "Start a new comparison", "Repair saved")
+            assert "v Check revision" not in saved
+            os.write(fd,b"v")
+            time.sleep(.2)
+            press(b"\x1b", "Miss · urgent", "Pin · demo")
             start, grade = map(json.loads, actions.read_text().splitlines())
             assert start[0]=="run" and start[2:-1]==["--archil","--digest","1"*64,"--key"]
             assert len(start[-1])==32
