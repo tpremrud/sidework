@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import comparison_runner as runner
 
@@ -70,3 +71,38 @@ class Recipe(unittest.TestCase):
             (self.root / "cases.json.gz").write_bytes(raw)
             with self.assertRaises(ValueError):
                 self.load()
+
+
+class Scripts(unittest.TestCase):
+    inputs = b'{"cases":[{"id":"a","title":"One"},{"id":"b","title":"Two"}]}'
+    output = b'{"a":1,"b":2}\n'
+    labels = b'{"a":1,"b":3,"unused":42}'
+
+    @patch.dict("os.environ", COMPARISON_SENTINEL="private")
+    def test_candidate_gets_only_public_input_and_keeps_raw_bytes(self):
+        code = b"""
+import os, sys, json
+assert sys.flags.isolated and sys.dont_write_bytecode
+assert sys.argv == ['candidate.py', 'cases.json']
+assert set(os.listdir()) == {'candidate.py', 'cases.json'}
+assert 'COMPARISON_SENTINEL' not in os.environ
+assert len(json.load(open(sys.argv[1]))['cases']) == 2
+print('{"a":1,"b":2}')
+"""
+        self.assertEqual(runner.execute(code, self.inputs), self.output)
+
+    def test_reject_corrupt_replies(self):
+        for reply in ['{}', '{"a":0}', '{"a":1,"b":2,"c":3}', '{"a":1,"a":2,"b":3}',
+                      '{"a":{"x":1,"x":1},"b":2}', '{"a":0,"b":Infinity}',
+                      '{"a":1e999,"b":0}', '{"a":0,"b":NaN}', '{"a":1,"b":2} log',
+                      '{"a":1,"b":"\\udfff"}']:
+            with self.subTest(reply=reply), self.assertRaises(ValueError):
+                runner.execute(f"print({reply!r})".encode(), self.inputs)
+
+    def test_script_failures_are_bounded_and_private(self):
+        with self.assertRaisesRegex(RuntimeError, "^Comparison script failed$"):
+            runner.execute(b'raise Exception("private detail")', self.inputs)
+        with patch.object(runner, "_TIMEOUT", 0.2), self.assertRaisesRegex(RuntimeError, "timed out"):
+            runner.execute(b"import time; time.sleep(10)", self.inputs)
+        with patch.object(runner, "_OUTPUT", 500), self.assertRaisesRegex(RuntimeError, "too large"):
+            runner.execute(b"print('x'*100000)", self.inputs)

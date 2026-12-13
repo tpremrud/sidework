@@ -10,7 +10,13 @@ import math
 import os
 from pathlib import Path
 import re
+import selectors
+import signal
 import stat
+import subprocess
+import sys
+import tempfile
+import time
 import zlib
 
 _DATA = 256 << 20
@@ -45,6 +51,9 @@ def _object(raw, limit):
     try:
         obj = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
                          parse_float=_number, parse_constant=_number)
+        # Python's decoder accepts escaped unpaired surrogates.
+        if b"\\ud" in raw or b"\\uD" in raw:
+            json.dumps(obj, ensure_ascii=False).encode("utf-8")
     except (ValueError, RecursionError):
         raise ValueError("Invalid or ambiguous JSON") from None
     _require(isinstance(obj, dict), "Expected a JSON object")
@@ -146,3 +155,69 @@ def case_bytes(recipe, ids=None) -> bytes:
     doc["cases"] = [row for row in doc["cases"] if row["id"] in wanted]
     _require(wanted and len(doc["cases"]) == len(wanted), "Unknown or empty case selection")
     return json.dumps(doc, separators=(",", ":")).encode()
+
+
+_TIMEOUT = 180
+
+
+def _capture(process):
+    deadline = time.monotonic() + _TIMEOUT
+    result = bytearray()
+    with selectors.DefaultSelector() as events:
+        events.register(process.stdout, selectors.EVENT_READ)
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0 or not events.select(left):
+                raise RuntimeError("Comparison script timed out")
+            chunk = os.read(process.stdout.fileno(), 65536)
+            if not chunk:
+                break
+            if len(result) + len(chunk) > _OUTPUT:
+                raise RuntimeError("Comparison output too large")
+            result.extend(chunk)
+    if process.wait(timeout=max(0, deadline - time.monotonic())):
+        raise RuntimeError("Comparison script failed")
+    return bytes(result)
+
+
+def _run(script, code, files, *args):
+    _require(isinstance(code, bytes) and 0 < len(code) <= _CODE, "Invalid script size")
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / script).write_bytes(code)
+            for name, data in files.items():
+                (root / name).write_bytes(data)
+            with subprocess.Popen(
+                [sys.executable, "-IB", script, *files, *args], cwd=root,
+                env={"HOME": folder, "TMPDIR": folder, "LC_ALL": "C"},
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            ) as process:
+                try:
+                    return _capture(process)
+                finally:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("Comparison script timed out") from None
+    except OSError:
+        raise RuntimeError("Cannot run comparison script") from None
+
+
+def _ids(inputs):
+    return {row["id"] for row in _case_data(inputs)["cases"]}
+
+
+def _check_output(output, ids):
+    _require(_object(output, _OUTPUT).keys() == ids, "Output must cover exactly the input cases")
+
+
+def execute(code: bytes, inputs: bytes) -> bytes:
+    """Run a candidate with just the public cases and return its exact stdout."""
+    ids = _ids(inputs)
+    output = _run("candidate.py", code, {"cases.json": inputs})
+    _check_output(output, ids)
+    return output
