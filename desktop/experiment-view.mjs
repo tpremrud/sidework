@@ -10,7 +10,18 @@ const numeric = new Intl.NumberFormat('en-US');
 const shown = value => Number.isSafeInteger(value) ? numeric.format(value) : '—';
 const short = id => id.slice(0, 6);
 const label = state => state[0].toUpperCase() + state.slice(1);
-const origin = run => run.grade ? 'Local regrade' : run.backend === 'local' ? 'Local' : run.backend === 'archil-exec' ? 'Live · Archil' : 'Unverified';
+const origins = new Map([
+  ['local', 'Local'], ['archil-exec', 'Live · Archil'], ['openai-responses', 'Live · OpenAI'],
+  ['intercepted', 'Simulated'],
+]);
+const origin = run => run.grade ? 'Local regrade' : origins.get(run.backend) ?? 'Unverified';
+
+export function hostedOffer(plan) {
+  const offer = plan?.availability;
+  return plan?.inference?.enabled === true && offer?.ready === true
+    && ['live', 'intercepted'].includes(offer.mode) && /^[a-f0-9]{32}$/.test(offer.approval)
+    && Number.isFinite(offer.expires) && Date.now() < offer.expires * 1000;
+}
 
 export function fit(text, width) {
   const safe = String(text).replace(/[\p{Cc}\p{Cf}]/gu, ' ');
@@ -90,6 +101,27 @@ export function experimentResult(run) {
 }
 
 function fileDetails(add, manifest) {
+  if (manifest.inference) {
+    const {inference, spec} = manifest;
+    add('Proposed requests', 'title');
+    add(inference.endpoint, 'accent');
+    add(spec.model.id + ' · High · Standard');
+    add('Closed JSON · no tools · store false');
+    add('Key reference · OPENAI_API_KEY', 'quiet');
+    add('Limit $' + inference.max_openai_usd + ' · 0 retries');
+    add(inference.cancellation_policy);
+    add('Price source', 'quiet');
+    add(inference.prices);
+    for (const packet of manifest.packets || []) {
+      add(packet.id + ' · ' + packet.method + ' body SHA-256', 'title');
+      add(packet.body_sha256);
+      for (const line of packet.json.input.split('\n')) add(line);
+    }
+    if (manifest.packets?.length) {
+      add('Required answer format', 'title');
+      add(JSON.stringify(manifest.packets[0].json.text.format.schema));
+    }
+  }
   if (manifest.spec.compute.backend === 'archil-exec') {
     add('Archil Disk · ' + manifest.spec.dataset.disk, 'accent');
     if (manifest.availability?.reason) add(manifest.availability.reason, 'warning');
@@ -122,16 +154,23 @@ function previewLines(add, plan) {
   const {max_parallel: maximum, retries_per_job: retries, timeout_seconds: timeout} = spec.compute;
   add(spec.name, 'title', true);
   if (plan.inference) {
-    add('OpenAI · Preview only', 'warning');
+    const ready = hostedOffer(plan);
+    const fake = ready && plan.availability.mode === 'intercepted';
+    add(!ready ? 'OpenAI · Preview only' : fake ? 'Simulated · No API' : 'Live · Approval required', 'warning');
     add('Responses API · Luna High');
-    add('Local controller · $0 now');
-    add('0 model calls · No uploads');
-    add(plan.jobs + ' proposed requests');
-    add('OpenAI limit $' + plan.inference.max_openai_usd);
-    add('Est. $' + (plan.inference.estimated_cents / 100).toFixed(2) + ' · 0 retries');
-    add(plan.limits.max_output_tokens + ' output tokens incl. reasoning');
-    add('Would send public rows, task and optional note to OpenAI.');
-    add(plan.inference.reason, 'warning');
+    add('0 model calls · No uploads', 'accent');
+    add(plan.jobs + (fake ? ' simulated replies' : ' proposed requests'));
+    if (fake) add('Local interception · $0.00');
+    else {
+      add('OpenAI limit $' + plan.inference.max_openai_usd);
+      add('Est. $' + (plan.inference.estimated_cents / 100).toFixed(2) + ' · 0 retries');
+    }
+    add(shown(plan.limits.max_output_tokens) + ' tokens incl. reasoning');
+    add(ids.join(' · '), 'accent');
+    if (ready) {
+      add('Expires ' + time(plan.availability.expires * 1000));
+      add('Esc disarms this offer.');
+    } else add('Needs a separate controller.', 'warning');
     return;
   }
   if (spec.compute.backend === 'archil-exec') {
@@ -252,6 +291,7 @@ function savedPause(run) {
 }
 
 export function canResume(run) {
+  if (run.manifest?.hosted) return !run.finished_at && ['interrupted', 'publishing'].includes(run.status);
   return !run.finished_at && !(run.backend === 'archil-exec' && run.status === 'running');
 }
 
@@ -271,7 +311,8 @@ function interruption(add, run) {
   const events = run.events || [];
   const latest = events.findLast(e => e.slot == null && ['started', 'interrupted', 'failed'].includes(e.state));
   let reason = 'Controller stopped';
-  if (run.status === 'failed') reason = 'Receipt save failed';
+  if (run.manifest?.hosted && run.unresolved_attempts) reason = 'Call unconfirmed. No retry.';
+  else if (run.status === 'failed') reason = 'Receipt save failed';
   else if (latest?.state === 'interrupted') {
     reason = interruptionLabels.has(latest.detail) ? latest.detail : 'Check reservation and files';
   } else if (run.jobs.some(j => j.state === 'unknown' &&
@@ -280,7 +321,8 @@ function interruption(add, run) {
   }
   const saved = run.jobs.filter(j => j.output_hash).length;
   let step = run.started_at ? 'Controller started' : 'Queue saved';
-  if (events.some(e => e.state === 'running')) step = 'Worker started';
+  if (events.some(e => e.state === 'running')) step = run.manifest?.hosted ? 'Request reserved' : 'Worker started';
+  if (run.manifest?.hosted && events.some(e => e.state === 'received')) step = 'Response recorded';
   if (saved) step = saved + (saved === 1 ? ' answer saved' : ' answers saved');
   if (run.archil_sha) step = 'Archil receipt checked';
   add(reason, 'warning');
@@ -391,6 +433,24 @@ function runDetails(add, run) {
   add('Elapsed ' + elapsed(run.elapsed_seconds));
   add(run.total + ' jobs · Peak ' + run.peak + ' running');
   add((run.original_model_calls ?? run.model_calls) + (run.backend === 'archil-exec' ? ' confirmed model calls' : ' model calls'));
+  if (run.manifest.hosted) {
+    const mock = run.backend === 'intercepted';
+    add(mock ? 'Simulated · No API calls' : 'Live · OpenAI Responses', 'title');
+    add('Requested · gpt-6-luna · high');
+    add(run.manifest.hosted.endpoint);
+    add('Reserved attempts · ' + run.reserved_attempts);
+    add('Distinct replies · ' + run.confirmed_replies);
+    add('Unconfirmed · ' + run.unresolved_attempts, run.unresolved_attempts ? 'warning' : 'normal');
+    if (run.unsent_attempts) add('Stopped before sending · ' + run.unsent_attempts);
+    if (mock) add('Local test · $0.00');
+    else {
+      add('$' + (run.reserved_nano_usd / 1e9).toFixed(2) + ' reserved · $' + run.manifest.hosted.limit_usd + ' limit');
+      add('Final billing unconfirmed.', 'quiet');
+    }
+    if (run.cancel_requested) add('Cancellation requested. Active calls may finish.', 'warning');
+    const stop = run.events.findLast(event => event.state === 'stopped');
+    if (stop) add(stop.detail, 'warning');
+  }
   if (run.archil_sha) {
     add(run.execs + ' Archil calls · ' + run.units + ' units');
     add('Verified Disk receipt · SHA-256', 'accent');
@@ -441,14 +501,34 @@ function attempts(add, run, index) {
     add(job.variant + ' · ' + label(job.state), 'accent');
     if (job.record) {
       const r = job.record;
-      add('Self-reported · ' + r.status, 'quiet');
-      add(r.producer);
+      if (r.provider) {
+        const p = r.provider;
+        add(origin({...run, grade: null}) + ' · ' + r.status);
+        add('Requested · gpt-6-luna · high');
+        add('Returned · ' + (p.model ?? 'Unconfirmed') + ' · ' + (p.effort ?? 'Unconfirmed'));
+        add('Completion · ' + (p.completion ?? 'Unconfirmed'));
+        add('Service · ' + (p.tier ?? 'Unconfirmed'));
+        add(p.store === false ? 'Store · false' : 'Store · Unconfirmed');
+        add('ID hash · ' + (p.id_sha256?.slice(0, 12) ?? 'Unconfirmed'));
+        if (p.reason) add(p.reason, 'warning');
+      } else {
+        add('Self-reported · ' + r.status, 'quiet');
+        add(r.producer);
+      }
       if (r.started_at) add('Started   ' + time(r.started_at));
       if (r.finished_at) add('Finished  ' + time(r.finished_at));
       add('Input tokens · ' + (r.usage?.input_tokens ?? 'Unknown'));
       add('Output tokens · ' + (r.usage?.output_tokens ?? 'Unknown'));
-      const cost = r.usage?.cost_microusd;
-      add('Cost · ' + (cost == null ? 'Unknown' : '$' + (cost / 1e6).toFixed(6)));
+      if (r.provider) {
+        add('Reasoning · ' + (r.usage?.reasoning_tokens ?? 'Unknown'));
+        add('Cached · ' + (r.usage?.cached_tokens ?? 'Unknown'));
+        const bound = r.usage?.bound_nano_usd;
+        if (run.backend === 'intercepted') add('Simulated usage · $0.00');
+        else add('Est. upper cost · ' + (bound == null ? 'Unknown' : '$' + (bound / 1e9).toFixed(9)));
+      } else {
+        const cost = r.usage?.cost_microusd;
+        add('Cost · ' + (cost == null ? 'Unknown' : '$' + (cost / 1e6).toFixed(6)));
+      }
       add('Input SHA-256', 'quiet');
       add(r.input_sha256);
     }
@@ -517,7 +597,10 @@ export function experimentView({page, history, selected, checkingSelection, path
     hint('r Refresh preview · Esc Back');
   } else if (page === 'preview') {
     previewLines(add, plan);
-    if (plan.inference) hint('d Details · Esc Back');
+    if (plan.inference) {
+      if (hostedOffer(plan)) hint('Enter Review · d Details');
+      else hint('r Refresh · d Details');
+    }
     else if (plan.spec.compute.backend === 'archil-exec') {
       if (plan.availability?.ready) hint('Enter Review live · d Details');
       else hint('Needs reservation · d Details');
@@ -558,6 +641,32 @@ export function experimentView({page, history, selected, checkingSelection, path
     add('Return SHA-256', 'quiet');
     add(handoff.hashes.returned);
     hint('Enter Grade locally · ↑↓ More');
+  } else if (page === 'authorize' && plan.inference) {
+    if (!hostedOffer(plan)) {
+      add('Offer unavailable', 'warning');
+      hint('Esc Preview');
+    } else {
+      const simulated = plan.availability.mode === 'intercepted';
+      add(simulated ? 'Simulate this pair?' : 'Send to OpenAI?', 'title');
+      add('Luna High · ' + plan.case_ids.join(' · '), 'accent');
+      if (simulated) {
+        add('Local · Intercepted · $0.00');
+        add('0 model calls · 0 retries');
+        add('Two synthetic replies');
+        add('Checks saved on this Mac.');
+        add('No data leaves this Mac.');
+      } else {
+        add('api.openai.com · Responses');
+        add('2 paid requests, 0 retries', 'warning');
+        add('Limit $' + plan.inference.max_openai_usd + ' for the pair', 'warning');
+        add('Sends prompt, public rows,');
+        add('format and analyst note.');
+        add('Reserved slots count toward the limit.');
+      }
+      add('Cancel stops unsent work. Active calls may finish.');
+      add('Expires ' + time(plan.availability.expires * 1000), 'quiet');
+      hint(simulated ? 'y Simulate · Esc Disarm' : 'y Send · Esc Disarm');
+    }
   } else if (page === 'authorize') {
     add('Run live on Archil?', 'title');
     add(plan.case_ids.join(' · '), 'accent');
@@ -598,6 +707,7 @@ export function experimentView({page, history, selected, checkingSelection, path
     else if (run.finished_at) hint(run.graded ? 'g Regrade · r New preview' : 'r Review before rerun');
     else if (!canResume(run)) hint('x Cancel queued');
     else if (run.status === 'publishing') hint('u Save receipt');
+    else if (run.manifest.hosted) hint('u Check saved · No retry');
     else if (reviewLiveResume(run, resized)) hint('u Review live · x Cancel');
     else if (savedPause(run)) hint('u Verify saved · x Cancel');
     else hint('x Cancel queued · u Resume');
@@ -630,11 +740,13 @@ export function experimentView({page, history, selected, checkingSelection, path
   }
   const footer = busy ? [{text: busy, role: 'quiet'}] : actions.map(text => ({text, role: 'accent'}));
   if (notice) footer.unshift(...wrap(notice, width).slice(0, 3).map(text => ({text, role: 'warning'})));
-  const billable = page === 'authorize' || page === 'restart'
+  const billable = (page === 'authorize' && (!plan.inference || hostedOffer(plan))) || page === 'restart'
     || (page === 'grid' && run?.backend === 'archil-exec' && savedPause(run));
   // Never offer a paid key under a clipped warning, cost limit or job list.
   if (billable && lines.length + footer.length > height) {
-    const rows = wrap('Enlarge the pane to review paid work.', width).map(text => ({text, role: 'warning'}));
+    const explanation = page === 'authorize' && plan.inference && plan.availability.mode === 'intercepted'
+      ? 'Enlarge the pane to review the simulation.' : 'Enlarge the pane to review paid work.';
+    const rows = wrap(explanation, width).map(text => ({text, role: 'warning'}));
     return {rows: rows.slice(0, Math.max(0, height - 1)), footer: [{text: 'Esc Back', role: 'accent'}],
       last: 0, start: 0, paidReady: false};
   }

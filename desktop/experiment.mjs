@@ -3,7 +3,7 @@ import {join} from 'node:path';
 import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput, usePaste, useStdout} from 'ink';
 import {pythonJob, root, runtime, visibleText} from './job-client.mjs';
-import {canResume, experimentView, reviewLiveResume} from './experiment-view.mjs';
+import {canResume, experimentView, hostedOffer, reviewLiveResume} from './experiment-view.mjs';
 
 export {experimentResult} from './experiment-view.mjs';
 
@@ -153,6 +153,18 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       setPage(page => page === 'authorize' ? 'preview' : ['restart', 'cancel', 'grade-review'].includes(page) ? 'grid' : page);
     }
   }, [active, onBadge]);
+
+  // The foreground controller owns its deadline. Expiry revokes the visible action as well.
+  const offer = plan?.inference && plan.availability?.ready ? plan.availability : null;
+  useEffect(() => {
+    if (!offer) return;
+    const timer = setTimeout(() => {
+      reviewed.current = null;
+      setPlan(current => current?.availability === offer ? {...current, availability: {ready: false}} : current);
+      setPage(current => current === 'authorize' ? 'preview' : current);
+    }, Math.max(0, offer.expires * 1000 - Date.now() + 1));
+    return () => clearTimeout(timer);
+  }, [offer]);
 
   useEffect(() => {
     if (!active || page !== 'home') return;
@@ -306,6 +318,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
   }
 
   function open(record) {
+    setPlan(null);
     setRule(null);
     setRun(record);
     setSelected(record.id);
@@ -313,9 +326,35 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     go('grid');
   }
 
+  function files() {
+    if (!plan.inference) return go('files');
+    perform('Checking proposed requests…', () => command('requests', plan.reads[0], '--digest', plan.digest),
+      packets => {
+        setPlan({...plan, packets});
+        go('files');
+      }, reason => {
+        go('stale');
+        setNotice(reason);
+      });
+  }
+
+  function disarm(destination) {
+    reviewed.current = null;
+    const close = message => {
+      setPlan({...plan, availability: {ready: false}});
+      go(destination);
+      setNotice(message);
+    };
+    perform('Disarming…', () => command('disarm', offer.approval, '--digest', plan.digest),
+      () => close('Offer disarmed.'),
+      () => close('Check controller status.'), {canLeave: false});
+  }
+
   function confirm() {
+    if (plan.inference && !hostedOffer(plan)) return;
     perform('Saving this run…', async () => {
-      const approval = plan.spec.compute.backend === 'archil-exec' ? ['--approve-live', plan.availability.approval] : [];
+      const approval = plan.inference ? ['--approve-openai', plan.availability.approval]
+        : plan.spec.compute.backend === 'archil-exec' ? ['--approve-live', plan.availability.approval] : [];
       const request = await command('confirm', plan.reads[0], '--digest', plan.digest, '--key', plan.key, ...approval);
       return command('show', request.id);
     }, record => {
@@ -419,6 +458,9 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     pending.current = null;
     setBusy('');
     if (page === 'home') return onClose();
+    if (offer && ['authorize', 'preview', 'stale'].includes(page)) {
+      return disarm(page === 'authorize' ? 'preview' : 'home');
+    }
     if (page === 'grid' && rule) return originalGrade();
     const destination = {'grade-review': 'grid', export: 'preview', exported: 'preview', 'answer-path': 'preview',
       import: 'answer-path', authorize: 'preview', files: 'preview', details: 'grid', cancel: 'grid', restart: 'grid', pair: 'grid', attempts: 'pair', source: 'pair'};
@@ -512,8 +554,11 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       }
     } else if (page === 'preview') {
       if (!plan.inference && plan.spec.compute.backend === 'local' && (key.return || /^\r{2,}$/.test(input))) confirm();
-      if (plan.spec.compute.backend === 'archil-exec' && plan.availability?.ready && key.return) go('authorize');
-      if (input === 'd') go('files');
+      if (key.return && (hostedOffer(plan) || (plan.spec.compute.backend === 'archil-exec' && plan.availability?.ready))) {
+        go('authorize');
+      }
+      if (plan.inference && input === 'r') preview(plan.reads[0]);
+      if (input === 'd') files();
       if (input === 'x') go('export');
     } else if (page === 'authorize') {
       if (input === 'y' && !key.shift && mayPay && reviewed.current === plan.key && plan.availability?.ready) {

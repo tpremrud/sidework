@@ -354,3 +354,75 @@ test('an unknown recovery state alone cannot prove a call was sent', () => {
     run.events.pop();
   }
 });
+
+test('Responses distinguishes approval from preview and withholds clipped actions', () => {
+  const run = fixture(1);
+  const plan = {...run.manifest, limits: {max_output_tokens: 8192},
+    inference: {enabled: true, max_openai_usd: '0.10', estimated_cents: 2, reason: 'Review required'}};
+  for (const mode of ['live', 'intercepted']) {
+    plan.availability = {ready: true, approval: '9'.repeat(32), expires: Date.now() / 1000 + 600, mode};
+    for (const width of [26, 30, 31, 32, 34, 91]) {
+      for (const height of [5, 9, 14, 24]) {
+        const settings = {page: 'authorize', width, height, run, plan, index: 0, scroll: 0};
+        const view = experimentView(settings);
+        const frame = [...view.rows, ...view.footer].map(r => r.text).join('\n');
+        assert.ok(view.rows.length + view.footer.length <= height);
+        if (height < 10) {
+          assert.equal(view.paidReady, false);
+          assert.doesNotMatch(frame, /y Send|y Simulate/);
+        } else {
+          assert.ok(view.paidReady, frame);
+          assert.match(frame, /Luna High/);
+          assert.match(frame, /2024-06-12/);
+          assert.match(frame, /0 retries/);
+          assert.match(frame, /Esc Disarm/);
+          if (mode === 'live') {
+            assert.match(frame, /api\.openai\.com/);
+            assert.match(frame, /2 paid requests/);
+            assert.match(frame, /Limit \$0.10/);
+            assert.match(frame, /public rows/i);
+            assert.match(frame, /analyst note/i);
+            assert.match(frame, /y Send/);
+          } else {
+            assert.match(frame, /0 model calls/);
+            assert.match(frame, /y Simulate/);
+            assert.doesNotMatch(frame, /y Send|2 paid requests/);
+          }
+        }
+      }
+    }
+  }
+  for (const state of [{mode: 'live', expires: 1}, {mode: 'unknown'}, {approval: null}, {ready: false}]) {
+    const copy = {...plan, availability: {...plan.availability, ...state}};
+    const preview = screen(run, 30, {page: 'preview', plan: copy});
+    assert.doesNotMatch(preview, /Enter Review|Run locally/);
+    assert.equal(experimentView({page: 'authorize', plan: copy, width: 91, height: 24, scroll: 0}).paidReady, false);
+  }
+});
+
+test('a pending or partial hosted job exposes recovery and keeps charges separate from grades', () => {
+  const run = fixture(1);
+  run.backend = 'openai-responses';
+  run.manifest.hosted = {mode: 'live', limit_usd: '0.10'};
+  run.reserved_attempts = 1;
+  run.confirmed_replies = 0;
+  run.unresolved_attempts = 1;
+  run.reserved_nano_usd = 50000000;
+  run.events = [{state: 'running', slot: 0}];
+  run.jobs[0].state = 'unknown';
+  for (const width of [30, 91]) {
+    run.status = 'running';
+    assert.doesNotMatch(screen(run, width), /u Resume|u Check saved/);
+    run.status = 'interrupted';
+    const current = screen(run, width);
+    assert.match(current, /u Check saved/);
+    assert.match(current, /No retry/);
+    assert.doesNotMatch(current, /Run live|Send|Continue/);
+  }
+  run.status = 'incomplete';
+  run.finished_at = stamp;
+  assert.match(screen(run, 30), /Incomplete · 0 of 2 graded/);
+  assert.match(experimentResult(run).provenance, /Live · OpenAI/);
+  run.backend = 'intercepted';
+  assert.match(experimentResult(run).provenance, /Simulated/);
+});
