@@ -2,7 +2,8 @@ import {isAbsolute} from 'node:path';
 import {openSessionLink} from './session-link.mjs';
 import React, {useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
-import {linked, pairArgs, savedFile, available, backend, compare, example, remember, remote, report, selection, token} from './compare-data.mjs';
+import {matchTask, notice} from './compare-handoff.mjs';
+import {linked, repairCommand, pairArgs, savedFile, available, backend, compare, example, remember, remote, report, selection, token} from './compare-data.mjs';
 import {view, remoteRevision, ruleChoices, eligible, retryable} from './compare-view.mjs';
 
 export const compareEntry = available && {id:'compare',kind:'compare',headline:'Compare implementations',action:'Choose recipe'};
@@ -17,7 +18,7 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
   const batch = useRef();
   const {panel,index,runs,plan,result,choice,row,job,protectedRow} = state;
   const short = width < 30 || height < 14;
-  const {lines,keys,selected} = view(state,width);
+  const {lines,keys,selected} = view({...state,repairNotice:notice(state)},width);
   const space = Math.max(1,height-keys.length);
   const end = Math.max(0,lines.length-space);
   const start = Math.min(end,selected!=null ? Math.max(0,selected-space+1) : offset);
@@ -70,9 +71,19 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     if (!live()) return;
     if (passive) {
       assertCurrent();
-      if (state.pair && panel!=='path') await validate(live);
+      let task=state.task;
+      if (state.pair && panel!=='path') {
+        await validate(live);
+        const fresh = r.repairs?.find(item=>item.pair===state.pair.digest);
+        if (task && !fresh) throw Error('Check saved repair and reply.');
+        if (fresh && fresh.phase!==task?.phase) {
+          if (panel!=='saved') throw Error('Repair changed. Reopen the request.');
+          task=await repairCommand('status',fresh.pair);
+        }
+        if (state.proposal && task?.reply!==plan.reply) throw Error('Proposal changed. Reopen the request.');
+      }
       if (result.receipt && r.receipt!==result.receipt) throw Error('Receipt changed.');
-      return {...state,...current,choice:next,wait:null};
+      return {...state,...current,choice:next,task,wait:null};
     }
     if (choice && choice.run===r.run) assertCurrent();
     return {panel:page,choice:save(next),...current};
@@ -93,6 +104,13 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
   }
   function cardKey(input, step) {
     const rows = result.rows;
+    if (input==='u' && row) {
+      const tasks = result.repairs?.filter(task=>task.loss) || [];
+      if (!tasks.length) return;
+      const at = tasks.indexOf(matchTask(state));
+      const task = tasks[(at+1)%tasks.length];
+      return perform(live=>load(live,{...choice,focus:task.loss,pin:task.pin,rule:task.rule,candidate:task.candidate}));
+    }
     if (input==='r' && retryable(result)) return go({...state,panel:'retry'});
     if (!row) return;
     if (input==='i') return go({...state,panel:'info'});
@@ -132,13 +150,22 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     if (panel==='menu' || panel==='path') {
       if (state.wait) perform(menu);
     } else if (panel==='plan' || panel==='changes') perform(menu);
-    else if (['grade','retry','chat','revision','repair'].includes(panel)) perform(live=>load(live,choice));
+    else if (['grade','retry','chat','revision','repair','payload'].includes(panel)) perform(live=>load(live,choice));
     else if (choice) perform(live=>load(live,choice,panel,true));
     return () => { epoch.current++; };
   },[active,short,width,height]);
   useLayoutEffect(() => {
-    if (!active || short || state.wait || panel==='path' || !choice) return;
-    const timer = setTimeout(check,result.status==='running'?450:2200);
+    if (!active || short || state.wait || panel==='path') return;
+    if (panel==='menu' && runs.some(run=>run.repairs?.includes('working'))) {
+      const timer = setTimeout(()=>perform(async ()=>{
+        const current = await compare('list');
+        return {...state,runs:runs.map(run=>current.runs.find(value=>value.run===run.run)||run)};
+      },undefined,true),1100);
+      return () => clearTimeout(timer);
+    }
+    if (!choice) return;
+    const updating = state.task?.phase==='working' || result.repairs?.some(task=>task.phase==='working');
+    const timer = setTimeout(check,result.status==='running'?450:updating?900:2200);
     return () => clearTimeout(timer);
   },[state,active,short]);
 
@@ -158,19 +185,47 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
   }
   function repair() {
     perform(async live=>{
-      const pair = await compare(...pairArgs(choice));
+      const pair = await repairCommand('preview',...pairArgs(choice).slice(1));
+      if (!live()) return;
       assertCurrent();
       if (pair.receipt!==result.receipt || pair.source_sha256!==job.sha256) throw Error('Evidence changed.');
-      const saved = savedFile(pair);
-      const link = saved ? await linked(pair).catch(()=>null) : null;
-      return {...state,pair,panel:saved?'saved':'repair',link};
+      const stored = savedFile(pair);
+      const link = stored ? await linked(pair).catch(()=>null) : null;
+      return {...state,pair,stored,panel:stored?'saved':'repair',link,task:pair.task,
+        proposal:false,path:null,plan:null,opened:false};
     });
+  }
+  function askCodex() {
+    const {pair}=state;
+    if (!pair.offer || state.task) return;
+    perform(async live=>{
+      await validate(live);
+      if (!live()) return;
+      const started=await repairCommand('ask',...pairArgs(choice).slice(1),'--approve',pair.offer.digest);
+      if (started.pair!==pair.digest || !savedFile(pair)) throw Error('Check repair request.');
+      const task=await repairCommand('status',pair.digest);
+      return {...state,panel:'saved',task,stored:true,link:await linked(pair).catch(()=>null)};
+    },'Starting Codex…');
+  }
+  function inspectFix() {
+    perform(async live=>{
+      await validate(live);
+      const plan=await repairCommand('review',state.pair.digest);
+      if (plan.reply!==state.task.reply) throw Error('Returned file changed.');
+      return {...state,panel:'revision',proposal:true,plan,path:state.task.path};
+    },'Verifying proposal…');
+  }
+  function trace() {
+    if (panel==='trace') {
+      go({...state,panel:state.fromTrace.panel,fromTrace:null});
+      scroll(state.fromTrace.offset);
+    } else go({...state,panel:'trace',fromTrace:{panel,offset}});
   }
   async function validate(live) {
     const {pair} = state;
     const fresh = await compare(...pairArgs(choice));
     if (!live() || pair.digest!==fresh.digest || pair.path!==fresh.path || pair.project!==fresh.project ||
-        savedFile(pair)!==(panel!=='repair')) throw Error('Repair changed. Review it again.');
+        savedFile(pair)!==state.stored) throw Error('Repair changed. Review it again.');
     assertCurrent();
   }
   function confirmRepair() {
@@ -191,15 +246,18 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
         await compare(...pairArgs(choice),'--save',pair.digest);
         if (!savedFile(pair)) throw Error('Check repair file.');
         const link = await linked(pair).catch(()=>null);
-        return {...state,panel:'saved',link};
+        return {...state,panel:'saved',stored:true,link};
       }
-      const {run} = await compare('revise',result.run,path,'--pair',pair.digest,
+      const {run} = state.proposal
+        ? await repairCommand('run',pair.digest,'--approve',plan.digest)
+        : await compare('revise',result.run,path,'--pair',pair.digest,
         '--digest',plan.digest,'--key',token());
       return load(live,{run,focus:choice.focus,pin:choice.pin});
     },panel==='revision'?backend(plan)+' · Starting revision…':'Verifying repair…');
   }
   function enter() {
     if (panel==='path') return submitPath();
+    if (panel==='saved' && state.task?.phase==='ready') return inspectFix();
     if (['repair','revision','chat'].includes(panel)) return confirmRepair();
     if (panel==='menu') {
       if (index<2) return preview(example(index?'ci':'search'));
@@ -253,6 +311,8 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     if (key.escape) {
       if (panel==='path') onEditingChange(false);
       if (short || panel==='menu') return onClose();
+      if (panel==='trace') return trace();
+      if (panel==='payload') return go({...state,panel:state.stored?'saved':'repair'});
       if (panel==='changes') return go({...state,panel:'plan'});
       if (state.pair && panel!=='saved' && panel!=='repair') return repair();
       if (choice && panel!=='card') return perform(live=>load(live,choice));
@@ -261,6 +321,15 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     if (short || state.wait) return;
     const step = key.upArrow || input==='k' ? -1 : key.downArrow || input==='j' ? 1 : 0;
     if (key.eventType==='repeat' && !step) return;
+    if ((panel==='repair'||panel==='saved') && state.pair.offer && !state.task) {
+      if (input==='o') return go({...state,panel:'payload'});
+      if (input==='c' && !key.shift && !key.super && !key.hyper) {
+        const id = epoch.current;
+        queueMicrotask(()=>{if (events.count===1 && id===epoch.current) askCodex();});
+        return;
+      }
+    }
+    if (input==='a' && row && ['card','info','detail','trace'].includes(panel)) return trace();
     if (key.return && !key.shift && !key.super && !key.hyper) {
       const id = epoch.current;
       queueMicrotask(()=>{if (events.count===1 && id===epoch.current) enter();});

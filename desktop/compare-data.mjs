@@ -12,10 +12,18 @@ export const example = name => join(root, 'examples/compare', name, 'comparison.
 export const remote = data => data.backend === 'archil';
 export const backend = data => remote(data) ? 'Archil' : 'Local';
 
+const inspector = join(root,'runtime/comparison_review.py');
+const handoff = join(root,'runtime/comparison_repair.py');
+export const repairCommand = (...args) => invoke(handoff,args);
+
 export function compare(...args) {
+  return invoke(['show','list'].includes(args[0])?inspector:cli,args);
+}
+
+function invoke(file,args) {
   // The controller owns its worker deadlines. A synchronous verifier can outlive the pane.
   return new Promise((resolve, reject) => {
-    const child = execFile(process.env.SIDEWORK_PYTHON || 'python3', ['-IB', cli, ...args],
+    const child = execFile(process.env.SIDEWORK_PYTHON || 'python3', ['-IB', file, ...args],
       {maxBuffer:64 * 1024 * 1024, detached:true}, (error, stdout) => {
         let value;
         try { value = JSON.parse(stdout); } catch { /* Never display stderr or partial evidence. */ }

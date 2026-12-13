@@ -9,8 +9,16 @@ export function decision(result) {
   return policy;
 }
 
-function answer(item) {
-  return item.snippet || item.actual || 'No result';
+function answer(item,room) {
+  const text = item.snippet || item.actual || 'No result';
+  // A source-verified tail can carry the distinguishing dimension of a long title.
+  const split = text.lastIndexOf(' … ');
+  if (split>0 && stringWidth(text)>room) {
+    const suffix = text.slice(split+3);
+    if (stringWidth(suffix)+2<=room) return '… '+suffix;
+    if (/^\w+:\s*\d/.test(suffix)) return '… '+suffix;
+  }
+  return text;
 }
 
 function action(row,pin,ready) {
@@ -46,10 +54,14 @@ export function verdictCard(state,ui,{ready,switchRule,pairRegression}) {
     line(title,tone);
     line(summary,'muted');
     const short = revised && job.id?'Revised '+job.id.toUpperCase():name;
-    const separator = stringWidth(clean(short+' vs '+base.name))>width?' / ':' vs ';
-    const after = separator+cut(base.name,Math.floor(width/2));
+    const over = stringWidth(clean(short+' vs '+base.name))>width;
+    const baseline = over && base.name==='Current release'?'release':base.name;
+    const separator = stringWidth(clean(short+' vs '+baseline))>width?' / ':' vs ';
+    const after = separator+cut(baseline,Math.floor(width/2));
     line(cut(short,width-stringWidth(after))+after,'title');
-    line(revised?pair:counts,pairRegression?'warn':revised?'muted':undefined);
+    const compactPair = revised && !pairRegression && r.pair_rule===r.rule && base.name==='Current release' ?
+      'Pair passed · '+change+' vs release' : pair;
+    line(revised?compactPair:counts,pairRegression?'warn':revised?'muted':undefined);
     line(revised?parent:'',job.previous_lost?'warn':'muted');
 
     function block(role,item) {
@@ -66,7 +78,7 @@ export function verdictCard(state,ui,{ready,switchRule,pairRegression}) {
       line(prefix+first,'title');
       const room = width-8-stringWidth(item.id);
       line('      '+(second && room>0?cut(second,room)+'  ':'')+item.id,'muted');
-      line('      '+answer(item),item.ok?'active':'warn');
+      line('      '+answer(item,width-6),item.ok?'active':'warn');
     }
     block(left,row);
     block(right,pin);
@@ -93,7 +105,7 @@ export function verdictCard(state,ui,{ready,switchRule,pairRegression}) {
   const a = titles(row), b = titles(pin);
   for (let i=0;i<Math.max(a.length,b.length);i++) two(a[i]||'',b[i]||'','title');
   two('','');
-  two('Got   '+answer(row),pin?'Got   '+answer(pin):'w Find a passing case','title');
+  two('Got   '+answer(row,half-6),pin?'Got   '+answer(pin,half-6):'w Find a passing case','title');
   const before = item=>item?.before && item.before!==item.actual?'Was   '+item.before:'';
   two(before(row),before(pin),'muted');
   const why = item=>item?.detail || (item?.expected?'Expected '+item.expected:'');
@@ -102,9 +114,9 @@ export function verdictCard(state,ui,{ready,switchRule,pairRegression}) {
   line('─'.repeat(width),'muted');
   line('');
   line(repairNotice || prompt,'active');
-  line(ready?'Two examples to review. Nothing sent.':!pin?'Pin a passing case to keep it in view.':'','muted');
+  line(repairNotice?'':ready?'Two examples to review. Nothing sent.':!pin?'Pin a passing case to keep it in view.':'','muted');
   line('');
-  line(counts+(revised?'    '+parent:''),'muted');
+  line((base.name==='Current release'?'vs release  ':'vs baseline  ')+counts+(revised?'    '+parent:''),'muted');
   keys.push('Enter Inspect    n Loss    c Swap    i Rule    a History'+(switchRule?'    r Change rule':''));
 }
 
@@ -141,7 +153,10 @@ export function trace(result,{add,line,keys}) {
   line('');
   if (archil) {
     const staged = receipts.at(-1).cloud.staged_bytes;
+    const first = history[0]?.cloud?.staged_bytes;
     if (Number.isFinite(staged)) add(staged.toLocaleString('en-US')+' bytes staged');
+    if (parent && observed.has('producer-revision') && history.length>1 && staged>first)
+      add('+'+(staged-first).toLocaleString('en-US')+' B for revision','active');
     const initial = jobs.filter((j,i)=>observed.has('producer-'+i));
     if (initial.length) add('Ran '+names(initial));
     if (observed.has('verify')) add('Verified saved outputs');
@@ -167,6 +182,7 @@ export function trace(result,{add,line,keys}) {
   }
   if (archil) {
     line('');
+    add('Staging counts uploaded files and markers. It excludes downloads.','muted');
     line('Recorded jobs','title');
     for (const {phase,cloud:c} of history) {
       if (phase && c.verifier) add(phase+' · '+c.verifier,'muted');

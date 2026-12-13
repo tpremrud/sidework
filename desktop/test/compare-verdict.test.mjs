@@ -5,9 +5,9 @@ import {view} from '../compare-view.mjs';
 
 function fixture() {
   const base = {id:'base',name:'Current release',passed:5681,metrics:{}};
-  const job = {id:'a',name:'Keep brand',passed:5738,gained:170,lost:113,critical:36,
+  const job = {id:'a',name:'Keep brand',passed:5738,gained:227,lost:170,critical:36,
     previous_gained:89,previous_lost:39,metrics:{}};
-  const row = {id:'q1295',title:'beads without holes',ok:false,actual:'gray beads',snippet:'Hole: 5mm',
+  const row = {id:'q1295',title:'beads without holes',ok:false,actual:'gray beads',snippet:'PH PandaHall 100pcs … Hole: 5mm',
     before:'Beads without holes',outcome:'lost',expected:'Solid beads'};
   const protectedRow = {id:'q002',title:'sewing machines husqvarna viking',ok:true,
     actual:'Jade 20 Sewing Machine',outcome:'kept'};
@@ -35,7 +35,10 @@ for (const width of [30,91]) {
     for (const word of ['Current release','exact','5738/8956','FIX','q1295','Hole: 5mm',
       'KEEP','q002','Jade 20','x losses','a History',state.repairNotice]) assert.ok(screen.includes(word),screen);
     assert.ok(!screen.includes('r rule'));
-    if (width===91) assert.match(screen,/FIX.*KEEP/);
+    if (width===91) {
+      assert.match(screen,/FIX.*KEEP/);
+      assert.match(screen,/vs release.*227 gains.*170 losses/);
+    }
     assert.match(render({...state,panel:'info'},width),/No critical losses/);
     state.result.policy=null;
     state.protectedRow.ok=false;
@@ -62,6 +65,7 @@ test('Cumulative receipts describe each recorded operation once', () => {
     const text = render(state,width);
     assert.match(text,/7 jobs · 7 exited 0/);
     assert.match(text,/124 bytes staged/);
+    assert.match(text,/\+24 B for revision/);
     assert.equal(text.match(/base-boot/g)?.length,1);
     assert.match(text,/Reused Current release/);
     assert.match(text,/Regraded saved outputs/);

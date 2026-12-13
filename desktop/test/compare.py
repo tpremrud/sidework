@@ -28,18 +28,18 @@ def compare(folder, size):
         press(b"2", "CI file selection", "Local", "9 cases", "0 calls", "Enter run")
         assert not (profile / "comparisons/index.sqlite3").exists()
         press(b"\r", "Skip leak probes", "root", "standard")
-        press(b"p", "Pin · root")
-        press(b"n", "Lost · probe1", "Pin · root")
+        press(b"p", "KEEP", "root")
+        press(b"n", "FIX", "probe1", "KEEP", "root")
         press(b"\r", "Expected · Include", "Actual · Skip", "t Prepare repair")
         press(b"\t", "Reading list")
         press(b"\t", "probe1", "t Prepare repair")
-        press(b"\x1b", "Lost · probe1")
+        press(b"\x1b", "FIX", "probe1")
         press(b"r", "no-leaks", "0 candidate", "Enter grade")
-        press(b"\r", "no-leaks", "probe1", "Pin · root")
-        press(b"r", "standard", "Lost · probe1")
+        press(b"\r", "no-leaks", "probe1", "KEEP", "root")
+        press(b"r", "standard", "FIX", "probe1")
     with H["terminal"](ROOT, profile, *size) as fd:
         _, press = choose(fd, size)
-        press(b"\r", "Lost · probe1", "Pin · root")
+        press(b"\r", "FIX", "probe1", "KEEP", "root")
         press(b"t", "Prepare repair", "probe1", "root", "Enter save")
         press(b"\r", "Repair saved", "v Check revision")
         [repair] = (profile / "comparisons/repairs").glob("*.json")
@@ -51,16 +51,18 @@ def compare(folder, size):
         shutil.copyfile(ROOT / "examples/compare/ci/revised.py", revised)
         press(b"\x1b[200~"+os.fsencode(revised)+b"\x1b[201~", "change.py")
         press(b"\r", "Check revision", "swapped.py", "Enter run")
-        frame = press(b"\r", "Revised · Skip leak probes", "Parent +", "Pair passed", "probe1", "Pin · root")
+        frame = press(b"\r", "Revised", "Parent +", "Pair passed", "probe1", "KEEP", "root")
         assert "9/9" in frame, frame
         press(b"\r", "Parent · Skip", "Actual · Include", "Baseline")
         press(b"\x1b", "Pair passed")
-        press(b"i", "Pair · root", "Pair · probe1")
+        press(b"a", "Local run", "Checked 2 cases", "Reused")
+        press(b"a", "Pair passed", "KEEP")
+        press(b"i", "Full coverage", "Pair · root", "Pair · probe1")
         press(b"\x1b", "Pair passed")
         press(b"r", "no-leaks", "Enter grade")
         press(b"\r", "no-leaks", "probe1", "7/9")
-        press(b"x", "probe2", "Pin · root", "x losses")
-        press(b"x", "probe1", "Pin · root")
+        press(b"x", "probe2", "KEEP", "root", "x losses")
+        press(b"x", "probe1", "KEEP", "root")
         press(b"i", "Pair · probe1 · Pass → Fail", "Pair · root · Pass → Pass")
         press(b"\x1b", "7/9")
         press(b"\x1b", "recorded", "Enter verify run")
@@ -109,12 +111,12 @@ def own(folder, size):
             if size[0] == 34:
                 press(b"\x1b[F", "Plan SHA-256")
             assert not (profile / "comparisons/index.sqlite3").exists()
-            press(b"\r", "Gain · q001", "Keep brand")
-            press(b"c", "› Type then color" if size[0]==95 else "Type then color")
-            press(b"c", "› Keep brand" if size[0]==95 else "Keep brand")
-            press(b"j", "Kept · q002")
-            press(b"p", "Pin · q002")
-            press(b"n", "Lost · q006", "t Prepare repair")
+            press(b"\r", "VIEW", "q001", "Keep brand")
+            press(b"c", "Type then color")
+            press(b"c", "Keep brand")
+            press(b"j", "VIEW", "q002")
+            press(b"p", "KEEP", "q002")
+            press(b"n", "FIX", "q006", "t  Preview")
             press(b"t", "Prepare repair")
             press(b"\r", "g Review linked chat")
             press(b"g", "Open linked chat", "11111111")
@@ -123,7 +125,7 @@ def own(folder, size):
             assert not opened.exists()
             bind(session)
             press(b"\x1b", "Enter verify run")
-            press(b"\r", "Lost · q006", "Pin · q002")
+            press(b"\r", "FIX", "q006", "KEEP", "q002")
             press(b"t", "g Review linked chat")
             press(b"g", "Open linked chat")
             press(b"\r", "Chat opened")
@@ -136,7 +138,7 @@ def own(folder, size):
             see("Comparison unavailable")
             repair.write_bytes(raw)
             press(b"\x1b", "Enter verify run")
-            press(b"\r", "Lost · q006")
+            press(b"\r", "FIX", "q006")
             receipt = profile / "comparisons/objects" / json.loads(raw)["receipt"]
             body = receipt.read_bytes()
             receipt.write_bytes(body[:-1]+b"x")
@@ -144,7 +146,7 @@ def own(folder, size):
             assert "q006" not in frame and "Keep brand" not in frame
             receipt.write_bytes(body)
             press(b"r", "Enter verify run")
-            press(b"\r", "Lost · q006", "Pin · q002")
+            press(b"\r", "FIX", "q006", "KEEP", "q002")
 
 
 def simulated(folder, size):
@@ -193,7 +195,7 @@ elif action=='pair':
         path.write_bytes(body)
     data=dict(run=run,file='trial.py',project=str(path.parent),rule='first',receipt='first',
               source_sha256='x',path=str(path),digest=hashlib.sha256(body).hexdigest(),
-              loss=dict(id='urgent'),pin=dict(id='demo'),prompt='Test')
+              loss=dict(id='urgent',title='Urgent'),pin=dict(id='demo',title='Demo'),prompt='Test')
 else:
     if action=='regrade':
         Path('graded').touch()
@@ -202,6 +204,9 @@ else:
     data=dict(run=run)
 print(json.dumps(data))
 """)
+    shutil.copyfile(helper, app / "runtime/comparison_review.py")
+    (app / "runtime/comparison_repair.py").write_text(helper.read_text().replace(
+        "action,*args = sys.argv[1:]", "action, *args = 'pair', *sys.argv[2:]"))
     actions = app / "actions"
     with patch.dict(os.environ, SIDEWORK_COMPARISON_RELEASE="simulated"):
         with H["terminal"](app, folder / "sim", *size, with_resize=True) as (fd, resize):
@@ -220,38 +225,38 @@ print(json.dumps(data))
             assert not actions.exists()
             press(b"1", "Local", "Enter run")
             press(b"a", "Archil", "4 calls")
-            press(b"\r", "Archil", "Kept · demo")
+            press(b"\r", "Archil", "VIEW", "demo")
             press(b"r", "1 Archil verifier", "Enter grade")
-            press(b"\r", "Archil", "second", "Kept · demo")
-            press(b"r", "Archil", "first", "Kept · demo")
-            press(b"r", "Archil", "second", "Kept · demo")
-            press(b"r", "Archil", "first", "Kept · demo")
+            press(b"\r", "Archil", "second", "VIEW", "demo")
+            press(b"r", "Archil", "first", "VIEW", "demo")
+            press(b"r", "Archil", "second", "VIEW", "demo")
+            press(b"r", "Archil", "first", "VIEW", "demo")
             for mode in ("child", "single"):
                 press(b"i", "Saved grades")
                 marker = app / mode
                 marker.touch()
-                frame = press(b"\x1b", "Kept · demo")
-                assert "r rule" not in frame, frame
+                frame = press(b"\x1b", "VIEW", "demo")
+                assert ("r rule" if size[0]==34 else "r Change rule") not in frame, frame
                 os.write(fd,b"r")
                 time.sleep(.2)
                 info = press(b"i", "Saved grades")
                 if mode == "child":
                     assert "original run" in info, info
                 marker.unlink()
-                press(b"\x1b", "Kept · demo", "r rule")
+                press(b"\x1b", "VIEW", "demo", "r rule" if size[0]==34 else "r Change rule")
             press(b"i", "Saved grades")
             (app / "losses").touch()
             press(b"\x1b", "Parent +1 −4", "x losses")
-            press(b"p", "Pin · demo")
+            press(b"p", "KEEP", "demo")
             for case in ("urgent", "critical", "ordinary", "another", "urgent"):
-                press(b"x", "· "+case, "Pin · demo")
+                press(b"x", "FIX", case, "KEEP", "demo")
             press(b"\r", "Miss · urgent", "Parent pass → fail", "Baseline · base · Fail")
             press(b"t", "Enter save")
-            saved = press(b"\r", "Start a new comparison", "Repair saved")
+            saved = press(b"\r", "New comparison required", "Repair saved")
             assert "v Check revision" not in saved
             os.write(fd,b"v")
             time.sleep(.2)
-            press(b"\x1b", "Miss · urgent", "Pin · demo")
+            press(b"\x1b", "FIX", "urgent", "KEEP", "demo")
             start, grade = map(json.loads, actions.read_text().splitlines())
             assert start[0]=="run" and start[2:-1]==["--archil","--digest","1"*64,"--key"]
             assert len(start[-1])==32
