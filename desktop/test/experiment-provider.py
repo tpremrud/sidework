@@ -48,13 +48,18 @@ def exercise(width, height, home):
         assert not (files / "results").exists()
 
     @contextmanager
-    def offer(seconds=45):
+    def offer(seconds=45, *, lose_reply=False):
         preview = cli("preview", path)
         assert not preview["availability"]["ready"]
-        process = subprocess.Popen(
-            [sys.executable, "-IB", str(ROOT / "runtime/test_experiment_provider.py"),
-             path, "--digest", preview["digest"], "--wait-seconds", str(seconds)],
-            env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if lose_reply:
+            code = ("import sys;sys.path.insert(0,sys.argv[1]);"
+                    "from test_experiment_provider import crash_fixture;crash_fixture(*sys.argv[2:])")
+            args = ["-c", code, ROOT / "runtime", path, preview["digest"], "loss", home / "attempts"]
+        else:
+            args = [ROOT / "runtime/test_experiment_provider.py", path, "--digest", preview["digest"],
+                    "--wait-seconds", str(seconds)]
+        process = subprocess.Popen([sys.executable, "-IB", *args], env=env, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             for _ in range(20):
                 info = cli("preview", path)["availability"]
@@ -186,7 +191,28 @@ def exercise(width, height, home):
         key(b"\r", "Evidence ✗")
         assert cli("show", run) == checked
         assert len(cli("list")) == 1
-    print("PASS", width, "orphan, disarm, expiry, stale, consent, 2 intercepted replies, regrade, cold reopen, restore")
+
+    path.write_bytes(original)
+    with H["terminal"](ROOT, library, width, height) as fd:
+        see, key = H["controls"](fd, width, height)
+        enter()
+        with offer(lose_reply=True) as (process, failed):
+            key(b"\r", "Paste")
+            key(b"\x1b[200~" + str(path).encode() + b"\x1b[201~", ".yaml")
+            key(b"\r", "Enter Review")
+            key(b"\r", "y Simulate")
+            save("interrupted", key(b"y", "No retry", "u Check saved"))
+            assert process.communicate(timeout=4) == (b"", b"") and process.returncode == 71
+        save("loss", key(b"u", "0 of 2 graded", "Unconfirmed", "Not sent", "No retry", "r New preview"))
+        save("loss-pair", key(b"\r", "documents · Unconfirmed", "with-note · Not sent", "No retry"))
+        key(b"\x1b", "r New preview")
+        key(b"r", "Preview only", "r Refresh")
+        report = cli("show", failed)
+        assert report["model_calls"] == 0 and report["reserved_attempts"] == 1
+        assert report["unresolved_attempts"] == 1 and report["jobs"][1]["attempt"] == 0
+        assert (home / "attempts").read_text().splitlines() == report["manifest"]["hosted"]["requests"][:1]
+        assert len(cli("list")) == 2
+    print("PASS", width, "orphan, disarm, expiry, stale, consent, intercepted regrade, cold reopen, lost reply")
 
 
 for size in ((34, 18), (95, 28)):

@@ -426,3 +426,48 @@ test('a pending or partial hosted job exposes recovery and keeps charges separat
   run.backend = 'intercepted';
   assert.match(experimentResult(run).provenance, /Simulated/);
 });
+
+for (const width of [30, 91]) {
+  test('lost replies and untouched work stay distinct at ' + width, () => {
+    const run = fixture(1);
+    Object.assign(run, {status: 'incomplete', finished_at: stamp, backend: 'intercepted',
+      unresolved_attempts: 1, events: []});
+    run.manifest.hosted = {};
+    for (const attached of [false, true]) {
+      Object.assign(run.jobs[0], {state: 'failed', error: 'Call unconfirmed. No retry.',
+        record: attached ? {status: 'uncertain'} : undefined});
+      Object.assign(run.jobs[1], {state: 'failed', error: 'Not sent',
+        record: attached ? {status: 'unsent'} : undefined});
+      const grid = screen(run, width);
+      if (width === 30) {
+        assert.match(grid, /documents\s+Unconfirmed/);
+        assert.match(grid, /with-note\s+Not sent/);
+      } else assert.match(grid, /2024-06-12\s+Unconfirmed\s+Not sent/);
+      assert.match(grid, /No retry/);
+      assert.match(grid, /r New preview/);
+      assert.doesNotMatch(grid, /Done ·|Review before rerun/);
+      const pair = screen(run, width, {page: 'pair'});
+      assert.match(pair, /documents · Unconfirmed/);
+      assert.match(pair, /with-note · Not sent/);
+      assert.match(pair, /Call unconfirmed. No retry./);
+      if (width === 91) assert.match(grid, /! Unconfirmed\s+– Not sent/);
+    }
+  });
+
+  test('show the complete linked rule before any changed verdict at ' + width, () => {
+    const run = fixture(1);
+    run.grade = {scope: 'Issued total only. Ignore the EFT and check split.', rule: 'refund-issued-v1',
+      saved: true, original_rule: 'refund-numbers-v1', graded: 2, total: 2, passed: 2, original_passed: 1};
+    run.manifest.display = {labels: {eft: 'EFT', checks: 'Checks', issued: 'Issued'}, summary: 'issued'};
+    run.cases[0].units = 'USD millions';
+    run.jobs.forEach((job, i) => Object.assign(job, {state: 'complete', passed: true, original_passed: !!i,
+      reference: {eft: 1290, checks: 66, issued: 1356}, answer: {eft: 1290, checks: i ? 66 : 0, issued: 1356}}));
+    const saved = screen(run, width, {page: 'grade-review', grade: run.grade});
+    assert.match(saved, /View saved grade\?/);
+    assert.doesNotMatch(saved, /Change grading/);
+    const pair = screen(run, width, {page: 'pair'});
+    assert.match(pair, /check split\.[\s\S]*Was a miss/);
+    assert.match(pair, /with-note · Match/);
+    if (width === 30) assert.equal(pair.match(/Issued 1,356/g)?.length, 3);
+  });
+}

@@ -29,6 +29,7 @@ def exercise(width, height, home):
     def save(label, frame):
         if "EXPERIMENT_FRAMES" in os.environ:
             (Path(os.environ["EXPERIMENT_FRAMES"]) / f"{width}-{label}.txt").write_text(frame)
+        return frame
 
     def enter():
         see("› Snake")
@@ -109,7 +110,9 @@ def exercise(width, height, home):
         save("change-rule", key(b"g\x1b[13u", "Change grading rule?", "Enter Save grade", "0 model calls"))
         assert not list(job.glob("grade-*.json"))
         save("linked", key(b"\r", "2 of 2 graded · 2 matched", "o Original grade"))
-        save("linked-pair", key(b"\r", "Issued total only", "1,356"))
+        linked = save("linked-pair", key(b"\r", "Issued total only", "check split.", "1,356"))
+        if width == 34:
+            assert linked.count("Issued 1,356") == 3, linked
         key(b"\x1b", "o Original grade")
         key(b"o", "2 of 2 graded · 1 matched", "g Regrade")
         for name, raw in original.items():
@@ -121,7 +124,7 @@ def exercise(width, height, home):
         enter()
         key(b"j", "› " + job.name[:6])
         key(b"\r", "1 matched", "g Regrade")
-        key(b"g", "Enter View saved grade")
+        key(b"g", "View saved grade?", "Enter View saved grade")
         key(b"\r", "2 matched", "o Original grade")
         grade, = job.glob("grade-*.json")
         saved = grade.read_bytes()
@@ -133,7 +136,7 @@ def exercise(width, height, home):
         key(b"\x1b", "1 matched", "g Regrade")
         assert count() == 1
         assert len(list(job.glob("grade-*.json"))) == 1
-        key(b"g", "Enter View saved grade")
+        key(b"g", "View saved grade?", "Enter View saved grade")
         grade.write_bytes(saved + b" ")
         see("Evidence unavailable")
         grade.write_bytes(saved)

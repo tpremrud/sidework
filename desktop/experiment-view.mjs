@@ -227,16 +227,42 @@ function comparisonTable(add, display, pair, reference) {
   for (const row of rows) add(align(row), 'normal', true);
 }
 
+function amountRows(add, fields, values, width, role) {
+  let row = '';
+  for (const [key, title] of fields) {
+    const field = title + ' ' + shown(values[key]);
+    const joined = row ? row + '   ' + field : field;
+    if (row && stringWidth(joined) > width) {
+      add(row, role);
+      row = field;
+    } else row = joined;
+  }
+  if (row) add(row, role);
+}
+
+function jobState(job) {
+  if (job.state !== 'failed') return job.state;
+  if (job.error === 'Not sent' || job.record?.status === 'unsent') return 'not sent';
+  if (job.error === 'Call unconfirmed. No retry.' || job.record?.status === 'uncertain') return 'unconfirmed';
+  return 'failed';
+}
+
+function jobLabel(job) {
+  const state = jobState(job);
+  return label(state === 'failed' && job.record && job.record.status !== 'answered' ? job.record.status : state);
+}
+
 function compare(add, run, index, width) {
   const {display} = run.manifest;
   const pair = run.jobs.slice(index * 2, index * 2 + 2);
   const item = run.cases[index];
   const reference = pair.find(job => job.reference)?.reference;
   add(item.case_id + ' · ' + item.units, 'title');
+  if (run.grade) add(run.grade.scope, 'accent');
   if (reference) add('Reference · ' + display.labels[display.summary] + ' ' + shown(reference[display.summary]), 'accent');
   if (reference && width < 82) {
     const other = Object.entries(display.labels).filter(([key]) => key !== display.summary);
-    if (other.length) add(other.map(([key, title]) => title + ' ' + shown(reference[key])).join('   '), 'accent');
+    amountRows(add, other, reference, width, 'accent');
   }
   if (reference && width >= 82) {
     add('');
@@ -244,9 +270,9 @@ function compare(add, run, index, width) {
     add('');
   }
   for (const job of pair) {
-    const grade = job.passed === true ? 'Match' : job.passed === false ? 'Miss' : label(job.state);
+    const grade = job.passed === true ? 'Match' : job.passed === false ? 'Miss' : jobLabel(job);
     add(job.variant + ' · ' + grade, 'title');
-    if (job.error) add(job.error, 'warning');
+    if (job.error && job.error !== grade) add(job.error, 'warning');
     if (typeof job.original_passed === 'boolean' && job.original_passed !== job.passed) {
       add(job.original_passed ? 'Was a match' : 'Was a miss', 'accent');
     }
@@ -255,8 +281,7 @@ function compare(add, run, index, width) {
       if (width >= 82) add(job.correct_cells + ' correct cells' + (job.citation_issues?.length ? ' · ' + job.citation_issues.join(', ') : ''), 'quiet');
     }
     if (!job.answer || (reference && width >= 82)) continue;
-    const fields = Object.entries(display.labels);
-    add(fields.map(([key, title]) => title + ' ' + shown(job.answer[key])).join('   '));
+    amountRows(add, Object.entries(display.labels), job.answer, width);
   }
   const source = origin(run) + ' · ' + run.manifest.provenance;
   if (stringWidth(source) <= width) add(source, 'quiet');
@@ -264,24 +289,26 @@ function compare(add, run, index, width) {
     add(origin(run), 'quiet');
     add(run.manifest.provenance, 'quiet');
   }
-  add('Grading rule', 'title');
-  add(run.grade?.scope || display.scope, 'quiet');
+  if (!run.grade) {
+    add('Grading rule', 'title');
+    add(display.scope, 'quiet');
+  }
 }
 
 const markers = {
   queued: '😞', starting: '…', running: '🏃', saved: '🫡', recovering: '🔄', verifying: '◇',
-  failed: '❌', unknown: '?', complete: '✓', canceled: '×', interrupted: 'Ⅱ',
+  failed: '❌', unconfirmed: '!', 'not sent': '–', unknown: '?', complete: '✓', canceled: '×', interrupted: 'Ⅱ',
 };
 
 function band(add, run, names, width) {
   const cells = names.map((name, i) => {
     const row = run.jobs.filter((_, slot) => slot % 2 === i);
-    return armId(name, i, 14) + '  ' + row.map(job => markers[job.state] || '?').join('');
+    return armId(name, i, 14) + '  ' + row.map(job => markers[jobState(job)] || '?').join('');
   });
   add(cells.join('     '), 'accent', true);
   add('😞 Queued   🏃 Running   🫡 Saved   🔄 Recovering   ❌ Failed   ✓ Done', 'quiet', true);
-  const extra = ['starting', 'verifying', 'unknown', 'interrupted', 'canceled']
-    .filter(state => run.jobs.some(job => job.state === state))
+  const extra = ['starting', 'verifying', 'unknown', 'interrupted', 'canceled', 'unconfirmed', 'not sent']
+    .filter(state => run.jobs.some(job => jobState(job) === state))
     .map(state => markers[state] + ' ' + label(state));
   if (extra.length) add(extra.join('   '), 'quiet', true);
 }
@@ -378,7 +405,7 @@ function grid(add, run, index, width, available) {
     const marker = i === index ? '› ' : '  ';
     const id = run.cases[i].case_id;
     const state = job => job.state === 'complete' ? (job.passed ? 'Done · Match' : 'Done · Miss')
-      : label(job.record && job.record.status !== 'answered' ? job.record.status : job.state);
+      : jobLabel(job);
     if (narrow) {
       const rank = (i + 1) + '/' + run.cases.length;
       const labelWidth = width - rank.length - 1;
@@ -403,7 +430,9 @@ function grid(add, run, index, width, available) {
     add('');
     add(run.grade?.scope || display.scope, 'quiet');
   }
-  if (run.jobs.some(j => j.error && j.state === 'failed')) add('Inspect the failed job', 'warning', true);
+  if (run.finished_at && run.manifest.hosted && run.unresolved_attempts) {
+    add('Call unconfirmed. No retry.', 'warning');
+  } else if (run.jobs.some(j => j.error && j.state === 'failed')) add('Inspect the failed job', 'warning', true);
 }
 
 function runDetails(add, run) {
@@ -498,7 +527,7 @@ function attempts(add, run, index) {
   interruption(add, run);
   const pair = run.jobs.slice(index * 2, index * 2 + 2);
   for (const job of pair) {
-    add(job.variant + ' · ' + label(job.state), 'accent');
+    add(job.variant + ' · ' + jobLabel(job), 'accent');
     if (job.record) {
       const r = job.record;
       if (r.provider) {
@@ -689,7 +718,7 @@ export function experimentView({page, history, selected, checkingSelection, path
     hint('Enter Check again');
     if (rule) hint('o Original grade');
   } else if (page === 'grade-review') {
-    add('Change grading rule?', 'title');
+    add(grade.saved ? 'View saved grade?' : 'Change grading rule?', 'title');
     add('Run ' + short(run.id) + ' · ' + grade.graded + ' of ' + grade.total + ' graded');
     add(grade.original_rule, 'quiet');
     add('Original · ' + grade.original_passed + ' matched');
@@ -705,7 +734,7 @@ export function experimentView({page, history, selected, checkingSelection, path
     if (run.cases.length > 1) hint('↑↓ Select case');
     hint('Enter Inspect pair · d Details');
     if (run.grade) hint('o Original grade');
-    else if (run.finished_at) hint(run.graded ? 'g Regrade · r New preview' : 'r Review before rerun');
+    else if (run.finished_at) hint(run.graded ? 'g Regrade/view · r New preview' : 'r New preview');
     else if (!canResume(run)) hint('x Cancel queued');
     else if (run.status === 'publishing') hint('u Save receipt');
     else if (run.manifest.hosted) hint('u Check saved · No retry');
