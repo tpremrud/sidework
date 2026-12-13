@@ -221,3 +221,40 @@ def execute(code: bytes, inputs: bytes) -> bytes:
     output = _run("candidate.py", code, {"cases.json": inputs})
     _check_output(output, ids)
     return output
+
+
+def _safe_fields(value):
+    if isinstance(value, str):
+        return len(value) <= 1024 and value.isprintable()
+    if isinstance(value, dict):
+        return all(_text(k) and _safe_fields(v) for k, v in value.items())
+    if isinstance(value, list):
+        return all(_safe_fields(v) for v in value)
+    return True
+
+
+def grade(code: bytes, inputs: bytes, labels: bytes, output: bytes, rule: str) -> dict:
+    """Check a saved output independently, including for a filtered case set."""
+    _require(_matches(_SLUG, rule), "Invalid rule")
+    ids = _ids(inputs)
+    _require(ids.issubset(_object(labels, _DATA)), "Missing reference")
+    _check_output(output, ids)
+    files = {"cases.json": inputs, "labels.json": labels, "output.json": output}
+    result = _object(_run("grade.py", code, files, rule), _OUTPUT)
+    _require(set(result) == {"metrics", "rows"}, "Invalid grade")
+    metrics = result["metrics"]
+    _require(isinstance(metrics, dict) and metrics and all(
+        _text(k) and type(v) in (int, float) and abs(v) <= sys.float_info.max
+        for k, v in metrics.items()), "Invalid metrics")
+    rows = result["rows"]
+    _require(isinstance(rows, list) and len(rows) == len(ids), "Wrong number of grades")
+    for row in rows:
+        _require(isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"] in ids
+                 and type(row.get("ok")) is bool and all(isinstance(row.get(k), str)
+                 for k in ("expected", "actual", "detail")), "Invalid or duplicate grade row")
+        try:
+            _require(_safe_fields(row), "Unsafe grade text")
+        except RecursionError:
+            raise ValueError("Grade nested too deeply") from None
+        ids.remove(row["id"])
+    return result

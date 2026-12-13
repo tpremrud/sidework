@@ -106,3 +106,47 @@ print('{"a":1,"b":2}')
             runner.execute(b"import time; time.sleep(10)", self.inputs)
         with patch.object(runner, "_OUTPUT", 500), self.assertRaisesRegex(RuntimeError, "too large"):
             runner.execute(b"print('x'*100000)", self.inputs)
+
+    def test_independent_grader_with_full_labels(self):
+        code = b"""
+import json, sys
+assert sys.argv == ['grade.py', 'cases.json', 'labels.json', 'output.json', 'strict']
+cases, labels, output = [json.load(open(path)) for path in sys.argv[1:4]]
+assert labels['unused'] == 42
+rows = []
+for case in cases['cases']:
+    key = case['id']
+    rows.append(dict(id=key, expected=str(labels[key]), actual=str(output[key]),
+                     ok=labels[key] == output[key], detail='checked', severity=1))
+print(json.dumps(dict(rows=rows, metrics={'Exact': sum(r['ok'] for r in rows), 'nDCG@10': 0.6})))
+"""
+        result = runner.grade(code, self.inputs, self.labels, self.output, "strict")
+        self.assertEqual(result["metrics"], {"Exact": 1, "nDCG@10": 0.6})
+        self.assertEqual(result["rows"][1], dict(id="b", ok=False, expected="3",
+                                                actual="2", detail="checked", severity=1))
+
+    def test_grade_rechecks_saved_data_before_running(self):
+        for labels, output, rule in [(b'{"a":1}', self.output, "strict"),
+                                     (self.labels, b'{"a":1,"a":2,"b":2}', "strict"),
+                                     (self.labels, b'{"a":1,"c":2}', "strict"),
+                                     (self.labels, self.output, "a; exit")]:
+            with self.assertRaises(ValueError):
+                runner.grade(b"raise AssertionError", self.inputs, labels, output, rule)
+
+    def test_reject_unusable_grades(self):
+        a = dict(id="a", ok=True, expected="é", actual="é", detail="same")
+        b = dict(a, id="b")
+        good = dict(metrics={"Score": 1}, rows=[a, b])
+        for result in [dict(good, metrics=m) for m in [
+                {}, {"OK": True}, {"Sum": float("inf")}, {"Score": "1"}, {"\n": 3}]] + [
+                dict(good, rows=rows) for rows in [
+                    [a], [a, a], [a, dict(b, id="c")], [a, dict(b, ok=1)],
+                    [a, {"id": "b", "ok": False}], [a, dict(b, expected=2)],
+                    [a, dict(b, detail="x" * 2048)], [a, dict(b, extra=["\x1b[2J"])]]]:
+            code = f"print({json.dumps(result)!r})".encode()
+            with self.subTest(result=result), self.assertRaises(ValueError):
+                runner.grade(code, self.inputs, self.labels, self.output, "exact")
+
+
+if __name__ == "__main__":
+    unittest.main()
