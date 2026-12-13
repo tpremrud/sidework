@@ -48,9 +48,9 @@ function evidence() {
   return JSON.parse(bytes);
 }
 
-export async function score(command, args, signal) {
+export async function score(command, args, signal, source = packet, trusted = packetHash) {
   const {stdout} = await run(python,
-    ['-IB', scorer, command, packet, '--sha256', packetHash, ...args],
+    ['-IB', scorer, command, source, '--sha256', trusted, ...args],
     {signal, timeout:5000, killSignal:'SIGKILL', maxBuffer:65536, env:workerEnv});
   const result = JSON.parse(stdout);
   const field = command === 'handoff' ? 'assignment_sha256' : 'output_sha256';

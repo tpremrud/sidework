@@ -206,7 +206,7 @@ function Recording({width, height, active, detail, setDetail, canHandleInput, de
 export function projectsHelp({width,detail,panel}) {
   if (panel === 'setup') return '';
   if (panel === 'experiment') return experimentHelp({width});
-  if (panel === 'search-review') return 'Esc back · $0 · No uploads';
+  if (panel === 'search-review') return 'Esc back · $0 · 0 model calls';
   if(panel==='add-app')return 'Esc back';
   if(panel==='manual-chat')return 'Enter link · Esc cancel';
   if(panel==='chats')return 'Esc cancel';
@@ -1053,6 +1053,7 @@ export function Projects(props) {
       if (current.kind === 'missing') feedback.push('↑↓ select another project');
       else if (appPending) feedback.push('Enter View progress');
       else feedback.push((card?.action.key ?? 'Enter') + ' ' + action);
+      if (current.kind === 'search-review' && height >= 8) feedback.push('Local · $0 · No uploads');
       if (canLink && height < 8) feedback.push('l run history · a add app');
       else {
         if (canLink) feedback.push('l run history');
