@@ -25,14 +25,15 @@ const token = () => randomUUID().replaceAll('-', '');
 function useEvidenceReader(active, page, selected, rule) {
   const reader = useRef(null);
   useLayoutEffect(() => () => reader.current?.abort(), [active, page, selected, rule]);
-  return useCallback(async (id, {previewGrade = false, savedRule = rule} = {}) => {
+  return useCallback(async (id, {previewGrade = false, previewRule, savedRule = rule} = {}) => {
     reader.current?.abort();
     const request = new AbortController();
     reader.current = request;
     try {
       const signal = AbortSignal.any([request.signal, AbortSignal.timeout(2500)]);
       const args = id ? ['experiment', previewGrade ? 'preview-regrade' : 'show', id] : ['experiment', 'list'];
-      if (id && savedRule && !previewGrade) args.push('--grade', savedRule);
+      if (previewGrade && previewRule) args.push('--rule', previewRule);
+      if (id && !previewGrade) args.push(...(savedRule ? ['--grade', savedRule] : ['--explain']));
       const data = await pythonJob('runtime/sidework.py', args, '', signal);
       signal.throwIfAborted();
       if (id && (previewGrade ? data.run : data.id) !== id) throw new Error('Unexpected run');
@@ -94,6 +95,8 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     : run?.status === 'damaged' || stalePrompt ? 'grid' : requestedPage;
 
   const readEvidence = useEvidenceReader(active, page, selected, rule);
+  const dailyRule = run?.daily?.rule;
+  const previewRule = grade?.rule === dailyRule ? dailyRule : undefined;
 
   function ignoreRestOfBatch() {
     leaving.current = true;
@@ -211,7 +214,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     let timer;
     async function refresh() {
       try {
-        const next = await command('show', visibleRun);
+        const next = await command('show', visibleRun, '--explain');
         if (stopped) return;
         setRun(prev => prev?.id === visibleRun && (next.cursor >= prev.cursor || next.status === 'damaged') ? next : prev);
         setNotice('');
@@ -254,7 +257,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     async function verify() {
       try {
         if (page === 'grade-review') {
-          const latest = await readEvidence(watched.id, {previewGrade: true});
+          const latest = await readEvidence(watched.id, {previewGrade: true, previewRule});
           if (stopped) return;
           if (latest.digest !== grade.digest || latest.saved !== grade.saved) return withhold();
           timer = setTimeout(verify, 1500);
@@ -275,7 +278,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     if (checkingSelection) verify();
     else timer = setTimeout(verify, 1500);
     return () => { stopped = true; clearTimeout(timer); };
-  }, [active, busy, rechecking, watched, page, grade, readingHistory, checkingSelection, readEvidence]);
+  }, [active, busy, rechecking, watched, page, grade, previewRule, readingHistory, checkingSelection, readEvidence]);
 
   async function perform(message, task, success, onError, {canLeave = true} = {}) {
     if (pending.current) return;
@@ -356,7 +359,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
       const approval = plan.inference ? ['--approve-openai', plan.availability.approval]
         : plan.spec.compute.backend === 'archil-exec' ? ['--approve-live', plan.availability.approval] : [];
       const request = await command('confirm', plan.reads[0], '--digest', plan.digest, '--key', plan.key, ...approval);
-      return command('show', request.id);
+      return command('show', request.id, '--explain');
     }, record => {
       if (record.finished_at && !activeNow.current) onBadge(true);
       open(record);
@@ -399,7 +402,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     perform('Saving returned answers…', async () => {
       const request = await command('import', plan.reads[0], handoff.file,
         '--digest', handoff.digest, '--key', handoff.key);
-      return command('show', request.id);
+      return command('show', request.id, '--explain');
     }, record => {
       if (record.finished_at && !activeNow.current) onBadge(true);
       open(record);
@@ -415,11 +418,14 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     }, {canLeave: false});
   }
 
-  function reviewGrade() {
-    perform('Checking original outputs…', () => readEvidence(run.id, {previewGrade: true}), result => {
+  function reviewGrade(target) {
+    ignoreRestOfBatch();
+    perform('Checking original outputs…', () => readEvidence(run.id, {previewGrade: true, previewRule: target}), result => {
       setGrade(result);
       go('grade-review');
     }, reason => {
+      // A failed rule change must not leave Enter pointing at the previous preview.
+      setPage('grid');
       setNotice(reason);
       if (!reason.includes('linked grade')) setRechecking(true);
     });
@@ -427,7 +433,7 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
 
   function changeGrade() {
     const action = grade.saved ? () => readEvidence(run.id, {savedRule: grade.rule})
-      : () => command('regrade', run.id, '--digest', grade.digest);
+      : () => command('regrade', run.id, '--digest', grade.digest, ...(previewRule ? ['--rule', previewRule] : []));
     perform('Checking saved work…', action, result => {
       setRule(result.grade.rule);
       setRun(result);
@@ -546,7 +552,15 @@ export function Experiment({active, width, height, onClose, onEditingChange, onB
     }
     if (page === 'export' && key.return) return exportTask();
     if (page === 'import' && key.return) return acceptAnswers();
-    if (page === 'grade-review' && key.return) return changeGrade();
+    if (page === 'grade-review') {
+      if (key.return) return changeGrade();
+      if (dailyRule && (key.leftArrow || key.rightArrow)) {
+        ignoreRestOfBatch();
+        if (key.rightArrow && !previewRule) return reviewGrade(dailyRule);
+        if (key.leftArrow && previewRule) return reviewGrade();
+        return;
+      }
+    }
     if (page === 'stale') {
       if (input === 'r') {
         ignoreRestOfBatch();

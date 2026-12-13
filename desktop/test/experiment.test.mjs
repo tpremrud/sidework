@@ -478,3 +478,30 @@ for (const width of [30, 91]) {
     if (width === 30) assert.equal(pair.match(/Issued 1,356/g)?.length, 3);
   });
 }
+
+for (const width of [30, 91]) {
+  test('a strict spelling miss keeps the real outcome and one provider name at ' + width, () => {
+    const run = fixture(1);
+    Object.assign(run, {status: 'complete', backend: 'openai-responses', finished_at: stamp, graded: 2, passed: 1});
+    run.manifest.provenance = 'OpenAI · Luna High';
+    run.manifest.spec.grader = 'refund-citations-v1';
+    run.daily = {rule: 'refund-daily-case-v2', spelling_only: [1]};
+    run.jobs.forEach((job, slot) => Object.assign(job, {slot, state: 'complete', passed: !slot, numbers_ok: true,
+      evidence_ok: !slot, correct_cells: slot ? 0 : 6, citation_issues: slot ? ['Wrong period'] : [],
+      answer: {count: 4}, reference: {count: 4}}));
+    const pair = screen(run, width, {page: 'pair'});
+    assert.match(pair, /with-note · Miss/);
+    assert.match(pair, /Today vs today/);
+    assert.match(pair, /Live · OpenAI · Luna High/);
+    assert.doesNotMatch(pair, /Wrong period|OpenAI · OpenAI/);
+    run.daily.spelling_only = [];
+    const other = screen(run, width, {page: 'pair'});
+    assert.doesNotMatch(other, /Today vs today/);
+    if (width === 91) assert.match(other, /Wrong period/);
+    const review = {page: 'grade-review', grade: {graded: 2, total: 2, passed: 2, original_passed: 1,
+      original_rule: 'refund-citations-v1', rule: 'refund-numbers-v1', scope: 'All three amounts. Ignore citations.'}};
+    assert.match(screen(run, width, review), /→ Daily cells/);
+    delete run.daily;
+    assert.doesNotMatch(screen(run, width, review), /→ Daily cells/);
+  });
+}

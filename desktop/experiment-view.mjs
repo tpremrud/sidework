@@ -252,6 +252,15 @@ function jobLabel(job) {
   return label(state === 'failed' && job.record && job.record.status !== 'answered' ? job.record.status : state);
 }
 
+function provenance(run) {
+  const source = run.manifest.provenance;
+  if (!run.grade && run.backend === 'openai-responses' && source.startsWith('OpenAI · ')) return 'Live · ' + source;
+  return origin(run) + ' · ' + source;
+}
+
+const spellingOnly = (run, job) => run.daily?.spelling_only.includes(job.slot);
+const spellingReason = 'Strict · Today vs today';
+
 function compare(add, run, index, width) {
   const {display} = run.manifest;
   const pair = run.jobs.slice(index * 2, index * 2 + 2);
@@ -271,19 +280,30 @@ function compare(add, run, index, width) {
   }
   for (const job of pair) {
     const grade = job.passed === true ? 'Match' : job.passed === false ? 'Miss' : jobLabel(job);
-    add(job.variant + ' · ' + grade, 'title');
-    if (job.error && job.error !== grade) add(job.error, 'warning');
-    if (typeof job.original_passed === 'boolean' && job.original_passed !== job.passed) {
-      add(job.original_passed ? 'Was a match' : 'Was a miss', 'accent');
+    const changed = typeof job.original_passed === 'boolean' && job.original_passed !== job.passed;
+    const previous = job.original_passed ? 'Was a match' : 'Was a miss';
+    const title = job.variant + ' · ' + grade;
+    const combined = title + ' · ' + previous;
+    if (changed && stringWidth(combined) <= width) add(combined, 'title');
+    else {
+      add(title, 'title');
+      if (changed) add(previous, 'accent');
     }
-    if (!run.grade && typeof job.numbers_ok === 'boolean') {
+    if (job.error && job.error !== grade) add(job.error, 'warning');
+    if (spellingOnly(run, job)) {
+      add('Numbers ✓ · ' + job.correct_cells + '/6 accepted');
+      add(spellingReason, 'warning');
+    } else if (run.grade?.rule === 'refund-daily-case-v2' && typeof job.numbers_ok === 'boolean') {
+      add('Numbers ' + (job.numbers_ok ? '✓' : '✗') + ' · ' + job.correct_cells + '/6 cells');
+      if (job.citation_issues.length) add(job.citation_issues.join(', '), 'warning');
+    } else if (!run.grade && typeof job.numbers_ok === 'boolean') {
       add('Numbers ' + (job.numbers_ok ? '✓' : '✗') + ' · Evidence ' + (job.evidence_ok ? '✓' : '✗'));
       if (width >= 82) add(job.correct_cells + ' correct cells' + (job.citation_issues?.length ? ' · ' + job.citation_issues.join(', ') : ''), 'quiet');
     }
     if (!job.answer || (reference && width >= 82)) continue;
     amountRows(add, Object.entries(display.labels), job.answer, width);
   }
-  const source = origin(run) + ' · ' + run.manifest.provenance;
+  const source = provenance(run);
   if (stringWidth(source) <= width) add(source, 'quiet');
   else {
     add(origin(run), 'quiet');
@@ -419,6 +439,7 @@ function grid(add, run, index, width, available) {
       add(cell(title, idWidth) + cell(state(pair[0]), col) + state(pair[1]), i === index ? 'selected' : 'normal', true);
     }
   }
+  if (run.jobs.slice(index * 2, index * 2 + 2).some(job => spellingOnly(run, job))) add(spellingReason, 'warning');
   if (savedPause(run)) {
     add(width < 29 ? 'Paused before grading' : 'Saved · Paused before grading', 'warning');
     add('Paid check · $' + run.manifest.cost_usd + ' run limit', 'warning');
@@ -439,7 +460,7 @@ function grid(add, run, index, width, available) {
 
 function runDetails(add, run) {
   add(run.name, 'title', true);
-  add(origin(run) + ' · ' + run.manifest.provenance, 'accent');
+  add(provenance(run), 'accent');
   interruption(add, run);
   if (run.grade) {
     add('Linked grade · ' + run.grade.rule, 'title');
@@ -517,9 +538,12 @@ function evidence(add, run, index) {
   }
   for (const job of pair) {
     if (!job.citations) continue;
-    add(job.variant + ' · ' + job.correct_cells + ' correct cells', 'title');
+    const ignored = run.grade?.rule === 'refund-numbers-v1';
+    const accepted = job.correct_cells + (spellingOnly(run, job) ? ' accepted' : ' correct cells');
+    add(job.variant + ' · ' + (ignored ? 'Unscored citations' : accepted), 'title');
     for (const citation of job.citations) add(citation);
-    if (job.citation_issues.length) add(job.citation_issues.join(', '), 'warning');
+    if (spellingOnly(run, job)) add(spellingReason, 'warning');
+    else if (!ignored && job.citation_issues.length) add(job.citation_issues.join(', '), 'warning');
   }
   add(run.manifest.display.question);
 }
@@ -737,6 +761,7 @@ export function experimentView({page, history, selected, checkingSelection, path
     if (grade.graded < grade.total) add('Incomplete · Missing work stays ungraded.', 'warning');
     add('Keep the original grade.');
     add('Local · $0 · 0 model calls', 'accent');
+    if (run.daily) hint(grade.rule === run.daily.rule ? '← Numbers only' : '→ Daily cells · Today vs today');
     hint(grade.saved ? 'Enter View saved grade' : 'Enter Save grade · Esc Back');
   } else if (page === 'grid') {
     grid(add, run, index, width, height);
