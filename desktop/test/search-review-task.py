@@ -1,4 +1,5 @@
 """Read the actual portable task and independently exercise sample and returned answers."""
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -15,7 +16,7 @@ FIXTURES = helpers["PACKET"].parent
 
 def task(app, library, size):
     width, height = size
-    folder = library / "search-review/agent"
+    folder = library / "search-review/agent-v2"
     assignment = folder / "assignment.json"
     instructions = folder / "TASK.md"
     reply = folder / "reply.json"
@@ -30,7 +31,7 @@ def task(app, library, size):
         save(width, "task-preview", preview)
         sent = press(b"\r", "TASK.md", "reply.json", "search-review/agent", "g Check", "e Example")
         save(width, "task", sent)
-        assert assignment.read_bytes() == (ROOT / FIXTURES / "assignment.json").read_bytes()
+        assert assignment.read_bytes() == (ROOT / FIXTURES / "assignment-v2.json").read_bytes()
         assert not reply.exists(), "No launch, invented answer or reply overwrite"
         raw = instructions.read_text()
         assert instructions.stat().st_mode & 0o077 == 0 and len(raw.encode()) < 4096
@@ -39,14 +40,16 @@ def task(app, library, size):
             assert case["id"] in raw and case["query"] in raw
             for product in case["products"]:
                 assert product["product_id"] in raw and product["title"] in raw
-        assert data["assignment_sha256"] in raw and "reply.json" in raw
+        binding = sha256(assignment.read_bytes()).hexdigest()
+        assert binding in raw and data["assignment_sha256"] not in raw and "reply.json" in raw
+        assert data["schema"] == "sidework.search-review.assignment.v2"
         assert not any(word in raw for word in ("in_filter", '"correct"', '"label"', '"pin"', str(library), "PRIVATE_"))
         press(b"g", "No reply.json", "0 of 2")
         example = press(b"e", "Example reply", "2 of 2 exact", "LED strips", "machine", "blind")
         save(width, "example", example)
         assert not reply.exists()
         press(b"\x1b", "TASK.md", "g Check")
-        reply.write_bytes((ROOT / FIXTURES / "reply.json").read_bytes())
+        reply.write_bytes((ROOT / FIXTURES / "reply-v2.json").read_bytes())
         answer = press(b"g", "Imported reply", "2 of 2 exact", "LED strips", "machine", "blind")
         assert "Example reply" not in answer
         save(width, "imported", answer)
@@ -72,9 +75,9 @@ def task(app, library, size):
 
 
 def feedback(app, library, size):
-    folder = library / "search-review/agent"
+    folder = library / "search-review/agent-v2"
     reply = folder / "reply.json"
-    source = json.loads((ROOT / FIXTURES / "reply.json").read_bytes())
+    source = json.loads((ROOT / FIXTURES / "reply-v2.json").read_bytes())
     with terminal(app, library, *size) as fd:
         see, press = controls(fd, *size)
         helpers["choose_review"](see, press)
@@ -114,7 +117,7 @@ def feedback(app, library, size):
         press(b"g", "Invalid reply")
         reply.unlink()
         see("Reply changed")
-        reply.symlink_to(app / FIXTURES / "reply.json")
+        reply.symlink_to(app / FIXTURES / "reply-v2.json")
         press(b"g", "Invalid reply")
         reply.unlink()
         press(b"g", "0 of 2")
@@ -136,10 +139,96 @@ def feedback(app, library, size):
     print("PASS", size, "· partial membership, feedback invalidation, damaged guide during example and recovery")
 
 
+
+def versions(app, library, size):
+    folder = library / "search-review/agent-v2"
+    assignment = folder / "assignment.json"
+    guide = folder / "TASK.md"
+    reply = folder / "reply.json"
+    with terminal(app, library, *size) as fd:
+        see, press = controls(fd, *size)
+        helpers["choose_review"](see, press)
+        press(b"\r", "t Agent task")
+        press(b"t", "Enter save")
+        press(b"\r", "g Check", "agent-v2/")
+        good = assignment.read_bytes()
+        task_data = json.loads(good)
+        template = json.loads((ROOT / FIXTURES / "reply-v2.json").read_bytes())
+        assert sha256(good).hexdigest() == template["assignment_sha256"]
+        # Read the options as the recipient sees them. Either constant position must miss one case.
+        text = guide.read_text()
+        for slot in (0, 1):
+            picks = {}
+            for case in task_data["cases"]:
+                options = sorted((p["product_id"] for p in case["products"]), key=text.index)
+                assert options == [p["product_id"] for p in case["products"]]
+                picks[case["id"]] = options[slot]
+            reply.write_text(json.dumps({**template, "choices": picks}))
+            press(b"g", "Imported reply", "1 of 2 exact")
+            press(b"\x1b", "g Check")
+        reply.write_bytes((ROOT / FIXTURES / "reply.json").read_bytes())
+        press(b"g", "Invalid reply")
+        reply.write_text(json.dumps(template))
+        see("Reply changed")
+        press(b"g", "2 of 2 exact")
+        # Even a newly computed digest cannot make an altered assignment authoritative.
+        task_data["cases"][0]["products"].reverse()
+        altered = json.dumps(task_data, sort_keys=True, separators=(",", ":")).encode() + b"\n"
+        assignment.write_bytes(altered)
+        reply.write_text(json.dumps({**template, "assignment_sha256": sha256(altered).hexdigest()}))
+        refused = see("Task files unavailable")
+        assert "2 of 2 exact" not in refused and assignment.read_bytes() == altered
+        assignment.write_bytes(good)
+        press(b"\r", "g Check")
+        press(b"g", "Invalid reply")
+        assignment.write_bytes(good.rstrip())
+        see("Task files unavailable")
+        assignment.write_bytes(good)
+        reply.write_text(json.dumps(template))
+        press(b"\r", "g Check")
+
+    # Reconstruct the exact prior files a v1 profile would have. V2 must not rewrite any of them.
+    prior = library / "search-review/agent"
+    prior.mkdir()
+    old = (ROOT / FIXTURES / "assignment.json").read_bytes()
+    old_body = json.loads(old)["assignment_sha256"]
+    old_guide = text.replace(template["assignment_sha256"], old_body).replace("reply.v2", "reply.v1").splitlines()
+    options = [i for i, line in enumerate(old_guide) if line.startswith("- ")]
+    a, b = options[-2:]
+    old_guide[a], old_guide[b] = old_guide[b], old_guide[a]
+    previous = ("\n".join(old_guide) + "\n").encode()
+    assert sha256(previous).hexdigest() == "5d0e99f298d8c77d991e5ba4be7dd234ce766d6d27f46cf2cea8130e2f03665a"
+    previous_reply = (ROOT / FIXTURES / "reply.json").read_bytes()
+    expected = {"assignment.json":old, "TASK.md":previous, "reply.json":previous_reply}
+    for name, content in expected.items():
+        (prior / name).write_bytes(content)
+    with terminal(app, library, *size) as fd:
+        see, press = controls(fd, *size)
+        helpers["choose_review"](see, press)
+        press(b"\r", "t Agent task")
+        press(b"t", "1 Prior task", "agent-v2/")
+        press(b"1", "2 Current task", "agent/", "v1")
+        press(b"g", "2 of 2 exact")
+        press(b"\x1b", "2 Current task")
+        (prior / "reply.json").write_text(json.dumps(template))
+        press(b"g", "Invalid reply")
+        (prior / "reply.json").write_bytes(previous_reply)
+        press(b"2", "agent-v2/", "v2")
+        press(b"g", "2 of 2 exact")
+        press(b"\x1b", "1 Prior task")
+        (prior / "assignment.json").write_bytes(old + b" ")
+        press(b"1", "Task files unavailable", "2 Current task")
+        assert (prior / "assignment.json").read_bytes() == old + b" "
+        (prior / "assignment.json").write_bytes(old)
+        press(b"\r", "agent/", "v1")
+        assert {p.name:p.read_bytes() for p in prior.iterdir()} == expected
+    print("PASS", size, "· both fixed positions, exact v2 bytes, reordered products, old task and cross-version refusal")
+
+
 def stage(app):
     helpers["stage"](app)
     helpers["install_evidence"](app)
-    for file in ("assignment.json", "reply.json", "grade.json"):
+    for file in ("assignment.json", "reply.json", "assignment-v2.json", "reply-v2.json"):
         shutil.copyfile(ROOT / FIXTURES / file, app / FIXTURES / file)
 
 
@@ -151,5 +240,6 @@ if __name__ == "__main__":
             app = Path(tmp) / "app"
             stage(app)
             for size in helpers["SIZES"]:
+                versions(app, app / f"versions-{size[0]}", size)
                 feedback(app, app / f"feedback-{size[0]}", size)
                 task(app, app / f"task-{size[0]}", size)

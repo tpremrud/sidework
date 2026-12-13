@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
 import {checkReview, lossId} from './search-review-data.mjs';
-import {answerVersion, gradeAnswer, prepareTask, taskFiles} from './search-review-files.mjs';
+import {answerVersion, gradeAnswer, prepareTask, previousTask, taskFiles} from './search-review-files.mjs';
 import {wrapParagraph} from './text.mjs';
 
 const h = React.createElement;
@@ -26,6 +26,8 @@ function outcome(add, answer) {
 }
 
 export function AgentTask({review, width, height, canHandleInput, deferInput, onClose}) {
+  const [version, setVersion] = useState(2);
+  const [prior] = useState(previousTask);
   const [files, setFiles] = useState(null);
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState('');
@@ -45,7 +47,7 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
-    prepareTask(review, controller.signal).then(task => {
+    prepareTask(review, version, controller.signal).then(task => {
       if (controller.signal.aborted) return;
       setSaved(taskFiles(task));
       setFiles(task);
@@ -53,7 +55,7 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
       setBusy(false);
     }).catch(() => { if (!controller.signal.aborted) unavailable(); });
     return () => controller.abort();
-  }, [review, attempt]);
+  }, [review, version, attempt]);
 
   function stillCurrent(check) {
     try {
@@ -108,7 +110,13 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
     deferInput();
     try {
       checkReview(review);
-      if (!files) {
+      if ((version === 1 && input === '2') || (version === 2 && prior && input === '1')) {
+        setLastCheck(null);
+        setNotice('');
+        setFiles(null);
+        setBusy(true);
+        setVersion(version === 1 ? 2 : 1);
+      } else if (!files) {
         if (key.return) setAttempt(attempt + 1);
       } else if (input === 'e' || (input === 'g' && saved)) {
         grade(input === 'e');
@@ -132,22 +140,25 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
     add(notice, 'title');
     add('Check the saved assignment and TASK.md. Move changed files aside before retrying.');
     actions.push('Enter retry');
+    if (version === 1) actions.push('2 Current task');
+    else if (prior) actions.push('1 Prior task');
   } else if (answer) {
     outcome(add, answer);
     actions.push('Esc back to task');
   } else {
-    add(saved ? 'Task saved · 2 cases' : 'Task for Codex or your agent', 'title');
+    add(saved ? (version === 1 ? 'Prior task · 2 cases · v1' : 'Task saved · 2 cases · v2')
+      : 'Task for Codex or your agent', 'title');
     if (saved) {
       add('Give your agent only TASK.md.');
       add('Save its JSON as reply.json in the same folder.');
       add('');
       add(base, 'label');
-      add('search-review/agent/', 'label');
+      add('search-review/' + files.spec.name + '/', 'label');
       add('');
-      add('No agent started here.');
+      add(version === 1 ? 'Original order · v1' : 'No agent started here.');
       actions.push('g Check reply.json', 'e Example reply');
     } else {
-      add('2 cases · 4 products');
+      add('2 cases · 4 products · v2');
       add('');
       add('Fix the pink lights result.');
       add('Keep the sewing machine.');
@@ -157,7 +168,7 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
       actions.push('Enter save locally', 'e Example reply');
     }
     for (const line of notice.split('\n')) if (line) add(line, 'label');
-    actions.push('Offline · 0 model calls');
+    actions.push(version === 1 ? '2 Current task' : prior ? '1 Prior task' : 'Offline · No uploads');
   }
   return h(Box, {width, height, flexDirection:'column', overflow:'hidden'},
     rows.slice(0, height - actions.length).map(({text, kind}, key) =>
