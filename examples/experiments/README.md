@@ -77,8 +77,8 @@ Keep the entire example folder together. Both model definitions read the checked
 | File | What runs | How to use it |
 | --- | --- | --- |
 | [refunds-archil.yaml](refunds-archil.yaml) | Qwen 2.5 7B on two Archil workers | Preview locally. A [separate reservation and staging step](archil.md) unlocks the live confirmation. |
-| [refunds-luna.yaml](refunds-luna.yaml) | Local preview of two OpenAI Responses requests | Inspect the controller request hashes and independent OpenAI limit. Sending is disabled. |
+| [refunds-luna.yaml](refunds-luna.yaml) | Inspect the two Responses requests or simulate both locally | Follow the [two-shell guide](responses.md). Paid use requires a separate foreground controller and fresh approval. |
 
 The Qwen pair checks both the three amounts and six distinct Today citations. Wrong amounts and unsupported evidence are separate misses. A broken or missing output can leave coverage incomplete. Press **Enter** on a result to see what each worker got right. Press **a** for the attempt history and **s** for the source cells. Use **↑** and **↓** to scroll.
 
-The [Luna request builder](../../runtime/experiment_responses.py) selects `gpt-6-luna`, high reasoning effort and `store: false`. It caps each request at 8,192 output tokens and hashes the request locally. It has no network transport or credential lookup. The example reserves no money. Its hypothetical $0.10 limit is independent of Archil. A future hosted run needs its own approval, access and price check. See the [model reference](https://developers.openai.com/api/docs/models/gpt-6-luna).
+Both definitions also accept [offline answers from an agent](exchange.md). Use **g** to check a different grading rule on saved work, even after removing a provider credential. The [Responses guide](responses.md) covers the exact prompts, the keyless simulation, failure recovery and optional paid authorization. The paid route is limited to the reviewed pair and has its own $0.10 cap. No OpenAI key belongs in Rex or the evaluation file.
