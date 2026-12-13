@@ -95,7 +95,12 @@ def own(folder, size):
             press(b"a", "Archil needs")
             press(b"\x1b", "Search relevance")
             press(b"f", "Open comparison.json")
-            press(path, "comparison.json", "q h")
+            def paste_project_path():
+                # In a narrow pane either space in the directory name can wrap.
+                frame = press(path, "project/comparison.json▏")
+                assert "q h project/comparison.json▏" in " ".join(frame.split()), frame
+
+            paste_project_path()
             press(b"\r", "Enter run", "8 cases")
             original = source.read_bytes()
             source.write_bytes(original+b"\n")
@@ -104,7 +109,7 @@ def own(folder, size):
             assert not (profile / "comparisons/index.sqlite3").exists()
             press(b"\x1b", "Search relevance")
             press(b"f", "Open comparison.json")
-            press(path, "q h")
+            paste_project_path()
             press(b"\r", "Enter run")
             os.write(fd,b"\r\r")
             time.sleep(.25)
