@@ -24,6 +24,7 @@ def exercise(width, height, home):
     files = home / "June qh files"
     shutil.copytree(ROOT / "examples/experiments", files, ignore=shutil.ignore_patterns("results"))
     path = files / "sidework-experiment.yaml.example"
+    source = path.read_bytes()
     answers = home / "qh answers.json"
 
     def save(label, frame):
@@ -141,7 +142,32 @@ def exercise(width, height, home):
         see("Evidence unavailable")
         grade.write_bytes(saved)
         key(b"\r", "1 matched", "g Regrade")
-    print("PASS", width, "one import, linked grade, cold reopen, restored bytes, no rerun")
+
+    # A committed import can outlive the accepting process and the agent that returned it.
+    path.write_bytes(source)
+    preview = experiment("preview-import", path, alternate)
+    code = ("import sys;sys.path.insert(0,sys.argv[1]);"
+            "from test_experiment_exchange import stop_import;stop_import(*sys.argv[2:])")
+    child = subprocess.run([sys.executable, "-IB", "-c", code, ROOT / "runtime", "before", "import", path,
+                            alternate, "--digest", preview["digest"], "--key", "5"*32],
+                           env={"PATH": os.environ["PATH"], "HOME": str(home), "SIDEWORK_DATA_DIR": str(library)},
+                           capture_output=True, timeout=8)
+    assert child.returncode == 73 and not child.stderr
+    assert count() == 2 and experiment("show", other["id"])["status"] == "queued"
+    received = Path(other["path"]).with_name("received.json")
+    assert not received.exists()
+    expected = alternate.read_bytes()
+    alternate.unlink()
+    path.unlink()
+    with H["terminal"](ROOT, library, width, height) as fd:
+        see, key = H["controls"](fd, width, height)
+        enter()
+        key(b"j", "› " + other["id"][:6])
+        save("queued", key(b"\r", "Queued", "u Resume"))
+        save("recovered", key(b"u", "2 of 2 graded · 2 matched", "User-supplied"))
+        assert count() == 2 and received.read_bytes() == expected
+        assert experiment("show", other["id"])["model_calls"] == 0
+    print("PASS", width, "linked grade, cold reopen, restored bytes, no rerun, interrupted import")
 
 
 for size in ((34, 18), (95, 28)):

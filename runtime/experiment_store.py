@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS experiment_grades(
     run TEXT NOT NULL, rule TEXT NOT NULL, checksum TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(run, rule));
 CREATE TABLE IF NOT EXISTS experiment_exports(
     id TEXT PRIMARY KEY, confirmation TEXT UNIQUE NOT NULL, plan TEXT NOT NULL, task TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS experiment_pending_returns(run TEXT PRIMARY KEY, payload BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS experiment_publications(run TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS experiment_jobs(
     run TEXT NOT NULL, slot INTEGER NOT NULL, case_index INTEGER NOT NULL,
@@ -99,14 +100,16 @@ def submit(home, manifest, cases, key, *, approved_id=None, returned=None):
             require(not live and "exchange" not in manifest, "Invalid provider selection")
             run = claim(db, home, manifest)
         if "exchange" in manifest:
+            from experiment_exchange import recheck_return
             run = manifest["exchange"]["run"]
             require(not live and returned and digest(returned) == manifest["hashes"]["returned"],
                     "Check the returned file")
             require(not db.execute("SELECT 1 FROM experiments WHERE id=?", (run,)).fetchone(),
                     "This task already has a return. Open the saved run.")
+            recheck_return(manifest, returned)
             checked_bytes(manifest, run, "task.json", manifest["hashes"]["assignment"])
             check_return_folder(manifest, run)
-            save(manifest, run, "received.json", returned)
+            db.execute("INSERT INTO experiment_pending_returns(run,payload) VALUES (?,?)", (run, returned))
         db.execute("""INSERT INTO experiments(id,confirmation,manifest,cases,status,submitted_at)
                       VALUES(?,?,?,?,'queued',?)""",
                    (run, key, json.dumps(manifest), json.dumps(cases), now()))
@@ -117,6 +120,10 @@ def submit(home, manifest, cases, key, *, approved_id=None, returned=None):
                 db.execute("""INSERT INTO experiment_jobs(run,slot,case_index,variant,state)
                               VALUES(?,?,?,?,'queued')""", (run, slot, index, variant["id"]))
                 event(db, run, "queued", {"slot": slot, "attempt": 0})
+        if "exchange" in manifest:
+            # Own the exact accepted bytes and queue together before touching the destination.
+            db.commit()
+            publish_return(db, manifest, run)
         return run, True
 
 
@@ -163,6 +170,27 @@ def check_return_folder(manifest, run):
             require(name not in ("received.json", "receipt.json") and
                     not name.startswith(("grade-", "job-", ".pending-")),
                     "Task folder has reserved files. Keep replies in a separate folder.")
+
+
+def pending_return(db, manifest, run):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='experiment_pending_returns'").fetchone():
+        return None  # Read-only history from before the return journal.
+    row = db.execute("SELECT payload FROM experiment_pending_returns WHERE run=?", (run,)).fetchone()
+    if row:
+        require(isinstance(row["payload"], bytes) and digest(row["payload"]) == manifest["hashes"]["returned"],
+                "Return journal changed")
+        return row["payload"]
+
+
+def publish_return(db, manifest, run):
+    """Finish a committed import without rereading agent files or overwriting evidence."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        raw = pending_return(db, manifest, run)
+        if raw is not None:
+            checked_bytes(manifest, run, "task.json", manifest["hashes"]["assignment"])
+            save(manifest, run, "received.json", raw)
+            db.execute("DELETE FROM experiment_pending_returns WHERE run=?", (run,))
 
 
 def save(manifest, run, name, data):
@@ -262,7 +290,12 @@ def snapshot(db, row, publishing=False):
     if imported:
         try:
             checked_bytes(manifest, run, "task.json", manifest["hashes"]["assignment"])
-            checked_bytes(manifest, run, "received.json", manifest["hashes"]["returned"])
+            try:
+                checked_bytes(manifest, run, "received.json", manifest["hashes"]["returned"])
+            except FileNotFoundError:
+                # Only an unacknowledged, durably accepted return can recreate this file.
+                require(row["status"] == "queued" and pending_return(db, manifest, run) is not None,
+                        "Missing return")
         except (ValueError, OSError):
             report.update(status="damaged", error="Assignment or return changed")
     for job in entries:

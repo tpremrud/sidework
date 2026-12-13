@@ -10,7 +10,7 @@ import sys
 
 from experiment_plan import require
 from experiment_store import (checked_bytes, checked_read, database, event, frozen, get_run, jobs, move, output_name,
-                              pending_publication, result_dir, save, saved_answer, snapshot)
+                              pending_publication, publish_return, result_dir, save, saved_answer, snapshot)
 from store import now
 from worker import digest, encoded
 
@@ -153,6 +153,8 @@ def work(home, run):
                 return publish(db, run, manifest)
             if row["finished_at"] or snapshot(db, row)["status"] == "damaged":
                 return
+            if "exchange" in manifest and row["status"] == "queued":
+                publish_return(db, manifest, run)
             with db:
                 db.execute("""UPDATE experiments SET started_at=coalesce(started_at,?),status='running'
                               WHERE id=?""", (now(), run))

@@ -83,6 +83,18 @@ def export(home, path, reviewed, key):
             "task_sha256": checksum, "jobs": manifest["jobs"], "model_calls": 0}
 
 
+def recheck_return(manifest, raw):
+    """The confirmation may have waited for another SQLite writer after the preview."""
+    from experiment_records import read_return
+    try:
+        source, _ = plan(manifest["reads"][0])
+        name, current, _ = read_return(manifest["reads"][-1])
+    except (OSError, ValueError):
+        raise ValueError("Inputs changed. Review the return again.") from None
+    require(source["digest"] == manifest["exchange"]["plan"] and current == raw and name == manifest["reads"][-1],
+            "Inputs changed. Review the return again.")
+
+
 def review(home, path, answer_file):
     from experiment_judge import version
     from experiment_records import read_return, validate_return

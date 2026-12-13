@@ -662,7 +662,12 @@ export function experimentView({page, history, selected, checkingSelection, path
     add(handoff.exchange.producer);
     const complete = handoff.available === handoff.jobs;
     add(handoff.available + ' of ' + handoff.jobs + ' ready to grade', complete ? 'title' : 'warning');
-    if (!complete) add('Incomplete · ' + (handoff.jobs - handoff.received) + ' missing', 'warning');
+    if (!complete) {
+      const missing = handoff.jobs - handoff.received;
+      const skipped = handoff.received - handoff.available;
+      if (missing) add('Incomplete · ' + missing + ' missing', 'warning');
+      if (skipped) add((missing ? '' : 'Incomplete · ') + skipped + ' without answers', 'warning');
+    }
     add('One return per export.');
     add('Local · $0 · 0 model calls', 'accent');
     add('Agent costs unverified.');

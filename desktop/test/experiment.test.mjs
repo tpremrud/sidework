@@ -94,6 +94,13 @@ for (const width of [30, 91]) {
     const preview = screen(run, width, {page: 'import', handoff});
     assert.match(preview, /1 of 2 ready/);
     assert.match(preview, /Incomplete · 1 missing/);
+    const declined = screen(run, width, {page: 'import', handoff: {...handoff, available: 0, received: 2}});
+    assert.match(declined, /0 of 2 ready to grade/);
+    assert.match(declined, /2 without answers/);
+    assert.doesNotMatch(declined, /0 missing/);
+    const mixed = screen(run, width, {page: 'import', handoff: {...handoff, available: 0}});
+    assert.match(mixed, /1 missing/);
+    assert.match(mixed, /1 without answers/);
     assert.match(preview, /Enter Grade locally/);
     assert.doesNotMatch(preview, /Run live|Run locally/);
   });

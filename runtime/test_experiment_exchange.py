@@ -262,6 +262,87 @@ class Exchange(unittest.TestCase):
                     self.assertEqual(run["jobs"][1]["correct_cells"], 6)
                     self.assertEqual(run["jobs"][1]["answer"]["issued"], 1356)
 
+    def test_a_hard_stop_during_return_publication_preserves_one_recoverable_confirmation(self):
+        import sqlite3
+        for edge in ("before", "after"):
+            with self.subTest(edge=edge):
+                self.export()
+                preview = self.review(self.returned())
+                action = ["import", self.path, self.answers, "--digest", preview["digest"], "--key", uuid4().hex]
+                code = ("import sys;sys.path.insert(0,sys.argv[1]);"
+                        "from test_experiment_exchange import stop_import;stop_import(*sys.argv[2:])")
+                child = subprocess.run([sys.executable, "-IB", "-c", code, ROOT / "runtime", edge, *action],
+                                       env=self.env, capture_output=True, timeout=8)
+                self.assertEqual((child.returncode, child.stderr), (73, b""))
+                run = self.ticket["id"]
+                raw = self.answers.read_bytes()
+                destination = self.exported.with_name("received.json")
+                self.assertEqual(destination.exists(), edge == "after")
+                if destination.exists():
+                    inode = destination.stat().st_ino
+                    self.assertEqual(destination.read_bytes(), raw)
+                self.assertEqual(self.cli("list")[0]["id"], run)
+                self.assertEqual(self.cli("show", run)["status"], "queued")
+                self.assertEqual(self.cli(*action), {"id": run, "created": False})
+                self.submit(preview, error="already")
+                self.answers.unlink()
+                if edge == "before":
+                    destination.write_bytes(raw + b" ")
+                    self.assertEqual(self.cli("show", run)["status"], "damaged")
+                    self.cli("resume", run, error="Restore")
+                    self.assertEqual(destination.read_bytes(), raw + b" ")
+                    destination.unlink()
+                self.cli("resume", run)
+                final = self.finished(run)
+                self.assertEqual((final["passed"], final["model_calls"]), (2, 0))
+                self.assertEqual(destination.read_bytes(), raw)
+                if edge == "after":
+                    self.assertEqual(destination.stat().st_ino, inode)
+                with sqlite3.connect(self.root / "private/runtime/controller.sqlite") as db:
+                    self.assertEqual(db.execute("SELECT COUNT(*) FROM experiment_pending_returns").fetchone()[0], 0)
+                destination.unlink()
+                self.assertEqual(self.cli("show", run)["status"], "damaged")
+                destination.write_bytes(raw)
+                self.assertEqual(self.cli("show", run), final)
+
+    def test_changes_while_waiting_for_the_library_lock_refuse_an_import(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from contextlib import contextmanager
+        from threading import Event
+        from unittest.mock import patch
+        from experiment_exchange import review
+        from experiment_store import database, submit
+        self.export()
+        self.review(self.returned())
+        home = self.root / "private/runtime"
+        manifest, cases, raw = review(home, self.path, str(self.answers))
+        waiting = Event()
+
+        @contextmanager
+        def observe(*args, **kwargs):
+            with database(*args, **kwargs) as db:
+                db.set_trace_callback(lambda sql: waiting.set() if sql == "BEGIN IMMEDIATE" else None)
+                yield db
+
+        for path in (self.answers, self.path, self.folder / "refunds.jsonl", self.exported):
+            with self.subTest(filename=path.name), ThreadPoolExecutor(max_workers=1) as pool, \
+                    database(home, create=True) as other, patch("experiment_store.database", observe):
+                before = path.read_bytes()
+                waiting.clear()
+                other.execute("BEGIN IMMEDIATE")
+                try:
+                    request = pool.submit(submit, home, manifest, cases, uuid4().hex, returned=raw)
+                    self.assertTrue(waiting.wait(2))
+                    self.assertFalse(request.done())
+                    path.write_bytes(before + b" ")
+                finally:
+                    other.commit()
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    request.result(timeout=5)
+                path.write_bytes(before)
+                self.assertEqual(self.cli("list"), [])
+                self.assertEqual(list(self.exported.parent.iterdir()), [self.exported])
+
     def test_verifier_failure_still_publishes_an_incomplete_receipt(self):
         from unittest.mock import patch
         from experiment_exchange import review
@@ -406,3 +487,18 @@ class Exchange(unittest.TestCase):
             row["output"] = {"eft": 2*10**12, "checks": 2*10**12, "issued": 4*10**12}
         run = self.finished(self.submit(self.review(reply))["id"])
         self.assertEqual(run["passed"], 2)
+
+def stop_import(edge, *args):
+    """Stop the accepting process without cleanup on either side of the file write."""
+    from unittest.mock import patch
+    from experiment_cli import command
+    from experiment_store import save
+    from sidework import home_path
+
+    def interrupt(*values):
+        if edge == "after":
+            save(*values)
+        os._exit(73)
+
+    with patch("experiment_store.save", interrupt), patch("experiment_cli.launch", side_effect=AssertionError):
+        command(list(args), home_path())
