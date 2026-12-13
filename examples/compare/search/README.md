@@ -10,9 +10,11 @@ The eight queries and 24 products here are invented. The current release puts pi
 2. **Keep brand** passes 6/8. On the lights, press **↓** to reach the sewing machine. Press **p** to keep it pinned. Press **n** to see the crochet case, then **Enter** to compare the hook kit with the requested case.
 3. Press **t**, read both examples and press **Enter** to save a local repair request. You control whether to share it. An agent can return one revised Python file.
 4. Try [the supplied repair](repaired.py). Press **v**, paste the absolute path to that file and press **Enter**. Read the diff, then press **Enter** again. Only the revision runs, first on the selected pair and then on all eight cases if both pass.
-5. The repair passes 7/8. **n** shows the remaining backpack loss. The release and the repair tie on totals but miss different queries. **i** shows the evidence. On a revision with new misses against its parent, **x** visits those misses separately.
+5. The supplied revision passes 7/8. **n** shows the remaining backpack loss. The release and the repair tie on totals but miss different queries. **i** shows the evidence. On a revision with new misses against its parent, **x** visits those misses separately.
 
-The [full Archil run](run.md) used 8,956 previously examined queries. It found a reason to hold the same repair.
+The example shows **Review** because these eight invented queries have no release policy. On a result, **a** opens the execution history and **a** again returns to the same case. The [recorded Archil run](run.md) used 8,956 previously examined queries. The same repair passed both selected cases there, but its full results require **Hold**.
+
+For the [optional Codex route](../README.md#ask-codex-for-one-revision), start from the same pair. On the repair preview use **o** to read the outgoing request and **Esc** to return. **c** here sends the request using your Codex quota. On the result card **c** only switches candidates. Expect different answers or no proposal. The 7/8 result belongs to the supplied file.
 
 ## Check the small baseline
 

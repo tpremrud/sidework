@@ -6,7 +6,15 @@ SideWork is an experimentation sidecar for coding agents in Rex. Keep your agent
 
 [Set up the checkout](#set-up-the-private-checkout) once, then [start SideWork](#start-sidework). In **Projects**, select **Compare implementations** and press **Enter**.
 
-**Follow the search example** · [Run eight invented queries locally](examples/compare/search/README.md#try-a-repair-in-rex) or [see why we held a repair after 8,956 queries on Archil](examples/compare/search/run.md).
+### Which search fix would you keep?
+
+Choose **1** to [run eight invented queries locally](examples/compare/search/README.md#try-a-repair-in-rex). Review the code and plan, then press **Enter**. On **Keep brand**, press **↓** to find the sewing machine and **p** to protect it. Press **n**. The shopper wants a case without hooks. The new result includes hooks.
+
+- **FIX** and **KEEP** show what to change and what to protect. **t** previews both. **Enter** on that preview saves a local request. Try the [supplied repair](examples/compare/search/repaired.py) with **v**.
+- **a** on a result shows what ran and what was reused. **i** explains the grade and any release checks. **Review** means you still need to decide. A passing pair alone cannot authorize a release.
+- In a [separate recorded Archil run](examples/compare/search/run.md), the revision gained 57 Exact first results across 8,956 queries. SideWork says **Hold** because 36 previously Exact results became Irrelevant.
+
+**Optional Codex handoff** uses a separate ChatGPT sign-in and quota. [Review the scope and limitations](examples/compare/README.md#ask-codex-for-one-revision) before pressing **c** on the request. If a proposal arrives, SideWork finds the diff for you. Running it requires separate confirmation.
 
 ### Can you trust a CI selector that picks the right number of files?
 
@@ -18,7 +26,7 @@ SideWork is an experimentation sidecar for coding agents in Rex. Keep your agent
 
 Press **Esc** twice to return to **Compare implementations**. Try **1** for [eight synthetic search queries](examples/compare/search/README.md). Confirm the local plan, then press **c** to switch candidates. For your own project, press **f** from the comparison menu and paste the absolute path to a [trusted comparison.json](examples/compare/README.md). Review the plan before running.
 
-After setup the local examples need no account, keys, network, SDK or agent. [Optional Archil runs](examples/compare/archil.md) upload code and data and require separate operator approval and a budget. The remote regrade applies to the original run only.
+After setup the supplied local examples work without an account, keys, network, SDK or agent. [Optional Archil runs](examples/compare/archil.md) upload code and data and require separate operator approval and a budget. The remote regrade applies to the original run only.
 
 ## Replay 100 saved search results
 

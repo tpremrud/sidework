@@ -17,6 +17,27 @@ The [standalone Python comparison](control/README.md) solves the same file selec
 
 **Review all code first.** Only use trusted standalone Python implementations and graders. Locally, scripts run with your OS permissions. A temporary directory, an empty credential environment and Python isolated mode reduce accidental coupling. These provide no security boundary against malicious code. Trusted grading also runs locally on the Archil route. Keep private recipes, data and results outside Git.
 
+## Read a result
+
+**Hold** names a failed release check. **Pass** means the checks for this recipe and rule passed. **Review** leaves the decision to you. SideWork recognizes the bundled CI policy and the historical Exact search policy by their input, reference, baseline and grader fingerprints. Other recipes and the small search example default to Review. **i** lists the evidence. If an output is missing or damaged, check the saved files before relying on a score.
+
+**n** visits losses against the release. **x** visits new losses against the previous version of the revised candidate. **Prior pair OK** refers to the two examples selected earlier. A different case can still fail. Use **a** to read execution history and return with **a** or **Esc**. On a launch plan, **a** switches between local and Archil previews.
+
+## Ask Codex for one revision
+
+This optional route is experimental. Our installed CLI ran against a local test service with a supplied answer. The single signed-in trial returned no usable proposal. Use the file route above for a reproducible demonstration.
+
+1. On a passing case, press **p**. On a failure, press **t**. Without a pin, **t** offers a passing case to protect. Choose one explicitly. The request identifies the failed case and the one to preserve.
+2. Check the destination. **Enter** saves locally. When offered, **o** shows the complete application prompt. It contains one Python file in full, both selected input objects including all their fields, the expected and actual results, the rule and a request identifier. Check for secrets, personal information and untrusted instructions in both code and data. The profile path, CLI path and confirmation fingerprint below the prompt are local details. The CLI adds its own instructions and service metadata.
+3. **c** on this preview authorizes one fresh Codex CLI job using your ChatGPT login and quota. This is independent of any linked conversation. You can leave the pane or quit SideWork. Keep the Mac awake. Reopen the same library and comparison. **u** on a result finds a saved request if you moved to another case.
+4. At **Fix ready**, press **t** to open the request and **Enter** to read the diff. **Esc** defers. A separate **Enter** on the diff runs the Python code with the permissions shown. Only run code you trust. If both examples pass, SideWork tests the revised candidate on the entire suite and reuses unchanged outputs. Nothing applies the revision to your project.
+
+Use Python 3.11+ and a trusted Codex CLI installed on the launcher's PATH. The adapter targets the macOS CLI tested at 0.175.0 and requests `gpt-5.6-luna` at low effort. Availability depends on the account and installation. Check `codex login status` in that environment. SideWork requires ChatGPT login and does not supply an API key. It checks the executable and profile directory on confirmation. A directory cannot identify the signed-in account.
+
+The job uses a temporary working directory, a restricted environment, read-only mode and reduced tool access. On macOS it restricts reads from a populated profile during the job. It trusts the installed CLI and its login probe. It rejects unexpected tool events after they occur. These measures cannot guarantee isolation or that no tool ran. Share only material you would approve sending directly to Codex.
+
+If Codex declines, stops or fails, **t** opens the saved status. A lost worker can leave the outcome unknown and the job may still be running. SideWork will not resend the same request. CLI-internal retries are outside its control. You can use **v** for a reviewed file instead. An oversized diff requires manual review outside the quick-run path. Remote revisions require an eligible original comparison and current operator grant. A closed Archil series remains inspectable.
+
 ## Use your project
 
 Make a directory of plain files. The recipe must be named `comparison.json`. Start with a copy of [the CI example](ci/comparison.json). Use Python 3.11+ and standard-library-only scripts. Press **f** in Compare implementations, then paste the absolute path to your recipe and press **Enter**. Keep the same absolute `SIDEWORK_DATA_DIR` in each terminal, including your desktop launcher.

@@ -2,6 +2,8 @@
 
 The repair put an empty crochet case back on top and kept the sewing machine first. It also replaced beads without holes with beads advertised with a 5 mm hole. **Hold the change.** It introduced 36 drops from Exact to Irrelevant against the current release. The release rule allowed none.
 
+In the saved comparison, **n** finds a loss and **Enter** shows the actual product. For “beads without holes” the previous result explicitly says “Without Holes”. Its replacement advertises a 5 mm hole. A different example labeled Exact actually says “with Holes”. The detail keeps that conflicting label visible. We kept the original benchmark grades. **i** explains the rule and **a** shows the recorded Archil history. The private benchmark and library are separate from the eight-query example.
+
 ## What ran
 
 On December 13, 2026, we used [the historical US shopping benchmark](README.md#reproduce-the-historical-control) with 8,956 queries, 181,701 judged query and product pairs and fixed candidate lists. These data had been examined previously. The [eight invented queries](README.md#try-a-repair-in-rex) are a separate exercise.
