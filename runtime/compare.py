@@ -69,9 +69,27 @@ def describe(file, archil=False):
     return plan, recipe["files"]
 
 
+def source_change(old, new, before, after):
+    """Bound both diff computation and its terminal rendering. Never silently crop."""
+    if old == new:
+        return "Source files are identical."
+    message = "Review the full source files separately."
+    if max(len(old), len(new)) > 64 * 1024:
+        return "Large source. " + message
+    try:
+        a, b = (raw.decode("utf-8").splitlines() for raw in (old, new))
+    except UnicodeError:
+        return "Source is not UTF-8. " + message
+    diff = "\n".join(difflib.unified_diff(a, b, before, after, lineterm=""))
+    if len(diff) > 16384 or diff.count("\n") > 256:
+        return "Large change. " + message
+    return diff or "Only line endings changed."
+
+
 def preview(plan, files):
     cfg = plan["config"]
     cloud = plan.get("cloud", {})
+    baseline = cfg["candidates"][0]["file"]
     return dict(
         name=cfg["name"],
         path=plan["path"],
@@ -81,6 +99,15 @@ def preview(plan, files):
         rules=cfg["rules"],
         candidates=[dict(c, sha256=plan["hashes"][c["file"]]) for c in cfg["candidates"]],
         files=[dict(file=k, sha256=plan["hashes"][k], bytes=len(v)) for k, v in files.items()],
+        region=cloud.get("region"),
+        changes=[
+            dict(
+                id=c["id"],
+                file=c["file"],
+                diff=source_change(files[baseline], files[c["file"]], baseline, c["file"]),
+            )
+            for c in cfg["candidates"][1:]
+        ],
         calls=cloud.get("calls", 0),
         cap_usd=cloud.get("cap_usd", 0),
     )
@@ -123,7 +150,8 @@ def submit(plan, files, digest, key):
                     return dict(run=same["id"])
                 comparison_archil.check_grant(plan, run)
             db.execute(
-                "INSERT INTO runs VALUES(?,?,?,?,?,'running','')", (run, key, token, snapshot, now())
+                "INSERT INTO runs VALUES(?,?,?,?,?,'running','')",
+                (run, key, token, snapshot, now()),
             )
             if plan["parent"]:
                 parent = plan["parent"]
@@ -239,7 +267,8 @@ def retry(run, approve):
         # A controller may be killed after publication but before acknowledging the output.
         with db:
             entries = db.execute(
-                "SELECT data FROM events WHERE run=? AND kind='publishing' ORDER BY rowid DESC", (run,)
+                "SELECT data FROM events WHERE run=? AND kind='publishing' ORDER BY rowid DESC",
+                (run,),
             )
             for entry in entries:
                 info = json.loads(entry["data"])
@@ -349,7 +378,11 @@ def history():
         return dict(runs=[])
     with closing(database()) as db:
         rows = db.execute("SELECT * FROM runs ORDER BY rowid DESC").fetchall()
-        return dict(runs=[summary(r, json.loads(get(r["snapshot"]))) for r in rows])
+        return dict(
+            runs=[
+                dict(summary(r, json.loads(get(r["snapshot"]))), evidence="unchecked") for r in rows
+            ]
+        )
 
 
 def report(db, run, plan, rule):
@@ -379,7 +412,8 @@ def show(db, run, rule=None, candidate=None):
     selected = candidate or plan.get("changed") or cfg["candidates"][1]["id"]
     rule = rule or plan["rule"]
     require(
-        rule in cfg["rules"] and selected in [c["id"] for c in cfg["candidates"]], "Unknown selection"
+        rule in cfg["rules"] and selected in [c["id"] for c in cfg["candidates"]],
+        "Unknown selection",
     )
     view = summary(record, plan)
     hashes = outputs(db, run)
@@ -420,7 +454,12 @@ def show(db, run, rule=None, candidate=None):
             )
         )
     if plan["parent"]:
-        view.update(changed=plan["changed"], pair=plan["pair"], check_ids=plan["check_ids"])
+        view.update(
+            changed=plan["changed"],
+            pair=plan["pair"],
+            pair_rule=plan["rule"],
+            check_ids=plan["check_ids"],
+        )
         if view["status"] == "pair_failed":
             view["pair_check"] = pair_evidence(db, run)
             get(view["pair_check"]["output_sha256"])
@@ -560,7 +599,8 @@ def revise(args):
         require(raw == encode(current) + b"\n", "Repair request belongs to a different result")
         _, plan = lookup(db, args.run)
         require(
-            plan["engine"] == engine(), "Controller changed. Start a new comparison before revising."
+            plan["engine"] == engine(),
+            "Controller changed. Start a new comparison before revising.",
         )
         files = verify_inputs(plan)
     path = Path(args.file).expanduser().absolute()
@@ -587,11 +627,7 @@ def revise(args):
     if args.digest or args.key:
         require(args.digest and args.key, "Review the revision before confirming")
         return submit(plan, files, args.digest, args.key)
-    diff = "\n".join(
-        difflib.unified_diff(
-            old.decode().splitlines(), code.decode().splitlines(), name, path.name, lineterm=""
-        )
-    )
+    diff = source_change(old, code, name, path.name)
     result = preview(plan, files)
     result.update(changed=plan["changed"], parent=args.run, pair=args.pair, diff=diff)
     return result

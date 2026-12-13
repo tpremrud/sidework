@@ -68,7 +68,11 @@ class Comparison(unittest.TestCase):
             [sys.executable, "-IB", CLI, *args],
             capture_output=True,
             text=True,
-            env={"HOME": str(self.root), "PATH": os.defpath, "SIDEWORK_DATA_DIR": str(self.library)},
+            env={
+                "HOME": str(self.root),
+                "PATH": os.defpath,
+                "SIDEWORK_DATA_DIR": str(self.library),
+            },
             timeout=15,
         )
         self.assertEqual(answer.returncode, int(reject), answer.stderr + answer.stdout[:300])
@@ -86,6 +90,22 @@ class Comparison(unittest.TestCase):
                 return view
             time.sleep(0.05)
         self.fail("Controller did not settle")
+
+    def test_preview_includes_candidate_changes_without_running_either_file(self):
+        preview = self.cli("preview", self.manifest)
+        self.assertIsNone(preview["region"])
+        (change,) = preview["changes"]
+        self.assertEqual((change["id"], change["file"]), ("test", "test.py"))
+        self.assertTrue(change["diff"].startswith("--- current.py\n+++ test.py"))
+        self.assertIn("+import", self.cli_diff(b"import sys\n"))
+        self.assertIn("identical", self.cli_diff((self.source / "current.py").read_bytes()))
+        self.assertIn("Review", self.cli_diff(b"pass\n" * 20000))
+        self.assertIn("Review", self.cli_diff(b"# \xff"))
+        self.assertEqual(self.cli("list")["runs"], [])
+
+    def cli_diff(self, content):
+        self.testcode.write_bytes(content)
+        return self.cli("preview", self.manifest)["changes"][0]["diff"]
 
     def test_preview_confirms_pinned_bytes_and_reopens_from_disk(self):
         preview = self.cli("preview", self.manifest)
@@ -158,6 +178,7 @@ class Comparison(unittest.TestCase):
         self.assertEqual(other, self.cli("show", run, "--rule", "any"))
         output = self.library / "comparisons" / "objects" / view["jobs"][1]["output_sha256"]
         output.write_bytes(b"changed")
+        self.assertEqual(self.cli("list")["runs"][0]["evidence"], "unchecked")
         self.cli("show", run, reject=True)
         self.cli("regrade", run, "--rule", "any", reject=True)
         self.cli(
@@ -200,6 +221,7 @@ class Comparison(unittest.TestCase):
         variant(dict(zip(self.ids, [1, 0, 1])))
         failed = self.revise(run, pair)
         self.assertEqual(failed["status"], "pair_failed")
+        self.assertEqual(failed["pair_rule"], "one")
         self.assertEqual(log.read_text(), "2\n")
         self.assertFalse(failed["graded"])
         variant(dict.fromkeys(self.ids, 1))
@@ -218,6 +240,9 @@ class Comparison(unittest.TestCase):
         self.assertEqual([r["previous"] for r in child["rows"]], ["0", "1", "2"])
         self.assertEqual(self.cli("show", run), old)
         self.cli("regrade", child["run"], "--rule", "any")
+        after = self.cli("show", child["run"], "--rule", "any")
+        self.assertEqual((after["rule"], after["pair_rule"]), ("any", "one"))
+        self.assertEqual(child["pair_check"], after["pair_check"])
         self.assertEqual(log.read_text(), "2\n2\n3\n")
         self.assertEqual(
             self.cli("show", child["run"], "--rule", "any")["rows"][2]["previous_ok"], True
