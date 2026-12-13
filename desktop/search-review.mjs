@@ -103,6 +103,7 @@ function receipt(add, {result, selection}) {
 }
 
 export function SearchReview({active, width, height, canHandleInput, deferInput, onClose}) {
+  const [taskVersion, setTaskVersion] = useState(2);
   const [study, setStudy] = useState({rule:'priority', id:'pair-117', panel:'queue', scroll:0});
   const [attempt, setAttempt] = useState(0);
   const [review, setReview] = useState(null);
@@ -250,7 +251,8 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
   if (!active) return null;
   if (child) {
     const common = {width, height, canHandleInput, deferInput, onClose:() => show('review')};
-    return view === 'task' ? h(AgentTask, {...common, review}) : h(SavedStudy, {...common, study, setStudy});
+    return view === 'task' ? h(AgentTask, {...common, review, version:taskVersion, setVersion:setTaskVersion})
+      : h(SavedStudy, {...common, study, setStudy});
   }
   return h(Box, {width, height, flexDirection:'column', overflow:'hidden'},
     rows.slice(start, start + space).map(({text, kind}, key) =>

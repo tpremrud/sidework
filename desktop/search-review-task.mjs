@@ -9,10 +9,10 @@ const accent = '#89c7b6';
 const base = process.env.SIDEWORK_DATA_DIR ? '$SIDEWORK_DATA_DIR/'
   : process.env.XDG_DATA_HOME ? '$XDG_DATA_HOME/sidework/' : '~/.local/share/sidework/';
 
-function outcome(add, answer) {
+function outcome(add, answer, version) {
   const {result, example} = answer;
   add((example ? 'Example reply' : 'Imported reply') + ' · ' + result.correct + ' of 2 exact', 'title');
-  add(example ? 'Saved sample · No agent ran' : 'Local file · Author unknown', 'muted');
+  add('v' + version + (example ? ' · Sample · No agent ran' : ' · Local · Author unknown'), 'muted');
   add('');
   for (const row of result.cases) {
     const lights = row.id === lossId;
@@ -25,8 +25,7 @@ function outcome(add, answer) {
   add('Check a blind sample before shipping.');
 }
 
-export function AgentTask({review, width, height, canHandleInput, deferInput, onClose}) {
-  const [version, setVersion] = useState(2);
+export function AgentTask({review, version, setVersion, width, height, canHandleInput, deferInput, onClose}) {
   const [prior] = useState(previousTask);
   const [files, setFiles] = useState(null);
   const [saved, setSaved] = useState(false);
@@ -80,7 +79,7 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
 
   async function grade(example) {
     const {signal} = pending.current;
-    const version = {example, digest:answerVersion(files, example)};
+    const source = {example, digest:answerVersion(files, example)};
     setBusy(true);
     let checked;
     try {
@@ -88,11 +87,11 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
     } catch {
       checked = {issue:example ? 'Example unavailable' : 'Invalid reply · No grade'};
     }
-    if (signal.aborted || !stillCurrent(version)) {
+    if (signal.aborted || !stillCurrent(source)) {
       if (!signal.aborted) setBusy(false);
       return;
     }
-    setLastCheck({...version, ...checked});
+    setLastCheck({...source, ...checked});
     setNotice(checked.issue ?? '');
     setBusy(false);
   }
@@ -143,8 +142,7 @@ export function AgentTask({review, width, height, canHandleInput, deferInput, on
     if (version === 1) actions.push('2 Current task');
     else if (prior) actions.push('1 Prior task');
   } else if (answer) {
-    outcome(add, answer);
-    actions.push('Esc back to task');
+    outcome(add, answer, version);
   } else {
     add(saved ? (version === 1 ? 'Prior task · 2 cases · v1' : 'Task saved · 2 cases · v2')
       : 'Task for Codex or your agent', 'title');

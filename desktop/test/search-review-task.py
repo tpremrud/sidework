@@ -202,7 +202,9 @@ def versions(app, library, size):
     expected = {"assignment.json":old, "TASK.md":previous, "reply.json":previous_reply}
     for name, content in expected.items():
         (prior / name).write_bytes(content)
-    with terminal(app, library, *size) as fd:
+    # Give the two versions different answers. A focus change cannot silently switch tasks.
+    reply.write_text(json.dumps({**template, "choices": picks}))
+    with terminal(app, library, *size, with_resize=True) as (fd, resize):
         see, press = controls(fd, *size)
         helpers["choose_review"](see, press)
         press(b"\r", "t Agent task")
@@ -210,11 +212,36 @@ def versions(app, library, size):
         press(b"1", "2 Current task", "agent/", "v1")
         press(b"g", "2 of 2 exact")
         press(b"\x1b", "2 Current task")
+        press(b"\t", "Reading list")
+        returned = press(b"\t", "g Check")
+        assert "Prior task" in returned and "agent/" in returned, returned
+        press(b"g", "2 of 2 exact", "v1")
+        press(b"\x1b", "2 Current task")
+        resize(33, 17)
+        controls(fd, 33, 17)[0]("Enlarge pane")
+        os.write(fd, b"g\r")
+        resize(32, 17)
+        controls(fd, 32, 17)[0]("Enlarge pane")
+        resize(*size)
+        returned = see("g Check")
+        assert "Prior task" in returned and "agent/" in returned, returned
+        press(b"g", "2 of 2 exact", "v1")
+        press(b"\x1b", "2 Current task")
+        press(b"2", "agent-v2/", "v2")
+        press(b"g", "1 of 2 exact", "v2")
+        press(b"\t", "Reading list")
+        (folder / "TASK.md").write_bytes(b"changed")
+        press(b"\t", "Task files unavailable", "1 Prior task")
+        (folder / "TASK.md").write_text(text)
+        press(b"\r", "agent-v2/", "g Check")
+        press(b"g", "1 of 2 exact", "v2")
+        press(b"\x1b", "1 Prior task")
+        press(b"1", "agent/", "v1")
         (prior / "reply.json").write_text(json.dumps(template))
         press(b"g", "Invalid reply")
         (prior / "reply.json").write_bytes(previous_reply)
         press(b"2", "agent-v2/", "v2")
-        press(b"g", "2 of 2 exact")
+        press(b"g", "1 of 2 exact", "v2")
         press(b"\x1b", "1 Prior task")
         (prior / "assignment.json").write_bytes(old + b" ")
         press(b"1", "Task files unavailable", "2 Current task")
