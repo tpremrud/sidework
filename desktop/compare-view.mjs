@@ -87,10 +87,14 @@ export function view(state, width) {
     } else add('Trusted code only. Pair first, then full suite if both pass.');
     add('Parent · '+r.run.slice(0,8)+' · '+plan.changed);
     if (remote(plan)) add('Upload revision to Archil. Keep Mac awake.');
-    for (const part of (plan.diff || 'Only line endings changed.').split('\n'))
+    const source = plan.candidates.find(c=>c.id===plan.changed).sha256;
+    const diff = (plan.diff || 'Only line endings changed.').split('\n');
+    // Keep the generated storage name below the code. Never replace a hunk.
+    if (state.proposal && diff[1]==='+++ '+source+'.py') diff[1]='+++ Proposed '+state.pair.file;
+    for (const part of diff)
       literal(part,width,line,part.startsWith('+')?'active':part.startsWith('-')?'warn':null);
     add(state.path);
-    add('Source · '+plan.candidates.find(c=>c.id===plan.changed).sha256);
+    add('Source · '+source);
     add('Plan · '+plan.digest);
     keys.push('Enter run · PgDn review diff');
   } else if (panel === 'changes') {

@@ -14,7 +14,7 @@ Choose **1** to [run eight invented queries locally](examples/compare/search/REA
 - **a** on a result shows what ran and what was reused. **i** explains the grade and any release checks. **Review** means you still need to decide. A passing pair alone cannot authorize a release.
 - In a [separate recorded Archil run](examples/compare/search/run.md), the revision gained 57 Exact first results across 8,956 queries. SideWork says **Hold** because 36 previously Exact results became Irrelevant.
 
-**Optional Codex handoff** uses a separate ChatGPT sign-in and quota. [Review the scope and limitations](examples/compare/README.md#ask-codex-for-one-revision) before pressing **c** on the request. If a proposal arrives, SideWork finds the diff for you. Running it requires separate confirmation.
+**Optional Codex handoff** uses a separate ChatGPT sign-in and quota. [Review the scope and limitations](examples/compare/README.md#ask-codex-for-one-revision) before pressing **c**. On a result, **c** switches candidates. On the request preview, **c** sends the file and two labeled cases to Codex. If a proposal arrives, SideWork finds the diff for you. Running it requires separate confirmation.
 
 ### Can you trust a CI selector that picks the right number of files?
 
@@ -154,7 +154,7 @@ env -u ARCHIL_API_KEY -u ARCHIL_REGION -u ARCHIL_DISK_ID \
   SIDEWORK_DATA_DIR="$PWD/../sidework-try-data" npm --prefix desktop start
 ```
 
-In **Projects**, open **Compare implementations** and [start with CI](#try-sidework-without-an-account). To [replay 100 saved search results](#replay-100-saved-search-results), load the sample before launching.
+In **Projects**, open **Compare implementations** and [start with search](#which-search-fix-would-you-keep) or [try CI](#can-you-trust-a-ci-selector-that-picks-the-right-number-of-files). To [replay 100 saved search results](#replay-100-saved-search-results), load the sample before launching.
 
 ### Read an article or check a restored game
 

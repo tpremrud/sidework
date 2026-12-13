@@ -127,3 +127,10 @@ for (const width of [30,91]) {
     assert.match(detail,/Label example · Other product with holes/);
   });
 }
+
+test('Narrow search card explains a plausible result graded as a miss',()=>{
+  const state=fixture();
+  Object.assign(state.row,{id:'q005',title:'orange backpack',snippet:'Small orange day backpack',
+    detail:'Substitute · nDCG@10 0.6876'});
+  assert.match(render(state,30),/q005 · Substitute/);
+});

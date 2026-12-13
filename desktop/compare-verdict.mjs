@@ -9,7 +9,7 @@ export function decision(result) {
   return policy;
 }
 
-function answer(item,room) {
+export function answer(item,room) {
   const text = item.snippet || item.actual || 'No result';
   // A source-verified tail can carry the distinguishing dimension of a long title.
   const split = text.lastIndexOf(' … ');
@@ -87,7 +87,10 @@ export function verdictCard(state,ui,{ready,switchRule,pairRegression}) {
       const [first,second] = splitPath?[text.slice(0,slash),text.slice(slash)]:wrapParagraph(text,width-6,2);
       line(prefix+first,'title');
       const room = width-8-stringWidth(item.id);
-      line('      '+(second && room>0?cut(second,room)+'  ':'')+item.id,'muted');
+      const identity = (second && room>0?cut(second,room)+'  ':'')+item.id;
+      const grade = r.policy?.kind==='search' && !item.ok && item.detail?.split(' · ')[0];
+      const withGrade = identity+' · '+grade;
+      line('      '+(grade && stringWidth(withGrade)<=width-6?withGrade:identity),'muted');
       line('      '+answer(item,width-6),item.ok?'active':'warn');
     }
     block(left,row);

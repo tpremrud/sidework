@@ -38,3 +38,29 @@ for (const width of [30,91]) {
     assert.match(unarmed,/Enter save/);
   });
 }
+
+test('Phone preview preserves the distinction the repair depends on',()=>{
+  const q={...pair,
+    loss:{...pair.loss,actual:'p61 · Crochet hook case with hooks'},
+    pin:{...pair.pin,actual:'p22 · Sewing machine',expected:'Any Exact e.g. p22 · Sewing machine'}};
+  const row={snippet:'Crochet hook case with hooks',reference:'p60 · Travel case for crochet hooks without tools'};
+  const {lines,keys}=view({panel:'repair',pair:q,row,result:{}},30);
+  const first=lines.slice(0,14-keys.length).map(([s])=>s).join('\n');
+  for (const fact of ['q006','without hooks','with hooks','without tools','q002','atlas','Sewing machine','Uses quota','a.py'])
+    assert.ok(first.includes(fact),first);
+  assert.match(keys[0],/^Enter save/);
+  assert.match(keys[1],/^c Ask Codex/);
+});
+
+test('Diff shortens only the generated destination filename and retains the full source hash',()=>{
+  const hash='a'.repeat(64);
+  const plan={backend:'local',calls:0,count:8,cap_usd:'0',changed:'a',digest:'d'.repeat(64),
+    candidates:[{id:'a',sha256:hash}],diff:'--- a.py\n+++ '+hash+'.py\n@@ -1 +1 @@\n-return a\n+++ '+hash+'.py'};
+  const {lines}=view({panel:'revision',plan,proposal:true,pair,result:{rule:'exact',run:pair.run},path:'/saved/'+hash+'.py'},30);
+  const first=lines.slice(0,13).map(([s])=>s).join('\n');
+  assert.match(first,/\+\+\+ Proposed a\.py\n@@/);
+  assert.match(first,/-return a/);
+  const whole=lines.map(([s])=>s).join('').replace(/\s/g,'');
+  assert.ok(whole.includes('-returna+++'+hash+'.py'));
+  assert.ok(whole.includes('Source·'+hash));
+});

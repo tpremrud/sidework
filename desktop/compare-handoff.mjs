@@ -1,4 +1,5 @@
 import stringWidth from 'string-width';
+import {answer} from './compare-verdict.mjs';
 
 const labels = {
   working:'Codex working',
@@ -94,20 +95,28 @@ export function handoff(state,{width,line,title,add,keys,clean,closed}) {
   }
   if (!request) add(pair.file+' · '+pair.rule,'muted');
   for (const [role,item] of [['FIX',pair.loss],['KEEP',pair.pin]]) {
-    if (!saved || !request) line('');
+    const compact = width<52 && !saved;
     const tone=role==='FIX'?'warn':'active';
-    line(role.padEnd(5)+' '+item.id+'  '+clean(item.title),tone);
+    const id=role.padEnd(5)+' '+item.id;
+    const excerpt=(value,room=width-6)=>answer({snippet:clean(value)},room);
+    if (compact) {
+      line(id,tone);
+      line(excerpt(item.title,width),'title');
+    } else {
+      if (!saved || !request) line('');
+      line(id+'  '+clean(item.title),tone);
+    }
     const prior=role==='FIX' && state.row?.reference;
-    if (item.actual!=null) line('Got   '+clean(role==='FIX' && state.row?.snippet || item.actual),'title');
-    if (prior) line('Was   '+clean(prior),'muted');
-    else if (item.expected!=null) line('Want  '+clean(item.expected),'muted');
+    if (item.actual!=null) line('Got   '+excerpt(role==='FIX' && state.row?.snippet || item.actual),'title');
+    if (prior) line('Was   '+excerpt(prior),'muted');
+    else if (item.expected!=null) line('Want  '+excerpt(item.expected),'muted');
   }
+  if (!saved) keys.push('Enter save only · Esc back');
   if (request) {
     keys.push('c Ask Codex · o View request');
     line('Nothing sent yet','muted');
   }
-  if (!saved) keys.push('Enter save only · Esc back');
-  else {
+  if (saved) {
     if (task?.phase==='ready') keys.push('Enter review diff · Esc later');
     if (closed) keys.push('New comparison required');
     else keys.push('v Check revision · End hashes');
