@@ -69,6 +69,14 @@ print(json.dumps({r["id"]: doc["context"]["value"] for r in doc["cases"]}))
         self.assertGreaterEqual(end, start)
         return receipt
 
+    def test_mounted_output_requires_an_intact_optional_marker(self):
+        marker = self.root / "output/ready"
+        marker.write_bytes(b"wrong")
+        self.invoke(self.spec, fail=True)
+        marker.write_bytes(b"ready")
+        self.invoke(self.spec)
+        self.assertEqual(marker.read_bytes(), b"ready")
+
     def test_full_and_pair_keep_context_order_and_exact_bytes(self):
         for ids, order in [([], "cab"), (["b", "c"], "cb")]:
             spec = dict(self.spec, ids=ids)

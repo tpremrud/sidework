@@ -61,7 +61,12 @@ def _mounts(root, spec):
     for name, entries in expected.items():
         folder = root / name
         _require(not folder.is_symlink() and folder.is_dir())
-        _require({p.name for p in folder.iterdir()} == entries)
+        mounted = {p.name for p in folder.iterdir()}
+        if (name == "output" or name in spec.get("outputs", {})) and "ready" in mounted:
+            # The operator creates output prefixes using this exact five-byte marker.
+            _require(runner._read(folder / "ready", 5) == b"ready")
+            mounted.remove("ready")
+        _require(mounted == entries)
 
 
 def _read(path, limit, digest):
