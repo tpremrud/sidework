@@ -1,0 +1,194 @@
+"""Transport only. The caller authorizes a job and validates the returned content.
+
+Trust the installed CLI, OS and local authentication profile. Hashing detects
+ordinary updates, not hostile replacement between checks and exec. Neither
+read-only mode nor checking emitted events is an OS isolation boundary.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import selectors
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def _native(path):
+    # The npm shim uses /usr/bin/env node and launches a different executable.
+    # Bind the actual job to the shipped binary instead of hashing only the shim.
+    if path.parts[-4:] != ("@openai", "codex", "bin", "codex.js"):
+        return path
+    arch = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "x64"}.get(platform.machine())
+    triple = {"darwin": "apple-darwin", "linux": "unknown-linux-musl"}.get(sys.platform)
+    if not arch or not triple:
+        raise ValueError("Unsupported Codex installation")
+    package = path.parents[1]
+    cpu = "aarch64" if arch == "arm64" else "x86_64"
+    vendor = Path("vendor") / f"{cpu}-{triple}" / "bin" / "codex"
+    for root in (package / "node_modules", package.parents[1]):
+        binary = root / "@openai" / f"codex-{sys.platform}-{arch}" / vendor
+        if binary.is_file():
+            return binary.resolve(strict=True)
+    raise ValueError("Missing native Codex executable")
+
+
+def locate() -> dict:
+    """Resolve the first executable on PATH without executing any code."""
+    try:
+        found = shutil.which("codex", path=os.environ.get("PATH", ""))
+        if found and os.path.isabs(found):
+            path = _native(Path(found).resolve(strict=True))
+            mode = path.stat().st_mode
+            if stat.S_ISREG(mode) and not mode & stat.S_IWOTH and os.access(path, os.X_OK):
+                with path.open("rb") as stream:
+                    return {"path": str(path), "sha256": hashlib.file_digest(stream, "sha256").hexdigest()}
+    except (OSError, RuntimeError, ValueError):
+        pass
+    raise ValueError("Codex executable unavailable")
+
+
+_LIMIT = 128 * 1024
+_TIMEOUT = 180
+_DISABLED = (
+    "shell_tool", "unified_exec", "apps", "plugins", "hooks", "multi_agent",
+    "multi_agent_v2", "computer_use", "image_generation", "memories",
+    "shell_snapshot", "sleep_tool",
+)
+_FIELDS = ["request", "summary", "source"]
+_SCHEMA = {
+    "type": "object",
+    "properties": {field: {"type": "string"} for field in _FIELDS},
+    "required": _FIELDS,
+    "additionalProperties": False,
+}
+
+
+def _require(valid):
+    if not valid:
+        raise ValueError("Invalid Codex transport response")
+
+
+def _run(identity, args, cwd, env, deadline, prompt=None):
+    """Drain one bounded event stream. Never pass input to the status probe."""
+    login = prompt is None
+    limit = 4096 if login else 2 * 1024 * 1024
+    with tempfile.TemporaryFile(dir=cwd.parent) as source:
+        if not login:
+            source.write(prompt)
+            source.seek(0)
+        if locate() != identity:
+            raise RuntimeError("Codex executable changed")
+        if time.monotonic() >= deadline:
+            raise TimeoutError
+        with subprocess.Popen(
+            [identity["path"], *args], cwd=cwd, env=env, stdin=source,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT if login else subprocess.DEVNULL,
+            start_new_session=True,
+        ) as proc:
+            data = bytearray()
+            try:
+                with selectors.DefaultSelector() as selector:
+                    selector.register(proc.stdout, selectors.EVENT_READ)
+                    while True:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0 or not selector.select(remaining):
+                            raise TimeoutError
+                        chunk = os.read(proc.stdout.fileno(), 65536)
+                        if not chunk:
+                            break
+                        data.extend(chunk)
+                        _require(len(data) <= limit)
+                if proc.wait(timeout=max(0, deadline - time.monotonic())):
+                    raise RuntimeError("Codex command failed")
+                return bytes(data)
+            finally:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+
+def _unique(pairs):
+    obj = dict(pairs)
+    _require(len(obj) == len(pairs))
+    return obj
+
+
+def _events(stream):
+    """Accept a single completed turn. An unrecognized item could be a tool."""
+    events = [json.loads(line.decode("utf-8"), object_pairs_hook=_unique)
+              for line in stream.splitlines()]
+    _require(len(events) >= 4 and all(isinstance(e, dict) for e in events))
+    _require(events[0].get("type") == "thread.started"
+             and events[1].get("type") == "turn.started"
+             and events[-1].get("type") == "turn.completed")
+    messages = []
+    for event in events[2:-1]:
+        item = event.get("item")
+        _require(event.get("type") in ("item.started", "item.updated", "item.completed")
+                 and isinstance(item, dict) and item.get("type") in ("agent_message", "reasoning"))
+        if event["type"] == "item.completed" and item["type"] == "agent_message":
+            messages.append(item.get("text"))
+    _require(len(messages) == 1 and isinstance(messages[0], str))
+    return messages[0].encode("utf-8")
+
+
+def _read_reply(path, expected):
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as file:
+        info = os.fstat(fd)
+        _require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and 0 < info.st_size <= _LIMIT)
+        raw = file.read(_LIMIT + 1)
+    _require(len(raw) <= _LIMIT and raw.strip() and raw.strip() == expected.strip())
+    return raw
+
+
+def call(identity: dict, prompt: bytes) -> bytes:
+    """Run one authorized job, never retrying a failed or uncertain invocation.
+
+    CLI-internal transport behavior and account usage are outside this wrapper.
+    The event check detects reported tools after execution, not before use.
+    """
+    if not isinstance(identity, dict) or not isinstance(prompt, bytes) or not prompt.strip():
+        raise ValueError("Missing Codex identity or prompt")
+    try:
+        profile = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+        if not profile.is_absolute() or not profile.is_dir():
+            raise ValueError("Missing Codex profile")
+        deadline = time.monotonic() + _TIMEOUT
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            env = {"HOME": str(root), "TMPDIR": str(root), "CODEX_HOME": str(profile),
+                   "PATH": "/usr/bin:/bin", "LC_ALL": "C"}
+            status = root / "status"
+            status.mkdir(mode=0o700)
+            login = _run(identity, ["login", "status"], status, env, min(deadline, time.monotonic() + 10))
+            if login.strip() != b"Logged in using ChatGPT":
+                raise RuntimeError("Codex ChatGPT login required")
+
+            cwd = root / "work"
+            cwd.mkdir(mode=0o700)
+            schema = root / "schema.json"
+            schema.write_text(json.dumps(_SCHEMA), encoding="utf-8")
+            reply = root / "last.json"
+            _require(not os.path.lexists(reply))
+            args = [
+                "exec", "--json", "-o", str(reply), "--output-schema", str(schema),
+                "--skip-git-repo-check", "--ephemeral", "--ignore-user-config",
+                "--sandbox", "read-only", "-c", 'model_reasoning_effort="low"',
+                "-c", 'web_search="disabled"', "-c", 'forced_login_method="chatgpt"',
+            ]
+            for name in _DISABLED:
+                args.extend(["--disable", name])
+            events = _run(identity, [*args, "-"], cwd, env, deadline, prompt)
+            return _read_reply(reply, _events(events))
+    except (TimeoutError, subprocess.TimeoutExpired):
+        raise RuntimeError("Codex timed out") from None
+    except (ValueError, OSError, RecursionError, subprocess.SubprocessError):
+        raise RuntimeError("Codex transport failed") from None
