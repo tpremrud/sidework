@@ -1,4 +1,4 @@
-"""Small standalone checks using the supplied pair and invented products."""
+"""Small standalone checks on invented product titles."""
 
 import json
 from pathlib import Path
@@ -24,9 +24,8 @@ def rank(query, titles, script="repaired.py"):
 class Repair(unittest.TestCase):
     def test_requested_item_beats_repeated_excluded_terms(self):
         query = "crochet hook case without hooks"
-        items = [("Crochet Hooks, Kmeivol 14 Sizes Crochet Kit, 3.5mm- 10mm "
-                  "Ergonomic Crochet Hook Set for Arthritic Ha", "Kmeivol"),
-                 ("Clover Getaway Bamboo Crochet Hook Case-", "Clover")]
+        items = [("Crochet hooks, kit of fourteen crochet hooks with grips", "Mint"),
+                 ("Bamboo crochet hook case", "Cloud")]
         self.assertEqual(rank(query, items)[0], "1")
 
     def test_included_items_and_reverse_bundles(self):
@@ -48,9 +47,9 @@ class Repair(unittest.TestCase):
         self.assertEqual(result[2:], ["2", "0"])
 
     def test_brand_and_unclear_queries_preserve_a(self):
-        items = [("Husqvarna Viking Jade 20 Sewing Machine", "Husqvarna Viking"),
+        items = [("Thistle Blue sewing machine", "Thistle Blue"),
                  ("Sewing machines", "Other"), ("Sewing machines", "Other")]
-        query = "sewing machines husqvarna viking"
+        query = "sewing machines thistle blue"
         self.assertEqual(rank(query, items)[0], "0")
         for text in (query, "without", "without tools", "machines without",
                      "machines without tools without bags"):

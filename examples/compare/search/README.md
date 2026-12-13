@@ -2,6 +2,20 @@
 
 The eight queries and 24 products here are invented. The current release puts pink curtains first for “pink lights”. Removing color can recover the string lights while replacing a crochet case with a kit containing hooks. Check both changes before drawing conclusions.
 
+## Try a repair in Rex
+
+[Start SideWork](../../../README.md#start-sidework), open **Projects → Compare implementations** and press **1**. The three scripts use the same invented queries. Review [Current](current.py), [Keep brand](a.py) and [Type then color](b.py) before running. Use trusted Python only. Local code runs with your OS permissions.
+
+1. Check **Local**, **8 cases** and **0 calls**. Use **d** to review the changes, **Esc** to return and **Enter** to run.
+2. **Keep brand** passes 6/8. On the lights, press **↓** to reach the sewing machine. Press **p** to keep it pinned. Press **n** to see the crochet case, then **Enter** to compare the hook kit with the requested case.
+3. Press **t**, read both examples and press **Enter** to save a local repair request. You control whether to share it. An agent can return one revised Python file.
+4. Try [the supplied repair](repaired.py). Press **v**, paste the absolute path to that file and press **Enter**. Read the diff, then press **Enter** again. Only the revision runs, first on the selected pair and then on all eight cases if both pass.
+5. The repair passes 7/8. **n** shows the remaining backpack loss. The release and the repair tie on totals but miss different queries. **i** shows the evidence. On a revision with new misses against its parent, **x** visits those misses separately.
+
+The [full Archil run](run.md) used 8,956 previously examined queries. It found a reason to hold the same repair.
+
+## Check the small baseline
+
 From this directory with Python 3.11+ and a POSIX shell, try the baseline without any other candidate files.
 
 ```sh
@@ -11,7 +25,7 @@ python3 -IB grade.py cases.json labels.json "$work/current.json" exact
 python3 -IB -m unittest discover -s . -p test_search.py
 ```
 
-The fixture should give 7/8 Exact. The full comparison recipe also needs reviewed standalone a.py and b.py beside current.py. Each takes one uncompressed JSON input and writes one JSON object mapping every supplied case ID to its best min(10, product count) distinct product IDs in order. Use only that query's products. Keep context unchanged for a filtered pair. Labels are a separate case ID → product ID → judgment map for grading only. Separation prevents accidental exposure in inputs. Run only trusted code.
+The fixture should give 7/8 Exact. The recipe includes standalone a.py and b.py beside current.py. Each takes one uncompressed JSON input and writes one JSON object mapping every supplied case ID to its best min(10, product count) distinct product IDs in order. Use only that query's products. Keep context unchanged for a filtered pair. Labels are a separate case ID → product ID → judgment map for grading only. Separation prevents accidental exposure in inputs. Run only trusted code.
 
 ## Reproduce the historical control
 
@@ -29,9 +43,9 @@ python3 -IB "$work/full/grade.py" "$work/cases.json" "$work/labels.json" "$work/
 python3 -IB "$search/compare.py" "$work/full/labels.json.gz" "$work/current.json" "$work/a.json"
 ```
 
-For the controller use the generated full/comparison.json after installing any missing reviewed candidates. The recipe uses compressed inputs directly. The separate case-map.json maps q001 to US 80253 (lights), q002 to 91984 (machine), q006 to 30202 (case without hooks). Remaining slots take ascending numeric query IDs. Only these three positions correspond to the earlier release walkthrough.
+For the controller, press **f** in Compare implementations and enter the absolute path to the generated full/comparison.json. The recipe uses compressed inputs directly. The separate case-map.json maps q001 to US 80253 (lights), q002 to 91984 (machine), q006 to 30202 (case without hooks). Remaining slots take ascending numeric query IDs. Only these three positions correspond to the earlier release walkthrough.
 
-Current uses title, brand and color with context.stats.attributes. To reproduce A, use current.py with FIELDS = ("title", "brand") and STATS_KEY = "brand". Both use the matching frozen [document count, average length, document frequencies] across the corpus. Tokenize by casefolding and extracting alphanumeric runs, score sorted distinct query terms with BM25 (k1 1.2, b 0.75), sort by descending score rounded to ten decimals then ascending product ID. Never recompute statistics on the selected pair.
+Current uses title, brand and color with context.stats.attributes. A uses title and brand with context.stats.brand. B starts from A, using color as a tie-breaker only when a simple product-type check succeeds. Both use the matching frozen [document count, average length, document frequencies] across the corpus. Tokenize by casefolding and extracting alphanumeric runs, score sorted distinct query terms with BM25 (k1 1.2, b 0.75), sort by descending score rounded to ten decimals then ascending product ID. Never recompute statistics on the selected pair.
 
 ## Read the result
 

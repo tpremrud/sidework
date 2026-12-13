@@ -6,6 +6,8 @@ SideWork is an experimentation sidecar for coding agents in Rex. Keep your agent
 
 [Set up the checkout](#set-up-the-private-checkout) once, then [start SideWork](#start-sidework). In **Projects**, select **Compare implementations** and press **Enter**.
 
+**Follow the search example** · [Run eight invented queries locally](examples/compare/search/README.md#try-a-repair-in-rex) or [see why we held a repair after 8,956 queries on Archil](examples/compare/search/run.md).
+
 ### Can you trust a CI selector that picks the right number of files?
 
 1. Press **2** for **CI file selection**. Check **Local**, **9 cases** and **0 calls**. Review the [example code](examples/compare/ci/README.md) before pressing **Enter** to run. The scripts compare invented filenames. They run with your OS permissions.

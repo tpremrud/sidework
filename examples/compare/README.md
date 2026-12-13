@@ -13,6 +13,8 @@ Use [the nine-path CI project](ci/README.md) in a fresh library. Both the propos
 3. On the loss, press **Enter**, then **t**. Read the proposed repair. It discloses two examples, their expected and actual results, the implementation filename, run, rule, and fingerprints. Save it locally. You choose what to share.
 4. Press **v**. Use the absolute path to the supplied [revised.py](ci/revised.py) as the returned file. Read the code diff and confirm. Both selected paths must pass before checking the changed selector on all nine. Reopen the original from history to see its four disagreements again.
 
+The [standalone Python comparison](control/README.md) solves the same file selection problem. Use it to cross-check the original, the repair and both grading policies without SideWork.
+
 **Review all code first.** Only use trusted standalone Python implementations and graders. Locally, scripts run with your OS permissions. A temporary directory, an empty credential environment and Python isolated mode reduce accidental coupling. These provide no security boundary against malicious code. Trusted grading also runs locally on the Archil route. Keep private recipes, data and results outside Git.
 
 ## Use your project
@@ -27,7 +29,7 @@ Make a directory of plain files. The recipe must be named `comparison.json`. Sta
 | Each implementation | SideWork calls `python3 -IB candidate.py cases.json` with uncompressed cases. Write a single JSON object to standard output with one entry for every supplied ID, no extras. Define the per-case value yourself. |
 | Grader | SideWork calls `python3 -IB grade.py cases.json labels.json output.json RULE`. Return one JSON object with numerical `metrics` and a `rows` array. Each row needs the original `id`, Boolean `ok`, and readable string fields `expected`, `actual`, and `detail`. Optional `severity` of `critical` marks especially important losses. |
 
-Examples of a grader's decisions include an exact first-place match in search and correct inclusion or exclusion of a test filename. Under the active rule, a gain moves from failing to passing and a loss does the reverse. For a revision, use the parent counts to see what the patch itself changed. Use the baseline counts for the release decision. Passing the two disclosed cases can still leave other regressions.
+Examples of a grader's decisions include an exact first-place match in search and correct inclusion or exclusion of a test filename. Under the active rule, a gain moves from failing to passing and a loss does the reverse. For a revision, use the parent counts to see what the patch itself changed. Use **x** on a revised result to cycle through new misses against the parent. Use **n** to review losses against the baseline for the release decision. Passing the two disclosed cases can still leave other regressions.
 
 Choose deterministic algorithms and stable tie-breaking. The two-case run keeps the shared context and original case order. A script has 180 seconds, 2 MiB of source, and 32 MiB of JSON output. Each uncompressed data file can use up to 256 MiB. The desktop also needs the selected comparison to fit a 64 MiB response. Use short IDs and concise evidence. Any service or model that writes a compatible Python file can contribute a candidate. SideWork requires no agent SDK for this path.
 
