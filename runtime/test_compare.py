@@ -107,3 +107,115 @@ class Comparison(unittest.TestCase):
         self.source.rename(self.root / "gone")
         self.assertEqual(len(self.cli("list")["runs"]), 1)
         self.assertEqual(view, self.cli("show", first["run"]))
+
+    def pair(self, run, pin="blue", save=True):
+        args = ["pair", run, "--candidate", "test", "--loss", "red", "--pin", pin, "--rule", "one"]
+        preview = self.cli(*args)
+        if save:
+            return self.cli(*args, "--save", preview["digest"])
+        return preview
+
+    def test_regrade_is_linked_and_pair_discloses_only_reviewed_rows(self):
+        view = self.start()
+        run = view["run"]
+        self.cli("regrade", run, "--rule", "any")
+        other = self.cli("show", run, "--rule", "any")
+        self.assertEqual([j["passed"] for j in other["jobs"]], [1, 2])
+        self.assertEqual(
+            [j["output_sha256"] for j in view["jobs"]], [j["output_sha256"] for j in other["jobs"]]
+        )
+        self.assertEqual(view["receipt"], self.cli("show", run)["receipt"])
+        preview = self.pair(run, save=False)
+        path = Path(preview["path"])
+        self.assertFalse(path.exists())
+        self.cli(
+            "pair",
+            run,
+            "--candidate",
+            "test",
+            "--loss",
+            "red",
+            "--pin",
+            "green",
+            "--rule",
+            "one",
+            reject=True,
+        )
+        self.assertEqual(self.pair(run), preview)
+        payload = path.read_bytes()
+        self.assertNotIn(b"green", payload)
+        self.assertEqual(json.loads(payload)["loss"]["actual"], "0")
+        self.assertEqual(json.loads(payload)["pin"]["actual"], "1")
+        doc = self.library / "comparisons" / "objects" / other["receipt"]
+        original = doc.read_bytes()
+        doc.write_bytes(original + b" ")
+        self.cli("show", run, "--rule", "any", reject=True)
+        self.assertEqual(view["receipt"], self.cli("show", run)["receipt"])
+        doc.write_bytes(original)
+        self.assertEqual(other, self.cli("show", run, "--rule", "any"))
+        output = self.library / "comparisons" / "objects" / view["jobs"][1]["output_sha256"]
+        output.write_bytes(b"changed")
+        self.cli("show", run, reject=True)
+        self.cli("regrade", run, "--rule", "any", reject=True)
+        self.cli(
+            "pair",
+            run,
+            "--candidate",
+            "test",
+            "--loss",
+            "red",
+            "--pin",
+            "blue",
+            "--rule",
+            "one",
+            reject=True,
+        )
+
+    def revise(self, run, pair):
+        args = ["revise", run, self.testcode, "--pair", pair["digest"]]
+        plan = self.cli(*args)
+        self.assertEqual(plan["changed"], "test")
+        self.assertIn("values", plan["diff"])
+        return self.wait(self.cli(*args, "--digest", plan["digest"], "--key", uuid.uuid4().hex)["run"])
+
+    def test_revision_runs_only_changed_code_with_pair_before_full(self):
+        old = self.start()
+        run = old["run"]
+        pair = self.pair(run)
+        args = ["revise", run, self.testcode, "--pair", pair["digest"]]
+        self.cli(*args, reject=True)
+        log = self.root / "runs"
+
+        def variant(vals):
+            self.testcode.write_text(
+                "import pathlib,sys,json\nwith pathlib.Path("
+                + repr(str(log))
+                + ").open('a') as f: print(len(json.load(open(sys.argv[1]))['cases']),file=f)\n"
+                + program(vals)
+            )
+
+        variant(dict(zip(self.ids, [1, 0, 1])))
+        failed = self.revise(run, pair)
+        self.assertEqual(failed["status"], "pair_failed")
+        self.assertEqual(log.read_text(), "2\n")
+        self.assertFalse(failed["graded"])
+        variant(dict.fromkeys(self.ids, 1))
+        stale = self.cli(*args)
+        variant(dict(zip(self.ids, [1, 1, 0])))
+        self.cli(*args, "--digest", stale["digest"], "--key", uuid.uuid4().hex, reject=True)
+        child = self.revise(run, pair)
+        self.assertEqual(child["status"], "complete")
+        self.assertEqual(child["parent"], run)
+        self.assertEqual(log.read_text(), "2\n2\n3\n")
+        self.assertEqual(child["jobs"][0], old["jobs"][0])
+        self.assertEqual([r["ok"] for r in child["rows"]], [True, True, False])
+        self.assertEqual([r["previous"] for r in child["rows"]], ["0", "1", "2"])
+        self.assertEqual(self.cli("show", run), old)
+        self.cli("regrade", child["run"], "--rule", "any")
+        self.assertEqual(log.read_text(), "2\n2\n3\n")
+        self.assertEqual(
+            self.cli("show", child["run"], "--rule", "any")["rows"][2]["previous_ok"], True
+        )
+        path = Path(pair["path"])
+        path.write_bytes(path.read_bytes() + b" ")
+        self.cli(*args, reject=True)
