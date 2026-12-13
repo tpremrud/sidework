@@ -40,27 +40,32 @@ function localFile(name, bytes) {
 
 export async function verifyPair(page, signal, prior, save) {
   const packet = pairFor(page);
-  if (!packet || (save && (!prior || prior.conflict || prior.saved))) throw new Error('Pair unavailable');
+  if (!packet || (save && (!prior || prior.conflict || prior.local))) throw new Error('Pair unavailable');
   const bytes = await readPair(packet, page.revision, signal, save ? prior.digest : null);
   signal.throwIfAborted();
-  if (!bytes) return {...prior, conflict:true};
+  if (!bytes) return {...prior, conflict:true, unconfirmed:true};
   const digest = sha(bytes);
   if (prior && prior.digest !== digest) throw new Error('Pair changed');
   const name = digest + '.json';
   const pair = {packet, digest, name};
   try {
-    pair.saved = localFile(name, bytes);
-    pair.conflict = !pair.saved && (save || prior?.saved || prior?.conflict);
+    pair.local = localFile(name, bytes);
+    // Readable bytes alone cannot prove a previous write was synced successfully.
+    pair.saved = pair.local && (save || prior?.saved);
+    pair.unconfirmed = prior?.unconfirmed;
+    pair.conflict = !pair.local && (save || prior?.local || prior?.conflict);
   } catch {
     pair.conflict = true;
   }
   return pair;
 }
 
-export function pairView(add, {packet, name, digest, saved, conflict}, labels) {
+export function pairView(add, {packet, name, digest, local, saved, conflict, unconfirmed}, labels) {
   const {cases, version, rule} = packet;
-  if (saved || conflict) {
-    add(conflict ? 'File unavailable' : 'Saved locally · V' + version, 'title');
+  if (local || conflict) {
+    const status = saved ? 'Saved locally' : 'Local copy';
+    add(conflict ? 'File unavailable' : status + ' · V' + version, 'title');
+    if (unconfirmed) add('Save unconfirmed');
     add(conflict ? 'Check the file and folder. Nothing is replaced.' : 'Verified JSON · No upload');
     add('In SIDEWORK_DATA_DIR');
     add(directory + '/');
@@ -91,5 +96,5 @@ export function pairView(add, {packet, name, digest, saved, conflict}, labels) {
     add(value);
   }
   if (conflict) return ['File unavailable · Home · ↑↓'];
-  return [saved ? 'Saved · ↑↓ PgUp/Dn · Home/End' : 'Enter save · ↑↓ PgUp/Dn End'];
+  return [local ? (saved ? 'Saved' : 'Local') + ' · ↑↓ PgUp/Dn · Home/End' : 'Enter save · ↑↓ PgUp/Dn End'];
 }

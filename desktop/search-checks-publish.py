@@ -49,7 +49,7 @@ def publish(expected, digest, run, *options):
             fd = os.open(digest + ".json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                          0o600, dir_fd=target)
         except FileExistsError:
-            pass  # The desktop always compares the stored file before reporting success.
+            return 3  # The next read can verify the existing copy without claiming a fresh save.
         else:
             with os.fdopen(fd, "wb") as file:
                 file.write(result.stdout)

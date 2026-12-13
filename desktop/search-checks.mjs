@@ -316,7 +316,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
     if (short || !page) return;
     if (panel !== 'card') {
       const preview = panel === 'case' && input === 't' && pairFor(page);
-      const save = panel === 'pair' && key.return && !page.pair.saved && !page.pair.conflict;
+      const save = panel === 'pair' && key.return && !page.pair.local && !page.pair.conflict;
       if ((preview || save) && !key.shift && !key.super && !key.hyper) {
         // An Enter sharing a terminal read with any other key cannot confirm a disclosure.
         queueMicrotask(() => {

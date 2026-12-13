@@ -126,9 +126,10 @@ def conflicts(profile, size):
         assert path.read_bytes() == raw
         modified = path.stat().st_mtime_ns
         press(b"\x1b", "t Preview pair")
-        existing = press(b"t", "Saved locally", "Verified JSON")
-        assert "Enter save" not in existing and path.stat().st_mtime_ns == modified
-        press(b"\x1b[F", "JSON including LF", "Saved ·")
+        existing = press(b"t", "Local copy", "Verified JSON")
+        assert "Enter save" not in existing and "Saved locally" not in existing
+        assert path.stat().st_mtime_ns == modified
+        press(b"\x1b[F", "JSON including LF", "Local ·")
         path.unlink()
         lost = see("File unavailable · Home")
         assert "Saved locally" not in lost and "Enter save" not in lost and not path.exists()
@@ -166,6 +167,36 @@ def locked(profile, size):
     print("PASS", size, "· competing writer and exposed destination withheld, original copy preserved")
 
 
+def failed_sync(profile, size):
+    run = make_run(profile)
+    result = candidate(profile, run, dict(helpers["SECOND"], safe="pine"))
+    raw = packet(profile, run, result)
+    app = profile.parent / "app"
+    H["first"]["copy_app"](app)
+    (app / "desktop/search-review-save.py").symlink_to(ROOT / "desktop/search-review-save.py")
+    # Simulate an I/O failure after writing the bytes, before they have been confirmed durable.
+    (app / "desktop/search-checks-publish.py").write_text(f"""
+import os, runpy, stat
+sync = os.fsync
+def fail_file(fd):
+    if stat.S_ISREG(os.fstat(fd).st_mode):
+        raise OSError("sync failed")
+    sync(fd)
+os.fsync = fail_file
+runpy.run_path({str(ROOT / 'desktop/search-checks-publish.py')!r}, run_name='__main__')
+""")
+    with H["terminal"](app, profile, *size) as fd:
+        see, press = H["controls"](fd, *size)
+        checks["choose"](see, press)
+        preview(press)
+        press(b"\r", "Save unconfirmed")
+        refreshed = see("Local copy", "Save unconfirmed")
+        assert "Saved locally" not in refreshed and "Enter save" not in refreshed
+        path, = (profile / PAIRS).iterdir()
+        assert path.read_bytes() == raw
+    print("PASS", size, "· exact bytes after failed file sync never become a confirmed save")
+
+
 def alternate_pin(profile, size):
     rows = [dict(zip(("id", "query", "expected", "before", "after"), row)) for row in checks["SAMPLE"]]
     rows[0]["alternatives"] = ["other-oak"]
@@ -201,6 +232,6 @@ if __name__ == "__main__":
         print("SKIP disclosed examples · separate local reader not installed")
     else:
         for size in H["SIZES"]:
-            for test in (saved, guarded, conflicts, locked, alternate_pin):
+            for test in (saved, guarded, conflicts, locked, failed_sync, alternate_pin):
                 with TemporaryDirectory() as directory:
                     test(Path(directory) / "library", size)
