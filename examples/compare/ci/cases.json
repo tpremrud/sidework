@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {"id": "root", "title": "test/test_amber_map.py"},
+    {"id": "probe1", "title": "test/leakers/test_ink_pool.py"},
+    {"id": "probe2", "title": "test/leakers/test_paper_cache.py"},
+    {"id": "fixture1", "title": "test/regrtestdata/test_demo_card.py"},
+    {"id": "fixture2", "title": "test/regrtestdata/demo/cards/test_palette.py"},
+    {"id": "neighbor", "title": "test/regrtestdata_extra/test_palette.py"},
+    {"id": "deep", "title": "test/demo/cards/test_layout.py"},
+    {"id": "helper", "title": "test/test_paint/brush.py"},
+    {"id": "case", "title": "test/Test_Swatch.py"}
+  ],
+  "context": {}
+}

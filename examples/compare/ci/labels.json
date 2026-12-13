@@ -1,0 +1,11 @@
+{
+  "root": "regular",
+  "probe1": "probe",
+  "probe2": "probe",
+  "fixture1": "skip",
+  "fixture2": "skip",
+  "neighbor": "regular",
+  "deep": "regular",
+  "helper": "skip",
+  "case": "skip"
+}

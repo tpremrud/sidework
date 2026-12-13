@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "name": "CI file selection",
+  "rules": ["standard", "no-leaks"],
+  "cases": "cases.json",
+  "references": "labels.json",
+  "grader": "grade.py",
+  "candidates": [
+    {"id": "legacy", "name": "Legacy glob", "file": "legacy.py"},
+    {"id": "swapped", "name": "Skip leak probes", "file": "swapped.py"},
+    {"id": "direct", "name": "All test files", "file": "direct.py"}
+  ]
+}
