@@ -51,7 +51,7 @@ def compare(folder, size):
         shutil.copyfile(ROOT / "examples/compare/ci/revised.py", revised)
         press(b"\x1b[200~"+os.fsencode(revised)+b"\x1b[201~", "change.py")
         press(b"\r", "Check revision", "swapped.py", "Enter run")
-        frame = press(b"\r", "Parent +", "Pair passed", "probe1", "Pin · root")
+        frame = press(b"\r", "Revised · Skip leak probes", "Parent +", "Pair passed", "probe1", "Pin · root")
         assert "9/9" in frame, frame
         press(b"\r", "Parent · Skip", "Actual · Include", "Baseline")
         press(b"\x1b", "Pair passed")

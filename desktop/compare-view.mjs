@@ -111,8 +111,11 @@ export function view(state, width) {
     add('Plan SHA-256'); add(plan.digest,'muted');
     keys.push('Enter run · a '+(remote(plan)?'Local':'Archil'));
   } else if (panel === 'card' && row) {
-    title(job.name);
-    line(job.passed+'/'+r.count+' pass · '+backend(r)+' · '+r.rule,'active');
+    title((job.previous_lost!=null?'Revised · ':'')+job.name);
+    const score = job.passed+'/'+r.count;
+    const context = backend(r)+' · '+r.rule;
+    const room = width-score.length-context.length;
+    line(score+(room>=8?' pass · ':room>=3?' · ':'  ')+context,'active');
     line('Base '+r.jobs[0].passed+' · '+job.critical+' critical',job.critical?'warn':'muted');
     line(job.gained+' gains · '+job.lost+' losses',job.lost?'warn':'active');
     if (job.previous_lost!=null) {
