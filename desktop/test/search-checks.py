@@ -52,6 +52,8 @@ def unavailable(app, parent, size):
     with terminal(app, profile, *size) as fd:
         see, press = controls(fd, *size)
         assert "My search checks" not in H["choose_review"](see, press)
+        if (app / "runtime/compare.py").exists():
+            press(b"j", "› Compare implementations")
         press(b"j", "› Django")
     (checks / ("a" * 64)).mkdir()
     with terminal(app, profile, *size) as fd:

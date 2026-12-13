@@ -1,0 +1,146 @@
+import {backend, remote} from './compare-data.mjs';
+import {wrapParagraph, rowText} from './text.mjs';
+
+export const clean = text => String(text).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '�');
+const label = row => ({lost:'Lost', gained:'Gain', kept:'Kept', miss:'Miss'})[row.outcome];
+const metrics = values => Object.entries(values).map(([name,value]) => name+' '+Number(value.toFixed(4))).join(' · ');
+
+export function view(state, width) {
+  const {panel, runs, index, plan, result:r, row, protectedRow:pin, job} = state;
+  const lines = [], keys = [];
+  const line = (value, tone) => lines.push([rowText(clean(value), width),tone]);
+  const add = (value, tone) => wrapParagraph(clean(value),width).forEach(text => line(text,tone));
+  const title = value => line(value,'title');
+  let selected;
+  if (state.wait) {
+    title(state.wait);
+    add('Please keep this pane open.','muted');
+  } else if (panel === 'error') {
+    title('Comparison unavailable');
+    add(state.error,'warn');
+    add('No grade shown. Check saved runs before starting again.');
+    keys.push('r Reload runs');
+  } else if (panel === 'menu') {
+    title('Compare implementations');
+    line('Run trusted Python files only','muted');
+    line('');
+    for (const [i,name] of ['1  Search relevance','2  CI file selection','f  Own comparison.json'].entries())
+      line((index === i ? '› ' : '  ')+name,index === i ? 'active' : null);
+    line('');
+    title(runs.length ? 'Saved runs · newest first' : 'Local examples · no account');
+    if (!runs.length) add('Choose a recipe, then review files and runner before launch.');
+    runs.forEach((run,i) => {
+      const active = index === i+3;
+      if (active) selected = lines.length+1;
+      line((active?'› ':'  ')+(run.parent?'Revision · ':'')+run.name,active?'active':null);
+      line('  '+backend(run)+' · '+run.status+' · '+run.run.slice(0,6),'muted');
+    });
+    keys.push(index<3?'Enter preview · r refresh':'Enter verify run · r refresh');
+  } else if (panel === 'plan') {
+    title(plan.name);
+    line(backend(plan)+' · '+plan.count+' cases · '+plan.rules[0]);
+    line('Max '+plan.calls+' calls · $'+plan.cap_usd+(remote(plan)?' series cap':' · no upload'),'active');
+    add('Only run trusted Python code.','warn');
+    if (remote(plan)) add('Uploads code, cases, labels and grader. Keep Mac awake.');
+    for (const [i,c] of plan.candidates.entries()) add((i ? c.id : 'Base')+' · '+c.name+' · '+c.file);
+    add('Rules · '+plan.rules.join(', '),'muted');
+    add(plan.path);
+    for (const file of plan.files) {
+      add(file.file+' · '+file.bytes+' B','title');
+      add(file.sha256,'muted');
+    }
+    add('Plan SHA-256'); add(plan.digest,'muted');
+    keys.push('Enter run · a '+(remote(plan)?'Local':'Archil'));
+  } else if (panel === 'card' && row) {
+    title(job.name);
+    line(job.passed+'/'+r.count+' pass · '+backend(r)+' · '+r.rule,'active');
+    line('Base '+r.jobs[0].passed+' · +'+job.gained+' gains −'+job.lost+' lost',job.lost?'warn':'active');
+    line(job.critical+' critical losses',job.critical?'warn':'muted');
+    if (job.previous_lost!=null) {
+      line('Parent +'+job.previous_gained+' gains −'+job.previous_lost+' lost');
+      line('Pair passed · full suite done','active');
+    } else {
+      for (const text of wrapParagraph(clean(metrics(job.metrics)),width,2)) line(text,'muted');
+    }
+    line('');
+    line('› '+label(row)+' · '+row.id,'active');
+    line(row.title);
+    line('Got · '+row.actual);
+    line(pin?'Pin · '+pin.id+' · '+label(pin):'p Pin a passing case',pin&&!pin.ok?'warn':'muted');
+    line(pin?.id===row.id?'p Unpin':row.ok?'p Pin · n next loss':eligible(state)?'t Prepare repair':'w Find passing case');
+    keys.push('↑↓ case · n loss · Enter view','c candidate · r rule · i info');
+  } else if (panel === 'detail') {
+    title(label(row)+' · '+row.id);
+    add(row.title);
+    add('Expected · '+row.expected);
+    add('Actual · '+row.actual,'active');
+    add(row.detail);
+    if (row.previous!=null) add('Parent · '+row.previous+' · '+(row.previous_ok?'Pass':'Fail'));
+    add('Baseline · '+row.before+' · '+(row.before_ok?'Pass':'Fail'));
+    add(job.name+' · '+r.rule);
+    if (pin) add('Pin · '+pin.id+' · '+label(pin));
+    keys.push(eligible(state)?'t Prepare repair':row.ok?(pin?.id===row.id?'p Unpin':'p Pin this pass'):'Esc · w find passing case');
+  } else if (panel === 'info') {
+    title(r.name);
+    add(backend(r)+' · '+r.rule+' · '+r.count+' cases','active');
+    add('Saved grades · '+r.graded.join(', '));
+    if (r.parent) {
+      add('Revision of '+r.parent.slice(0,8)+' · '+r.changed);
+      for (const test of r.pair_check.rows) add('Pair · '+test.id+' · '+(test.ok?'Pass':'Fail'));
+      if (r.previous_metrics) add('Parent · '+metrics(r.previous_metrics));
+    }
+    for (const [i,j] of r.jobs.entries()) {
+      add((i?'':'Base · ')+j.name+' · '+j.passed+'/'+r.count, j===job?'active':'title');
+      if (i) add('+'+j.gained+' −'+j.lost+' · '+j.critical+' critical');
+      add(metrics(j.metrics));
+    }
+    if (r.cloud) {
+      add('Archil · '+r.cloud.verifier,'title');
+      for (const [name,j] of Object.entries(r.cloud.jobs))
+        add(name+' · '+j.state+' · exit '+j.exit+' · '+String(j.boot).slice(0,10));
+      add('Bytes staged · '+r.cloud.staged_bytes);
+    }
+    add('Run · '+r.run);
+    add('Receipt · '+r.receipt);
+    add('Plan · '+r.digest);
+    add('Python · '+r.python);
+    add(r.path);
+    for (const j of r.jobs) {
+      add(j.file+' · '+j.state,'title');
+      add('Source · '+j.sha256);
+      add('Output · '+j.output_sha256);
+    }
+    keys.push('↑↓ scroll · Home / End');
+  } else if (panel === 'grade') {
+    title('Grade saved outputs');
+    add(r.rule+' → '+state.nextRule,'active');
+    add(backend(r)+' · 0 candidate runs');
+    add(remote(r)?'1 Archil verifier · $1 series cap. Needs operator approval.':'Run trusted grader only · $0');
+    add('Your earlier grade stays saved.');
+    add(r.name+' · '+r.run);
+    keys.push('Enter grade · r next rule');
+  } else if (panel === 'retry') {
+    title('Retry unfinished work?');
+    add(r.name);
+    add('Local · $0 · trusted code');
+    add(r.run);
+    keys.push('Enter retry');
+  } else if (panel === 'card') {
+    title(r.status==='running'?'Comparing…':r.status==='pair_failed'?'Pair failed · suite skipped':'Incomplete · '+r.status);
+    add(backend(r)+' · '+r.name);
+    line(r.jobs.filter(j=>j.state==='saved').length+' of '+r.jobs.length+' outputs saved');
+    for (const j of r.jobs) add(j.state+' · '+j.name);
+    if (r.pair_check) for (const test of r.pair_check.rows) add(test.id+' · '+(test.ok?'Pass':'Fail')+' · '+test.actual);
+    if (r.blocker) add(r.blocker,'warn');
+    add(r.run,'muted');
+    keys.push(retryable(r)?'r Review retry':'Esc saved runs');
+  }
+  return {lines,keys,selected};
+}
+
+export function eligible({row,protectedRow,job,result}) {
+  return row && !row.ok && protectedRow?.ok && job !== result.jobs[0];
+}
+export function retryable(r) {
+  return !remote(r) && ['interrupted','incomplete'].includes(r.status);
+}

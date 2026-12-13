@@ -35,7 +35,7 @@ function SideWork() {
     switching.current = true;
     setTab(inProjects ? 'Explore' : 'Projects');
   }
-  const delegated = ['experiment', 'search-review', 'search-checks', 'setup'].includes(projectPanel);
+  const delegated = ['compare', 'experiment', 'search-review', 'search-checks', 'setup'].includes(projectPanel);
   function closeView() {
     deferInput();
     setProjectEditing(false);

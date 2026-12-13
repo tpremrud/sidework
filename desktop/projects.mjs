@@ -1,3 +1,4 @@
+import {Compare, compareEntry} from './compare.mjs';
 import {existsSync} from 'node:fs';
 import {basename} from 'node:path';
 import React, {useEffect,useLayoutEffect,useRef,useState} from 'react';
@@ -207,6 +208,7 @@ function Recording({width, height, active, detail, setDetail, canHandleInput, de
 export function projectsHelp({width,detail,panel,checkHint}) {
   if (panel === 'setup') return '';
   if (panel === 'experiment') return experimentHelp({width});
+  if (panel === 'compare') return 'Esc back · ↑↓ move · PgDn more';
   if (panel === 'search-checks') return checkHint ? 'Esc back · ' + checkHint : 'Esc back';
   if (panel === 'search-review') return 'Esc back · 0 model calls here';
   if(panel==='add-app')return 'Esc back';
@@ -391,6 +393,7 @@ export function Projects(props) {
   if (Experiment) rows.push(experimentEntry);
   if (searchEntry) rows.push(searchEntry);
   if (checksVisible) rows.push(checksEntry);
+  if (compareEntry) rows.push(compareEntry);
   if (!liveResearch) rows.push(researchRow);
   const selected = selectedCard(rows, chosen) ??
     {kind:'missing', headline:'Selection unavailable'};
@@ -840,7 +843,7 @@ export function Projects(props) {
     } else if (input==='l' && canLink) {
       openSelected('list-history');
     } else if(key.return && current.kind !== 'missing'){
-      if (['experiment', 'search-review', 'search-checks'].includes(current.kind)) return openSelected(current.kind);
+      if (['compare', 'experiment', 'search-review', 'search-checks'].includes(current.kind)) return openSelected(current.kind);
       if (current.kind === 'setup') {
         if (ArchilSetup) return openSelected('setup');
         setSetup(localSetup());
@@ -1111,6 +1114,7 @@ export function Projects(props) {
   useEffect(()=>{
     if(active&&!sample&&!detail&&shownIds !== '[]')markPresented(JSON.parse(shownIds)).catch(e=>setNotice(e.message));
   },[active,sample,detail,shownIds]);
+  if (panel === 'compare') return h(Compare, props);
   if (panel === 'search-review' || panel === 'search-checks') {
     const Content = panel === 'search-review' ? SearchReview : SearchChecks;
     return h(Content, {active, width, height, canHandleInput:props.canHandleInput, onCheckHint:props.onCheckHint,
