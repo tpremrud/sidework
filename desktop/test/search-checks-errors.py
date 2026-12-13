@@ -160,6 +160,28 @@ def second_window(profile, size):
     print("PASS", size, "· return to a changed selection reorients, unchanged inspection stays put")
 
 
+def replacement(profile, size):
+    a = make_run(profile)
+    candidate(profile, a, PICKS)
+    with open_sets(profile, size) as (_, press):
+        press(b"\r", "› 2/4 · Lost")
+        press(b"w", "p Pin win")
+        press(b"p", "Pinned #3")
+        press(b"c", "V1 · 3/4")
+    b = make_run(profile, rows=checks["SAMPLE"][:-1])
+    folder = profile / "search-checks" / a
+    moved = profile.parent / "original"
+    folder.rename(moved)
+    with open_sets(profile, size) as (_, press):
+        visible = press(b"\r", "Unavailable", a[:8], b[:8])
+        assert "match this set" not in visible and "No pinned win" not in visible
+        press(b"j", "› Unavailable", a[:8])
+        blocked(press(b"\r", "Checks unavailable"))
+        moved.rename(folder)
+        press(b"r", "V1 · 3/4", "Pinned #3", "striped mug")
+    print("PASS", size, "· same-name survivor cannot impersonate a removed set after restart")
+
+
 def lost_directory(profile, size):
     run = make_run(profile)
     candidate(profile, run, PICKS)
@@ -264,6 +286,6 @@ if __name__ == "__main__":
     else:
         for size in H["SIZES"]:
             for check in (rankers, hidden_resize, long_ids, view_loss, second_window, damaged, crossed,
-                          lost_directory, new_version):
+                          lost_directory, new_version, replacement):
                 with TemporaryDirectory() as directory:
                     check(Path(directory) / "library", size)

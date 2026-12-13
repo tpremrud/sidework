@@ -16,7 +16,7 @@ function SideWork() {
   const [tab, setTab] = useState('Projects');
   const [projectDetail, setProjectDetail] = useState(false);
   const [projectPanel, setProjectPanel] = useState(null);
-  const [checkHint, setCheckHint] = useState('');
+  const [hint, setCheckHint] = useState(null);
   const [articleDetail, setArticleDetail] = useState(false);
   const [editing, setEditing] = useState(false);
   const [projectEditing, setProjectEditing] = useState(false);
@@ -39,7 +39,7 @@ function SideWork() {
   function closeView() {
     deferInput();
     setProjectEditing(false);
-    setCheckHint('');
+    setCheckHint(null);
     setProjectPanel(null);
     setProjectDetail(false);
     setBadge(false);
@@ -87,6 +87,7 @@ function SideWork() {
     if (input === 'q' && !key.meta && !key.ctrl) exit();
   });
 
+  const checkHint = hint?.width === width && hint.height === height ? hint.text : '';
   const help = handoffs ? 'Esc back' : inProjects
     ? (projectDetail ? '' : 'h handoffs · ') + projectsHelp({width, detail: projectDetail, panel: projectPanel, checkHint})
     : exploreHelp({width, detail: articleDetail, editing});

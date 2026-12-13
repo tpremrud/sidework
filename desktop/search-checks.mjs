@@ -174,7 +174,8 @@ function files(add, {run}) {
 }
 
 export function SearchChecks({active, width, height, canHandleInput, deferInput, onClose, onCheckHint}) {
-  const [page, setPage] = useState(null);
+  const [loaded, setPage] = useState(null);
+  const page = loaded?.width === width && loaded.height === height ? loaded : null;
   const [panel, setPanel] = useState('card');
   const [scroll, setScroll] = useState(0);
   const [cursor, setCursor] = useState(null);
@@ -185,8 +186,8 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
 
   // Commit the footer with the card. Even a single stale frame could expose a withdrawn score.
   function display(result, view) {
-    setPage(result);
-    onCheckHint?.(checkHint(result, view));
+    setPage(result && {...result, width, height});
+    onCheckHint?.(result && {text:checkHint(result, view), width, height});
   }
 
   // Resolve an explicit run and candidate before showing any count or detail.
@@ -228,7 +229,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
     if (active && !short) load(target.current);
     else display(null);
     return () => pending.current?.abort();
-  }, [active, short]);
+  }, [active, short, width, height]);
   useEffect(() => {
     if (!active || !page?.run) return;
     const prior = pending.current;

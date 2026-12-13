@@ -50,6 +50,15 @@ export async function listChecks(signal) {
   for (const item of items) {
     requireCheck(digest(item.run_id) && (item.unavailable || text(item.name)));
   }
+  // If the last viewed set disappears, a same-name survivor must still be an explicit choice.
+  const parent = inspect(opened);
+  if (parent) {
+    requireCheck(parent.isDirectory());
+    const listed = new Set(items.map(item => item.run_id));
+    for (const run_id of readdirSync(opened)) {
+      if (digest(run_id) && !listed.has(run_id)) items.push({run_id, unavailable:true});
+    }
+  }
   return items;
 }
 

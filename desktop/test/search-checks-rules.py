@@ -67,6 +67,34 @@ def recount(profile, size):
     print("PASS", size, "· target 1/5 to accepted 3/5, fixed loss, protected win, real miss, same V1 on restart")
 
 
+def resize_grade(profile, size):
+    run = sample(profile)
+    candidate(profile, run, {"lamp":"lamp-navy"})
+    path = profile / "search-checks" / run / "candidate-1.json"
+    clean = path.read_bytes()
+    other = next(dim for dim in H["SIZES"] if dim != size)
+    with H["terminal"](ROOT, profile, *size, with_resize=True) as (fd, resize):
+        see, press = H["controls"](fd, *size)
+        errors["checks"]["choose"](see, press)
+        press(b"\r", "a Accepted")
+        press(b"c", "V1 · 0/5", "a Accepted 1/5")
+        press(b"a", "V1 · 1/5", "a Target 0/5")
+        path.write_bytes(b"")
+        try:
+            resize(*other)
+            read, retry = H["controls"](fd, *other)
+            fresh = read("SideWork")
+            assert "/5" not in fresh and "lamp-navy" not in fresh and "a Target" not in fresh, fresh
+            if "Checks unavailable" not in fresh:
+                read("Checks unavailable")
+        finally:
+            path.write_bytes(clean)
+        retry(b"r", "V1 · 1/5", "a Target 0/5")
+        resize(*size)
+        see("V1 · 1/5", "a Target 0/5", "Accepted IDs", "lamp-navy")
+    print("PASS", size, "· direct resize withdraws both totals before the next usable frame")
+
+
 def invalidated(profile, size):
     run = sample(profile)
     candidate(profile, run, {"lamp":"lamp-navy", "kettle":"kettle-glass"})
@@ -178,6 +206,7 @@ if __name__ == "__main__":
             with TemporaryDirectory() as directory:
                 recount(Path(directory) / "library", size)
                 invalidated(Path(directory) / "damage", size)
+                resize_grade(Path(directory) / "resize", size)
                 if (ROOT / "examples/release-review/replay.py").is_file():
                     demo(Path(directory) / "recording", size)
                 else:
