@@ -264,9 +264,7 @@ const spellingReason = 'Strict · Today vs today';
 function strictColumnNote(run, job) {
   if (spellingOnly(run, job)) return spellingReason;
   // Presentation only. A second error can keep the answer wrong after fixing the label.
-  if (!run.grade && run.daily && job.citations?.some(cell => cell.includes(' · Today · '))) {
-    return 'Strict requires today';
-  }
+  if (job.remaining_issues) return 'Strict requires today';
 }
 
 function compare(add, run, index, width) {
@@ -302,6 +300,7 @@ function compare(add, run, index, width) {
     if (columnNote) {
       add('Numbers ' + (job.numbers_ok ? '✓' : '✗') + ' · ' + job.correct_cells + '/6 accepted');
       add(columnNote, 'warning');
+      if (job.remaining_issues?.length) add(job.remaining_issues.join(', '), 'warning');
     } else if (run.grade?.rule === 'refund-daily-case-v2' && typeof job.numbers_ok === 'boolean') {
       add('Numbers ' + (job.numbers_ok ? '✓' : '✗') + ' · ' + job.correct_cells + '/6 cells');
       if (job.citation_issues.length) add(job.citation_issues.join(', '), 'warning');
@@ -553,8 +552,7 @@ function evidence(add, run, index) {
     add(job.variant + ' · ' + (ignored ? 'Unscored citations' : accepted), 'title');
     for (const citation of job.citations) add(citation);
     if (columnNote) add(columnNote, 'warning');
-    const issues = job.citation_issues.filter(issue => !columnNote
-      || (issue !== 'Wrong period' && issue !== 'Missing daily cells'));
+    const issues = columnNote ? job.remaining_issues ?? [] : job.citation_issues;
     if (!ignored && issues.length) add(issues.join(', '), 'warning');
   }
   add(run.manifest.display.question);

@@ -37,18 +37,30 @@ def availability(manifest):
 
 
 def daily_view(report):
-    """The original Archil receipt filters out Today. Render from verified bytes, never arbitrary model text."""
-    if report.get("backend") != "archil-exec" or not ("daily" in report or "grade" in report):
+    """Explain mixed errors and restore filtered Archil citations only on a verified display copy."""
+    if not ("daily" in report or "grade" in report):
         return report
     import json
+    from experiment_daily import measure
     from experiment_store import checked_bytes, output_name
     from experiment_verifier import unique
+    archil = report["backend"] == "archil-exec"
     for job in report["jobs"]:
         if job["state"] != "complete":
             continue
+        mixed = ("daily" in report and job["slot"] not in report["daily"]["spelling_only"]
+                 and "Wrong period" in job["citation_issues"])
+        if not (archil or mixed):
+            continue
         raw = checked_bytes(report["manifest"], report["id"], output_name(job), job["output_hash"])
-        answer = json.loads(json.loads(raw, object_pairs_hook=unique)["raw"], object_pairs_hook=unique)
-        rows = {row["id"] for row in report["cases"][job["case_index"]]["rows"]}
+        data = json.loads(raw, object_pairs_hook=unique)
+        answer = json.loads(data["raw"], object_pairs_hook=unique) if archil else data["answer"]
+        case = report["cases"][job["case_index"]]
+        if mixed and any(type(c) is dict and c.get("column") == "Today" for c in answer["evidence"]):
+            job["remaining_issues"] = measure(case, answer)["citation_issues"]
+        if not archil:
+            continue
+        rows = {row["id"] for row in case["rows"]}
         job["citations"] = [
             f"{cell['row']} · {cell['column']} · {cell['value']:,}"
             for cell in answer["evidence"][:12]

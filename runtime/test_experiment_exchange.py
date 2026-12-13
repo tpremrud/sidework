@@ -530,6 +530,19 @@ class Exchange(unittest.TestCase):
         self.assertEqual([(s["numbers_ok"], s["correct_cells"], s["passed"]) for s in preview["scores"]],
                          [(True, 5, False), (False, 6, False)])
 
+    def test_strict_explanation_retains_other_period_and_missing_cell_errors(self):
+        reply = self.daily_pair()
+        first, second = [r["output"] for r in reply["answers"]]
+        first["evidence"][0]["column"] = "Today"
+        first["evidence"][2]["column"] = "mtd"
+        second["evidence"].pop()
+        strict = self.finished(self.submit(self.review(reply))["id"])
+        explained = self.cli("show", strict["id"], "--explain")
+        self.assertEqual(explained["daily"]["spelling_only"], [])
+        self.assertEqual(explained["jobs"][0]["remaining_issues"], ["Missing daily cells", "Wrong period"])
+        self.assertEqual(explained["jobs"][1]["remaining_issues"], ["Missing daily cells"])
+        self.assertEqual(self.cli("show", strict["id"]), strict)
+
     def test_daily_rule_changes_one_spelling_only(self):
         from copy import deepcopy
         from experiment_daily import measure
