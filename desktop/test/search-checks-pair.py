@@ -1,4 +1,5 @@
 """Save two disclosed test examples only after a fresh, verified keyboard decision."""
+import fcntl
 import hashlib
 import json
 import os
@@ -66,7 +67,8 @@ def guarded(profile, size):
         press(b"\r", "t Preview pair")
         press(b"t", "Expected IDs disclosed", "Enter save")
         for keys in (b"\r\r", b"\rj", b"j\r", b"\t\r", b"\r\x1b[B", b"\x1b[A\r",
-                     b"\x1b[13u\r", b"\r\x1b[13u", b"\x1b[200~\r\x1b[201~", b"\x1b[13;1:3u\r", b"\x1b[13;1:2u\r", b"\x1b[13;5u\r", b"\x1b[97;5u\r",
+                     b"\x1b[13u\r", b"\r\x1b[13u", b"\x1b[200~\r\x1b[201~",
+                     b"\x1b[13;1:3u\r", b"\x1b[13;1:2u\r", b"\x1b[13;5u\r", b"\x1b[97;5u\r",
                      b"\x1b[13;3u\r", b"\x1b[13;5u\x1b[13u", b"\x1b[13;1:3u\x1b[13u", b"\x1b[13;1:2u"):
             os.write(fd, keys)
             time.sleep(0.2)
@@ -133,6 +135,37 @@ def conflicts(profile, size):
     print("PASS", size, "· redirect and overwrite refused, exact reuse, withdrawn missing copy")
 
 
+def locked(profile, size):
+    run = make_run(profile)
+    candidate(profile, run, dict(helpers["SECOND"], safe="pine"))
+    view = profile / "search-checks-view" / run
+    with open_sets(profile, size) as (_, press):
+        preview(press)
+        fd = os.open(view, os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            press(b"\r", "File unavailable")
+            assert not (profile / PAIRS).exists()
+        finally:
+            os.close(fd)
+        press(b"\x1b", "t Preview pair")
+        press(b"t", "Enter save")
+        press(b"\r", "Saved locally")
+        file, = (profile / PAIRS).iterdir()
+        original = file.read_bytes()
+        for path in (file, file.parent):
+            mode = path.stat().st_mode & 0o777
+            path.chmod(mode | 0o044)
+            try:
+                press(b"\x1b", "t Preview pair")
+                rejected = press(b"t", "File unavailable")
+                assert "Saved locally" not in rejected and "Enter save" not in rejected
+                assert file.read_bytes() == original
+            finally:
+                path.chmod(mode)
+    print("PASS", size, "· competing writer and exposed destination withheld, original copy preserved")
+
+
 def alternate_pin(profile, size):
     rows = [dict(zip(("id", "query", "expected", "before", "after"), row)) for row in checks["SAMPLE"]]
     rows[0]["alternatives"] = ["other-oak"]
@@ -168,6 +201,6 @@ if __name__ == "__main__":
         print("SKIP disclosed examples · separate local reader not installed")
     else:
         for size in H["SIZES"]:
-            for test in (saved, guarded, conflicts, alternate_pin):
+            for test in (saved, guarded, conflicts, locked, alternate_pin):
                 with TemporaryDirectory() as directory:
                     test(Path(directory) / "library", size)

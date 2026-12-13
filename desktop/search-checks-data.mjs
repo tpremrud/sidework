@@ -29,9 +29,9 @@ export function hasChecks() {
   }
 }
 
-async function output(args, signal) {
+async function output(args, signal, script = 'runtime/search_checks.py') {
   requireCheck(inspect(store)?.isDirectory());
-  const {stdout} = await execute(python, ['-IB', join(root, 'runtime/search_checks.py'), ...args],
+  const {stdout} = await execute(python, ['-IB', join(root, script), ...args],
     {env, signal, encoding:'buffer', timeout:5000, killSignal:'SIGKILL', maxBuffer:2 * 1024 * 1024});
   return stdout;
 }
@@ -172,15 +172,31 @@ function revision({seen, ...choice}) {
 
 export class SelectionChanged extends Error {}
 
-// Compare the entire CLI response including its final LF. Recheck the persisted choice
-// after the process returns, so a concurrent change of pin, rule or case cancels a save.
-export async function readPair(packet, expected, signal) {
+// Bind the complete response, including its final LF, to the two visible rows.
+// On confirmation the publisher reruns the same reader under the decision lock.
+export async function readPair(packet, expected, signal, confirmDigest) {
   const {run_id, candidate_id, rule, cases} = packet;
-  const bytes = await output(['pair', run_id, '--candidate', candidate_id, '--rule', rule,
-    '--case=' + cases[0].id, '--pin=' + cases[1].id], signal);
-  requireCheck(bytes.equals(Buffer.from(JSON.stringify(packet) + '\n')));
-  const current = readView(join(views, run_id));
-  if (!current || revision(current.fields).selection !== expected.selection) throw new SelectionChanged();
+  const args = [run_id, '--candidate', candidate_id, '--rule', rule,
+    '--case=' + cases[0].id, '--pin=' + cases[1].id];
+  const allowed = Buffer.from(JSON.stringify(packet) + '\n');
+  function decision() {
+    const current = readView(join(views, run_id));
+    if (!current || revision(current.fields).selection !== expected.selection) throw new SelectionChanged();
+    return current.hash;
+  }
+  if (confirmDigest) requireCheck(sha(allowed) === confirmDigest);
+  let bytes;
+  try {
+    bytes = confirmDigest
+      ? await output([decision(), confirmDigest, ...args], signal, 'desktop/search-checks-publish.py')
+      : await output(['pair', ...args], signal);
+  } catch (error) {
+    if (confirmDigest && error.code === 2) throw new SelectionChanged();
+    if (confirmDigest && error.code === 3) return null;
+    throw error;
+  }
+  requireCheck(bytes.equals(allowed));
+  decision();
   return bytes;
 }
 

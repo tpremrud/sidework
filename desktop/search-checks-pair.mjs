@@ -1,5 +1,4 @@
-import {closeSync, linkSync, lstatSync, mkdirSync, openSync, unlinkSync, writeFileSync} from 'node:fs';
-import {randomUUID} from 'node:crypto';
+import {lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {dataRoot} from './job-client.mjs';
 import {readSmall, sha} from './search-review-data.mjs';
@@ -27,41 +26,30 @@ export function pairFor({run, index, pinned}) {
     rule, run_id, schema:'sidework.search-regression.v1', version};
 }
 
-function localFile(name, bytes, save) {
-  if (save) mkdirSync(folder, {mode:0o700, recursive:true});
+function localFile(name, bytes) {
   const base = inspect(folder);
   if (!base) return false;
-  if (!base.isDirectory()) throw new Error();
+  const privateMode = info => info.uid === process.geteuid() && !(info.mode & 0o077);
+  if (!base.isDirectory() || !privateMode(base)) throw new Error();
   const path = join(folder, name);
-  if (save && !inspect(path)) {
-    // Publish only the complete file. A competing writer can never be overwritten.
-    const temp = join(folder, '.writing-' + randomUUID());
-    const fd = openSync(temp, 'wx', 0o600);
-    try {
-      writeFileSync(fd, bytes, {flush:true});
-      linkSync(temp, path);
-    } finally {
-      closeSync(fd);
-      unlinkSync(temp);
-    }
-  }
   const file = inspect(path);
   if (!file) return false;
-  if (!file.isFile() || file.nlink !== 1 || !readSmall(path).equals(bytes)) throw new Error();
+  if (!file.isFile() || !privateMode(file) || file.nlink !== 1 || !readSmall(path).equals(bytes)) throw new Error();
   return true;
 }
 
 export async function verifyPair(page, signal, prior, save) {
   const packet = pairFor(page);
-  if (!packet) throw new Error('Pair unavailable');
-  const bytes = await readPair(packet, page.revision, signal);
+  if (!packet || (save && (!prior || prior.conflict || prior.saved))) throw new Error('Pair unavailable');
+  const bytes = await readPair(packet, page.revision, signal, save ? prior.digest : null);
   signal.throwIfAborted();
+  if (!bytes) return {...prior, conflict:true};
   const digest = sha(bytes);
-  if ((save && !prior) || (prior && prior.digest !== digest)) throw new Error('Pair changed');
+  if (prior && prior.digest !== digest) throw new Error('Pair changed');
   const name = digest + '.json';
   const pair = {packet, digest, name};
   try {
-    pair.saved = localFile(name, bytes, save);
+    pair.saved = localFile(name, bytes);
     pair.conflict = !pair.saved && (save || prior?.saved || prior?.conflict);
   } catch {
     pair.conflict = true;
