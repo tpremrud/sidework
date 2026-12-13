@@ -1,0 +1,153 @@
+import {execFile, spawnSync} from 'node:child_process';
+import {lstatSync, mkdirSync, readdirSync} from 'node:fs';
+import {join, resolve} from 'node:path';
+import {promisify} from 'node:util';
+import {dataRoot, root, visibleText} from './job-client.mjs';
+import {readSmall, sha} from './search-review-data.mjs';
+
+const library = resolve(dataRoot());
+const store = join(library, 'search-checks');
+const views = join(library, 'search-checks-view');
+const python = process.env.SIDEWORK_PYTHON || 'python3';
+const env = {PATH:process.env.PATH, LANG:'en_US.UTF-8', SIDEWORK_DATA_DIR:library};
+const execute = promisify(execFile);
+const digest = id => typeof id === 'string' && /^[0-9a-f]{64}$/u.test(id);
+const inspect = path => lstatSync(path, {throwIfNoEntry:false});
+
+function requireCheck(value) {
+  if (!value) throw new Error('Checks unavailable');
+}
+
+// Never read a query or invoke a worker while listing Projects.
+export function hasChecks() {
+  try {
+    return !!inspect(store)?.isDirectory()
+      && readdirSync(store, {withFileTypes:true}).some(item => item.isDirectory() && digest(item.name));
+  } catch {
+    return false;
+  }
+}
+
+async function read(args, signal) {
+  requireCheck(inspect(store)?.isDirectory());
+  const {stdout} = await execute(python, ['-IB', join(root, 'runtime/search_checks.py'), ...args],
+    {env, signal, timeout:5000, killSignal:'SIGKILL', maxBuffer:2 * 1024 * 1024});
+  const result = JSON.parse(stdout);
+  requireCheck(result.schema === 'sidework.search-checks.v1' && result.status === 'verified');
+  return result;
+}
+
+function text(value) {
+  return typeof value === 'string' && value.length > 0 && value.length <= 4096 && value === visibleText(value);
+}
+
+export async function listChecks(signal) {
+  const {runs, unavailable_run_ids:missing} = await read(['list'], signal);
+  requireCheck(Array.isArray(runs) && Array.isArray(missing) && missing.every(digest));
+  const items = [...runs, ...missing.map(run_id => ({run_id, unavailable:true}))];
+  requireCheck(new Set(items.map(item => item.run_id)).size === items.length);
+  for (const item of items) {
+    requireCheck(digest(item.run_id) && (item.unavailable || text(item.name)));
+  }
+  return items;
+}
+
+function validate(run, id, candidateId) {
+  const {rows, total, candidates, candidate} = run;
+  requireCheck(run.run_id === id && text(run.name) && Array.isArray(rows)
+    && rows.length === total && total >= 1 && total <= 100 && new Set(rows.map(row => row.id)).size === total);
+  const counts = {lost:0, gained:0, stayed_right:0, both_wrong:0};
+  for (const row of rows) {
+    requireCheck([row.id, row.query, row.expected, row.before, row.after].every(text));
+    const before = row.before === row.expected, after = row.after === row.expected;
+    const outcome = before ? (after ? 'stayed_right' : 'lost') : (after ? 'gained' : 'both_wrong');
+    requireCheck(row.outcome === outcome);
+    counts[outcome]++;
+  }
+  requireCheck(Object.entries(counts).every(([key, n]) => run.counts[key] === n)
+    && run.before_matches === counts.lost + counts.stayed_right && run.after_matches === counts.gained + counts.stayed_right
+    && run.selected_id === (rows.find(row => row.outcome === 'lost') ?? rows[0]).id);
+  requireCheck(Array.isArray(candidates) && candidates.length <= 2
+    && candidates.every((item, i) => item.version === i + 1 && digest(item.candidate_id))
+    && new Set(candidates.map(item => item.candidate_id)).size === candidates.length
+    && run.latest_candidate_id === (candidates.at(-1)?.candidate_id ?? null));
+  if (!candidateId) return requireCheck(candidate === null);
+  requireCheck(candidate.status === 'verified' && candidate.run_id === id && candidate.candidate_id === candidateId
+    && candidates.some(item => item.candidate_id === candidateId && item.version === candidate.version)
+    && digest(candidate.assignment_sha256) && candidate.total === total && candidate.rows.length === total);
+  const results = new Map(candidate.rows.map(row => [row.id, row]));
+  const totals = {fixed_loss:0, lost_win:0, new_regression:0, corrected_other:0, still_right:0, wrong:0, missing:0};
+  for (const row of rows) {
+    const item = results.get(row.id);
+    requireCheck(item && item.query === row.query && item.expected === row.expected
+      && (item.actual === null || text(item.actual)));
+    const outcome = item.actual === null ? 'missing' : item.actual === row.expected
+      ? ({lost:'fixed_loss', both_wrong:'corrected_other'}[row.outcome] ?? 'still_right')
+      : ({gained:'lost_win', stayed_right:'new_regression'}[row.outcome] ?? 'wrong');
+    requireCheck(item.outcome === outcome);
+    totals[outcome]++;
+  }
+  requireCheck(Object.entries(totals).every(([key, n]) => candidate.counts[key] === n)
+    && candidate.matched === totals.fixed_loss + totals.corrected_other + totals.still_right
+    && candidate.coverage === (totals.missing ? 'incomplete' : 'complete'));
+}
+
+// Remember only identifiers and digests. The importer's immutable store is never a UI write target.
+function readView(folder) {
+  const file = join(folder, 'review.json');
+  for (const path of [views, folder]) {
+    const info = inspect(path);
+    if (!info) return null;
+    requireCheck(info.isDirectory());
+  }
+  if (!inspect(file)) return null;
+  const bytes = readSmall(file);
+  const {checksum, ...fields} = JSON.parse(bytes);
+  requireCheck(checksum === sha(JSON.stringify(fields)) && fields.schema === 'sidework.search-view.v1'
+    && bytes.equals(Buffer.from(JSON.stringify({...fields, checksum}) + '\n')));
+  return {fields, hash:sha(bytes)};
+}
+
+function commit(folder, previous, fields) {
+  const checksum = sha(JSON.stringify(fields));
+  const body = JSON.stringify({...fields, checksum}) + '\n';
+  const hash = sha(body);
+  if (previous?.hash !== hash) {
+    for (const path of [views, folder]) {
+      mkdirSync(path, {mode:0o700, recursive:true});
+      requireCheck(inspect(path).isDirectory());
+    }
+    const saved = spawnSync(python, ['-IB', join(root, 'desktop/search-review-save.py'), folder, previous?.hash ?? '-'],
+      {input:body, env, timeout:1500, killSignal:'SIGKILL'});
+    requireCheck(saved.status === 0);
+  }
+  requireCheck(readView(folder)?.hash === hash);
+  return hash;
+}
+
+export async function openCheck(id, signal, change = {}) {
+  requireCheck(digest(id));
+  const folder = join(views, id);
+  const previous = readView(folder);
+  if (change.expected) requireCheck(change.expected === previous?.hash);
+  const saved = previous?.fields;
+  const chosen = 'candidate' in change ? change.candidate : saved?.candidate ?? null;
+  requireCheck(chosen === null || digest(chosen));
+  const run = await read(['show', id, ...(chosen ? ['--candidate', chosen] : [])], signal);
+  validate(run, id, chosen);
+  const ids = run.candidates.map(item => item.candidate_id);
+  // If a candidate and its marker both vanished, never substitute the new occupant of that slot.
+  const snapshot = sha(JSON.stringify([id, run.name, run.rows]));
+  if (saved) {
+    requireCheck(saved.snapshot === snapshot && Array.isArray(saved.seen)
+      && saved.seen.every((prior, index) => prior === ids[index]));
+  }
+  const focus = change.focus ?? (saved ? saved.focus : sha(run.selected_id));
+  const pin = 'pin' in change ? change.pin : saved?.pin ?? null;
+  const index = run.rows.findIndex(row => sha(row.id) === focus);
+  const pinned = pin ? run.rows.findIndex(row => sha(row.id) === pin && row.outcome === 'gained') : -1;
+  requireCheck(index >= 0 && (pin === null || pinned >= 0));
+  signal.throwIfAborted();
+  const hash = commit(folder, previous, {schema:'sidework.search-view.v1', snapshot, focus, pin, candidate:chosen, seen:ids});
+  return {run, index, pinned, hash};
+}
