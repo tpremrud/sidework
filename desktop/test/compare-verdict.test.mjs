@@ -134,3 +134,33 @@ test('Narrow search card explains a plausible result graded as a miss',()=>{
     detail:'Substitute · nDCG@10 0.6876'});
   assert.match(render(state,30),/q005 · Substitute/);
 });
+
+for (const width of [30,91]) {
+  test('A rejected repair explains the missed case and retires its queue at '+width,()=>{
+    const job={id:'swapped',name:'Skip leak probes',state:'queued'};
+    const result={backend:'local',name:'CI file selection',status:'pair_failed',count:9,
+      run:'a'.repeat(32),parent:'parent',changed:job.id,rule:'standard',pair_rule:'standard',
+      jobs:[{id:'base',name:'Legacy glob',state:'saved'},job,{id:'all',name:'All files',state:'saved'}],
+      rows:[],pair_check:{rows:[
+        {id:'root',ok:true,actual:'Include',expected:'Include'},
+        {id:'probe1',ok:false,actual:'Skip',expected:'Include'}
+      ]}};
+    const state={panel:'card',result,job};
+    const text=render(state,width);
+    assert.match(text,/Pair failed · suite skipped/);
+    assert.match(text,/probe1 · Fail[\s\S]*Got Skip · Need Include/);
+    assert.match(text,/root · Pass · Include/);
+    assert.match(text,/Full suite · 0\/9 graded/);
+    assert.match(text,/Kept 2 earlier outputs/);
+    assert.ok(text.indexOf('probe1') < text.indexOf('root'));
+    assert.doesNotMatch(text,/queued|retry|2 of 3|Fix ready/i);
+    const saved=render({panel:'menu',index:3,runs:[result]},width);
+    assert.match(saved,/pair failed/);
+    assert.doesNotMatch(saved,/pair_failed/);
+    result.status='running';
+    delete result.pair_check;
+    const busy=render(state,width);
+    assert.match(busy,/Comparing…[\s\S]*queued · Skip leak probes/);
+    assert.doesNotMatch(busy,/suite skipped/);
+  });
+}

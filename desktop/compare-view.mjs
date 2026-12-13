@@ -55,7 +55,8 @@ export function view(state, width) {
         const phase = run.repairs.includes('ready')?'ready':run.repairs[0];
         line('  '+taskTitle(phase),phase==='ready'?'active':'muted');
       }
-      line('  '+backend(run)+' · '+ (run.status==='complete'?'recorded':run.status) +' · '+run.run.slice(0,6),'muted');
+      const status=run.status==='complete'?'recorded':run.status==='pair_failed'?'pair failed':run.status;
+      line('  '+backend(run)+' · '+status+' · '+run.run.slice(0,6),'muted');
     });
     keys.push(index<3?'Enter preview · r refresh':'Enter verify run · r refresh');
   } else if (panel==='path') {
@@ -233,13 +234,28 @@ export function view(state, width) {
     add('Local · $0 · trusted code');
     add(r.run);
     keys.push('Enter retry');
-  } else if (panel === 'card') {
-    title(r.status==='running'?'Comparing…':r.status==='pair_failed'?'Pair failed · suite skipped':'Incomplete · '+r.status);
+  } else if (panel === 'card' && r.status==='pair_failed') {
+    // The pair stopped the revision before the full run could start.
+    title('Pair failed · suite skipped');
     add(backend(r)+' · '+r.name);
-    if (r.status!=='running' && r.status!=='pair_failed') add('Full suite · 0/'+r.count+' graded','warn');
+    const checks=r.pair_check.rows;
+    for (const test of checks.filter(t=>!t.ok)) {
+      add(test.id+' · Fail','warn');
+      add('Got '+test.actual+' · Need '+test.expected);
+    }
+    for (const test of checks.filter(t=>t.ok)) add(test.id+' · Pass · '+test.actual);
+    add('Full suite · 0/'+r.count+' graded');
+    const kept=r.jobs.filter(j=>j.id!==r.changed && j.state==='saved').length;
+    if (kept) add('Kept '+kept+' earlier output'+(kept===1?'':'s'));
+    add('Revision · '+r.jobs.find(j=>j.id===r.changed).name);
+    add(r.run,'muted');
+    keys.push('Esc saved runs');
+  } else if (panel === 'card') {
+    title(r.status==='running'?'Comparing…':'Incomplete · '+r.status);
+    add(backend(r)+' · '+r.name);
+    if (r.status!=='running') add('Full suite · 0/'+r.count+' graded','warn');
     line(r.jobs.filter(j=>j.state==='saved').length+' of '+r.jobs.length+' outputs saved');
     for (const j of r.jobs) add(j.state+' · '+j.name);
-    if (r.pair_check) for (const test of r.pair_check.rows) add(test.id+' · '+(test.ok?'Pass':'Fail')+' · '+test.actual);
     if (r.blocker) add(r.blocker,'warn');
     add(r.run,'muted');
     keys.push(retryable(r)?'r Review retry':'Esc saved runs');
