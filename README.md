@@ -1,14 +1,30 @@
 # SideWork
 
-SideWork runs beside your coding agent in the terminal. Review saved results, change the rule and hand a failing case to any agent.
-
-Would you ship a search change that puts a sewing machine ahead of a book but replaces LED strips with curtains? Use **Projects** to keep the win in view while you investigate the loss.
-
-[Your own data](examples/search-checks/README.md) · [Five-query walkthrough](#check-your-own-search-change) · [Original two cases](#inspect-the-original-search-change)
+SideWork is an experimentation sidecar for coding agents in Rex. Keep your agent working in one pane while you compare implementations in another. Pin a result the fix must protect, then check the returned code against both examples and the full suite.
 
 ## Try SideWork without an account
 
-[Set up the private checkout](#set-up-the-private-checkout) once. From `sidework-try`, load [two saved rankings for 100 selected queries](examples/release-review/README.md) into your local library. This replay costs **$0** and makes **0 model calls**.
+[Set up the checkout](#set-up-the-private-checkout) once, then [start SideWork](#start-sidework). In **Projects**, select **Compare implementations** and press **Enter**.
+
+### Can you trust a CI selector that picks the right number of files?
+
+1. Press **2** for **CI file selection**. Check **Local**, **9 cases** and **0 calls**. Review the [example code](examples/compare/ci/README.md) before pressing **Enter** to run. The scripts compare invented filenames. They run with your OS permissions.
+2. **Skip leak probes** picks five files, the right total, but misses two and adds two others. On `root`, press **p** to pin the win. Press **n** for the loss `probe1`, then **Enter** to see why it should have been included.
+3. Press **t** to preview the repair request. It reveals both examples and their expected and actual results. Press **Enter** to save the JSON locally. Nothing is sent. You decide whether to share it with your agent.
+4. Try the [supplied fix](examples/compare/ci/revised.py). Press **v**, paste the absolute path to `examples/compare/ci/revised.py` in this checkout and press **Enter**. Read the diff, then press **Enter** again. Both examples must pass before SideWork runs the revised selector on all nine paths. Expect **9/9** under `standard`.
+5. On the revised result, press **r**, review `no-leaks` and press **Enter** to regrade the saved outputs. Now only **7/9** pass. Press **i** to see `probe1` flip from pass to fail while `root` still passes. The new policy excludes both leak probes. Which policy does your CI actually need?
+
+Press **Esc** twice to return to **Compare implementations**. Try **1** for [eight synthetic search queries](examples/compare/search/README.md). Confirm the local plan, then press **c** to switch candidates. For your own project, press **f** from the comparison menu and paste the absolute path to a [trusted comparison.json](examples/compare/README.md). Review the plan before running.
+
+After setup the local examples need no account, keys, network, SDK or agent. [Optional Archil runs](examples/compare/archil.md) upload code and data and require separate operator approval and a budget. The remote regrade applies to the original run only.
+
+## Replay 100 saved search results
+
+Would you ship a search change that puts a sewing machine ahead of a book but replaces LED strips with curtains? This walkthrough checks saved rankings without running either implementation.
+
+[Your own data](examples/search-checks/README.md) · [Five-query walkthrough](#check-your-own-search-change) · [Original two cases](#inspect-the-original-search-change)
+
+From `sidework-try`, load [two saved rankings for 100 selected queries](examples/release-review/README.md) into your local library. This replay costs **$0** and makes **0 model calls**.
 
 ```sh
 env SIDEWORK_DATA_DIR="$PWD/../sidework-try-data" \
@@ -92,7 +108,7 @@ Leave `sidework-try-data` in place. Keep the output folder beside the YAML. The 
 
 ## Set up the private checkout
 
-For this private review, start at the root of the supplied Git checkout. On macOS 15 or later, open a local [Rex](https://www.superlogical.com/rex/docs/installation) pane at least 34 columns by 18 rows. Use Git, [Node.js 24](https://nodejs.org/en/download) with npm, and Python 3.11 or later for this walkthrough. Check which versions the pane uses.
+For this private review, start at the root of the supplied Git checkout. On macOS 15 or later, use a local terminal or [Rex](https://www.superlogical.com/rex/docs/installation) pane at least 34 columns by 18 rows. Use Git, [Node.js 24](https://nodejs.org/en/download) with npm, and Python 3.11 or later for this walkthrough. Check which versions the pane uses.
 
 ```sh
 node --version
@@ -111,7 +127,7 @@ cd ../sidework-try
 git rev-parse HEAD
 ```
 
-Install the desktop dependencies. npm may contact the package registry. Create a private library outside the checkout.
+Install the desktop dependencies. npm may contact the registry. With all packages cached, add `--offline` to the npm command. Create a private library outside the checkout.
 
 ```sh
 npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
@@ -128,7 +144,7 @@ env -u ARCHIL_API_KEY -u ARCHIL_REGION -u ARCHIL_DISK_ID \
   SIDEWORK_DATA_DIR="$PWD/../sidework-try-data" npm --prefix desktop start
 ```
 
-[Return to the account-free trial](#try-sidework-without-an-account).
+In **Projects**, open **Compare implementations** and [start with CI](#try-sidework-without-an-account). To [replay 100 saved search results](#replay-100-saved-search-results), load the sample before launching.
 
 ### Read an article or check a restored game
 
