@@ -720,7 +720,9 @@ export function experimentView({page, history, selected, checkingSelection, path
   } else if (run?.status === 'damaged') {
     add('Evidence unavailable', 'warning');
     add(coverage(run));
-    add(rule ? 'Restore the linked grade and original evidence.' : 'Restore the original receipt and outputs, then reopen.');
+    if (run.manifest?.exchange && !run.started_at && !run.finished_at) {
+      add('Check the task, returned file and reserved names. Keep existing evidence.');
+    } else add(rule ? 'Restore the linked grade and original evidence.' : 'Restore the original receipt and outputs, then reopen.');
     add('Run ' + short(run.id), 'quiet');
     hint('Enter Check again');
     if (rule) hint('o Original grade');

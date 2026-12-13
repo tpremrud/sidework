@@ -162,10 +162,14 @@ def result_dir(manifest, run, create=False):
         yield fd
 
 
-def check_return_folder(manifest, run):
-    """Do not consume a fresh assignment if another writer used a reserved output name."""
+def check_return_folder(manifest, run, *, accepted=False):
+    """A queued return owns no job or grade files yet. Never adopt a foreign output."""
     with result_dir(manifest, run) as folder:
         for name in os.listdir(folder):
+            # A committed import can already have its exact checked return, or a
+            # temporary link left by a hard stop. Temporary links are never read.
+            if accepted and (name == "received.json" or name.startswith(".pending-")):
+                continue
             name = name.casefold()
             require(name not in ("received.json", "receipt.json") and
                     not name.startswith(("grade-", "job-", ".pending-")),
@@ -186,6 +190,7 @@ def publish_return(db, manifest, run):
     """Finish a committed import without rereading agent files or overwriting evidence."""
     with db:
         db.execute("BEGIN IMMEDIATE")
+        check_return_folder(manifest, run, accepted=True)
         raw = pending_return(db, manifest, run)
         if raw is not None:
             checked_bytes(manifest, run, "task.json", manifest["hashes"]["assignment"])
@@ -290,12 +295,15 @@ def snapshot(db, row, publishing=False):
     if imported:
         try:
             checked_bytes(manifest, run, "task.json", manifest["hashes"]["assignment"])
+            pending = None
+            if row["status"] == "queued":
+                check_return_folder(manifest, run, accepted=True)
+                pending = pending_return(db, manifest, run)
             try:
                 checked_bytes(manifest, run, "received.json", manifest["hashes"]["returned"])
             except FileNotFoundError:
                 # Only an unacknowledged, durably accepted return can recreate this file.
-                require(row["status"] == "queued" and pending_return(db, manifest, run) is not None,
-                        "Missing return")
+                require(pending is not None, "Missing return")
         except (ValueError, OSError):
             report.update(status="damaged", error="Assignment or return changed")
     for job in entries:

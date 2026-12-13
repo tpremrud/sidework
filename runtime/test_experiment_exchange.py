@@ -264,6 +264,7 @@ class Exchange(unittest.TestCase):
 
     def test_a_hard_stop_during_return_publication_preserves_one_recoverable_confirmation(self):
         import sqlite3
+        from contextlib import closing
         for edge in ("before", "after"):
             with self.subTest(edge=edge):
                 self.export()
@@ -286,6 +287,24 @@ class Exchange(unittest.TestCase):
                 self.assertEqual(self.cli(*action), {"id": run, "created": False})
                 self.submit(preview, error="already")
                 self.answers.unlink()
+                with closing(sqlite3.connect(self.root / "private/runtime/controller.sqlite")) as db, db:
+                    db.execute("UPDATE experiment_pending_returns SET payload=? WHERE run=?", (raw + b" ", run))
+                    db.commit()
+                    self.assertEqual(self.cli("show", run)["status"], "damaged")
+                    self.cli("resume", run, error="Restore")
+                    db.execute("UPDATE experiment_pending_returns SET payload=? WHERE run=?", (raw, run))
+                self.assertEqual(self.cli("show", run)["status"], "queued")
+                for name in ("job-1-attempt-1.json", "receipt.json", "grade-refund-issued-v1.json"):
+                    collision = destination.with_name(name)
+                    collision.write_bytes(b"unrelated")
+                    self.cli("work", run)
+                    blocked = self.cli("show", run)
+                    self.assertEqual((blocked["status"], blocked["graded"]), ("damaged", 0))
+                    self.assertTrue(all(job["attempt"] == 0 for job in blocked["jobs"]))
+                    self.assertEqual(collision.read_bytes(), b"unrelated")
+                    self.assertEqual(destination.exists(), edge == "after")
+                    collision.unlink()
+                    self.assertEqual(self.cli("show", run)["status"], "queued")
                 if edge == "before":
                     destination.write_bytes(raw + b" ")
                     self.assertEqual(self.cli("show", run)["status"], "damaged")
@@ -298,7 +317,7 @@ class Exchange(unittest.TestCase):
                 self.assertEqual(destination.read_bytes(), raw)
                 if edge == "after":
                     self.assertEqual(destination.stat().st_ino, inode)
-                with sqlite3.connect(self.root / "private/runtime/controller.sqlite") as db:
+                with closing(sqlite3.connect(self.root / "private/runtime/controller.sqlite")) as db, db:
                     self.assertEqual(db.execute("SELECT COUNT(*) FROM experiment_pending_returns").fetchone()[0], 0)
                 destination.unlink()
                 self.assertEqual(self.cli("show", run)["status"], "damaged")

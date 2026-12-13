@@ -50,7 +50,15 @@ experiment show RUN_ID
 
 Open **Projects → Run experiment**, select the saved run and press **Enter**, then **d**. The full run ID must match `experiment show`. If the run is absent, check that both shells use the same library. The result for the calculator should be two matches. The recorded submissions have two misses. The local scorer checks each independently. Import and inspection send no requests, even for the Luna or Archil templates. The local cost is zero. Any cost the other agent reports is unverified.
 
-If a reply is lost, check `experiment list` first. A repeat using the same inputs, digest and confirmation ID identifies the same operation. If an import was interrupted after confirmation, open its queued run and use **u Resume** or `experiment resume RUN_ID`. The library has the accepted reply. Recovery can finish saving it and grade locally, even if the agent is gone. If the file already exists, its bytes must match. After publication, a missing copy needs restoration. The exact returned bytes, normalized answers and receipt are kept inside the original task directory. Keep it with your library. An edited task, answer or receipt invalidates the result. Restore the exact bytes to recover it. The hashes check for changes, and cannot authenticate an outside agent or defeat replacement of both the library and its evidence.
+## Resume an interrupted import
+
+Check `experiment list` first if confirmation went quiet. The same inputs, digest and confirmation ID identify the same operation.
+
+- **Queued** means the library has the accepted reply. Press **u Resume** or run `experiment resume RUN_ID`. Recovery can save and grade it locally even if the agent is gone. Any existing `received.json` must match the accepted bytes.
+- **Evidence unavailable** can indicate a conflicting job or receipt file. Move only a file you know you created. Press **Enter** to check again.
+- **After grading**, keep the original task folder with your library. It contains the returned bytes, normalized answers and receipt. If a published file changes or goes missing, restore its exact bytes to recover the result.
+
+Hashes detect changes. They cannot authenticate an outside agent or defeat replacement of both the library and its evidence.
 
 ## Optional local recipient
 

@@ -1,4 +1,5 @@
 """A separate calculator answers an export. Inspect and regrade the saved bytes inside Projects."""
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -41,7 +42,7 @@ def exercise(width, height, home):
 
     def count():
         store = library / "runtime/controller.sqlite"
-        with sqlite3.connect(store.as_uri() + "?mode=ro", uri=True) as db:
+        with closing(sqlite3.connect(store.as_uri() + "?mode=ro", uri=True)) as db:
             return db.execute("SELECT COUNT(*) FROM experiments").fetchone()[0]
 
     with H["terminal"](ROOT, library, width, height) as fd:
@@ -163,6 +164,11 @@ def exercise(width, height, home):
         see, key = H["controls"](fd, width, height)
         enter()
         key(b"j", "› " + other["id"][:6])
+        blocker = received.with_name("job-1-attempt-1.json")
+        blocker.write_bytes(b"another agent")
+        save("held", key(b"\r", "Evidence unavailable", "reserved", "Check again"))
+        assert blocker.read_bytes() == b"another agent" and not received.exists()
+        blocker.unlink()
         save("queued", key(b"\r", "Queued", "u Resume"))
         save("recovered", key(b"u", "2 of 2 graded · 2 matched", "User-supplied"))
         assert count() == 2 and received.read_bytes() == expected
