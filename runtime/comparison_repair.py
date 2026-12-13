@@ -294,6 +294,14 @@ def stop_worker(signum, frame):
     raise SystemExit(128 + signum)
 
 
+# Only these local stages can be stored. Never persist stderr, exceptions, or
+# partial replies. The original unclassified "failed" state stays readable.
+_FAILURES = frozenset({
+    "evidence", "profile", "login", "setup", "command", "timeout", "events",
+    "output", "proposal", "save",
+})
+
+
 def worker(key, fd):
     signal.signal(signal.SIGTERM, stop_worker)
     require(
@@ -307,21 +315,28 @@ def worker(key, fd):
                 (key,),
             )
             require(claim.rowcount == 1, "Request already consumed.")
+        stage = "evidence"
         try:
             row = find(db, key)
             pair = saved(key)
             task = offer(pair)
             require(task["digest"] == row["approval"], "Request changed.")
+            stage = "setup"
             raw = repair_codex.call(
                 task["cli"], task["prompt"].encode(), profile=task["profile"]
             )
+            stage = "proposal"
             _, code = answer(raw, pair)
+            stage = "save"
             if code:
                 publish(proposal(key, code), code)
             digest = put(raw)
             phase = "ready" if code else "declined"
-        except Exception:
-            phase, digest = "failed", None
+        except Exception as exc:
+            if isinstance(exc, repair_codex.CodexFailure):
+                stage = exc.stage
+            phase = "failed:" + stage if stage in _FAILURES else "failed"
+            digest = None
         with db:
             db.execute(
                 "UPDATE codex_repairs SET phase=?, reply=? WHERE pair=? AND phase='started'",
@@ -351,6 +366,10 @@ def result(row, pair):
     key = row["pair"]
     pair = dict(pair, digest=key)
     state = dict(phase=phase(row), pair=key)
+    if state["phase"].startswith("failed:"):
+        stage = state["phase"].removeprefix("failed:")
+        require(stage in _FAILURES, "Check the failed request.")
+        state.update(phase="failed", failure=stage)
     if state["phase"] in ("ready", "declined"):
         summary, code = answer(get(row["reply"]), pair)
         require(bool(code) == (state["phase"] == "ready"), "Inconsistent proposal.")

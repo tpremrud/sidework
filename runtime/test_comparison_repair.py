@@ -233,10 +233,29 @@ class Repair(unittest.TestCase):
         )
         p = self.cli("preview", *self.keys)
         self.ask(p)
-        self.wait(p, "failed")
+        state = self.wait(p, "failed")
+        self.assertEqual(state["failure"], "login")
+        self.assertNotIn("Other credential", json.dumps(state))
         self.ask(p)
         self.assertFalse(self.sent.exists())
         self.assertFalse(self.cli("preview", *self.keys).get("offer"))
+
+    def test_failure_stage_is_safe_and_does_not_retry(self):
+        for category, pin, edit in (
+            ("command", "q001", "raise SystemExit('private text')"),
+            ("events", "q002", "print('private text')"),
+            ("output", "q007", "out.write_text('private text')"),
+        ):
+            keys = [*self.keys[:-1], "--pin=" + pin]
+            self.stub.write_text("#!" + sys.executable + " -I\n" + STUB + edit + "\n")
+            p = self.cli("preview", *keys)
+            self.ask_for(p, keys)
+            state = self.wait(p, "failed")
+            self.assertEqual(state, {"phase":"failed", "pair":p["digest"], "failure":category})
+            self.ask_for(p, keys)
+            self.assertEqual(self.cli("status", p["digest"]), state)
+        self.assertEqual(len(self.sent.read_text().splitlines()), 3)
+        self.assertEqual(len(self.cli("list", cli="compare.py")["runs"]), 1)
 
     def test_declines_and_wrong_request_never_run(self):
         p = self.cli("preview", *self.keys)
@@ -252,7 +271,7 @@ class Repair(unittest.TestCase):
         )
         p = self.cli("preview", *self.keys[:-1], "--pin=q001")
         self.ask_for(p, [*self.keys[:-1], "--pin=q001"])
-        self.wait(p, "failed")
+        self.assertEqual(self.wait(p, "failed")["failure"], "proposal")
         self.assertEqual(len(self.cli("list", cli="compare.py")["runs"]), 1)
 
     def ask_for(self, p, keys):

@@ -217,6 +217,14 @@ def login_profile():
     return dict(path=str(path), device=info.st_dev, inode=info.st_ino)
 
 
+class CodexFailure(RuntimeError):
+    """Track where the attempt stopped. Keep the diagnostic outside saved data."""
+
+    def __init__(self, stage, message):
+        self.stage = stage
+        super().__init__(message)
+
+
 def call(identity: dict, prompt: bytes, *, profile=None) -> bytes:
     """Run one authorized job, never retrying a failed or uncertain invocation.
 
@@ -225,6 +233,7 @@ def call(identity: dict, prompt: bytes, *, profile=None) -> bytes:
     """
     if not isinstance(identity, dict) or not isinstance(prompt, bytes) or not prompt.strip():
         raise ValueError("Missing Codex identity or prompt")
+    stage = "profile"
     try:
         profile = profile or login_profile()
         _require(profile == login_profile())
@@ -235,10 +244,12 @@ def call(identity: dict, prompt: bytes, *, profile=None) -> bytes:
                    "PATH": "/usr/bin:/bin", "LC_ALL": "C"}
             status = root / "status"
             status.mkdir(mode=0o700)
+            stage = "login"
             login = _run(identity, ["login", "status"], status, env, min(deadline, time.monotonic() + 10))
             if login.strip() != b"Logged in using ChatGPT":
                 raise RuntimeError("Codex ChatGPT login required")
 
+            stage = "setup"
             cwd = root / "work"
             cwd.mkdir(mode=0o700)
             schema = root / "schema.json"
@@ -257,9 +268,17 @@ def call(identity: dict, prompt: bytes, *, profile=None) -> bytes:
             for name in _DISABLED:
                 args.extend(["--disable", name])
             _require(profile == login_profile())
+            stage = "command"
             events = _run(identity, [*args, "-"], cwd, env, deadline, prompt)
-            return _read_reply(reply, _events(events, profile["path"]))
+            stage = "events"
+            expected = _events(events, profile["path"])
+            stage = "output"
+            return _read_reply(reply, expected)
     except (TimeoutError, subprocess.TimeoutExpired):
-        raise RuntimeError("Codex timed out") from None
-    except (ValueError, OSError, RecursionError, subprocess.SubprocessError):
-        raise RuntimeError("Codex transport failed") from None
+        raise CodexFailure("timeout", "Codex timed out") from None
+    except RecursionError:
+        raise CodexFailure(stage, "Codex transport failed") from None
+    except RuntimeError as exc:
+        raise CodexFailure(stage, str(exc)) from None
+    except (ValueError, OSError, subprocess.SubprocessError):
+        raise CodexFailure(stage, "Codex transport failed") from None

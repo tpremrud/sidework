@@ -9,6 +9,19 @@ const labels = {
   failed:'No usable reply',
   unavailable:'Check repair files'
 };
+// Only SideWork-defined text belongs here. No provider logs or raw errors.
+const stopReasons = new Map([
+  ['evidence','Original files changed or could not be checked.'],
+  ['profile','Codex profile check failed.'],
+  ['login','Check ChatGPT sign-in in Codex.'],
+  ['setup','Could not prepare the Codex job.'],
+  ['command','Codex command failed. Check the CLI and model access.'],
+  ['timeout','Codex timed out. Check for work still in progress.'],
+  ['events','Could not verify a single Codex answer.'],
+  ['output','Could not verify the reply file.'],
+  ['proposal','The reply failed source or request checks.'],
+  ['save','Could not save the verified answer. Check local storage.'],
+]);
 export const taskTitle = phase => labels[phase] || 'Check repair files';
 
 export function matchTask({result, choice}) {
@@ -67,7 +80,10 @@ export function handoff(state,{width,line,title,add,keys,clean,closed}) {
     if (task.phase==='working') add('Return anytime. Keep Mac awake.','muted');
     else if (task.phase==='ready') add('Original project unchanged','active');
     else if (task.phase==='unknown') add('It may still be running. No automatic retry.','warn');
-    else if (task.phase!=='declined') add('No automatic retry. Check Codex and use manual import.','warn');
+    else if (task.phase==='failed') {
+      add(stopReasons.get(task.failure) || 'No cause recorded.','warn');
+      add('No automatic retry. Use a manual revision.','muted');
+    } else if (task.phase!=='declined') add('No automatic retry. Check Codex and use manual import.','warn');
     if (task.summary) add('Codex · '+task.summary);
   } else if (request) {
     line('Fresh Codex job · ChatGPT','warn');

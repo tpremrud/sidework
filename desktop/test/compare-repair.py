@@ -105,6 +105,17 @@ def exercise(folder, size):
                 time.sleep(0.25)
                 assert runs(profile) == 1
                 press(ESC, "Fix ready", "Enter review diff")
+                press(ENTER, "Check revision", "Enter run")
+                [proposal] = (profile / "comparisons/repairs").glob("*/*.py")
+                original_reply = proposal.read_bytes()
+                stat = proposal.stat()
+                proposal.write_bytes(b" " + original_reply[1:])
+                os.utime(proposal, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+                try:
+                    press(ENTER, "Comparison unavailable", "No grade shown")
+                    assert runs(profile) == 1
+                finally:
+                    proposal.write_bytes(original_reply)
             assert runs(profile) == 1
             with terminal(ROOT, profile, *size) as fd:
                 see, press = choose(fd, size)
@@ -126,8 +137,68 @@ def exercise(folder, size):
             hold.unlink(missing_ok=True)
 
 
+def failed_command(folder, size):
+    profile = folder / "lib"
+    with recipient(folder):
+        stub = folder / "codex"
+        stub.write_text(stub.read_text() + "\nraise SystemExit('sensitive diagnostic')\n")
+        with H["terminal"](ROOT, profile, *size) as fd:
+            see, press = choose(fd, size)
+            press(b"1", "8 cases", "Enter run")
+            press(ENTER, "6/8", "q001")
+            press(b"j", "q002", "Pin this result")
+            press(b"p", "KEEP")
+            press(b"n", "q006", "Preview for Codex")
+            press(b"t", "c Ask Codex")
+            os.write(fd, b"c")
+            page = see("No usable reply", "Codex command failed", "No automatic retry")
+            assert "sensitive" not in page and "Ask Codex" not in page
+            press(ESC, "6/8", "No usable reply")
+        with H["terminal"](ROOT, profile, *size) as fd:
+            _, press = choose(fd, size)
+            press(ENTER, "6/8", "No usable reply", "q002", "q006")
+            press(b"t", "Codex command failed", "v Check revision")
+            os.write(fd, b"c")
+            time.sleep(0.15)
+            press(ESC, "6/8", "No usable reply")
+        assert runs(profile) == 1
+        assert len((folder / "sent").read_text().splitlines()) == 1
+
+
+def context_sensitive(folder, size):
+    # This fixture drops both leak probes only in the full context, under
+    # the very same rule that just passed both disclosed examples.
+    selector = (ROOT / "examples/compare/ci/revised.py").read_text().split("with open(")[0]
+    path = folder / "adaptive.py"
+    path.write_text(selector + """
+cases = json.load(open(sys.argv[1]))["cases"]
+print(json.dumps({
+    row["id"]: select(row["title"]) and (len(cases) < 5 or "/leakers/" not in row["title"])
+    for row in cases
+}))
+""")
+    with H["terminal"](ROOT, folder / "lib", *size) as fd:
+        _, press = choose(fd, size)
+        press(b"2", "Enter run")
+        press(ENTER, "Skip leak probes", "root")
+        press(b"p", "KEEP", "root")
+        press(b"n", "FIX", "probe1")
+        press(b"t", "Prepare repair")
+        press(ENTER, "Repair saved")
+        press(b"v", "Revised .py")
+        press(b"\x1b[200~" + os.fsencode(path) + b"\x1b[201~", "py▏")
+        press(ENTER, "Check revision", "Enter run")
+        press(ENTER, "7/9", "Pair pass → full suite fail", "probe1", "KEEP")
+        press(b"i", "Pair → full suite · standard",
+              "Pair · probe1 · Pass → Fail", "Pair · root · Pass → Pass")
+
+
 if __name__ == "__main__":
     for dims in H["SIZES"]:
         with TemporaryDirectory() as folder:
             exercise(Path(folder).resolve(), dims)
-        print("PASS", dims, "one simulated request, deferred diff, two runs", flush=True)
+        print("PASS", dims, "one simulated request, deferred diff, changed file blocked, two runs", flush=True)
+        for check in (failed_command, context_sensitive):
+            with TemporaryDirectory() as folder:
+                check(Path(folder).resolve(), dims)
+            print("PASS", dims, check.__name__, flush=True)
