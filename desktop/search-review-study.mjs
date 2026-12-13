@@ -50,7 +50,7 @@ function overview(add, result, index, width, tall) {
   add(tiedLosses + ' loss came from a tiebreak.');
   if (tall) {
     add('');
-    add('Saved US development sample · Two product orders per case.');
+    add('Saved US training sample · Two product orders per case.');
     add('The manual check used one of the 20 slots. The other 19 used the saved risk order.');
     add('A hash broke the tie at zero. This count includes that selection.');
     add('');

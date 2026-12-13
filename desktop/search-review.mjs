@@ -95,10 +95,10 @@ function receipt(add, {result, selection}) {
   add('Review packet · SHA-256', 'label');
   add(result.input_sha256);
   if (result.rule !== 'priority') {
-    add('Original grade · SHA-256', 'label');
+    add('Local first grade · SHA-256', 'label');
     add(selection.grades.priority);
   }
-  add('Result · SHA-256', 'label');
+  add('Local current grade · SHA-256', 'label');
   add(result.output_sha256);
 }
 

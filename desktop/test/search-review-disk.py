@@ -21,7 +21,7 @@ def check(app, profile, width, height):
         first = press(b"d", "Archil Disk", "Recorded", "4 distinct boots", "read-only",
                       "107 → 80", "114 → 75", "0 new model calls", "939", "6,763,001")
         save(width, "disk", first)
-        end = press(b"\x1b[F", "Trace", "248139f9", "1df1e685")
+        end = press(b"\x1b[F", "Disk first grade", "Trace", "248139f9", "1df1e685")
         save(width, "disk-hashes", end)
         for name in ("trace.json", "receipt.json"):
             file = app / DISK / name

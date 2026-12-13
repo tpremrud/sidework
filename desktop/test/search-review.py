@@ -94,6 +94,8 @@ def decision(app, library, width, height):
         receipt = press(b"i", "1,300 outside", "irrelevant only", "80 losses", "75 gains")
         assert "complement" not in receipt, receipt
         save(width, "narrow-rule", receipt)
+        hashes = press(b"\x1b[F", "Local first grade", "Local current grade")
+        assert newer["grades"]["priority"] in "".join(hashes.split()), hashes
         press(b"\x1b", "› Win", "Outside filter")
         press(b"\r", "Jade 20", "Outside filter")
         press(b"\t", "Reading list")

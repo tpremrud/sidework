@@ -206,7 +206,7 @@ function Recording({width, height, active, detail, setDetail, canHandleInput, de
 export function projectsHelp({width,detail,panel}) {
   if (panel === 'setup') return '';
   if (panel === 'experiment') return experimentHelp({width});
-  if (panel === 'search-review') return 'Esc back · $0 · 0 model calls';
+  if (panel === 'search-review') return 'Esc back · 0 model calls here';
   if(panel==='add-app')return 'Esc back';
   if(panel==='manual-chat')return 'Enter link · Esc cancel';
   if(panel==='chats')return 'Esc cancel';

@@ -31,6 +31,9 @@ def check(app, library, width, height):
         original = press(b"s", "Verdict withheld", "400 delivered", "399 valid", "Incomplete", "199 of 200",
                          "102%", "1 manual", "3 losses", "1 gain", "8 tied", "pair-117", "Enter inspect")
         assert "8,956" not in original and "80 losses" not in original, original
+        assert "0 model calls here" in original, original
+        if width >= 90:
+            assert "training sample" in original and "development" not in original, original
         save(width, "trial", original)
         detail = press(b"\r", "Manual", "color changing ink", "Substitute", "Exact", "102%")
         save(width, "manual", detail)

@@ -60,7 +60,7 @@ export function diskDetail(add, {record, log}) {
   add('Separate US trial · Withheld', 'title');
   add('The controller supplied ' + study.delivered + ' saved model replies. Archil checked them. ' + study.valid + ' were valid.');
   add('Incomplete · ' + study.complete + ' of ' + study.pairs + ' pairs');
-  add('Original grade · SHA-256', 'label');
+  add('Disk first grade · SHA-256', 'label');
   add(log.jobs[3].reply.parent);
   add('Receipt · SHA-256', 'label');
   add(receiptPin);
