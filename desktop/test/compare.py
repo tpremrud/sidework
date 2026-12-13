@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import runpy
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 H = runpy.run_path(str(Path(__file__).with_name("search-review.py")))
 ROOT = H["ROOT"]
@@ -77,7 +78,6 @@ def own(folder, size):
         binding.write_text(json.dumps(dict(project=str(project), cwd=str(project), link="codex "+key)))
     bind(session)
     opened = folder / "opened"
-    from unittest.mock import patch
     with patch.dict(os.environ, HOME=str(folder), REX_BLOCK="fake", PATH=str(folder)+":"+os.environ["PATH"]):
         with H["terminal"](ROOT, profile, *size) as fd:
             see, press = choose(fd, size)
@@ -102,8 +102,8 @@ def own(folder, size):
                 press(b"\x1b[F", "Plan SHA-256")
             assert not (profile / "comparisons/index.sqlite3").exists()
             press(b"\r", "Gain · q001", "Keep brand")
-            press(b"c", "Type then color")
-            press(b"c", "Keep brand")
+            press(b"c", "› Type then color" if size[0]==95 else "Type then color")
+            press(b"c", "› Keep brand" if size[0]==95 else "Keep brand")
             press(b"j", "Kept · q002")
             press(b"p", "Pin · q002")
             press(b"n", "Lost · q006", "t Prepare repair")
@@ -139,9 +139,66 @@ def own(folder, size):
             press(b"\r", "Lost · q006", "Pin · q002")
 
 
+def simulated(folder, size):
+    """Check operator arguments without an SDK, grant, credentials or real backend."""
+    app = folder / "stub"
+    H["stage"](app)
+    (app / "runtime/search_review.py").touch()
+    helper = app / "runtime/compare.py"
+    helper.write_text("""
+from pathlib import Path
+import sys, json
+action,*args = sys.argv[1:]
+run = '2'*32
+jobs = [dict(name=k, id=k, file=k+'.py', sha256='x', state='saved', passed=1,
+             gained=0,lost=0,critical=0,metrics={},output_sha256='x') for k in ['base','trial']]
+plan = dict(name='Stub',path='/example',backend='archil',digest='1'*64,count=1,
+            rules=['first','second'],candidates=jobs,files=[],calls=4,cap_usd=1)
+if action=='list':
+    data=dict(runs=[])
+elif action=='preview':
+    data=plan if '--archil' in args else dict(plan,backend='local',calls=0,cap_usd=0)
+elif action=='show':
+    rule='second' if '--rule=second' in args else 'first'
+    data=dict(plan,run=run,status='complete',receipt=rule,selected='trial',jobs=jobs,rule=rule,
+              graded=['first'],rows=[dict(title='Demo',id='demo',actual='ok',outcome='kept',ok=True)])
+else:
+    with Path('actions').open('a') as f:
+        print(json.dumps([action,*args]),file=f)
+    data=dict(run=run)
+print(json.dumps(data))
+""")
+    actions = app / "actions"
+    with patch.dict(os.environ, SIDEWORK_COMPARISON_RELEASE="simulated"):
+        with H["terminal"](app, folder / "sim", *size, with_resize=True) as (fd, resize):
+            see, press = choose(fd, size)
+            press(b"1", "Local", "Enter run")
+            press(b"a", "Archil", "4 calls", "$1 series")
+            other = (95,28) if size[0]==34 else (34,18)
+            resize(*other)
+            H["controls"](fd,*other)[0]("Compare implementations", "Enter preview")
+            resize(*size)
+            see("Enter preview")
+            assert not actions.exists()
+            press(b"1", "Local", "Enter run")
+            press(b"a", "Archil", "4 calls")
+            press(b"\r", "Archil", "Kept · demo")
+            press(b"r", "1 Archil verifier", "Enter grade")
+            press(b"\r", "Archil", "second", "Kept · demo")
+            start, grade = map(json.loads, actions.read_text().splitlines())
+            assert start[0]=="run" and start[2:-1]==["--archil","--digest","1"*64,"--key"]
+            assert len(start[-1])==32
+            assert grade==["regrade","2"*32,"--rule=second","--approve","2"*32]
+
+
 if __name__ == "__main__":
+    if not (ROOT / "runtime/compare.py").is_file():
+        print("SKIP · comparison controller is a separate checkout")
+        raise SystemExit
+    os.environ.pop("SIDEWORK_COMPARISON_RELEASE", None)
     for size in H["SIZES"]:
         with TemporaryDirectory() as tmp:
+            simulated(Path(tmp).resolve(), size)
             own(Path(tmp).resolve(), size)
             compare(Path(tmp).resolve(), size)
         print("PASS", size)

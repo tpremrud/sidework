@@ -38,7 +38,8 @@ export function view(state, width) {
     keys.push(index<3?'Enter preview · r refresh':'Enter verify run · r refresh');
   } else if (panel==='path') {
     title(state.pair?'Revised .py':'Open comparison.json');
-    add('Type or paste an absolute path.','muted');
+    if (state.invalid) add('Use a full path starting with /','warn');
+    else add('Type or paste an absolute path.','muted');
     add('Only use reviewed code.');
     line('');
     const chunks = wrapParagraph(clean(state.path)+'▏',width);
@@ -101,6 +102,7 @@ export function view(state, width) {
     if (remote(plan)) add('Uploads code, cases, labels and grader. Keep Mac awake.');
     for (const [i,c] of plan.candidates.entries()) add((i ? c.id : 'Base')+' · '+c.name+' · '+c.file);
     add('Rules · '+plan.rules.join(', '),'muted');
+    if (remote(plan)) add('Requires a separate operator grant for this plan.');
     add(plan.path);
     for (const file of plan.files) {
       add(file.file+' · '+file.bytes+' B','title');
@@ -111,10 +113,10 @@ export function view(state, width) {
   } else if (panel === 'card' && row) {
     title(job.name);
     line(job.passed+'/'+r.count+' pass · '+backend(r)+' · '+r.rule,'active');
-    line('Base '+r.jobs[0].passed+' · +'+job.gained+' gains −'+job.lost+' lost',job.lost?'warn':'active');
-    line(job.critical+' critical losses',job.critical?'warn':'muted');
+    line('Base '+r.jobs[0].passed+' · '+job.critical+' critical',job.critical?'warn':'muted');
+    line(job.gained+' gains · '+job.lost+' losses',job.lost?'warn':'active');
     if (job.previous_lost!=null) {
-      line('Parent +'+job.previous_gained+' gains −'+job.previous_lost+' lost');
+      line('Parent +'+job.previous_gained+' −'+job.previous_lost+' · '+r.parent.slice(0,6));
       line('Pair passed · full suite done','active');
     } else {
       for (const text of wrapParagraph(clean(metrics(job.metrics)),width,2)) line(text,'muted');
@@ -125,6 +127,15 @@ export function view(state, width) {
     line('Got · '+row.actual);
     line(pin?'Pin · '+pin.id+' · '+label(pin):'p Pin a passing case',pin&&!pin.ok?'warn':'muted');
     line(pin?.id===row.id?'p Unpin':row.ok?'p Pin · n next loss':eligible(state)?'t Prepare repair':'w Find passing case');
+    if (width>=70) {
+      line('');
+      title('Against '+r.jobs[0].name+' · '+r.name);
+      for (const item of r.jobs) {
+        line((item===job?'› ':'  ')+item.name+'   '+item.passed+'/'+r.count+'   '+metrics(item.metrics),
+          item===job?'active':'muted');
+      }
+      line('Run '+r.run.slice(0,8)+' · '+(r.cloud?'Archil '+r.cloud.verifier+' finished':'Saved locally'),'muted');
+    }
     keys.push('↑↓ case · n loss · Enter view','c candidate · r rule · i info');
   } else if (panel === 'detail') {
     title(label(row)+' · '+row.id);
@@ -156,6 +167,9 @@ export function view(state, width) {
       for (const [name,j] of Object.entries(r.cloud.jobs))
         add(name+' · '+j.state+' · exit '+j.exit+' · '+String(j.boot).slice(0,10));
       add('Bytes staged · '+r.cloud.staged_bytes);
+      add('Inputs · '+r.cloud.case_sha256);
+      add('Scope · '+r.cloud.scope);
+      for (const [name,digest] of Object.entries(r.cloud.uploads)) add(name+' · '+digest);
     }
     add('Run · '+r.run);
     add('Receipt · '+r.receipt);

@@ -27,9 +27,14 @@ export function compare(...args) {
   });
 }
 
+function focusFile(key) {
+  if (key!=='last' && !/^[a-f0-9]{32}$/.test(key)) throw Error('Invalid run ID.');
+  return join(location(),key+'.json');
+}
+
 const location = () => join(dataRoot(), 'comparison-focus');
 export function selection(key) {
-  const file = join(location(), key + '.json');
+  const file = focusFile(key);
   try {
     const stat = lstatSync(file);
     if (!stat.isFile() || stat.size > 16384) throw Error();
@@ -48,7 +53,7 @@ export function remember(key, state) {
   if (!lstatSync(dir).isDirectory()) throw Error('Invalid comparison folder.');
   const tmp = join(dir, token());
   writeFileSync(tmp, JSON.stringify(state), {mode:0o600, flag:'wx'});
-  renameSync(tmp, join(dir, key + '.json'));
+  renameSync(tmp, focusFile(key));
 }
 
 export async function report(choice) {

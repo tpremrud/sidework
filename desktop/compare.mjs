@@ -9,7 +9,6 @@ export const compareEntry = available && {id:'compare',kind:'compare',headline:'
 const h = React.createElement;
 const accent = '#89c7b6';
 const empty = {panel:'menu',runs:[],index:0};
-const keyFor = run => run && /^[a-f0-9]{32}$/.test(run) ? run : 'last';
 
 export function Compare({active,width,height,onClose,canHandleInput,deferInput,onEditingChange}) {
   const [state,set] = useState({...empty,wait:'Reading comparisons…'});
@@ -75,6 +74,7 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
       if (result.receipt && r.receipt!==result.receipt) throw Error('Receipt changed.');
       return {...state,...current,choice:next,wait:null};
     }
+    if (choice && choice.run===r.run) assertCurrent();
     return {panel:page,choice:save(next),...current};
   }
   function select(next,pin=choice.pin) {
@@ -116,12 +116,14 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
   }
   useLayoutEffect(() => {
     if (!active || short) return;
-    if (panel==='path') return;
-    if (panel==='menu' || panel==='plan') perform(menu);
+    // A resized confirmation or a return from Explore always requires fresh review.
+    if (panel==='menu' || panel==='path') {
+      if (state.wait) perform(menu);
+    } else if (panel==='plan') perform(menu);
     else if (['grade','retry','chat','revision','repair'].includes(panel)) perform(live=>load(live,choice));
     else if (choice) perform(live=>load(live,choice,panel,true));
     return () => { epoch.current++; };
-  },[active,short]);
+  },[active,short,width,height]);
   useLayoutEffect(() => {
     if (!active || short || state.wait || panel==='path' || !choice) return;
     const timer = setTimeout(check,result.status==='running'?450:2200);
@@ -133,7 +135,7 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     go({...(revision?state:{}),panel:'path',path:''});
   }
   function submitPath() {
-    if (!isAbsolute(state.path)) return;
+    if (!isAbsolute(state.path)) return go({...state,invalid:true});
     onEditingChange(false);
     if (!state.pair) return preview(state.path);
     perform(async live=>{
@@ -191,7 +193,7 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
       if (index<2) return preview(example(index?'ci':'search'));
       if (index===2) return edit();
       const run = runs[index-3]?.run;
-      if (run) perform(live=>load(live,{...selection(keyFor(run)),run}));
+      if (run) perform(live=>load(live,{...selection(run),run}));
     } else if (panel==='card' && row) {
       perform(live=>load(live,choice,'detail'));
     } else if (panel==='grade' || panel==='retry') {
@@ -220,7 +222,7 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
   }
   function append(input) {
     if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(input)) return;
-    set(old=>old.path.length+input.length<=4096?{...old,path:old.path+input}:old);
+    set(old=>old.path.length+input.length<=4096?{...old,invalid:false,path:old.path+input}:old);
   }
   usePaste(input=>{
     note();
@@ -262,7 +264,7 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     else if ((panel==='card'||panel==='detail') && input==='t' && eligible(state)) repair();
     else if ((panel==='card'||panel==='detail') && input==='p' && row?.ok)
       select(row,protectedRow===row?null:row.id);
-    else if (panel==='card' && row || panel==='card' && input==='r') cardKey(input,step);
+    else if (panel==='card' && (row || input==='r')) cardKey(input,step);
     else if (panel==='grade' && input==='r') changeRule();
     else if (panel==='plan' && input==='a') preview(plan.path,!remote(plan));
     else {
