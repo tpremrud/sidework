@@ -24,7 +24,7 @@ function context({run, index, pinned}) {
   const row = rows[index];
   const result = candidate?.rows.find(item => item.id === row.id);
   const next = candidates[candidate?.version ?? 0];
-  const canPin = !candidate && row.outcome === 'gained' && (pinned < 0 || pinned === index);
+  const canPin = !candidate && (pinned === index || (pinned < 0 && row.outcome === 'gained'));
   const win = pinned >= 0 ? pinned : rows.findIndex(item => item.outcome === 'gained');
   return {row, result, next, canPin, win};
 }
@@ -46,14 +46,28 @@ function productLabels(products, width) {
   return labels;
 }
 
+function mode(run) {
+  return run.rule === 'accepted' ? 'Accepted IDs' : 'Target IDs';
+}
+
+function checkHint(page, panel) {
+  if (!page?.run) return '';
+  if (!page.other) return 'Target IDs only';
+  if (panel !== 'card') return mode(page.run);
+  const {other} = page;
+  const label = other.rule === 'accepted' ? 'Accepted' : 'Target';
+  return 'a ' + label + ' ' + (other.candidate?.matched ?? other.after_matches) + '/' + other.total;
+}
+
 function card(add, page, width) {
   const {run, index, pinned} = page;
   const {candidate, counts, total} = run;
   const {row, result, next, canPin, win} = context(page);
   const products = productLabels([row.expected, row.after, result ? result.actual : row.before].filter(Boolean), width - 10);
   const value = (label, id) => add(label.padEnd(10) + (products.get(id) ?? '— Missing'));
-  const newer = candidate && next ? ' · New v' + next.version : '';
-  add(title(run, width - newer.length) + newer, 'title');
+  const newer = candidate && next ? 'New v' + next.version : '';
+  const suffix = page.other ? ' · ' + mode(run) : newer ? ' · ' + newer : '';
+  add(middleText(run.name, width - suffix.length) + suffix, 'title');
   if (!candidate) {
     add('After · ' + run.after_matches + '/' + total + ' match this set', 'label');
     add(run.before_matches + '/' + total + ' before');
@@ -81,14 +95,17 @@ function card(add, page, width) {
   if (width >= 70 && page.tall) {
     add('');
     add('Case ID · ' + middleText(row.id, width - 10));
-    add(candidate ? 'Compared with After. Missing replies stay in the denominator.'
-      : 'A match means the first result equals your expected ID.', 'muted');
-    add('Other products may also be relevant.', 'muted');
+    if (candidate) add('Compared with After. Missing replies stay in the denominator.', 'muted');
+    else if (!page.other) add('A match means the first result equals your expected ID.', 'muted');
+    if (page.other) {
+      add('Target IDs require the expected product. Accepted IDs also allow your saved alternatives.', 'muted');
+      if (row.alternatives?.length) add('Also accepted · ' + rowText(row.alternatives.join(', '), width - 16));
+    } else add('Other products may also be relevant.', 'muted');
     if (pinned >= 0) add('Protected query · ' + rowText(run.rows[pinned].query, width - 18));
   }
   const pinKey = canPin ? (pinned === index ? 'p Unpin' : 'p Pin win')
     : win >= 0 && win !== index ? (pinned >= 0 ? 'w See pin' : 'w First win') : '';
-  const switchKey = next ? 'c Candidate ' + next.version : candidate ? 'c Original' : '';
+  const switchKey = page.other && newer ? 'c ' + newer : next ? 'c Candidate ' + next.version : candidate ? 'c Original' : '';
   return ['↑↓ case · Enter inspect', [pinKey, switchKey].filter(Boolean).join(' · '), 'i Files · r Refresh · m Sets'];
 }
 
@@ -105,9 +122,11 @@ function detail(add, page) {
     add(result.actual === null ? 'Missing · No reply for this ID' : 'Actual · ' + result.actual);
     add('Compared with After.');
   }
+  if (row.alternatives?.length) add('Also accepted · ' + row.alternatives.join(', '));
   add('Case ID · ' + row.id);
   add('Set · ' + run.name);
-  add('This checks the exact first ID. A different product may also be relevant.', 'muted');
+  add(run.rule === 'accepted' ? 'Match the expected ID or one of the alternatives approved at import.'
+    : 'This checks the exact first ID. A different product may also be relevant.', 'muted');
 }
 
 function files(add, {run}) {
@@ -131,7 +150,7 @@ function files(add, {run}) {
   add(run.run_id);
 }
 
-export function SearchChecks({active, width, height, canHandleInput, deferInput, onClose}) {
+export function SearchChecks({active, width, height, canHandleInput, deferInput, onClose, onCheckHint}) {
   const [page, setPage] = useState(null);
   const [panel, setPanel] = useState('card');
   const [scroll, setScroll] = useState(0);
@@ -141,14 +160,20 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
   const pending = useRef(null);
   const short = width < 30 || height < 14;
 
+  // Commit the footer with the card. Even a single stale frame could expose a withdrawn score.
+  function display(result, view) {
+    setPage(result);
+    onCheckHint?.(checkHint(result, view));
+  }
+
   // Resolve an explicit run and candidate before showing any count or detail.
-  function load(id, change = {}, quiet = false) {
+  function load(id, change = {}, quiet = false, view = panel) {
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
     const {signal} = controller;
     target.current = id;
-    if (!quiet) setPage(null);
+    if (!quiet) display(null);
     async function read() {
       if (!id || id === 'auto') {
         const items = await listChecks(signal);
@@ -168,17 +193,17 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
       } else {
         retained.current = {id:result.run.run_id, revision:result.revision};
       }
-      setPage(result);
+      display(result, view);
     }, error => {
       if (signal.aborted) return;
-      setPage({failed:true, changed:error instanceof SelectionChanged, attempts:(page?.attempts ?? 0) + 1});
+      display({failed:true, changed:error instanceof SelectionChanged, attempts:(page?.attempts ?? 0) + 1});
       setPanel('card');
       setScroll(0);
     });
   }
   useLayoutEffect(() => {
     if (active && !short) load(target.current);
-    else setPage(null);
+    else display(null);
     return () => pending.current?.abort();
   }, [active, short]);
   useEffect(() => {
@@ -241,7 +266,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
       if (panel === 'card' || short) return onClose();
       setPanel('card');
       setScroll(0);
-      return load(target.current);
+      return load(target.current, {}, false, 'card');
     }
     if (short || !page) return;
     if (panel !== 'card') {
@@ -270,9 +295,11 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
     const {row, next, canPin, win} = context(page);
     const refresh = change => load(run.run_id, change);
     if (key.return || input === 'i') {
-      setPanel(key.return ? 'case' : 'files');
-      return refresh();
+      const view = key.return ? 'case' : 'files';
+      setPanel(view);
+      return load(run.run_id, {}, false, view);
     }
+    if (input === 'a' && page.other) return refresh({rule:page.other.rule});
     if (input === 'c' && (next || run.candidate)) return refresh({candidate:next?.candidate_id ?? null});
     if (input === 'p' && canPin) return refresh({pin:index === pinned ? null : sha(row.id)});
     const at = input === 'w' ? win : key.home ? 0 : key.end ? run.total - 1

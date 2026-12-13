@@ -204,10 +204,10 @@ function Recording({width, height, active, detail, setDetail, canHandleInput, de
   );
 }
 
-export function projectsHelp({width,detail,panel}) {
+export function projectsHelp({width,detail,panel,checkHint}) {
   if (panel === 'setup') return '';
   if (panel === 'experiment') return experimentHelp({width});
-  if (panel === 'search-checks') return 'Esc back · Target IDs only';
+  if (panel === 'search-checks') return checkHint ? 'Esc back · ' + checkHint : 'Esc back';
   if (panel === 'search-review') return 'Esc back · 0 model calls here';
   if(panel==='add-app')return 'Esc back';
   if(panel==='manual-chat')return 'Enter link · Esc cancel';
@@ -1113,7 +1113,7 @@ export function Projects(props) {
   },[active,sample,detail,shownIds]);
   if (panel === 'search-review' || panel === 'search-checks') {
     const Content = panel === 'search-review' ? SearchReview : SearchChecks;
-    return h(Content, {active, width, height, canHandleInput:props.canHandleInput,
+    return h(Content, {active, width, height, canHandleInput:props.canHandleInput, onCheckHint:props.onCheckHint,
       deferInput:props.deferInput, onClose:props.onClose});
   }
   if (panel === 'experiment') {

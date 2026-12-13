@@ -53,14 +53,23 @@ export async function listChecks(signal) {
   return items;
 }
 
-function validate(run, id, candidateId) {
+function validate(run, id, candidateId, rule) {
   const {rows, total, candidates, candidate} = run;
   requireCheck(run.run_id === id && text(run.name) && Array.isArray(rows)
     && rows.length === total && total >= 1 && total <= 100 && new Set(rows.map(row => row.id)).size === total);
+  const flexible = rows.some(row => row.alternatives?.length);
+  requireCheck(flexible ? run.rule === rule : !run.rule && rule === 'target');
+  const matches = (row, actual) => actual === row.expected
+    || (rule === 'accepted' && row.alternatives?.includes(actual));
   const counts = {lost:0, gained:0, stayed_right:0, both_wrong:0};
   for (const row of rows) {
     requireCheck([row.id, row.query, row.expected, row.before, row.after].every(text));
-    const before = row.before === row.expected, after = row.after === row.expected;
+    if ('alternatives' in row) {
+      const values = row.alternatives;
+      requireCheck(Array.isArray(values) && values.length <= 100 && values.every(text)
+        && new Set(values).size === values.length && !values.includes(row.expected));
+    }
+    const before = matches(row, row.before), after = matches(row, row.after);
     const outcome = before ? (after ? 'stayed_right' : 'lost') : (after ? 'gained' : 'both_wrong');
     requireCheck(row.outcome === outcome);
     counts[outcome]++;
@@ -73,7 +82,8 @@ function validate(run, id, candidateId) {
     && new Set(candidates.map(item => item.candidate_id)).size === candidates.length
     && run.latest_candidate_id === (candidates.at(-1)?.candidate_id ?? null));
   if (!candidateId) return requireCheck(candidate === null);
-  requireCheck(candidate.status === 'verified' && candidate.run_id === id && candidate.candidate_id === candidateId
+  requireCheck(candidate.status === 'verified' && candidate.rule === run.rule
+    && candidate.run_id === id && candidate.candidate_id === candidateId
     && candidates.some(item => item.candidate_id === candidateId && item.version === candidate.version)
     && digest(candidate.assignment_sha256) && candidate.total === total && candidate.rows.length === total);
   const results = new Map(candidate.rows.map(row => [row.id, row]));
@@ -82,7 +92,7 @@ function validate(run, id, candidateId) {
     const item = results.get(row.id);
     requireCheck(item && item.query === row.query && item.expected === row.expected
       && (item.actual === null || text(item.actual)));
-    const outcome = item.actual === null ? 'missing' : item.actual === row.expected
+    const outcome = item.actual === null ? 'missing' : matches(row, item.actual)
       ? ({lost:'fixed_loss', both_wrong:'corrected_other'}[row.outcome] ?? 'still_right')
       : ({gained:'lost_win', stayed_right:'new_regression'}[row.outcome] ?? 'wrong');
     requireCheck(item.outcome === outcome);
@@ -91,6 +101,12 @@ function validate(run, id, candidateId) {
   requireCheck(Object.entries(totals).every(([key, n]) => candidate.counts[key] === n)
     && candidate.matched === totals.fixed_loss + totals.corrected_other + totals.still_right
     && candidate.coverage === (totals.missing ? 'incomplete' : 'complete'));
+}
+
+function evidence({run_id, name, rows, candidates, candidate}) {
+  const inputs = rows.map(({outcome, ...row}) => row);
+  const answers = candidate?.rows.map(row => [row.id, row.actual]);
+  return sha(JSON.stringify([run_id, name, inputs, candidates, candidate?.assignment_sha256, answers]));
 }
 
 // Remember only identifiers and digests. The importer's immutable store is never a UI write target.
@@ -160,11 +176,24 @@ export async function openCheck(id, signal, change = {}) {
   }
   const chosen = 'candidate' in change ? change.candidate : saved?.candidate ?? null;
   requireCheck(chosen === null || digest(chosen));
-  const run = await read(['show', id, ...(chosen ? ['--candidate', chosen] : [])], signal);
-  validate(run, id, chosen);
+  const rule = change.rule ?? saved?.rule ?? 'target';
+  requireCheck(rule === 'target' || rule === 'accepted');
+  const args = ['show', id, ...(chosen ? ['--candidate', chosen] : [])];
+  // Always anchor the saved decision in the original target view, including on older five-field sets.
+  const target = await read(args, signal);
+  validate(target, id, chosen, 'target');
+  let accepted;
+  if (target.rule) {
+    accepted = await read([...args, '--rule', 'accepted'], signal);
+    validate(accepted, id, chosen, 'accepted');
+    requireCheck(evidence(accepted) === evidence(target));
+  }
+  requireCheck(rule === 'target' || accepted);
+  const run = rule === 'target' ? target : accepted;
+  const other = accepted && (run === target ? accepted : target);
   const ids = run.candidates.map(item => item.candidate_id);
   // If a candidate and its marker both vanished, never substitute the new occupant of that slot.
-  const snapshot = sha(JSON.stringify([id, run.name, run.rows]));
+  const snapshot = sha(JSON.stringify([id, run.name, target.rows]));
   if (saved) {
     requireCheck(saved.snapshot === snapshot && Array.isArray(saved.seen)
       && saved.seen.every((prior, index) => prior === ids[index]));
@@ -172,15 +201,17 @@ export async function openCheck(id, signal, change = {}) {
   const focus = change.focus ?? (saved ? saved.focus : sha(run.selected_id));
   const pin = 'pin' in change ? change.pin : saved?.pin ?? null;
   const index = run.rows.findIndex(row => sha(row.id) === focus);
-  const pinned = pin ? run.rows.findIndex(row => sha(row.id) === pin && row.outcome === 'gained') : -1;
+  const pinned = pin ? run.rows.findIndex((row, i) => sha(row.id) === pin
+    && (row.outcome === 'gained' || other?.rows[i].outcome === 'gained')) : -1;
   requireCheck(index >= 0 && (pin === null || pinned >= 0));
   signal.throwIfAborted();
   const fields = {schema:'sidework.search-view.v1', snapshot, focus, pin, candidate:chosen, seen:ids};
+  if (other) fields.rule = rule;
   commit(folder, previous, fields);
   if (!known) {
     mkdirSync(opened, {mode:0o700, recursive:true});
     requireCheck(inspect(opened).isDirectory());
     writeFileSync(marker, '', {mode:0o600, flag:'wx'});
   }
-  return {run, index, pinned, revision:revision(fields)};
+  return {run, other, index, pinned, revision:revision(fields)};
 }
