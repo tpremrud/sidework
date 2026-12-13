@@ -87,6 +87,7 @@ export function pairView(add, {packet, name, digest, saved, conflict}, labels) {
     add(row.query);
     add('Expected · ' + row.expected);
     add('Actual · ' + row.actual);
+    if (row.alternatives.includes(row.actual)) add('Approved alternative', 'label');
   }
   const count = cases[0].alternatives.length + cases[1].alternatives.length;
   add(count ? count + ' approved alternatives below' : 'No alternatives included', 'label');
@@ -101,5 +102,6 @@ export function pairView(add, {packet, name, digest, saved, conflict}, labels) {
     add(label + ' · SHA-256', 'label');
     add(value);
   }
-  return [saved || conflict ? '↑↓ scroll · PgUp/Dn · Home/End' : 'Enter save · ↑↓ PgUp/Dn End'];
+  if (conflict) return ['File unavailable · Home · ↑↓'];
+  return [saved ? 'Saved · ↑↓ PgUp/Dn · Home/End' : 'Enter save · ↑↓ PgUp/Dn End'];
 }

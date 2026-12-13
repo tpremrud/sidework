@@ -183,7 +183,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
   const target = useRef('auto');
   const retained = useRef(null);
   const pending = useRef(null);
-  const inputCount = useRef(0);
+  const batch = useRef(null);
   const short = width < 30 || height < 14;
 
   // Commit the footer with the card. Even a single stale frame could expose a withdrawn score.
@@ -290,9 +290,18 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
   const last = Math.max(0, lines.length - space);
   const start = Math.min(scroll, last);
 
-  usePaste(() => { inputCount.current++; deferInput(); }, {isActive:active && panel !== 'card'});
+  // Count even ignored modifiers, repeats, releases and paste events on either side of Enter.
+  function noteInput() {
+    if (!batch.current) {
+      batch.current = {count:0};
+      queueMicrotask(() => { batch.current = null; });
+    }
+    batch.current.count++;
+    return batch.current;
+  }
+  usePaste(() => { noteInput(); deferInput(); }, {isActive:active && panel !== 'card'});
   useInput((input, key) => {
-    const event = ++inputCount.current;
+    const events = noteInput();
     if (!canHandleInput() || key.eventType === 'release' || key.meta || key.ctrl || key.tab) return;
     const step = key.upArrow || input === 'k' ? -1 : key.downArrow || input === 'j' ? 1 : 0;
     if (key.eventType === 'repeat' && !step) return;
@@ -311,7 +320,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
       if ((preview || save) && !key.shift && !key.super && !key.hyper) {
         // An Enter sharing a terminal read with any other key cannot confirm a disclosure.
         queueMicrotask(() => {
-          if (event !== inputCount.current || pending.current?.signal.aborted) return;
+          if (events.count !== 1 || pending.current?.signal.aborted) return;
           setPanel('pair');
           setScroll(0);
           load(target.current, {}, false, 'pair', save);

@@ -66,7 +66,8 @@ def guarded(profile, size):
         press(b"\r", "t Preview pair")
         press(b"t", "Expected IDs disclosed", "Enter save")
         for keys in (b"\r\r", b"\rj", b"j\r", b"\t\r", b"\r\x1b[B", b"\x1b[A\r",
-                     b"\x1b[13u\r", b"\r\x1b[13u", b"\x1b[200~\r\x1b[201~", b"\x1b[13;1:2u"):
+                     b"\x1b[13u\r", b"\r\x1b[13u", b"\x1b[200~\r\x1b[201~", b"\x1b[13;1:3u\r", b"\x1b[13;1:2u\r", b"\x1b[13;5u\r", b"\x1b[97;5u\r",
+                     b"\x1b[13;3u\r", b"\x1b[13;5u\x1b[13u", b"\x1b[13;1:3u\x1b[13u", b"\x1b[13;1:2u"):
             os.write(fd, keys)
             time.sleep(0.2)
             press(b"\x1b[F", "JSON including LF", "Enter save")
@@ -125,10 +126,41 @@ def conflicts(profile, size):
         press(b"\x1b", "t Preview pair")
         existing = press(b"t", "Saved locally", "Verified JSON")
         assert "Enter save" not in existing and path.stat().st_mtime_ns == modified
+        press(b"\x1b[F", "JSON including LF", "Saved ·")
         path.unlink()
-        lost = see("File unavailable")
+        lost = see("File unavailable · Home")
         assert "Saved locally" not in lost and "Enter save" not in lost and not path.exists()
     print("PASS", size, "· redirect and overwrite refused, exact reuse, withdrawn missing copy")
+
+
+def alternate_pin(profile, size):
+    rows = [dict(zip(("id", "query", "expected", "before", "after"), row)) for row in checks["SAMPLE"]]
+    rows[0]["alternatives"] = ["other-oak"]
+    rows[2]["alternatives"] = ["ruby", "stripe-" + "z" * 57]
+    rows[3]["alternatives"] = ["unrelated"]
+    path = profile.parent / "approved.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    run = checks["cli"](profile, "import", path, "--name", "Approved")["run_id"]
+    result = candidate(profile, run, dict(helpers["SECOND"], safe="pine", mug="ruby"))
+    raw = packet(profile, run, result, "accepted")
+    digest = hashlib.sha256(raw).hexdigest()
+    with open_sets(profile, size) as (_, press):
+        press(b"\r", "› 2/4 · Lost")
+        press(b"w", "p Pin win")
+        press(b"p", "Pinned #3")
+        press(b"c", "V1 · 2/4", "Pinned #3 · Lost win")
+        press(b"n", "› 1/4 · New regression")
+        assert "t Preview pair" not in press(b"\r", "Case ID · safe", "Actual · pine")
+        press(b"\x1b", "› 1/4 · New regression")
+        press(b"a", "V1 · 3/4", "Pinned #3 · Still right")
+        press(b"\r", "t Preview pair")
+        frame = press(b"t", "Enter save", "Protected · mug", "Actual · ruby")
+        assert "Approved alternative" in frame, frame
+        assert "unrelated" not in frame and b"unrelated" not in raw
+        press(b"\x1b[F", "JSON including LF", digest[:12])
+        press(b"\r", "Saved locally", digest[:12])
+        assert (profile / PAIRS / (digest + ".json")).read_bytes() == raw
+    print("PASS", size, "· protected alternative disclosed at first sight, other cases stay private")
 
 
 if __name__ == "__main__":
@@ -136,6 +168,6 @@ if __name__ == "__main__":
         print("SKIP disclosed examples · separate local reader not installed")
     else:
         for size in H["SIZES"]:
-            for test in (saved, guarded, conflicts):
+            for test in (saved, guarded, conflicts, alternate_pin):
                 with TemporaryDirectory() as directory:
                     test(Path(directory) / "library", size)
