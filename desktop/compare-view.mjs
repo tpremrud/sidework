@@ -36,6 +36,63 @@ export function view(state, width) {
       line('  '+backend(run)+' · '+run.status+' · '+run.run.slice(0,6),'muted');
     });
     keys.push(index<3?'Enter preview · r refresh':'Enter verify run · r refresh');
+  } else if (panel==='path') {
+    title(state.pair?'Revised .py':'Open comparison.json');
+    add('Type or paste an absolute path.','muted');
+    add('Only use reviewed code.');
+    line('');
+    const chunks = wrapParagraph(clean(state.path)+'▏',width);
+    for (const chunk of chunks.slice(-7)) line(chunk,'active');
+    keys.push('Enter review · Esc cancel');
+  } else if (panel==='repair' || panel==='saved') {
+    const {pair,link} = state;
+    const saved = panel==='saved';
+    title(state.opened?'Chat opened · nothing sent':saved?'Repair saved locally':'Prepare repair');
+    line(pair.file+' · '+pair.rule+' · '+pair.run.slice(0,6),'muted');
+    if (saved) {
+      add(pair.path,'active');
+      add('Give this file to your coding agent. Nothing sent.');
+    }
+    for (const [label,item] of [['Fix',pair.loss],['Protect',pair.pin]]) {
+      add(label+' · '+item.id,'title');
+      add(item.title);
+      add('Expected · '+item.expected);
+      add('Actual · '+item.actual);
+      add(item.detail,'muted');
+    }
+    add(pair.prompt);
+    add('Project · '+pair.project);
+    add('Source · '+pair.source_sha256);
+    add('Receipt · '+pair.receipt);
+    add('Request · '+pair.digest);
+    if (!saved) {
+      add(pair.path);
+      keys.push('Enter save · two labeled cases');
+    } else {
+      keys.push('v Check revision · End hashes');
+      if (link) keys.push('g Review linked chat');
+    }
+  } else if (panel==='chat') {
+    title('Open linked chat?');
+    add(state.link.ref.provider+' · '+(state.link.label || 'Saved session'),'active');
+    add(state.link.ref.sessionId);
+    add(state.link.cwd);
+    add('Opens a Rex pane only. Send the file yourself.');
+    add(state.pair.path);
+    keys.push('Enter open · no paste or send');
+  } else if (panel==='revision') {
+    title('Check revision · '+state.pair.file);
+    line(backend(plan)+' · '+r.rule+' · '+plan.count+' cases');
+    line('Max '+plan.calls+' calls · $'+plan.cap_usd+(remote(plan)?' series cap':' · no upload'),'active');
+    add('Trusted code only. Pair first, then full suite if both pass.');
+    add('Parent · '+r.run.slice(0,8)+' · '+plan.changed);
+    if (remote(plan)) add('Upload revision to Archil. Keep Mac awake.');
+    for (const part of (plan.diff || 'Only line endings changed.').split('\n'))
+      add(part.replaceAll('\t','⇥   '),part.startsWith('+')?'active':part.startsWith('-')?'warn':null);
+    add(state.path);
+    add('Source · '+plan.candidates.find(c=>c.id===plan.changed).sha256);
+    add('Plan · '+plan.digest);
+    keys.push('Enter run · PgDn review diff');
   } else if (panel === 'plan') {
     title(plan.name);
     line(backend(plan)+' · '+plan.count+' cases · '+plan.rules[0]);

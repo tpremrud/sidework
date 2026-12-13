@@ -1,6 +1,7 @@
+import {getProjectSession} from './session-link.mjs';
 import {execFile} from 'node:child_process';
-import {randomUUID} from 'node:crypto';
-import {existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
+import {createHash, randomUUID} from 'node:crypto';
+import {existsSync, realpathSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {dataRoot, root} from './job-client.mjs';
 
@@ -61,4 +62,31 @@ export async function report(choice) {
     throw Error('Saved selection unavailable.');
   const job = jobs.find(j => j.id === selected);
   return {result, row, protectedRow, job};
+}
+
+export function pairArgs({run,candidate,rule,focus,pin}) {
+  return ['pair',run,'--candidate='+candidate,'--rule='+rule,'--loss='+focus,'--pin='+pin];
+}
+
+function digestOf(path,limit) {
+  const stat = lstatSync(path);
+  if (!stat.isFile() || stat.size>limit || realpathSync(path)!==path) throw Error('Check the original files.');
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+export function savedFile(pair) {
+  try {
+    if (digestOf(pair.path,1<<20)===pair.digest) return true;
+    throw Error('Repair file changed. Check the original bytes.');
+  } catch (error) {
+    if (error.code==='ENOENT') return false;
+    throw error;
+  }
+}
+
+export async function linked(pair) {
+  const link = await getProjectSession(pair.project,pair.project);
+  if (!link || link.cwd!==pair.project || digestOf(join(pair.project,pair.file),2<<20)!==pair.source_sha256)
+    throw Error('Project or implementation changed. Check the repair source.');
+  return link;
 }

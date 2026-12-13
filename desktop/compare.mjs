@@ -1,6 +1,8 @@
+import {isAbsolute} from 'node:path';
+import {openSessionLink} from './session-link.mjs';
 import React, {useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
-import {available, backend, compare, example, remember, remote, report, selection, token} from './compare-data.mjs';
+import {linked, pairArgs, savedFile, available, backend, compare, example, remember, remote, report, selection, token} from './compare-data.mjs';
 import {view, eligible, retryable} from './compare-view.mjs';
 
 export const compareEntry = available && {id:'compare',kind:'compare',headline:'Compare implementations',action:'Choose recipe'};
@@ -69,6 +71,7 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     if (!live()) return;
     if (passive) {
       assertCurrent();
+      if (state.pair && panel!=='path') await validate(live);
       if (result.receipt && r.receipt!==result.receipt) throw Error('Receipt changed.');
       return {...state,...current,choice:next,wait:null};
     }
@@ -102,7 +105,9 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     if (step) return select(rows[(pos+step+rows.length)%rows.length]);
     if (input==='n'||input==='w') {
       const cycle = rows.slice(pos+1).concat(rows.slice(0,pos+1));
-      const next = input==='w'?cycle.find(r=>r.ok):cycle.find(r=>r.outcome==='lost') || cycle.find(r=>!r.ok);
+      // Start with the highest-risk loss, then visit every loss in suite order.
+      const critical = row.outcome!=='lost' && cycle.find(r=>r.outcome==='lost' && r.severity==='critical');
+      const next = input==='w'?cycle.find(r=>r.ok):critical || cycle.find(r=>r.outcome==='lost') || cycle.find(r=>!r.ok);
       if (next) select(next);
     }
   }
@@ -111,19 +116,80 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
   }
   useLayoutEffect(() => {
     if (!active || short) return;
+    if (panel==='path') return;
     if (panel==='menu' || panel==='plan') perform(menu);
+    else if (['grade','retry','chat','revision','repair'].includes(panel)) perform(live=>load(live,choice));
     else if (choice) perform(live=>load(live,choice,panel,true));
     return () => { epoch.current++; };
   },[active,short]);
   useLayoutEffect(() => {
-    if (!active || short || state.wait || !choice) return;
+    if (!active || short || state.wait || panel==='path' || !choice) return;
     const timer = setTimeout(check,result.status==='running'?450:2200);
     return () => clearTimeout(timer);
   },[state,active,short]);
 
+  function edit(revision=false) {
+    onEditingChange(true);
+    go({...(revision?state:{}),panel:'path',path:''});
+  }
+  function submitPath() {
+    if (!isAbsolute(state.path)) return;
+    onEditingChange(false);
+    if (!state.pair) return preview(state.path);
+    perform(async live=>{
+      await validate(live);
+      const plan = await compare('revise',result.run,state.path,'--pair',state.pair.digest);
+      return {...state,plan,panel:'revision'};
+    },'Comparing source…');
+  }
+  function repair() {
+    perform(async live=>{
+      const pair = await compare(...pairArgs(choice));
+      assertCurrent();
+      if (pair.receipt!==result.receipt || pair.source_sha256!==job.sha256) throw Error('Evidence changed.');
+      const saved = savedFile(pair);
+      const link = saved ? await linked(pair).catch(()=>null) : null;
+      return {...state,pair,panel:saved?'saved':'repair',link};
+    });
+  }
+  async function validate(live) {
+    const {pair} = state;
+    const fresh = await compare(...pairArgs(choice));
+    if (!live() || pair.digest!==fresh.digest || pair.path!==fresh.path || pair.project!==fresh.project ||
+        savedFile(pair)!==(panel!=='repair')) throw Error('Repair changed. Review it again.');
+    assertCurrent();
+  }
+  function confirmRepair() {
+    perform(async live=>{
+      const {pair,path} = state;
+      if (panel==='chat') {
+        const link = await linked(pair);
+        if (JSON.stringify(link)!==JSON.stringify(state.link)) throw Error('Chat link changed.');
+        await validate(live);
+        if (JSON.stringify(await linked(pair))!==JSON.stringify(link)) throw Error('Chat link changed.');
+        assertCurrent();
+        if (!live() || !savedFile(pair)) throw Error('Check repair file.');
+        await openSessionLink(link.ref,link);
+        return {...state,panel:'saved',opened:true};
+      }
+      await validate(live);
+      if (panel==='repair') {
+        await compare(...pairArgs(choice),'--save',pair.digest);
+        if (!savedFile(pair)) throw Error('Check repair file.');
+        const link = await linked(pair).catch(()=>null);
+        return {...state,panel:'saved',link};
+      }
+      const {run} = await compare('revise',result.run,path,'--pair',pair.digest,
+        '--digest',plan.digest,'--key',token());
+      return load(live,{run,focus:choice.focus,pin:choice.pin});
+    },panel==='revision'?backend(plan)+' · Starting revision…':'Verifying repair…');
+  }
   function enter() {
+    if (panel==='path') return submitPath();
+    if (['repair','revision','chat'].includes(panel)) return confirmRepair();
     if (panel==='menu') {
       if (index<2) return preview(example(index?'ci':'search'));
+      if (index===2) return edit();
       const run = runs[index-3]?.run;
       if (run) perform(live=>load(live,{...selection(keyFor(run)),run}));
     } else if (panel==='card' && row) {
@@ -152,13 +218,28 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     batch.current.count++;
     return batch.current;
   }
-  usePaste(()=>{note(); deferInput();},{isActive:active});
+  function append(input) {
+    if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(input)) return;
+    set(old=>old.path.length+input.length<=4096?{...old,path:old.path+input}:old);
+  }
+  usePaste(input=>{
+    note();
+    if (panel==='path' && !short && !state.wait && canHandleInput()) append(input);
+    deferInput();
+  },{isActive:active});
   useInput((input,key)=>{
     const events = note();
     if (!canHandleInput() || key.tab || key.ctrl || key.meta || key.eventType==='release') return;
+    if (panel==='path' && !state.wait && !short && !key.escape && !key.return) {
+      if (key.backspace || key.delete) set(old=>({...old,path:Array.from(old.path).slice(0,-1).join('')}));
+      else if (input) append(input);
+      return;
+    }
     deferInput();
     if (key.escape) {
+      if (panel==='path') onEditingChange(false);
       if (short || panel==='menu') return onClose();
+      if (state.pair && panel!=='saved' && panel!=='repair') return repair();
       if (choice && panel!=='card') return perform(live=>load(live,choice));
       return perform(menu);
     }
@@ -171,10 +252,14 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
       return;
     }
     if (panel==='menu') {
+      if (input==='f') return edit();
       if (input==='1'||input==='2') return preview(example(input==='1'?'search':'ci'));
       if (step) return go({...state,index:Math.min(runs.length+2,Math.max(0,index+step))});
       if (input==='r') perform(menu);
     } else if (panel==='error' && input==='r') perform(menu);
+    else if (panel==='saved' && input==='v') edit(true);
+    else if (panel==='saved' && input==='g' && state.link) go({...state,panel:'chat'});
+    else if ((panel==='card'||panel==='detail') && input==='t' && eligible(state)) repair();
     else if ((panel==='card'||panel==='detail') && input==='p' && row?.ok)
       select(row,protectedRow===row?null:row.id);
     else if (panel==='card' && row || panel==='card' && input==='r') cardKey(input,step);
