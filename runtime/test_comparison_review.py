@@ -13,6 +13,28 @@ HERE = Path(__file__).resolve().parent
 
 
 class SavedResult(unittest.TestCase):
+    def test_remote_actions_require_the_matching_open_series(self):
+        import comparison_repair as repair
+        from test_comparison_archil import Operator
+
+        operator = Operator()
+        operator.setUp()
+        self.addCleanup(operator.doCleanups)
+        run = "f" * 32
+        plan = {**operator.plan, "backend": "archil"}
+        self.assertEqual(repair.available_phases(plan, run), [])
+        with operator.ledger.update() as state:
+            state["claimed"]["compare"] = {"run": run}
+        self.assertEqual(repair.available_phases(plan, run), ["regrade", "revise"])
+        self.assertEqual(repair.available_phases(plan, "e" * 32), [])
+        self.assertEqual(repair.available_phases(dict(plan, parent=run), run), [])
+        with operator.ledger.update() as state:
+            state["claimed"]["revise"] = {"run": run}
+        self.assertEqual(repair.available_phases(plan, run), ["regrade"])
+        with operator.ledger.update() as state:
+            state["closed"] = True
+        self.assertEqual(repair.available_phases(plan, run), [])
+
     def test_original_cli_receipt_opens_in_review(self):
         with tempfile.TemporaryDirectory() as root:
 

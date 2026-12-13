@@ -129,4 +129,19 @@ def titles(rows, cases_hash, output_hash):
         require(title is not None, "Unknown ranked product")
         clean = "".join(c if c.isprintable() else " " for c in title)
         full = " ".join(clean.split())
-        by_id[key].update(actual_full=full, snippet=excerpt(full))
+        row = by_id[key]
+        row.update(actual_full=full, snippet=excerpt(full))
+        row.pop("reference", None)
+        if row["ok"]:
+            continue
+        # An arbitrary example carrying an Exact label can itself be ambiguous.
+        # Show what passed on this query, preserving the original label and grade.
+        old = row.get("previous") if row.get("previous_ok") else (
+            row.get("before") if row.get("before_ok") else None
+        )
+        if old:
+            prior = old.partition(" · ")[0]
+            source = next((p["title"] for p in case["products"] if p["product_id"] == prior), None)
+            require(source is not None, "Unknown previous product")
+            text = " ".join("".join(c if c.isprintable() else " " for c in source).split())
+            row.update(reference=prior + " · " + text)

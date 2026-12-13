@@ -66,6 +66,11 @@ class PolicyTests(unittest.TestCase):
         first = view["rows"][0]
         self.assertIn("Pink LED string lights", first["actual_full"])
         self.assertIn("Pink LED string lights", first["snippet"])
+        # Only the ID from the verified prior score identifies the old product.
+        first.update(ok=False, before_ok=True, before="p11 · stale preview")
+        policy.decorate(view, plan)
+        self.assertIn("Pink LED string lights", first["reference"])
+        self.assertNotIn("stale preview", first["reference"])
         view["jobs"][1]["output_sha256"] = "f" * 64
         with self.assertRaises(ValueError):
             policy.decorate(view, plan)

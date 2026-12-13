@@ -55,6 +55,8 @@ def review(run, rule, candidate):
         _, plan = lookup(db, run)
         comparison_policy.decorate(view, plan)
         view["repairs"] = repairs(db, run)
+        if plan["backend"] == "archil":
+            view["available_phases"] = comparison_repair.available_phases(plan, run)
         if view.get("cloud"):
             # Read only saved reports. Never regrade or contact a worker on inspection.
             history = []

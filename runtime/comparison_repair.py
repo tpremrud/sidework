@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import sqlite3
 import subprocess
 import sys
 import unicodedata
@@ -80,6 +81,30 @@ def request_bytes(pair, files, config):
     return raw.encode()
 
 
+def available_phases(plan, run):
+    """Remaining operator slots, not approval. Never dispatch during inspection."""
+    if plan["parent"] or not os.getenv("SIDEWORK_COMPARISON_RELEASE"):
+        return []
+    try:
+        import comparison_archil
+
+        ledger = comparison_archil.Ledger()
+        path = ledger.root / "budget.db"
+        if path.resolve() != path:
+            return []
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0.2)) as db:
+            state = json.loads(db.execute("SELECT data FROM ledger").fetchone()[0])
+        ledger.fresh(state)
+        if (
+            plan["cloud"]["scope"] == sha(encode(ledger.doc)) == state["scope"]
+            and state["claimed"]["compare"]["run"] == run
+        ):
+            return [phase for phase in ("regrade", "revise") if phase not in state["claimed"]]
+    except (OSError, RuntimeError, KeyError, TypeError, ValueError, sqlite3.Error, ImportError):
+        pass
+    return []
+
+
 def current_files(db, pair):
     """Check the live project against the original snapshot, including prior edits."""
     run = pair["run"]
@@ -89,21 +114,7 @@ def current_files(db, pair):
         "New comparison required after engine change.",
     )
     if plan["backend"] == "archil":
-        import comparison_archil
-
-        require(
-            not plan["parent"] and os.getenv("SIDEWORK_COMPARISON_RELEASE"),
-            "New operator series required.",
-        )
-        ledger = comparison_archil.Ledger()
-        state = ledger.read()
-        ledger.fresh(state)
-        require(
-            plan["cloud"]["scope"] == sha(encode(ledger.doc))
-            and state["claimed"].get("compare", {}).get("run") == run
-            and "revise" not in state["claimed"],
-            "New operator series required.",
-        )
+        require("revise" in available_phases(plan, run), "New operator series required.")
     # A revision runs from a private proposal. The project source remains unchanged.
     top = plan
     seen = set()
