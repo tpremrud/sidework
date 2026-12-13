@@ -160,6 +160,43 @@ def second_window(profile, size):
     print("PASS", size, "· return to a changed selection reorients, unchanged inspection stays put")
 
 
+def lost_directory(profile, size):
+    run = make_run(profile)
+    candidate(profile, run, PICKS)
+    folder = profile / "search-checks-view" / run
+    moved = profile.parent / "displaced"
+    with open_sets(profile, size) as (_, press):
+        press(b"\r", "› 2/4 · Lost")
+        press(b"w", "p Pin win")
+        press(b"p", "Pinned #3")
+        press(b"c", "V1 · 3/4", "Pinned #3 · Lost win")
+    saved = (folder / "review.json").read_bytes()
+    folder.rename(moved)
+    with open_sets(profile, size) as (_, press):
+        blocked(press(b"\r", "Checks unavailable"))
+        assert not folder.exists()
+        moved.rename(folder)
+        press(b"r", "V1 · 3/4", "Pinned #3 · Lost win")
+        assert (folder / "review.json").read_bytes() == saved
+    print("PASS", size, "· a displaced decision directory cannot reset the pin on a cold return")
+
+
+def new_version(profile, size):
+    run = make_run(profile)
+    candidate(profile, run, PICKS)
+    with open_sets(profile, size) as (_, press):
+        press(b"\r", "› 2/4 · Lost")
+        press(b"c", "V1 · 3/4")
+        press(b"\r", "Case ID · lamp", "Candidate 1")
+        press(b"\t", "Reading list")
+        candidate(profile, run, SECOND, 2)
+        with open_sets(profile, size) as (_, other):
+            other(b"\r", "V1 · 3/4", "New v2")
+        press(b"\t", "Case ID · lamp", "Candidate 1")
+        press(b"\x1b", "V1 · 3/4", "New v2", "c Candidate 2")
+    print("PASS", size, "· observing a newer version in a second window keeps the exact older detail")
+
+
 def hidden_resize(profile, size):
     run = make_run(profile)
     candidate(profile, run, PICKS)
@@ -226,6 +263,7 @@ if __name__ == "__main__":
         print("SKIP personal evidence · separate local reader not installed")
     else:
         for size in H["SIZES"]:
-            for check in (rankers, hidden_resize, long_ids, view_loss, second_window, damaged, crossed):
+            for check in (rankers, hidden_resize, long_ids, view_loss, second_window, damaged, crossed,
+                          lost_directory, new_version):
                 with TemporaryDirectory() as directory:
                     check(Path(directory) / "library", size)

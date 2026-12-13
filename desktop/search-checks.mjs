@@ -157,7 +157,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
         id = items[0].run_id;
         target.current = id;
       }
-      const expected = retained.current?.id === id ? retained.current.hash : undefined;
+      const expected = retained.current?.id === id ? retained.current.revision : undefined;
       return openCheck(id, signal, {expected, ...change});
     }
     read().then(result => {
@@ -166,7 +166,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
         target.current = null;
         setCursor(last => last ?? result.items[0]?.run_id ?? null);
       } else {
-        retained.current = {id:result.run.run_id, hash:result.hash};
+        retained.current = {id:result.run.run_id, revision:result.revision};
       }
       setPage(result);
     }, error => {
@@ -183,7 +183,10 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
   }, [active, short]);
   useEffect(() => {
     if (!active || !page?.run) return;
-    const timer = setTimeout(() => load(page.run.run_id, {expected:page.hash}, true), 1200);
+    const prior = pending.current;
+    const timer = setTimeout(() => {
+      if (prior === pending.current && !prior.signal.aborted) load(page.run.run_id, {}, true);
+    }, 1200);
     return () => clearTimeout(timer);
   }, [active, page]);
 
@@ -263,9 +266,9 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
       if (step && items.length) setCursor(items[Math.max(0, Math.min(items.length - 1, chosen + step))].run_id);
       return;
     }
-    const {run, index, pinned, hash} = page;
+    const {run, index, pinned} = page;
     const {row, next, canPin, win} = context(page);
-    const refresh = change => load(run.run_id, {expected:hash, ...change});
+    const refresh = change => load(run.run_id, change);
     if (key.return || input === 'i') {
       setPanel(key.return ? 'case' : 'files');
       return refresh();

@@ -1,5 +1,5 @@
 import {execFile, spawnSync} from 'node:child_process';
-import {lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync} from 'node:fs';
+import {lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {promisify} from 'node:util';
 import {dataRoot, root, visibleText} from './job-client.mjs';
@@ -8,6 +8,7 @@ import {readSmall, sha} from './search-review-data.mjs';
 const library = resolve(dataRoot());
 const store = join(library, 'search-checks');
 const views = join(library, 'search-checks-view');
+const opened = join(library, 'search-checks-opened');
 const python = process.env.SIDEWORK_PYTHON || 'python3';
 const env = {PATH:process.env.PATH, LANG:'en_US.UTF-8', SIDEWORK_DATA_DIR:library};
 const execute = promisify(execFile);
@@ -133,7 +134,11 @@ function commit(folder, previous, fields) {
     }
   }
   requireCheck(readView(folder)?.hash === hash);
-  return hash;
+}
+
+// A new version can arrive without changing the case the user is inspecting.
+function revision({seen, ...choice}) {
+  return {seen, selection:sha(JSON.stringify(choice))};
 }
 
 export class SelectionChanged extends Error {}
@@ -142,11 +147,17 @@ export async function openCheck(id, signal, change = {}) {
   requireCheck(digest(id));
   const folder = join(views, id);
   const previous = readView(folder);
-  if (change.expected) {
-    requireCheck(previous);
-    if (change.expected !== previous.hash) throw new SelectionChanged();
-  }
   const saved = previous?.fields;
+  // A separate empty marker distinguishes first use from a displaced decision folder on restart.
+  const marker = join(opened, id);
+  const parent = inspect(opened);
+  requireCheck(!parent || parent.isDirectory());
+  const known = inspect(marker);
+  if (known) requireCheck(known.isFile() && known.size === 0 && previous);
+  if (change.expected) {
+    requireCheck(saved && change.expected.seen.every((prior, i) => saved.seen[i] === prior));
+    if (change.expected.selection !== revision(saved).selection) throw new SelectionChanged();
+  }
   const chosen = 'candidate' in change ? change.candidate : saved?.candidate ?? null;
   requireCheck(chosen === null || digest(chosen));
   const run = await read(['show', id, ...(chosen ? ['--candidate', chosen] : [])], signal);
@@ -164,6 +175,12 @@ export async function openCheck(id, signal, change = {}) {
   const pinned = pin ? run.rows.findIndex(row => sha(row.id) === pin && row.outcome === 'gained') : -1;
   requireCheck(index >= 0 && (pin === null || pinned >= 0));
   signal.throwIfAborted();
-  const hash = commit(folder, previous, {schema:'sidework.search-view.v1', snapshot, focus, pin, candidate:chosen, seen:ids});
-  return {run, index, pinned, hash};
+  const fields = {schema:'sidework.search-view.v1', snapshot, focus, pin, candidate:chosen, seen:ids};
+  commit(folder, previous, fields);
+  if (!known) {
+    mkdirSync(opened, {mode:0o700, recursive:true});
+    requireCheck(inspect(opened).isDirectory());
+    writeFileSync(marker, '', {mode:0o600, flag:'wx'});
+  }
+  return {run, index, pinned, revision:revision(fields)};
 }
