@@ -65,15 +65,21 @@ def command(argv, home):
     decline.add_argument("--digest", required=True)
     confirm.add_argument("--queue-only", action="store_true")
     commands.add_parser("list")
-    commands.add_parser("preview-regrade", help="Compare a second local rule on saved answers").add_argument("id")
+    from experiment_daily import RULE
+    review = commands.add_parser("preview-regrade", help="Compare a second local rule on saved answers")
+    review.add_argument("id")
     regrade = commands.add_parser("regrade", help="Save a linked local grade without relaunching jobs")
     regrade.add_argument("id")
     regrade.add_argument("--digest", required=True)
+    for sub in (review, regrade):
+        sub.add_argument("--rule", choices=[RULE], help="Select the optional daily citation check")
     for action in ("show", "work", "cancel", "resume"):
         sub = commands.add_parser(action)
         sub.add_argument("id")
         if action == "show":
-            sub.add_argument("--grade", help="Open a saved linked rule by ID")
+            view = sub.add_mutually_exclusive_group()
+            view.add_argument("--grade", help="Open a saved linked rule by ID")
+            view.add_argument("--explain", action="store_true", help="Identify strict misses due only to Today vs today")
         if action == "resume":
             sub.add_argument("--if-current")
     args = parser.parse_args(argv)
@@ -116,10 +122,18 @@ def command(argv, home):
         if args.action == "list":
             return read_runs(home)
         if args.action in ("preview-regrade", "regrade") or (args.action == "show" and args.grade is not None):
+            if getattr(args, "rule", None) == RULE or getattr(args, "grade", None) == RULE:
+                from experiment_daily import linked as daily_grade
+                return daily_grade(home, args.id, confirmed_digest=getattr(args, "digest", None),
+                                   reopen=args.action == "show")
             from experiment_regrade import linked
             return linked(home, args.id, confirmed_digest=getattr(args, "digest", None), rule=getattr(args, "grade", None))
         if args.action == "show":
-            return read_runs(home, args.id)
+            result = read_runs(home, args.id)
+            if args.explain:
+                from experiment_daily import explain
+                return explain(result)
+            return result
         if args.action in ("cancel", "resume"):
             run = read_runs(home, args.id)
             require(run["status"] != "damaged", "Restore the original evidence first")

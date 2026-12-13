@@ -454,6 +454,133 @@ class Exchange(unittest.TestCase):
         self.assertEqual(result["model_calls"], 0)
         self.assertEqual(self.cli("show", run), original)
 
+    def daily_pair(self):
+        self.path = self.folder / "refunds-luna.yaml"
+        self.export()
+        subprocess.run([sys.executable, "-IB", str(self.folder / "answer.py"), self.exported, self.answers],
+                       env=self.env, check=True, cwd=self.root, timeout=5)
+        reply = json.loads(self.answers.read_bytes())
+        for cell in reply["answers"][1]["output"]["evidence"]:
+            cell["column"] = "Today"
+        return reply
+
+    def test_daily_spelling_is_optional_and_never_replaces_either_earlier_grade(self):
+        rule = "refund-daily-case-v2"
+        strict = self.finished(self.submit(self.review(self.daily_pair()))["id"])
+        run, folder = strict["id"], self.exported.parent
+        self.assertEqual([j["correct_cells"] for j in strict["jobs"]], [6, 0])
+        self.assertEqual(strict["passed"], 1)
+        previous = self.cli("preview-regrade", run)
+        self.assertEqual((previous["rule"], previous["passed"]), ("refund-numbers-v1", 2))
+        numbers = self.cli("regrade", run, "--digest", previous["digest"])
+        before = {p.name: (p.stat().st_ino, p.read_bytes()) for p in folder.iterdir()}
+        self.path.unlink()
+        self.answers.unlink()
+        self.assertEqual(self.cli("show", run, "--explain"),
+                         {**strict, "daily": {"rule": rule, "spelling_only": [1]}})
+        preview = self.cli("preview-regrade", run, "--rule", rule)
+        self.assertEqual((preview["version"], preview["passed"], preview["saved"]), (2, 2, False))
+        self.assertEqual(preview["original"], hashlib.sha256(before["receipt.json"][1]).hexdigest())
+        self.assertEqual(preview["outputs"], [j["output_hash"] for j in strict["jobs"]])
+        self.cli("show", run, "--grade", rule, error="Save")
+        self.cli("regrade", run, "--digest", preview["digest"], error="Review")
+        self.cli("regrade", run, "--rule", rule, "--digest", previous["digest"], error="Review")
+        self.assertEqual(set(before), {p.name for p in folder.iterdir()})
+        request = ("regrade", run, "--rule", rule, "--digest", preview["digest"])
+        result = self.cli(*request)
+        self.assertEqual((result["passed"], result["model_calls"], result["grade"]["original_passed"]), (2, 0, 1))
+        self.assertEqual([j["correct_cells"] for j in result["jobs"]], [6, 6])
+        self.assertEqual([j["original_passed"] for j in result["jobs"]], [True, False])
+        self.assertEqual(result["jobs"][1]["citations"], strict["jobs"][1]["citations"])
+        self.assertEqual(result["events"], strict["events"])
+        self.assertTrue(self.cli("preview-regrade", run, "--rule", rule)["saved"])
+        self.assertEqual(result, self.cli(*request))
+        self.assertEqual(self.cli("show", run), strict)
+        self.assertEqual(self.cli("show", run, "--grade", previous["rule"]), numbers)
+        self.assertEqual([r["passed"] for r in self.cli("list")], [1])
+        for name, expected in before.items():
+            path = folder / name
+            self.assertEqual((path.stat().st_ino, path.read_bytes()), expected)
+        for name in ("job-2-attempt-1.json", "receipt.json", "received.json", preview["file"]):
+            with self.subTest(changed=name):
+                path = folder / name
+                raw = path.read_bytes()
+                path.write_bytes(raw + b" ")
+                reason = "linked grade" if name == preview["file"] else "original"
+                self.cli("show", run, "--grade", rule, error=reason)
+                self.cli(*request, error=reason)
+                self.assertEqual(path.read_bytes(), raw + b" ")
+                if name == preview["file"]:
+                    self.assertEqual(self.cli("show", run), strict)
+                    self.assertEqual(self.cli("show", run, "--grade", previous["rule"]), numbers)
+                else:
+                    self.assertNotIn("daily", self.cli("show", run, "--explain"))
+                path.write_bytes(raw)
+                self.assertEqual(self.cli("show", run, "--grade", rule), result)
+
+    def test_daily_spelling_does_not_credit_wrong_rows_or_wrong_arithmetic(self):
+        reply = self.daily_pair()
+        first, second = [r["output"] for r in reply["answers"]]
+        first["evidence"][0]["column"] = "Today"
+        first["evidence"][2] = first["evidence"][0]
+        second["numbers"]["issued"] += 1
+        run = self.finished(self.submit(self.review(reply))["id"])["id"]
+        self.assertEqual(self.cli("show", run, "--explain")["daily"]["spelling_only"], [])
+        preview = self.cli("preview-regrade", run, "--rule", "refund-daily-case-v2")
+        self.assertEqual([(s["numbers_ok"], s["correct_cells"], s["passed"]) for s in preview["scores"]],
+                         [(True, 5, False), (False, 6, False)])
+
+    def test_daily_rule_changes_one_spelling_only(self):
+        from copy import deepcopy
+        from experiment_daily import measure
+        clean = self.daily_pair()["answers"][1]["output"]
+        case = self.task["items"][1]["data"]
+        for choice in ("Today", "today", "TODAY", "tOday", "mtd", "fytd", "Today ", "", None):
+            with self.subTest(column=choice):
+                answer = deepcopy(clean)
+                answer["evidence"][0]["column"] = choice
+                saved = deepcopy(answer)
+                self.assertEqual(measure(case, answer)["passed"], choice in ("today", "Today"))
+                self.assertEqual(answer, saved)
+        for change in (
+            lambda a: a["evidence"].pop(),
+            lambda a: a["evidence"].append(a["evidence"][1]),
+            lambda a: a["evidence"][0].update(row="II_IND_CHECK"),
+            lambda a: a["evidence"][1].update(value=1065),
+            lambda a: a["evidence"][1].update(value="1066"),
+            lambda a: a["evidence"][1].update(extra="today"),
+            lambda a: a["numbers"].update(eft=1291, checks=65),
+            lambda a: a["numbers"].update(issued=1357),
+        ):
+            answer = deepcopy(clean)
+            change(answer)
+            self.assertFalse(measure(case, answer)["passed"])
+
+    def test_daily_spelling_requires_citations_and_preserves_missing_jobs(self):
+        for mode in ("numbers only", "no cells", "partial"):
+            with self.subTest(mode=mode):
+                if mode == "numbers only":
+                    self.export()
+                    reply = self.returned()
+                else:
+                    if self.answers.exists():
+                        self.answers.unlink()
+                    reply = self.daily_pair()
+                    if mode == "no cells":
+                        for item in reply["answers"]:
+                            item["output"]["evidence"].clear()
+                    else:
+                        reply["answers"].pop(0)
+                run = self.finished(self.submit(self.review(reply))["id"])["id"]
+                args = ("preview-regrade", run, "--rule", "refund-daily-case-v2")
+                if mode != "partial":
+                    self.assertNotIn("daily", self.cli("show", run, "--explain"))
+                    self.cli(*args, error="citations")
+                else:
+                    grade = self.cli(*args)
+                    self.assertEqual((grade["graded"], grade["passed"], grade["total"]), (1, 1, 2))
+                    self.assertIsNone(grade["scores"][0])
+
     def test_regrading_partial_results_cannot_invent_coverage(self):
         self.export()
         data = self.returned()
