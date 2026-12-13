@@ -39,7 +39,7 @@ def launch(home, run):
 
 def score(manifest, case, answer):
     spec = manifest["spec"]
-    if "exchange" in manifest:
+    if "exchange" in manifest or "hosted" in manifest:
         from experiment_judge import version
         grader, checksum = GRADER.with_name("experiment_judge.py"), version()
     else:
@@ -157,6 +157,9 @@ def work(home, run):
                 db.execute("""UPDATE experiments SET started_at=coalesce(started_at,?),status='running'
                               WHERE id=?""", (now(), run))
                 event(db, run, "started")
+            if "hosted" in manifest:
+                from experiment_hosted import settle
+                return settle(db, run, manifest, cases)
             if manifest["spec"]["compute"]["backend"] == "archil-exec":
                 from experiment_remote import execute
                 try:

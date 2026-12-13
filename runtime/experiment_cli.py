@@ -59,6 +59,10 @@ def command(argv, home):
     confirm.add_argument("--digest", required=True)
     confirm.add_argument("--key", required=True)
     confirm.add_argument("--approve-live")
+    confirm.add_argument("--approve-openai", help="One active controller approval for this exact digest")
+    decline = commands.add_parser("disarm", help="Decline one unclaimed OpenAI reservation")
+    decline.add_argument("id")
+    decline.add_argument("--digest", required=True)
     confirm.add_argument("--queue-only", action="store_true")
     commands.add_parser("list")
     commands.add_parser("preview-regrade", help="Compare a second local rule on saved answers").add_argument("id")
@@ -74,6 +78,9 @@ def command(argv, home):
             sub.add_argument("--if-current")
     args = parser.parse_args(argv)
     try:
+        if args.action == "disarm":
+            from experiment_offers import disarm
+            return disarm(home, args.id, args.digest)
         if args.action == "requests":
             from experiment_responses import inspect_packets
             manifest, cases = plan(args.path)
@@ -94,6 +101,9 @@ def command(argv, home):
             return {"id": run, "created": created}
         if args.action == "preview":
             manifest = plan(args.path)[0]
+            if "inference" in manifest:
+                from experiment_offers import availability as hosted_availability
+                return {**manifest, "availability": hosted_availability(home, manifest)}
             if manifest["spec"]["compute"]["backend"] == "archil-exec":
                 return {**manifest, "availability": availability(manifest)}
             return manifest
@@ -120,6 +130,13 @@ def command(argv, home):
                 with database(home) as db:
                     key = get_run(db, args.id)["confirmation"]
                 release.claim(home, key, expected=args.id)
+            if "hosted" in run["manifest"] and not run["finished_at"]:
+                from experiment_store import controller_present
+                if args.action == "cancel":
+                    cancel(home, args.id)
+                if not controller_present(home, args.id):
+                    launch(home, args.id)  # Keyless settlement only.
+                return {"id": args.id}
             if not run["finished_at"] and (args.action == "resume" or cancel(home, args.id)):
                 launch(home, args.id)
             return {"id": args.id}
@@ -133,7 +150,14 @@ def command(argv, home):
         except (OSError, ValueError):
             raise ValueError("Inputs changed. Refresh the preview to check the files.") from None
         require(args.digest == manifest["digest"], "Inputs changed. Refresh the preview to check the files.")
-        require("inference" not in manifest, "OpenAI is preview only. No paid request was sent.")
+        if "inference" in manifest:
+            from experiment_offers import authorized_plan
+            require(args.approve_openai and not args.queue_only and not args.approve_live,
+                    "OpenAI needs a separate foreground confirmation.")
+            approved_run = authorized_plan(home, manifest, cases, args.approve_openai)
+            run, created = submit(home, approved_run, cases, args.key)
+            return {"id": run, "created": created}
+        require(args.approve_openai is None, "This file has no OpenAI reservation")
         if manifest["spec"]["compute"]["backend"] == "archil-exec":
             require(args.approve_live and not args.queue_only, "Confirm the live reservation separately")
             release = approved(manifest)
