@@ -134,11 +134,11 @@ def versions(profile, size):
         press(b"\r", "Expected · kettle-steel", "Actual · kettle-glass")
         second = candidate(profile, run, complete, version=2)
         assert second["matched"] == 5 and second["coverage"] == "complete"
-        press(b"\x1b", "V1 · 1/5", "Lost win", "New v2", "c Candidate 2")
+        press(b"\x1b", "V1 · 1/5", "Lost win", "V2 available", "c Candidate 2")
     with terminal(ROOT, profile, *size) as fd:
         see, press = controls(fd, *size)
         choose(see, press)
-        press(b"\r", "V1 · 1/5", "New v2", "› 2/5 · Lost win", "Pinned #2")
+        press(b"\r", "V1 · 1/5", "V2 available", "› 2/5 · Lost win", "Pinned #2")
         full = press(b"c", "V2 · 5/5 match this set", "5 returned", "Pinned #2", "Still right")
         assert "ship" not in full.lower() and "Incomplete" not in full
         H["save"](size[0], "complete", full)

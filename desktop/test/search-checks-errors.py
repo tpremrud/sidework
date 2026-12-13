@@ -53,7 +53,7 @@ def damaged(profile, size):
         assert candidate(profile, run, PICKS) == first
         press(b"r", "V1 · 3/4", "Pinned #3 · Lost win")
         candidate(profile, run, SECOND, 2)
-        press(b"r", "New v2", "V1 · 3/4")
+        press(b"r", "V2 available", "V1 · 3/4")
         prior = state.read_bytes()
         press(b"\x1b", "› My search checks")
     # Losing both version files must not make the previous v1 appear current, even on a cold start.
@@ -67,7 +67,7 @@ def damaged(profile, size):
         assert state.read_bytes() == prior
         for path, body in slot.items():
             path.write_bytes(body)
-        press(b"r", "New v2", "V1 · 3/4", "Pinned #3 · Lost win")
+        press(b"r", "V2 available", "V1 · 3/4", "Pinned #3 · Lost win")
         press(b"c", "V2 · 4/4", "Pinned #3 · Still right")
     print("PASS", size, "· damaged snapshot, view and candidate, missing body, double deletion and replacement")
 
@@ -213,9 +213,9 @@ def new_version(profile, size):
         press(b"\t", "Reading list")
         candidate(profile, run, SECOND, 2)
         with open_sets(profile, size) as (_, other):
-            other(b"\r", "V1 · 3/4", "New v2")
+            other(b"\r", "V1 · 3/4", "V2 available")
         press(b"\t", "Case ID · lamp", "Candidate 1")
-        press(b"\x1b", "V1 · 3/4", "New v2", "c Candidate 2")
+        press(b"\x1b", "V1 · 3/4", "V2 available", "c Candidate 2")
     print("PASS", size, "· observing a newer version in a second window keeps the exact older detail")
 
 

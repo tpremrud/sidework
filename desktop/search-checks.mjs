@@ -79,7 +79,7 @@ function card(add, page, width) {
   const products = productLabels([row.expected, row.after, result ? result.actual : row.before].filter(Boolean), width - 10);
   const value = (label, id) => add(label.padEnd(10) + (products.get(id) ?? '— Missing'));
   const newer = candidate && next ? 'New v' + next.version : '';
-  const suffix = page.other ? ' · ' + mode(run) : newer ? ' · ' + newer : '';
+  const suffix = page.other ? ' · ' + mode(run) : newer ? ' · V' + next.version + ' available' : '';
   add(middleText(run.name, width - suffix.length) + suffix, 'title');
   if (!candidate) {
     add('After · ' + run.after_matches + '/' + total + ' match this set', 'label');
