@@ -65,6 +65,9 @@ class Repair(unittest.TestCase):
         self.sent = self.root / "sent"
         self.answer = self.root / "answer"
         self.answer.write_bytes((self.source / "repaired.py").read_bytes())
+        self.run_fixture()
+
+    def run_fixture(self):
         plan = self.cli("preview", self.manifest, cli="compare.py")
         self.run_id = self.cli(
             "run",
@@ -116,6 +119,23 @@ class Repair(unittest.TestCase):
                 return state
             time.sleep(0.03)
         self.fail("Codex did not return")
+
+    def test_invisible_bom_in_product_title_is_reviewable_and_lossless(self):
+        path = self.source / "cases.json"
+        data = json.loads(path.read_text())
+        case = next(row for row in data["cases"] if row["id"] == "q006")
+        case["products"][0]["title"] += "\ufeff"
+        path.write_text(json.dumps(data))
+        self.run_fixture()
+        preview = self.cli("preview", *self.keys)
+        self.assertIn("offer", preview, preview.get("unavailable"))
+        prompt = preview["offer"]["prompt"]
+        self.assertIn(r"\ufeff", prompt)
+        self.assertNotIn("\ufeff", prompt)
+        self.assertIn(case, json.loads(prompt)["examples"])
+        self.ask(preview)
+        self.wait(preview)
+        self.assertEqual(json.loads(self.sent.read_text()), prompt)
 
     def test_request_then_review_then_one_rerun(self):
         old = (self.source / "a.py").read_bytes()

@@ -74,6 +74,9 @@ def request_bytes(pair, files, config):
         source=code,
     )
     raw = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
+    # Imported titles can carry a stray BOM. Show its JSON escape in the
+    # approved prompt without changing the decoded title or relaxing source checks.
+    raw = raw.replace("\ufeff", r"\ufeff")
     require(
         safe_text(raw) and len(raw.encode()) <= 96 << 10,
         "Use manual handoff for large or unusual examples.",
