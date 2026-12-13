@@ -1,0 +1,45 @@
+{
+  "archil": {
+    "boots": [
+      "cc0bd2c7745dbc5e0664fe7e52e48840748b8df16691baefca27e04148a36f4d",
+      "df5fe2087dcf528e8cf4a8f155e01b48c07675e4b103615d76f26c0e83759f9f",
+      "04e3969dcdd5872041b592584917c1ff3716101594a35942bfed0352c2d55dac",
+      "0e9e0fe02da17a54b8f4a3a28433a1c3afad43477557edcadd3a39a5cd47bcfe"
+    ],
+    "egress": "deny",
+    "read_only": true,
+    "regrade_model_calls": 0,
+    "regrade_reply_bytes": 939,
+    "regrade_upload_bytes": 0,
+    "source_upload_bytes": 6763001,
+    "worker_count": 4
+  },
+  "completed_at": "2026-12-13T00:02:50.556Z",
+  "historical": {
+    "changed": 1455,
+    "irrelevant": {
+      "gains": 75,
+      "losses": 80
+    },
+    "packet_sha256": "678fd9a96dc98fbe9fc7b1af3bd262787eefc9837adab168b683f436139c4fa0",
+    "pairs": 181701,
+    "priority": {
+      "gains": 114,
+      "losses": 107
+    },
+    "queries": 8956,
+    "rows_sha256": "cda2f4c55ec4c6077eb0c305dbf766c73b3d90b407676ab8ac39a41517e133b9",
+    "run_id": "esci-us-heldout-20261208"
+  },
+  "schema": "sidework.disk-review.v1",
+  "status": "verified",
+  "study": {
+    "complete": 199,
+    "delivered": 400,
+    "pairs": 200,
+    "queue_sha256": "d7b58cdf65bd197beba536a39d2324466f186edb4bfa7c670b3a67718c371dd4",
+    "responses_sha256": "192c746a9ee8e4b341d5b761fa27b8cca60fd19debd50b1b11a5e46e2e719c0a",
+    "valid": 399,
+    "verdict": "withheld"
+  }
+}
