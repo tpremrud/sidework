@@ -145,8 +145,8 @@ function detail(add, page) {
     }
     add('Compared with After.');
   }
-  if (row.alternatives?.length) add('Also accepted · ' + row.alternatives.join(', '));
   add('Case ID · ' + row.id);
+  if (row.alternatives?.length) add('Also accepted · ' + row.alternatives.join(', '));
   add('Set · ' + run.name);
   add(run.rule === 'accepted' ? 'Match the expected ID or one of the alternatives approved at import.'
     : 'This checks the exact first ID. A different product may also be relevant.', 'muted');

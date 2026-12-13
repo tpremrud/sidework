@@ -160,7 +160,7 @@ def demo(profile, size):
         for key, frame in [("undo", undo), ("target", target), ("accepted", accepted)]:
             H["save"](size[0], key, frame)
         press(b"d", "› 37/100 · Fixed loss", "scooter-4-wheel", "d Rule diff", "n Loss")
-        press(b"\r", "Approved alternative", "Actual · scooter-4-wheel", "Accepted IDs")
+        press(b"\r", "Approved alternative", "Actual · scooter-4-wheel", "Accepted IDs", "Case ID · Q037")
         press(b"\x1b", "› 37/100 · Fixed loss")
         press(b"a", "› 37/100 · Wrong", "V2 · 49/100")
         press(b"d", "› 42/100 · Lost win")
@@ -173,7 +173,7 @@ def demo(profile, size):
             frame = press(b"j", f"› {i}/100")
         assert all(t in frame for t in ("Crochet case without hooks", "Lost win", "empty-case", "hook-kit")), frame
         H["save"](size[0], "case", frame)
-        press(b"\r", "Candidate 2", "Expected · empty-case", "Actual · hook-kit", "Also accepted")
+        press(b"\r", "Candidate 2", "Expected · empty-case", "Actual · hook-kit", "Also accepted", "Case ID · Q006")
         press(b"\x1b", "Accepted IDs", "› 6/100 · Lost win")
         saved = view.read_bytes()
     assert json.loads(saved)["candidate"] == chosen
