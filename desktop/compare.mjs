@@ -3,7 +3,7 @@ import {openSessionLink} from './session-link.mjs';
 import React, {useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput, usePaste} from 'ink';
 import {linked, pairArgs, savedFile, available, backend, compare, example, remember, remote, report, selection, token} from './compare-data.mjs';
-import {view, eligible, retryable} from './compare-view.mjs';
+import {view, ruleChoices, eligible, retryable} from './compare-view.mjs';
 
 export const compareEntry = available && {id:'compare',kind:'compare',headline:'Compare implementations',action:'Choose recipe'};
 const h = React.createElement;
@@ -85,7 +85,8 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     } catch { go({panel:'error',error:'Selection changed. Reopen the saved run.'}); }
   }
   function changeRule() {
-    const rules = result.rules;
+    const rules = ruleChoices(result);
+    if (rules.length<2) return;
     const nextRule = rules[(rules.indexOf(state.nextRule || result.rule)+1)%rules.length];
     if (result.graded.includes(nextRule)) return perform(live=>load(live,{...choice,rule:nextRule}));
     go({...state,panel:'grade',nextRule});

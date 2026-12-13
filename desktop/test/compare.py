@@ -159,7 +159,7 @@ run = '2'*32
 jobs = [dict(name=k, id=k, file=k+'.py', sha256='x', state='saved', passed=1,
              gained=0,lost=0,critical=0,metrics={},output_sha256='x') for k in ['base','trial']]
 plan = dict(name='Stub',path='/example',backend='archil',digest='1'*64,count=1,
-            rules=['first','second'],candidates=jobs,files=[],calls=4,cap_usd=1,region='test-region',
+            rules=['first','second','third'],candidates=jobs,files=[],calls=4,cap_usd=1,region='test-region',
             changes=[dict(id='trial',file='trial.py',diff='+print(1)')])
 if action=='list':
     data=dict(runs=[])
@@ -168,8 +168,14 @@ elif action=='preview':
 elif action=='show':
     rule='second' if '--rule=second' in args else 'first'
     data=dict(plan,run=run,status='complete',receipt=rule,selected='trial',jobs=jobs,rule=rule,
-              graded=['first'],rows=[dict(title='Demo',id='demo',actual='ok',outcome='kept',ok=True)])
+              graded=['first','second'] if Path('graded').exists() else ['first'],rows=[dict(title='Demo',id='demo',actual='ok',outcome='kept',ok=True)])
+    if Path('single').exists():
+        data.update(rules=['first'],graded=['first'])
+    if Path('child').exists():
+        data.update(parent='3'*32,changed='trial',pair_rule='first',pair_check=dict(rows=[]))
 else:
+    if action=='regrade':
+        Path('graded').touch()
     with Path('actions').open('a') as f:
         print(json.dumps([action,*args]),file=f)
     data=dict(run=run)
@@ -196,6 +202,22 @@ print(json.dumps(data))
             press(b"\r", "Archil", "Kept · demo")
             press(b"r", "1 Archil verifier", "Enter grade")
             press(b"\r", "Archil", "second", "Kept · demo")
+            press(b"r", "Archil", "first", "Kept · demo")
+            press(b"r", "Archil", "second", "Kept · demo")
+            press(b"r", "Archil", "first", "Kept · demo")
+            for mode in ("child", "single"):
+                press(b"i", "Saved grades")
+                marker = app / mode
+                marker.touch()
+                frame = press(b"\x1b", "Kept · demo")
+                assert "r rule" not in frame, frame
+                os.write(fd,b"r")
+                time.sleep(.2)
+                info = press(b"i", "Saved grades")
+                if mode == "child":
+                    assert "original run" in info, info
+                marker.unlink()
+                press(b"\x1b", "Kept · demo", "r rule")
             start, grade = map(json.loads, actions.read_text().splitlines())
             assert start[0]=="run" and start[2:-1]==["--archil","--digest","1"*64,"--key"]
             assert len(start[-1])==32

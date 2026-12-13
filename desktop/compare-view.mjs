@@ -5,6 +5,14 @@ export const clean = text => String(text).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
 const label = row => ({lost:'Lost', gained:'Gain', kept:'Kept', miss:'Miss'})[row.outcome];
 const metrics = values => Object.entries(values).map(([name,value]) => name+' '+Number(value.toFixed(4))).join(' · ');
 
+// One additional verifier is available on the original Archil comparison only.
+export function ruleChoices(r) {
+  const rules = r.rules || [];
+  if (rules.length < 2 || !remote(r)) return rules;
+  if (r.parent) return [];
+  return r.graded.length >= 2 ? rules.filter(rule=>r.graded.includes(rule)) : rules;
+}
+
 export function view(state, width) {
   const {panel, runs, index, plan, result:r, row, protectedRow:pin, job} = state;
   const lines = [], keys = [];
@@ -150,7 +158,7 @@ export function view(state, width) {
       }
       line('Run '+r.run.slice(0,8)+' · '+(r.cloud?'Archil '+r.cloud.verifier+' finished':'Saved locally'),'muted');
     }
-    keys.push('↑↓ case · n loss · Enter view','c candidate · r rule · i info');
+    keys.push('↑↓ case · n loss · Enter view',ruleChoices(r).length>1?'c candidate · r rule · i info':'c candidate · i info');
   } else if (panel === 'detail') {
     title(label(row)+' · '+row.id);
     add(row.title);
@@ -166,6 +174,7 @@ export function view(state, width) {
     title(r.name);
     add(backend(r)+' · '+r.rule+' · '+r.count+' cases','active');
     add('Saved grades · '+r.graded.join(', '));
+    if (remote(r)) add('Rule changes on original run only · one alternate.','muted');
     if (r.parent) {
       add('Revision of '+r.parent.slice(0,8)+' · '+r.changed);
       const comparePair = job.id===r.changed && r.pair_rule!==r.rule;
