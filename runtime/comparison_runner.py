@@ -102,9 +102,12 @@ def _read(path, limit):
 def load_recipe(path) -> dict:
     """Snapshot only the named files, hashing uncompressed content."""
     try:
-        path = Path(path)
-        _require(path.name == "comparison.json" and not path.parent.is_symlink(),
-                 "Expected comparison.json in a project directory")
+        path = Path(path).absolute()
+        _require(path.name == "comparison.json", "Expected comparison.json")
+        # macOS exposes its system temporary directories through these two links.
+        aliases = {Path("/var"), Path("/tmp")} if sys.platform == "darwin" else set()
+        for parent in path.parents:
+            _require(parent in aliases or not parent.is_symlink(), "Linked project directory")
     except (TypeError, OSError):
         raise ValueError("Invalid comparison path") from None
     config = _object(_read(path, 64 << 10), 64 << 10)
@@ -126,13 +129,15 @@ def load_recipe(path) -> dict:
 
     files = {}
     used = {"comparison.json"}
-    for name, code in [(config["cases"], False), (config["references"], False),
-                       (config["grader"], True), *((c["file"], True) for c in candidates)]:
-        _require(_matches(_FILE, name) and name.casefold() not in used
-                 and name.endswith(".py" if code else (".json", ".json.gz")),
+    inputs = [config["cases"], config["references"]]
+    scripts = [config["grader"]] + [c["file"] for c in candidates]
+    for name in inputs + scripts:
+        is_data = name in inputs
+        suffix = (".json", ".json.gz") if is_data else ".py"
+        _require(_matches(_FILE, name) and name.casefold() not in used and name.endswith(suffix),
                  "Invalid or duplicate filename")
         used.add(name.casefold())
-        files[name] = _read(path.parent / name, _CODE if code else _DATA)
+        files[name] = _read(path.parent / name, _DATA if is_data else _CODE)
     cases = _case_data(files[config["cases"]])["cases"]
     labels = _object(files[config["references"]], _DATA)
     _require(all(row["id"] in labels for row in cases), "Missing reference")
@@ -147,14 +152,18 @@ def case_bytes(recipe, ids=None) -> bytes:
     raw = recipe["files"][recipe["config"]["cases"]]
     if ids is None:
         return raw
+    try:
+        keys = iter(ids)
+    except TypeError:
+        raise ValueError("Invalid case selection") from None
     doc = _case_data(raw)
     wanted = set()
-    for key in ids:
+    for key in keys:
         _require(_matches(_ID, key) and key not in wanted, "Invalid case selection")
         wanted.add(key)
     doc["cases"] = [row for row in doc["cases"] if row["id"] in wanted]
     _require(wanted and len(doc["cases"]) == len(wanted), "Unknown or empty case selection")
-    return json.dumps(doc, separators=(",", ":")).encode()
+    return json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
 
 
 _TIMEOUT = 180
@@ -250,8 +259,9 @@ def grade(code: bytes, inputs: bytes, labels: bytes, output: bytes, rule: str) -
     _require(isinstance(rows, list) and len(rows) == len(ids), "Wrong number of grades")
     for row in rows:
         _require(isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"] in ids
-                 and type(row.get("ok")) is bool and all(isinstance(row.get(k), str)
-                 for k in ("expected", "actual", "detail")), "Invalid or duplicate grade row")
+                 and type(row.get("ok")) is bool
+                 and all(isinstance(row.get(k), str) for k in ("expected", "actual", "detail")),
+                 "Invalid or duplicate grade row")
         try:
             _require(_safe_fields(row), "Unsafe grade text")
         except RecursionError:

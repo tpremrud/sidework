@@ -60,6 +60,18 @@ class Recipe(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.load()
 
+    def test_reject_links_in_project_path_and_manifest(self):
+        self.load()
+        with tempfile.TemporaryDirectory() as temp:
+            alias = Path(temp) / "alias"
+            alias.symlink_to(self.root.parent, target_is_directory=True)
+            with self.assertRaises(ValueError):
+                runner.load_recipe(alias / self.root.name / self.path.name)
+            copy = self.path.rename(self.root / "original")
+            self.path.symlink_to(copy)
+            with self.assertRaises(ValueError):
+                runner.load_recipe(self.path)
+
     def test_reject_ambiguous_inputs(self):
         recipe = self.load()
         for ids in [[], ["x", "x"], ["unknown"]]:
