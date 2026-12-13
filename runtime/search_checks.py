@@ -11,6 +11,7 @@ import re
 import stat
 import sys
 import tempfile
+import unicodedata
 
 
 SCHEMA = "sidework.search-checks.v1"
@@ -22,8 +23,9 @@ FILE_LIMIT = 262_144
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
 UNSAFE = re.compile(
-    r"[\\/]|\b(?:https?|file|mailto):|\b(?:www\.|[a-z0-9.-]+\.(?:com|net|org|io)\b)"
-    r"|\b(?:sk-[a-z0-9]|pk_(?:live|test)_|gh[pousr]_|github_pat_|xox[baprs]-|ya29\.|eyJ[a-z0-9_-]+\.)"
+    r"[\\/]|\b(?:https?|file|mailto):|\b(?:[a-z0-9-]+\.)+[a-z]{2,63}\b|\b[\w.+-]+@[\w.-]+\b"
+    r"|\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"
+    r"|(?<![a-z0-9])(?:sk-[a-z0-9]|pk_(?:live|test)_|gh[pousr]_|github_pat_|glpat-|xox[baprs]-|npm_|ya29\.|eyJ[a-z0-9_-]+\.)"
     r"|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\b(?:bearer\s+|(?:api[_ -]?key|password|token)\s*[:=])",
     re.IGNORECASE,
 )
@@ -70,7 +72,7 @@ def parse(raw):
 
 def checked_string(value, label, limit, identifier=False):
     valid = (type(value) is str and 0 < len(value) <= limit and value.isprintable()
-             and value == value.strip() and not UNSAFE.search(value))
+             and value == value.strip() and not UNSAFE.search(unicodedata.normalize("NFKC", value)))
     if valid and identifier:
         valid = bool(ID.fullmatch(value))
     require(valid, f"{label} must be a short, safe {'identifier' if identifier else 'string'}.")
@@ -89,8 +91,8 @@ def checked_rows(rows):
         require(type(row) is dict and set(row) == ROW_KEYS,
                 "Each row needs id, query, expected, before and after.")
         identifier = checked_string(row["id"], "Query ID", 64, identifier=True)
-        require(identifier not in ids, "Query IDs must be unique.")
-        ids.add(identifier)
+        require(identifier.casefold() not in ids, "Query IDs must be distinct even ignoring case.")
+        ids.add(identifier.casefold())
         checked_string(row["query"], "Query", 120)
         for field in ("expected", "before", "after"):
             checked_string(row[field], "Product ID", 64, identifier=True)
@@ -155,10 +157,11 @@ def publish(path, data):
 def import_run(root, path, name):
     name = checked_string(name, "Run name", 64)
     try:
-        rows = [parse(line) for line in read_file(path).decode("utf-8").splitlines()]
+        lines = read_file(path).decode("utf-8").removesuffix("\n").split("\n")
     except UnicodeDecodeError:
         raise Invalid("Provide a UTF-8 JSONL file.") from None
-    snapshot = {"schema": SNAPSHOT, "name": name, "rows": checked_rows(rows)}
+    require(1 <= len(lines) <= 100, "Provide 1 to 100 golden-set rows.")
+    snapshot = {"schema": SNAPSHOT, "name": name, "rows": checked_rows([parse(line) for line in lines])}
     raw = canonical(snapshot)
     run_id = sha(raw)
     directory(root, create=True)
@@ -174,9 +177,10 @@ def snapshot_from(root, run_id):
     require(sha(raw) == run_id, "The saved snapshot failed its integrity check.")
     state = parse(raw)
     require(type(state) is dict and set(state) == {"schema", "name", "rows"}
-            and state["schema"] == SNAPSHOT and canonical(state) == raw, "Invalid saved snapshot.")
+            and state["schema"] == SNAPSHOT, "Invalid saved snapshot.")
     checked_string(state["name"], "Run name", 64)
     checked_rows(state["rows"])
+    require(canonical(state) == raw, "Invalid saved snapshot.")
     return check, state
 
 
@@ -263,17 +267,21 @@ def candidate_paths(check, version):
     return check / f"candidate-{version}.pin", check / f"candidate-{version}.json"
 
 
-def saved_candidate(check, run_id, rows, version):
-    marker, body = candidate_paths(check, version)
-    if not present(marker) and not present(body):
-        return None
-    require(present(marker) and present(body), "A saved candidate is incomplete. Check the original reply again.")
+def read_pin(marker):
     try:
         pin = read_file(marker, 65).decode("ascii")
     except UnicodeDecodeError:
         raise Invalid("The saved candidate pin is invalid.") from None
     require(len(pin) == 65 and pin.endswith("\n"), "The saved candidate pin is invalid.")
-    candidate_id = require_digest(pin[:-1])
+    return require_digest(pin[:-1])
+
+
+def saved_candidate(check, run_id, rows, version):
+    marker, body = candidate_paths(check, version)
+    if not present(marker) and not present(body):
+        return None
+    require(present(marker) and present(body), "A saved candidate is incomplete. Check the original reply again.")
+    candidate_id = read_pin(marker)
     raw = read_file(body)
     require(sha(raw) == candidate_id, "The saved candidate failed its integrity check.")
     payload = parse(raw)
@@ -281,9 +289,11 @@ def saved_candidate(check, run_id, rows, version):
     require(type(payload) is dict and set(payload) == {"schema", "run_id", "version", "assignment_sha256", "results"}
             and payload["schema"] == CANDIDATE and payload["run_id"] == run_id
             and type(payload["version"]) is int and payload["version"] == version
-            and payload["assignment_sha256"] == task_sha and canonical(payload) == raw,
+            and payload["assignment_sha256"] == task_sha,
             "Saved candidate belongs to different evidence.")
-    return candidate_result(rows, results_from(rows, payload["results"]), run_id, candidate_id, version, task_sha)
+    supplied = results_from(rows, payload["results"])
+    require(canonical(payload) == raw, "Invalid saved candidate.")
+    return candidate_result(rows, supplied, run_id, candidate_id, version, task_sha)
 
 
 def saved_versions(check, run_id, rows):
@@ -311,15 +321,22 @@ def check_reply(root, run_id, path, version):
     }
     raw = canonical(payload)
     marker, body = candidate_paths(check, version)
-    other = saved_candidate(check, run_id, rows, 3 - version)
-    if version == 2:
-        require(other is not None, "Check candidate version 1 before using version 2.")
+    other_marker, other_body = candidate_paths(check, 3 - version)
+    restoring_both = present(marker) and not present(body) and present(other_marker) and not present(other_body)
+    if restoring_both:
+        read_pin(other_marker)
     else:
-        require(other is None or present(marker), "The first candidate version is missing.")
+        other = saved_candidate(check, run_id, rows, 3 - version)
+        if version == 2:
+            require(other is not None, "Check candidate version 1 before using version 2.")
+        else:
+            require(other is None or present(marker), "The first candidate version is missing.")
     require(not present(body) or present(marker), "The saved candidate pin is missing.")
     publish(marker, (sha(raw) + "\n").encode())
     publish(body, raw)
-    return saved_candidate(check, run_id, rows, version)
+    if restoring_both:
+        require(present(other_body), "Candidate restored. Check the other version with its original reply.")
+    return saved_versions(check, run_id, rows)[version - 1]
 
 
 def list_runs(root):

@@ -1,11 +1,18 @@
 """Exercise personal golden sets through the standalone CLI and fresh processes."""
 
+import errno
+import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
+import pty
+import select
+import struct
 import subprocess
 import sys
 import tempfile
+import termios
 import unittest
 
 
@@ -31,7 +38,14 @@ class PersonalSearchTest(unittest.TestCase):
         result = subprocess.run([sys.executable, "-IB", str(CLI), *map(str, argv)],
                                 env=self.env, capture_output=True, check=False, timeout=5)
         self.assertEqual(result.returncode, status, result.stderr or result.stdout)
+        self.assertEqual(result.stderr, b"")
         return json.loads(result.stdout)
+
+    def invalid(self, *argv):
+        value = self.call(*argv, status=1)
+        self.assertEqual(set(value), {"schema", "status", "error"})
+        self.assertEqual(value["status"], "invalid")
+        self.assertNotIn(str(self.root), value["error"])
 
     def import_run(self):
         return self.call("import", self.source, "--name", "Catalog sample")
@@ -82,6 +96,156 @@ class PersonalSearchTest(unittest.TestCase):
         self.assertEqual(summary["candidates"], [{"version": 1, "candidate_id": grade["candidate_id"]}])
         self.assertEqual(summary["latest_candidate_id"], grade["candidate_id"])
         self.assertEqual(self.call("show", run_id, "--candidate", grade["candidate_id"])["candidate"], grade)
+
+    def test_invalid_import_creates_no_run(self):
+        valid = self.source.read_bytes()
+        cases = [valid + valid, valid.replace(b'"id":', b'"id":"other","id":', 1),
+                 valid + valid.split(b'\n', 1)[0].replace(b'"lamp"', b'"LAMP"', 1) + b'\n',
+                 valid + b'{', valid.replace(b'lamp-blue', b'\xff', 1),
+                 valid.replace(b'desk lamp', b'desk\\u001b lamp', 1),
+                 valid.replace(b'desk lamp', b'local\\\\path', 1),
+                 valid.replace(b'\n', b'\v'),
+                 valid.replace(b'desk lamp', b'example.dev', 1),
+                 valid.replace(b'desk lamp', b'dev@example.test', 1),
+                 valid.replace(b'lamp-blue', b'glpat-this-is-a-test-fixture', 1),
+                 b''.join(json.dumps({**GOLDEN[0], "id": str(i)}).encode() + b'\n' for i in range(101))]
+        for index, data in enumerate(cases):
+            with self.subTest(index=index):
+                self.source.write_bytes(data)
+                self.invalid("import", self.source, "--name", "Catalog sample")
+                self.assertEqual(self.call("list")["runs"], [])
+        self.source.write_bytes(valid.replace(b'blue desk lamp', 'ランプ azul 1.5'.encode(), 1))
+        self.assertEqual(self.import_run()["rows"][0]["query"], "ランプ azul 1.5")
+
+    def test_rejects_bad_reply_and_uses_explicit_candidate_versions(self):
+        run_id = self.import_run()["run_id"]
+        other_id = self.call("import", self.source, "--name", "Another release")["run_id"]
+        reply = self.reply(run_id, {"lamp": "lamp-blue", "mug": "mug-white"})
+        clean = reply.read_bytes()
+        self.invalid("check", other_id, reply)
+        self.invalid("check", run_id, reply, "--version", 2)
+        for bad in (clean.replace(b'"mug"', b'"lamp"'), clean.replace(b'"mug"', b'"extra"'),
+                    clean.replace(b'"actual":', b'"actual":"mug-red","actual":', 1)):
+            reply.write_bytes(bad)
+            self.invalid("check", run_id, reply)
+            self.assertEqual(self.call("show", run_id)["candidates"], [])
+
+        reply.write_bytes(clean)
+        first = self.call("check", run_id, reply)
+        self.assertEqual(first["counts"]["corrected_other"], 1)
+        reply = self.reply(run_id, {row["id"]: row["after"] for row in GOLDEN})
+        self.invalid("check", run_id, reply)
+        second = self.call("check", run_id, reply, "--version", 2)
+        self.assertEqual((second["coverage"], second["counts"]["wrong"], second["counts"]["still_right"]),
+                         ("complete", 2, 2))
+        summary = self.call("show", run_id)
+        self.assertIsNone(summary["candidate"])
+        self.assertEqual(summary["latest_candidate_id"], second["candidate_id"])
+        self.assertEqual(self.call("show", run_id, "--candidate", first["candidate_id"])["candidate"], first)
+        self.invalid("show", other_id, "--candidate", first["candidate_id"])
+
+    def test_incomplete_candidate_recovers_only_from_original_reply(self):
+        run_id = self.import_run()["run_id"]
+        reply = self.reply(run_id, {row["id"]: row["expected"] for row in GOLDEN})
+        clean = reply.read_bytes()
+        grade = self.call("check", run_id, reply)
+        run = self.root / "data" / "search-checks" / run_id
+        marker = run / "candidate-1.pin"
+        body = run / "candidate-1.json"
+        original = body.read_bytes()
+        self.assertEqual(marker.read_text(), grade["candidate_id"] + "\n")
+        body.unlink()
+        self.invalid("show", run_id, "--candidate", grade["candidate_id"])
+        self.assertEqual(self.call("list")["unavailable_run_ids"], [run_id])
+        reply.write_bytes(clean.replace(b'lamp-blue', b'lamp-red', 1))
+        self.invalid("check", run_id, reply)
+        reply.write_bytes(clean)
+        self.assertEqual(self.call("check", run_id, reply), grade)
+        self.assertEqual(body.read_bytes(), original)
+        body.write_bytes(original.replace(b'lamp-blue', b'lamp-gold', 1))
+        self.invalid("show", run_id)
+        self.invalid("check", run_id, reply)
+        body.write_bytes(original)
+        marker.unlink()
+        self.invalid("show", run_id)
+        self.invalid("check", run_id, reply)
+
+    def test_two_interrupted_candidates_recover_either_order(self):
+        run_id = self.import_run()["run_id"]
+        reply = self.reply(run_id, {row["id"]: row["expected"] for row in GOLDEN})
+        version_one = reply.read_bytes()
+        first = self.call("check", run_id, reply)
+        reply = self.reply(run_id, {row["id"]: row["after"] for row in reversed(GOLDEN)})
+        version_two = reply.read_bytes()
+        second = self.call("check", run_id, reply, "--version", 2)
+        run = self.root / "data" / "search-checks" / run_id
+        bodies = {version: run / f"candidate-{version}.json" for version in (1, 2)}
+        originals = {version: path.read_bytes() for version, path in bodies.items()}
+        replies = {1: version_one, 2: version_two}
+        grades = {1: first, 2: second}
+        for first_slot, last_slot in ((1, 2), (2, 1)):
+            with self.subTest(first_slot=first_slot):
+                for body in bodies.values():
+                    body.unlink()
+                reply.write_bytes(replies[last_slot])
+                self.invalid("check", run_id, reply, "--version", first_slot)
+                self.assertFalse(bodies[first_slot].exists())
+                reordered = json.loads(replies[first_slot])
+                reordered["results"].reverse()
+                reply.write_text(json.dumps(reordered), encoding="utf-8")
+                self.invalid("check", run_id, reply, "--version", first_slot)
+                self.assertEqual(bodies[first_slot].read_bytes(), originals[first_slot])
+                self.invalid("show", run_id)
+                reply.write_bytes(replies[last_slot])
+                self.assertEqual(self.call("check", run_id, reply, "--version", last_slot), grades[last_slot])
+                self.assertEqual(bodies[last_slot].read_bytes(), originals[last_slot])
+                self.assertEqual(self.call("show", run_id)["latest_candidate_id"], second["candidate_id"])
+
+    def test_malformed_saved_snapshot_does_not_hide_verified_runs(self):
+        good = self.import_run()["run_id"]
+        root = self.root / "data" / "search-checks"
+        raw = json.dumps({"schema": "sidework.search-checks.snapshot.v1", "name": "\ud800", "rows": GOLDEN}).encode()
+        bad = hashlib.sha256(raw).hexdigest()
+        (root / bad).mkdir()
+        (root / bad / "snapshot.json").write_bytes(raw)
+        self.invalid("show", bad)
+        listing = self.call("list")
+        self.assertEqual([item["run_id"] for item in listing["runs"]], [good])
+        self.assertEqual(listing["unavailable_run_ids"], [bad])
+
+    def test_candidate_reopens_in_small_and_wide_terminals(self):
+        run_id = self.import_run()["run_id"]
+        reply = self.reply(run_id, {"lamp": "lamp-blue"})
+        grade = self.call("check", run_id, reply)
+        argv = ["show", run_id, "--candidate", grade["candidate_id"]]
+        pipe = self.call(*argv)
+        for cols, rows in ((34, 18), (95, 28)):
+            with self.subTest(cols=cols, rows=rows):
+                master, slave = pty.openpty()
+                try:
+                    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+                    with subprocess.Popen([sys.executable, "-IB", str(CLI), *argv], env=self.env,
+                                          stdout=slave, stderr=subprocess.PIPE) as process:
+                        os.close(slave)
+                        slave = None
+                        output = bytearray()
+                        while select.select([master], [], [], 5)[0]:
+                            try:
+                                chunk = os.read(master, 4096)
+                            except OSError as error:
+                                if error.errno != errno.EIO:
+                                    raise
+                                break
+                            if not chunk:
+                                break
+                            output.extend(chunk)
+                        self.assertEqual(process.communicate(timeout=5)[1], b"")
+                        self.assertEqual(process.returncode, 0)
+                    self.assertEqual(json.loads(output), pipe)
+                finally:
+                    os.close(master)
+                    if slave is not None:
+                        os.close(slave)
 
 
 if __name__ == "__main__":
