@@ -1,6 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Box, Text, useInput} from 'ink';
 import {visibleText} from './job-client.mjs';
+import {diskDetail, diskInstalled, readDisk} from './search-review-disk.mjs';
 import {AgentTask} from './search-review-task.mjs';
 import {SavedStudy, studyInstalled} from './search-review-study.mjs';
 import {wrapParagraph} from './text.mjs';
@@ -105,6 +106,7 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
   const [study, setStudy] = useState({rule:'priority', id:'pair-117', panel:'queue', scroll:0});
   const [attempt, setAttempt] = useState(0);
   const [review, setReview] = useState(null);
+  const [disk, setDisk] = useState(null);
   const [view, setView] = useState('review');
   const [scroll, setScroll] = useState(0);
   const pending = useRef(null);
@@ -132,6 +134,9 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
     if (review?.selection) displayed.current = review.selection;
   }, [review]);
   const result = review?.result;
+  useLayoutEffect(() => {
+    setDisk(active && result && view === 'disk' ? readDisk(result) : null);
+  }, [active, view, result]);
   const focus = review?.selection?.focus;
   const pin = review?.selection?.pin;
   // The same evidence can change while someone is reading it or while Explore has focus.
@@ -139,9 +144,10 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
     if (!active || !result) return;
     const timer = setInterval(() => {
       try { checkReview(review); } catch (error) { setReview(error); }
+      if (disk && !readDisk(result)) setDisk(null);
     }, 500);
     return () => clearInterval(timer);
-  }, [active, review]);
+  }, [active, review, disk]);
 
   const short = width < 30 || height < 14;
   const rows = [];
@@ -167,9 +173,15 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
     overview(add, review, height >= 20 && width >= 78);
     actions.push('↑↓ Enter inspect · i receipt',
       (pin ? 'p Unpin' : 'p Pin win') + (result.rule === 'priority' ? ' · r Irrelevant only' : ' · r Original rule'));
+  } else if (view === 'disk' && !disk) {
+    add('Disk evidence unavailable', 'title');
+    add('Restore the matching recorded receipt and trace, then try again.');
+    actions.push('Enter retry');
   } else {
-    if (view === 'case') caseDetail(add, focus === lossId ? result.inspection : result.pin, pin);
+    if (view === 'disk') diskDetail(add, disk);
+    else if (view === 'case') caseDetail(add, focus === lossId ? result.inspection : result.pin, pin);
     else receipt(add, review);
+    if (view === 'receipt' && diskInstalled) actions.push('d Recorded Disk check');
     actions.push('↑↓ scroll · Home/End');
   }
   if (!short && view === 'review' && result) {
@@ -193,7 +205,7 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
     if (key.escape) {
       deferInput();
       if (view === 'review' || !result) onClose();
-      else show('review');
+      else show(view === 'disk' ? 'receipt' : 'review');
       return;
     }
     if (short || !review) return;
@@ -222,6 +234,15 @@ export function SearchReview({active, width, height, canHandleInput, deferInput,
       if (input === 't') show('task');
       if (input === 's' && studyInstalled) show('study');
     } else {
+      if (view === 'receipt' && diskInstalled && input === 'd') return show('disk');
+      if (view === 'disk') {
+        if (!disk && key.return) {
+          setScroll(0);
+          setDisk(readDisk(result));
+        }
+        if (!disk) return;
+        if (!readDisk(result)) return setDisk(null);
+      }
       if (key.home || key.end) setScroll(key.home ? 0 : last);
       if (up || down) setScroll(Math.min(last, Math.max(0, start + (up ? -1 : 1))));
     }
