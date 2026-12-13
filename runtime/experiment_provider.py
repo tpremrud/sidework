@@ -12,17 +12,16 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from experiment_executor import controller
-from experiment_hosted import accept, reserve, settle
-from experiment_offers import KEY_REF, LIMIT_USD, arm, authorized_plan, reviewed_packets
-from experiment_openai import post, receive
+from experiment_hosted import accept, settle
+from experiment_offers import KEY_REF, LIMIT_USD, PAIR, arm, authorized_plan, reviewed_packets, route
+from experiment_openai import NotSent, post, receive
 from experiment_plan import plan, require
-from experiment_store import checked_bytes, database, event, frozen, get_run, output_name, result_dir
+from experiment_store import checked_bytes, database, event, frozen, get_run, output_name, result_dir, snapshot
 from store import now
-from worker import encoded
+from worker import digest, encoded
 
 
-def waiting(db, run, seconds):
-    deadline = time.monotonic() + seconds
+def waiting(db, run, deadline):
     while True:
         offer = db.execute("SELECT phase,expires FROM experiment_offers WHERE id=?", (run,)).fetchone()
         if offer["phase"] == "confirmed":
@@ -39,11 +38,58 @@ def waiting(db, run, seconds):
         time.sleep(.12)
 
 
-def dispatch(home, db, run, original, cases, bodies, mode, key, transport):
+def recheck(db, run, slot, mode, *, reserved):
+    """Run after acquiring the writer lock and again after commitment, before sending."""
+    row = get_run(db, run)
+    manifest, _, entries = frozen(db, row)
+    profile = manifest["hosted"]
+    current, cases = plan(manifest["reads"][0])
+    require(current["digest"] == profile["plan"] and profile["requests"] == PAIR, "Inputs changed")
+    reviewed_packets(current, cases)
+    if slot:
+        require(snapshot(db, row)["status"] == "running", "Check the first saved answer")
+    previous = entries[:slot]
+    with result_dir(manifest, run, create=True) as folder:
+        require(set(os.listdir(folder)) == {output_name(j) for j in previous}, "Unexpected saved answer")
+    for saved in previous:
+        require(saved["state"] == "complete", "Unconfirmed previous answer")
+        checked_bytes(manifest, run, output_name(saved), saved["output_hash"])
+    charges = db.execute("SELECT * FROM experiment_charges WHERE run=? ORDER BY slot", (run,)).fetchall()
+    require(0 <= slot < len(PAIR) and len(charges) == slot + int(reserved)
+            and all(c["slot"] == i and c["request"] == PAIR[i] and c["amount"] == route(mode).reservation
+                    for i, c in enumerate(charges)), "Reservation used or out of order")
+    job = entries[slot]
+    require((job["state"], job["attempt"]) == (("running", 1) if reserved else ("queued", 0)),
+            "Attempt already used")
+    offer = db.execute("SELECT * FROM experiment_offers WHERE id=?", (run,)).fetchone()
+    row = get_run(db, run)
+    require(offer and offer["mode"] == profile["mode"] == mode and offer["phase"] == "confirmed"
+            and offer["plan"] == profile["plan"] and profile["run"] == run
+            and row["status"] == "running" and not row["canceled"], "No active reservation")
+    require(time.time() < offer["expires"], "Reservation expired")
+    return job
+
+
+def reserve(db, run, slot, mode):
+    """A reservation and its attempt commit together before the first possible transmission."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        job = recheck(db, run, slot, mode, reserved=False)
+        db.execute("INSERT INTO experiment_charges(run,slot,request,amount,at) VALUES(?,?,?,?,?)",
+                   (run, slot, PAIR[slot], route(mode).reservation, now()))
+        db.execute("UPDATE experiment_jobs SET state='running',attempt=1 WHERE run=? AND slot=?", (run, slot))
+        db.execute("UPDATE experiments SET peak=1 WHERE id=?", (run,))
+        job.update(state="running", attempt=1)
+        event(db, run, "reserved", job)
+        event(db, run, "running", job)
+    return job
+
+
+def dispatch(home, db, run, original, cases, bodies, mode, key, transport, deadline):
     manifest = authorized_plan(home, original, cases, run)
     row = get_run(db, run)
-    snapshot, stored, entries = frozen(db, row)
-    require(snapshot["digest"] == manifest["digest"] and encoded(stored) == encoded(cases)
+    queued, stored, entries = frozen(db, row)
+    require(queued["digest"] == manifest["digest"] and encoded(stored) == encoded(cases)
             and all(j["state"] == "queued" and not j["attempt"] for j in entries), "Reservation mismatch")
     with db:
         db.execute("UPDATE experiments SET status='running',started_at=? WHERE id=?", (now(), run))
@@ -51,22 +97,27 @@ def dispatch(home, db, run, original, cases, bodies, mode, key, transport):
     seen = set()
     try:
         for slot, body in enumerate(bodies):
-            # Re-read the registered files at the last safe point, before reserving each request.
-            current, _ = plan(original["reads"][0])
-            if current["digest"] != original["digest"]:
-                raise ValueError("Inputs changed")
-            snapshot, _, entries = frozen(db, get_run(db, run))
-            require(snapshot["digest"] == manifest["digest"], "Assignment changed")
-            previous = entries[:slot]
-            with result_dir(manifest, run, create=True) as folder:
-                require(set(os.listdir(folder)) == {output_name(j) for j in previous},
-                        "Unexpected saved answer")
-            for saved in previous:
-                require(saved["state"] == "complete", "Unconfirmed previous answer")
-                checked_bytes(manifest, run, output_name(saved), saved["output_hash"])
+            require(time.monotonic() < deadline, "Reservation expired")
+            require(digest(body) == PAIR[slot], "Reservation changed")
+            with result_dir(manifest, run, create=True):
+                pass
             job = reserve(db, run, slot, mode)
             started = now()
-            result = receive(transport, body, key)
+
+            def guard():
+                try:
+                    recheck(db, run, slot, mode, reserved=True)
+                    require(time.monotonic() < deadline, "Reservation expired")
+                except (OSError, ValueError):
+                    raise NotSent() from None
+
+            def outbound(data, secret):
+                guard()
+                if transport is None:
+                    return post(data, secret, guard)
+                return transport(data, secret)
+
+            result = receive(outbound, body, key)
             if result.get("id_sha256") in seen:
                 result.pop("output", None)
                 result.update(status="uncertain", reason="Response ID repeated")
@@ -74,9 +125,10 @@ def dispatch(home, db, run, original, cases, bodies, mode, key, transport):
             if result["status"] != "answered" or result.get("usage") is None:
                 break
             seen.add(result["id_sha256"])
-    except (ValueError, OSError):
+    except (ValueError, OSError) as error:
+        reason = "Reservation expired" if error.args == ("Reservation expired",) else "Check inputs, storage and reservation"
         with db:
-            event(db, run, "stopped", detail="Check inputs, storage and reservation")
+            event(db, run, "stopped", detail=reason)
     finally:
         settle(db, run, manifest, cases)
 
@@ -92,12 +144,16 @@ def serve(home, path, reviewed, reservation, limit_usd, key, *, transport=None, 
     mode = "live" if transport is None else "intercepted"
     run = uuid4().hex
     with database(home, create=True) as db, controller(home, run):
+        deadline = time.monotonic() + wait_seconds
         arm(db, run, reservation, original, mode, time.time() + wait_seconds)
         try:
-            if not waiting(db, run, wait_seconds):
+            if not waiting(db, run, deadline):
                 return {"status": "closed", "sent": 0}
-            dispatch(home, db, run, original, cases, bodies, mode, key, post if transport is None else transport)
-            return {"status": get_run(db, run)["status"], "id": run}
+            dispatch(home, db, run, original, cases, bodies, mode, key, transport, deadline)
+            report = snapshot(db, get_run(db, run))
+            return {k: report[k] for k in ("id", "status", "graded", "total", "passed", "model_calls",
+                                           "reserved_attempts", "confirmed_replies", "unresolved_attempts",
+                                           "unsent_attempts", "reserved_nano_usd")}
         finally:
             with db:
                 db.execute("UPDATE experiment_offers SET phase='closed' WHERE id=? AND phase IN ('armed','confirmed')",

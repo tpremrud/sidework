@@ -103,7 +103,13 @@ def command(argv, home):
             manifest = plan(args.path)[0]
             if "inference" in manifest:
                 from experiment_offers import availability as hosted_availability
-                return {**manifest, "availability": hosted_availability(home, manifest)}
+                offer = hosted_availability(home, manifest)
+                # Readiness is transient. Keep the digest of the underlying plan stable.
+                if offer["ready"]:
+                    explanation = ("Intercepted test. No API calls." if offer["mode"] == "intercepted" else
+                                   "Live OpenAI. A fresh paid confirmation is required.")
+                    manifest["inference"] = {**manifest["inference"], "enabled": True, "reason": explanation}
+                return {**manifest, "availability": offer}
             if manifest["spec"]["compute"]["backend"] == "archil-exec":
                 return {**manifest, "availability": availability(manifest)}
             return manifest

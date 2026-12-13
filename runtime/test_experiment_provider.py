@@ -135,6 +135,10 @@ class Profile(ControllerFixture):
             self.assertEqual(sent, [])
             self.assertEqual(ready["digest"], preview["digest"])
             self.assertEqual(ready["availability"]["mode"], "intercepted")
+            self.assertTrue(ready["inference"]["enabled"])
+            self.assertIn("intercepted", ready["inference"]["reason"].lower())
+            self.assertIn("reserved", ready["inference"]["cancellation_policy"])
+            self.assertEqual(ready["order"], [0, 1])
             self.assertEqual(self.cli("list"), [])
             args = action[:-2]
             self.cli(*args, error="OpenAI")
@@ -148,6 +152,8 @@ class Profile(ControllerFixture):
         self.assertEqual(sent, [p["json"] for p in packets])
         result = self.cli("show", run["id"])
         self.assertEqual(result["backend"], "intercepted")
+        self.assertEqual(result["manifest"]["order"], [0, 1])
+        self.assertIsNone(result["manifest"]["order_seed"])
         self.assertEqual((result["status"], result["graded"], result["passed"]), ("complete", 2, 0))
         self.assertEqual(result["model_calls"], 0)
         self.assertEqual([(j["numbers_ok"], j["evidence_ok"]) for j in result["jobs"]],
@@ -176,8 +182,9 @@ def response(slot):
               "evidence": citations}
     return 200, encoded({
         "id": "example-" + str(slot), "model": "gpt-6-luna", "status": "completed", "service_tier": "default",
-        "reasoning": {"effort": "high"}, "usage": {"input_tokens": 700, "output_tokens": 235,
-                                                 "output_tokens_details": {"reasoning_tokens": 30}},
+        "store": False, "reasoning": {"effort": "high"},
+        "usage": {"input_tokens": 700, "output_tokens": 235, "total_tokens": 935,
+                  "input_tokens_details": {"cached_tokens": 0}, "output_tokens_details": {"reasoning_tokens": 30}},
         "output": [{"type": "reasoning"}, {"type": "message", "status": "completed", "role": "assistant",
                     "content": [{"type": "output_text", "text": json.dumps(answer)}]}]})
 
@@ -280,6 +287,124 @@ class StopAndReturn(ControllerFixture):
                       "0.10", "never-reveal", transport=intercept)
             self.assertEqual(len(sent), 1)
         self.assert_private()
+
+    def test_lost_second_reply_retains_full_reservation_and_one_distinct_response(self):
+        from experiment_hosted import account
+        from experiment_offers import PAIR, PER_REQUEST_NANO
+        import sqlite3
+
+        sent = []
+
+        def intercept(body, key):
+            sent.append(digest(body))
+            if len(sent) == 2:
+                raise TimeoutError("never-reveal")
+            return response(1)
+
+        with self.armed(intercept) as (offer, args, future, _):
+            self.cli(*args)
+            summary = future.result()
+            self.assertEqual(summary["unresolved_attempts"], 1)
+        report = self.cli("show", offer)
+        self.assertEqual(sent, PAIR)
+        self.assertEqual(report["graded"], 1)
+        self.assertEqual(report["model_calls"], 0)
+        self.assertEqual(report["confirmed_replies"], 1)
+        self.assertEqual(report["reserved_attempts"], 2)
+        self.assertEqual(report["unresolved_attempts"], 1)
+        # Check monetary arithmetic only, in an ephemeral in-memory ledger with no provider route.
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.row_factory = sqlite3.Row
+        db.execute("CREATE TABLE experiment_charges(run,slot,request,amount,at)")
+        for slot, request in enumerate(PAIR):
+            db.execute("INSERT INTO experiment_charges VALUES (?,?,?,?,?)",
+                       (offer, slot, request, PER_REQUEST_NANO, "fixture"))
+        report["manifest"]["hosted"]["mode"] = "live"
+        account(db, report)
+        self.assertEqual(report["reserved_nano_usd"], 100_000_000)
+        self.assertEqual(report["model_calls"], 1)
+        self.assertEqual(report["unresolved_attempts"], 1)
+
+    def test_reservation_revalidates_inputs_output_and_expiry_after_a_waiting_writer(self):
+        from threading import Event
+        from experiment_provider import reserve
+        for issue in ("yaml", "output", "expires"):
+            locked, waiting = Event(), Event()
+
+            def edit():
+                with database(self.home, create=True) as other, other:
+                    other.execute("BEGIN IMMEDIATE")
+                    locked.set()
+                    self.assertTrue(waiting.wait(timeout=4))
+                    self.assertFalse(other.execute("SELECT 1 FROM experiment_charges WHERE run=?", (offer,)).fetchall())
+                    if issue == "yaml":
+                        self.path.write_bytes(self.path.read_bytes() + b"\n")
+                    elif issue == "output":
+                        folder = self.folder / "results" / offer
+                        folder.mkdir(exist_ok=True, parents=True)
+                        (folder / "job-1-attempt-1.json").write_bytes(b"changed")
+                    else:
+                        other.execute("UPDATE experiment_offers SET expires=0 WHERE id=?", (offer,))
+
+            def blocked(db, *params):
+                task = pool.submit(edit)
+                self.assertTrue(locked.wait(timeout=3))
+                db.set_trace_callback(lambda sql: waiting.set() if "BEGIN IMMEDIATE" in sql else None)
+                try:
+                    return reserve(db, *params)
+                finally:
+                    db.set_trace_callback(None)
+                    task.result(timeout=5)
+
+            with self.subTest(issue=issue), ThreadPoolExecutor(max_workers=1) as pool, \
+                    patch("experiment_provider.reserve", blocked), self.armed(self.no_send) as (offer, args, fut, _):
+                self.cli(*args)
+                fut.result()
+                run = self.cli("show", offer)
+                self.assertTrue(waiting.is_set())
+                self.assertEqual((len(run["charges"]), run["graded"], run["status"]), (0, 0, "incomplete"))
+                self.assertEqual(self.unexpected, [])
+
+    def test_changes_after_reserving_prevent_transmission_without_reusing_the_slot(self):
+        from experiment_provider import reserve
+        for issue in ("yaml", "expires", "cancel"):
+            def changed(db, *args):
+                job = reserve(db, *args)
+                if issue == "yaml":
+                    self.path.write_bytes(self.path.read_bytes() + b" ")
+                elif issue == "expires":
+                    with db:
+                        db.execute("UPDATE experiment_offers SET expires=0 WHERE id=?", (offer,))
+                else:
+                    self.cli("cancel", offer)
+                return job
+
+            with self.subTest(issue=issue), patch("experiment_provider.reserve", changed), \
+                    self.armed(self.no_send) as (offer, args, fut, _):
+                self.cli(*args)
+                fut.result()
+                self.cli("work", offer)
+                run = self.cli("show", offer)
+                self.assertEqual((len(run["charges"]), run["graded"], self.unexpected), (1, 0, []))
+                self.assertEqual(run["jobs"][0]["error"], "Stopped before sending")
+                self.assertEqual(run["jobs"][1]["attempt"], 0)
+
+    def test_expiry_between_sends_closes_the_pair(self):
+        sent = []
+
+        def intercept(body, key):
+            sent.append(digest(body))
+            with database(self.home) as db:
+                until = db.execute("SELECT expires FROM experiment_offers WHERE id=?", (offer,)).fetchone()[0]
+            time.sleep(max(.01, until - time.time() + .05))
+            return response(len(sent))
+
+        with self.armed(intercept, seconds=2) as (offer, args, future, _):
+            self.cli(*args)
+            result = future.result()
+            self.assertEqual((len(sent), result["graded"], result["status"]), (1, 1, "incomplete"))
+            self.assertEqual(self.cli("show", offer)["jobs"][1]["attempt"], 0)
 
     def test_stale_or_unrelated_output_stops_before_the_next_reservation(self):
         from experiment_provider import accept
@@ -388,12 +513,15 @@ class ReplyBoundary(ControllerFixture):
         self.body = encoded(self.cli("requests", self.path, "--digest", plan["digest"])[0]["json"])
 
     def test_fixed_transport_never_follows_or_retries(self):
-        from experiment_openai import MAX_REPLY, TIMEOUT, post, receive
+        from experiment_openai import MAX_REPLY, TIMEOUT, NotSent, post, receive
+
+        def fake_http(body, key):
+            return post(body, key, lambda: None)
         with patch("experiment_openai.http.client.HTTPSConnection") as constructor:
             conn = constructor.return_value
             reply = conn.getresponse.return_value
             reply.status = 307
-            result = receive(post, self.body, "never-reveal")
+            result = receive(fake_http, self.body, "never-reveal")
             self.assertEqual(result["status"], "uncertain")
             constructor.assert_called_once()
             self.assertEqual(constructor.call_args.args, ("api.openai.com",))
@@ -404,12 +532,68 @@ class ReplyBoundary(ControllerFixture):
             reply.read.assert_not_called()
             reply.status = 200
             reply.read.return_value = b"x" * (MAX_REPLY + 1)
-            self.assertEqual(receive(post, self.body, "never-reveal")["status"], "uncertain")
+            self.assertEqual(receive(fake_http, self.body, "never-reveal")["status"], "uncertain")
             reply.read.assert_called_once_with(MAX_REPLY + 1)
             conn.getresponse.side_effect = TimeoutError("never-reveal")
-            self.assertEqual(receive(post, self.body, "never-reveal")["status"], "uncertain")
+            self.assertEqual(receive(fake_http, self.body, "never-reveal")["status"], "uncertain")
             self.assertEqual(conn.request.call_count, 3)
             self.assertEqual(conn.close.call_count, 3)
+
+            def expired():
+                raise NotSent()
+
+            stopped = receive(lambda data, key: post(data, key, expired), self.body, "never-reveal")
+            self.assertEqual(stopped["status"], "unsent")
+            self.assertEqual(conn.request.call_count, 3)
+            self.assertEqual(conn.close.call_count, 4)
+
+    def test_unusable_accounting_or_identity_stops_the_pair_after_one_attempt(self):
+        for field, value in (
+                ("store", True), ("store", 0), ("store", None), ("id", "  "), ("id", 1),
+                ("total_tokens", 1), ("total_tokens", 935.0), ("input_tokens", 0), ("output_tokens", False),
+                ("input_tokens_details", {"cached_tokens": 701}), ("input_tokens_details", {"cached_tokens": -1}),
+                ("output_tokens_details", "bad"), ("output_tokens_details", {"reasoning_tokens": 236}),
+                ("output_tokens_details", {"reasoning_tokens": True})):
+            calls = []
+
+            def intercept(body, key):
+                calls.append(digest(body))
+                data = json.loads(response(len(calls))[1])
+                target = data if field in ("store", "id") else data["usage"]
+                if value is None:
+                    del target[field]
+                else:
+                    target[field] = value
+                return 200, encoded(data)
+
+            with self.subTest(field=field, value=value), self.armed(intercept) as (offer, args, future, _):
+                self.cli(*args)
+                result = future.result()
+                self.assertEqual((len(calls), result["graded"], result["status"]), (1, 0, "incomplete"))
+                report = self.cli("show", offer)
+                self.assertEqual(report["unresolved_attempts"], 1)
+                self.assertEqual(report["reserved_attempts"], 1)
+                self.assertEqual(report["jobs"][0]["record"]["status"], "uncertain")
+                self.assertEqual(report["jobs"][1]["attempt"], 0)
+
+    def test_nested_counts_can_be_unknown_but_cannot_be_invented(self):
+        from experiment_openai import receive
+        data = json.loads(response(1)[1])
+        del data["usage"]["output_tokens_details"]
+        del data["usage"]["input_tokens_details"]
+        result = receive(lambda *_: (200, encoded(data)), self.body, "never-reveal")
+        self.assertEqual(result["status"], "answered")
+        self.assertIsNone(result["usage"]["reasoning_tokens"])
+        self.assertIsNone(result["usage"]["cached_tokens"])
+
+    def test_ambiguous_mode_cannot_be_offered_or_confirmed(self):
+        with self.armed(self.no_send) as (offer, args, future, _):
+            with database(self.home, create=True) as db, db:
+                db.execute("UPDATE experiment_offers SET mode='unrecognized' WHERE id=?", (offer,))
+            self.assertFalse(self.cli("preview", self.path)["availability"]["ready"])
+            self.cli(*args, error="Reservation")
+            self.cli("disarm", offer, "--digest", args[3])
+            self.assertEqual(future.result()["sent"], 0)
 
     def test_wrong_profile_missing_identity_redirect_refusal_and_shape(self):
         from experiment_openai import receive
@@ -441,8 +625,8 @@ class ReplyBoundary(ControllerFixture):
         self.assertNotIn("never-reveal", json.dumps(item))
 
     def test_lost_reply_invalid_shape_missing_usage_or_repeated_response_do_not_inflate_grades(self):
-        for issue, calls, graded in (("loss", 1, 0), ("shape", 1, 0), ("refusal", 1, 0), ("missing", 1, 1),
-                                     ("over", 1, 1), ("repeated", 2, 1), ("limit", 1, 0)):
+        for issue, calls, graded in (("loss", 1, 0), ("shape", 1, 0), ("refusal", 1, 0), ("missing", 1, 0),
+                                     ("over", 1, 0), ("repeated", 2, 1), ("limit", 1, 0)):
             sent = []
 
             def intercept(body, key):
@@ -466,9 +650,16 @@ class ReplyBoundary(ControllerFixture):
 
             with self.subTest(issue=issue), self.armed(intercept) as (offer, args, future, reservation):
                 self.cli(*args)
-                future.result()
+                summary = future.result()
+                self.assertEqual((summary["status"], summary["graded"], summary["total"]),
+                                 ("incomplete", graded, 2))
                 run = self.cli("show", offer)
                 self.assertEqual((len(sent), len(run["charges"]), run["graded"]), (calls, calls, graded))
+                confirmed = 0 if issue in ("limit", "loss", "missing", "over") else 1
+                self.assertEqual(run["reserved_attempts"], calls)
+                self.assertEqual(run["confirmed_replies"], confirmed)
+                self.assertEqual(run["unresolved_attempts"], calls - confirmed)
+                self.assertEqual(run["model_calls"], 0)
                 self.assertEqual(run["status"], "incomplete")
                 if issue == "shape":
                     self.assertEqual(run["jobs"][0]["record"]["status"], "invalid")

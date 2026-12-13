@@ -1,4 +1,5 @@
 """A foreground controller offers one specific pair to the local library. No credential storage."""
+from dataclasses import dataclass
 import re
 import time
 
@@ -19,6 +20,26 @@ ARMED = "armed"
 CHANGED = "Reservation changed. Review the OpenAI pair again."
 
 
+@dataclass(frozen=True)
+class Route:
+    backend: str
+    provenance: str
+    reservation: int
+    limit: str
+    calls: int
+
+
+ROUTES = {
+    "live": Route("openai-responses", "OpenAI · Luna High", PER_REQUEST_NANO, LIMIT_USD, 2),
+    "intercepted": Route("intercepted", "Intercepted · No API", 0, "0.00", 0),
+}
+
+
+def route(mode):
+    require(mode in ROUTES, CHANGED)
+    return ROUTES[mode]
+
+
 def reviewed_packets(manifest, cases):
     packets = inspect_packets(manifest, cases)
     require([p["body_sha256"] for p in packets] == PAIR and manifest["case_ids"] == ["2024-06-12"]
@@ -32,6 +53,7 @@ def reviewed_packets(manifest, cases):
 
 def arm(db, run, reservation, manifest, mode, expires):
     require(re.fullmatch("[a-f0-9]{32}", reservation), "Use a unique reservation ID")
+    route(mode)
     token = digest(reservation.encode())
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -55,7 +77,7 @@ def lookup(db, plan_digest, offer=None):
 def availability(home, manifest):
     with database(home) as db:
         offer = lookup(db, manifest["digest"])
-        if offer and controller_present(home, offer["id"]):
+        if offer and offer["mode"] in ROUTES and controller_present(home, offer["id"]):
             return {"ready": True, "mode": offer["mode"], "approval": offer["id"], "expires": offer["expires"],
                     "reference": KEY_REF, "endpoint": ENDPOINT}
     return {"ready": False, "reason": "No active controller for this exact pair."}
@@ -74,13 +96,12 @@ def authorized_plan(home, original, cases, offer_id):
         row = lookup(db, original["digest"], offer_id)
         require(row is not None, CHANGED)
     reviewed_packets(original, cases)
-    intercepted = row["mode"] == "intercepted"
+    target = route(row["mode"])
     selected = {k: v for k, v in original.items() if k not in ("digest", "inference")}
     selected["hashes"] = {**original["hashes"], "grader": version()}
     selected["hosted"] = {"run": offer_id, "plan": original["digest"], "mode": row["mode"], "requests": PAIR,
                           "endpoint": ENDPOINT, "limit_usd": LIMIT_USD, "per_request_nano_usd": PER_REQUEST_NANO}
-    selected.update(provenance="Intercepted · No API" if intercepted else "OpenAI · Luna High",
-                    cost_usd="0.00" if intercepted else LIMIT_USD, model_calls=0 if intercepted else 2)
+    selected.update(provenance=target.provenance, cost_usd=target.limit, model_calls=target.calls)
     return {**selected, "digest": digest(encoded(selected))}
 
 

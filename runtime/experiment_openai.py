@@ -1,12 +1,13 @@
 """One HTTPS request to a fixed endpoint. Only validated fields cross the controller boundary."""
 import http.client
 import json
+import re
 import signal
 import ssl
 
 from experiment_plan import no_credentials, require, unique_fields
 from experiment_records import validate_output
-from experiment_responses import INPUT_NANO_USD, MAX_INPUT_TOKENS, MODEL, OUTPUT_NANO_USD
+from experiment_responses import HOST, INPUT_NANO_USD, MAX_INPUT_TOKENS, METHOD, MODEL, OUTPUT_NANO_USD, PATH
 from worker import digest
 
 MAX_REPLY = 131072
@@ -15,7 +16,11 @@ REJECTIONS = {400: "Request rejected", 401: "Authentication denied", 403: "Acces
               404: "Model unavailable", 429: "Rate or quota limit"}
 
 
-def post(body, key):
+class NotSent(Exception):
+    """The foreground approval was invalidated before the HTTP request."""
+
+
+def post(body, key, guard):
     """Foreground only. No SDK, redirects, retries, environment proxies or logging."""
     def expired(*_):
         raise TimeoutError()
@@ -26,8 +31,10 @@ def post(body, key):
     try:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         context.load_default_certs()
-        connection = http.client.HTTPSConnection("api.openai.com", timeout=TIMEOUT, context=context)
-        connection.request("POST", "/v1/responses", body, headers={
+        connection = http.client.HTTPSConnection(HOST, timeout=TIMEOUT, context=context)
+        connection.connect()
+        guard()  # TLS negotiation may have outlasted the reservation.
+        connection.request(METHOD, PATH, body, headers={
             "Authorization": "Bearer " + key, "Content-Type": "application/json",
         })
         reply = connection.getresponse()
@@ -42,16 +49,23 @@ def post(body, key):
 def usage_for(data, output_limit):
     if type(data) is not dict:
         return None
-    incoming, outgoing = data.get("input_tokens"), data.get("output_tokens")
-    if not (type(incoming) is int and 0 <= incoming <= MAX_INPUT_TOKENS and
-            type(outgoing) is int and 0 <= outgoing <= output_limit):
+    incoming, outgoing, total = (data.get(k) for k in ("input_tokens", "output_tokens", "total_tokens"))
+    if not (type(incoming) is int and 0 < incoming <= MAX_INPUT_TOKENS and
+            type(outgoing) is int and 0 < outgoing <= output_limit and
+            type(total) is int and total == incoming + outgoing):
         return None
-    details = data.get("output_tokens_details")
-    reasoning = details.get("reasoning_tokens") if type(details) is dict else None
-    if reasoning is not None and not (type(reasoning) is int and 0 <= reasoning <= outgoing):
-        return None
-    return {"input_tokens": incoming, "output_tokens": outgoing, "reasoning_tokens": reasoning,
-            "bound_nano_usd": incoming * INPUT_NANO_USD + outgoing * OUTPUT_NANO_USD}
+    result = {"input_tokens": incoming, "output_tokens": outgoing, "total_tokens": total,
+              "bound_nano_usd": incoming * INPUT_NANO_USD + outgoing * OUTPUT_NANO_USD}
+    for field, name, limit in (("input_tokens_details", "cached_tokens", incoming),
+                               ("output_tokens_details", "reasoning_tokens", outgoing)):
+        details = data.get(field, {})
+        if type(details) is not dict:
+            return None
+        count = details.get(name)
+        if name in details and not (type(count) is int and 0 <= count <= limit):
+            return None
+        result[name] = count
+    return result
 
 
 def decode_reply(status, raw, packet, secret):
@@ -66,8 +80,10 @@ def decode_reply(status, raw, packet, secret):
     tier = data.get("service_tier")
     usage = usage_for(data.get("usage"), packet["max_output_tokens"])
     reference = data.get("id")
+    valid_id = type(reference) is str and re.fullmatch("[a-zA-Z0-9_-]{1,256}", reference)
     metadata = {"response_sha256": digest(raw),
-                "id_sha256": digest(reference.encode()) if type(reference) is str and reference else None,
+                "id_sha256": digest(reference.encode()) if valid_id else None,
+                "store": False if data.get("store") is False else None,
                 "model": MODEL["id"] if model == MODEL["id"] else None,
                 "effort": "high" if type(effort) is dict and effort.get("effort") == "high" else None,
                 "tier": "default" if tier == "default" else None,
@@ -77,6 +93,10 @@ def decode_reply(status, raw, packet, secret):
         return {**metadata, "status": "uncertain", "reason": "Response incomplete"}
     if not metadata["id_sha256"]:
         return {**metadata, "status": "uncertain", "reason": "Missing response ID"}
+    if metadata["store"] is not False:
+        return {**metadata, "status": "uncertain", "reason": "Storage setting unconfirmed"}
+    if usage is None:
+        return {**metadata, "status": "uncertain", "reason": "Usage unconfirmed"}
     if model != MODEL["id"] or not metadata["effort"] or not metadata["tier"]:
         return {**metadata, "status": "uncertain", "reason": "Requested profile unconfirmed"}
     output = data.get("output")
@@ -107,6 +127,8 @@ def receive(transport, body, key):
     try:
         status, raw = transport(body, key)
         return decode_reply(status, raw, json.loads(body), key)
+    except NotSent:
+        return {"status": "unsent", "reason": "Stopped before sending"}
     except Exception:
         # A client timeout or parse failure cannot justify a second send.
         return {"status": "uncertain", "reason": "Response unconfirmed"}

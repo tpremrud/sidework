@@ -2,8 +2,7 @@
 import json
 
 from experiment_executor import finish, score
-from experiment_judge import display_answer, judge
-from experiment_offers import PAIR, PER_REQUEST_NANO
+from experiment_offers import PAIR, route
 from experiment_plan import require
 from experiment_records import payload, validate_output
 from experiment_store import checked_bytes, event, get_run, jobs, move, output_name, save
@@ -14,35 +13,13 @@ from worker import digest, encoded
 UNCERTAIN = "Call unconfirmed. No retry."
 
 
-def reserve(db, run, slot, mode):
-    """One nonreusable reservation per request, committed before handing any bytes to the transport."""
-    with db:
-        db.execute("BEGIN IMMEDIATE")
-        offer = db.execute("SELECT * FROM experiment_offers WHERE id=?", (run,)).fetchone()
-        row = get_run(db, run)
-        require(offer and offer["mode"] == mode and offer["phase"] == "confirmed"
-                and row["status"] == "running" and not row["canceled"], "No active reservation")
-        used = db.execute("SELECT COUNT(*) FROM experiment_charges WHERE run=?", (run,)).fetchone()[0]
-        require(0 <= slot < 2 and slot == used, "Reservation used or out of order")
-        job = jobs(db, run)[slot]
-        require(job["state"] == "queued" and not job["attempt"], "Attempt already used")
-        db.execute("INSERT INTO experiment_charges(run,slot,request,amount,at) VALUES(?,?,?,?,?)",
-                   (run, slot, PAIR[slot], 0 if mode == "intercepted" else PER_REQUEST_NANO, now()))
-        db.execute("UPDATE experiment_jobs SET state='running',attempt=1 WHERE run=? AND slot=?", (run, slot))
-        db.execute("UPDATE experiments SET peak=1 WHERE id=?", (run,))
-        job.update(state="running", attempt=1)
-        event(db, run, "reserved", job)
-        event(db, run, "running", job)
-    return job
-
-
 def response_record(manifest, job, started, result):
     slot = job["slot"]
     item = {"id": f"job-{slot + 1}", "case_id": manifest["case_ids"][job["case_index"]],
             "variant": job["variant"], "attempt": job["attempt"], "input_sha256": PAIR[slot]}
     task = {"run": job["run"], "task": manifest["spec"]["task"]}
     row = {**result, "started_at": started, "finished_at": now()}
-    record = payload(task, item, "openai-responses" if manifest["hosted"]["mode"] == "live" else "intercepted", row)
+    record = payload(task, item, route(manifest["hosted"]["mode"]).backend, row)
     record["record"]["provider"] = {k: v for k, v in result.items() if k not in ("output", "usage", "status")}
     return record
 
@@ -51,6 +28,7 @@ def check_record(manifest, job, output):
     data = output["record"]
     answer = output["answer"]
     require(data["run"] == job["run"] and data["task"] == manifest["spec"]["task"]
+            and data["producer"] == route(manifest["hosted"]["mode"]).backend
             and data["case_id"] == manifest["case_ids"][job["case_index"]] == output["case_id"]
             and data["variant"] == job["variant"] == output["variant"] and data["attempt"] == job["attempt"] == 1
             and data["id"] == f"job-{job['slot'] + 1}"
@@ -60,37 +38,38 @@ def check_record(manifest, job, output):
     if data["status"] == "answered":
         validate_output(answer, answer_schema(manifest))
     else:
-        require(answer is None and data["status"] in ("invalid", "uncertain", "declined"), "Wrong hosted status")
+        require(answer is None and data["status"] in ("invalid", "uncertain", "declined", "unsent"), "Wrong hosted status")
     return data
 
 
-def inspect_output(manifest, job, case, output):
+def inspect_output(manifest, job, output):
     record = check_record(manifest, job, output)
     job["record"] = record
     if job["state"] == "complete":
         require(record["status"] == "answered", "Unconfirmed grade")
-        rule = manifest["spec"]["grader"]
-        expected = judge(rule, case, output["answer"])
-        require(encoded(expected) == encoded(json.loads(job.pop("grade"))), "Saved grade changed")
-        job.update(answer=display_answer(rule, output["answer"]), **expected)
     elif job["state"] == "failed":
         require(job["grade"] is None, "Unexpected grade")
 
 
 def account(db, report):
     """Recorded attempts count against the ceiling even if no response came back."""
-    live = report["manifest"]["hosted"]["mode"] == "live"
+    target = route(report["manifest"]["hosted"]["mode"])
     charges = [dict(row) for row in db.execute(
         "SELECT slot,request,amount,at FROM experiment_charges WHERE run=? ORDER BY slot", (report["id"],))]
     started = [j for j in report["jobs"] if j["attempt"]]
     require(len(charges) == len(started) <= 2, "Request ledger changed")
     for slot, (entry, job) in enumerate(zip(charges, started)):
-        require(entry["slot"] == job["slot"] == slot and entry["amount"] == (PER_REQUEST_NANO if live else 0)
+        require(entry["slot"] == job["slot"] == slot and entry["amount"] == target.reservation
                 and entry["request"] == report["manifest"]["hosted"]["requests"][slot], "Charge binding changed")
-    report.update(backend="openai-responses" if live else "intercepted", charges=charges,
+    confirmed = {p["id_sha256"] for job in started
+                 if (record := job.get("record")) and record["status"] not in ("uncertain", "unsent")
+                 and (p := record["provider"])["completion"] == "completed" and p.get("id_sha256")}
+    withheld = sum(j.get("record", {}).get("status") == "unsent" for j in started)
+    report.update(backend=target.backend, charges=charges, reserved_attempts=len(charges),
+                  confirmed_replies=len(confirmed), unsent_attempts=withheld,
+                  unresolved_attempts=len(charges) - len(confirmed) - withheld,
                   reserved_nano_usd=sum(c["amount"] for c in charges),
-                  model_calls=sum(j.get("record", {}).get("provider", {}).get("completion") == "completed"
-                                  for j in started) if live else 0)
+                  model_calls=len(confirmed) if target.calls else 0)
 
 
 def verify_saved(db, manifest, cases, job, raw):

@@ -16,7 +16,10 @@ MAX_INPUT_TOKENS = MAX_INPUT_BYTES + 2048
 INPUT_NANO_USD = 250  # Upper listed short-context cache write rate per token.
 OUTPUT_NANO_USD = 500
 PRICES = "https://developers.openai.com/api/docs/pricing"
-ENDPOINT = "https://api.openai.com/v1/responses"
+HOST = "api.openai.com"
+PATH = "/v1/responses"
+METHOD = "POST"
+ENDPOINT = f"https://{HOST}{PATH}"
 
 
 def requests(spec, cases, root):
@@ -37,7 +40,7 @@ def requests(spec, cases, root):
                                     "schema": schema}},
             }
             require(len(encoded(body)) <= MAX_INPUT_BYTES, "OpenAI input is too long")
-            captured.append({"method": "POST", "url": ENDPOINT, "json": body})
+            captured.append({"method": METHOD, "url": ENDPOINT, "json": body})
     return captured
 
 
@@ -61,11 +64,16 @@ def preview(manifest, cases, root):
     estimate = (len(captured) * per_request + 9_999_999) // 10_000_000
     require(estimate <= cap <= MAX_CENTS, "Check the independent OpenAI cost cap")
     manifest["hashes"]["runner"] = digest(Path(__file__).read_bytes())
+    manifest.update(order=list(range(len(captured))), order_seed=None)
     manifest.update(cost_usd="0.00", model_calls=0, limits=spec["limits"], inference={
         "provider": "openai", "enabled": False, "max_input_bytes": MAX_INPUT_BYTES,
         "endpoint": ENDPOINT, "prices": PRICES, "service_tier": "default", "max_input_tokens": MAX_INPUT_TOKENS,
         "bound_nano_usd": per_request, "input_rate_nano_usd": INPUT_NANO_USD, "output_rate_nano_usd": OUTPUT_NANO_USD,
         "max_openai_usd": spec["limits"]["max_openai_usd"], "estimated_cents": estimate,
         "request_hashes": [digest(encoded(request)) for request in captured],
-        "reason": "Preview only. Needs a separate OpenAI reservation and an existing key.",
+        "cancellation_policy": ("Before approval, decline for zero calls. After approval, cancel unsent jobs. "
+                                "An active request may finish. Every reserved attempt counts against the limit. "
+                                "No automatic retries."),
+        "fields": ["task", "public statement rows", "analyst note for the second variant", "answer schema"],
+        "reason": "Needs a separate OpenAI reservation and an existing key.",
     })

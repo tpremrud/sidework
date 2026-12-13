@@ -262,11 +262,9 @@ def snapshot(db, row, publishing=False):
             payload = json.loads(raw)
             if hosted:
                 from experiment_hosted import inspect_output
-                inspect_output(manifest, job, cases[job["case_index"]], payload)
-                if job["state"] == "complete":
-                    report["graded"] += 1
-                    report["passed"] += int(job["passed"])
-                continue
+                inspect_output(manifest, job, payload)
+                if job["state"] != "complete":
+                    continue
             if live:
                 outputs[str(job["slot"])] = raw
                 job.update({k: payload[k] for k in ("worker", "start_ns", "end_ns", "note_sha", "prompt_sha")})
@@ -289,7 +287,7 @@ def snapshot(db, row, publishing=False):
             grade = json.loads(job.pop("grade"))
             if not live:
                 case = cases[job["case_index"]]
-                if imported:
+                if imported or hosted:
                     from experiment_judge import display_answer, judge
                     expected = judge(spec["grader"], case, payload["answer"])
                     job["answer"] = display_answer(spec["grader"], payload["answer"])
