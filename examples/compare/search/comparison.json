@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "name": "Search relevance",
+  "rules": ["exact", "acceptable"],
+  "cases": "cases.json",
+  "references": "labels.json",
+  "grader": "grade.py",
+  "candidates": [
+    {"id": "current", "name": "Current release", "file": "current.py"},
+    {"id": "a", "name": "Keep brand", "file": "a.py"},
+    {"id": "b", "name": "Type then color", "file": "b.py"}
+  ]
+}

@@ -1,0 +1,456 @@
+{
+  "cases": [
+    {
+      "id": "q001",
+      "title": "pink lights",
+      "query": "pink lights",
+      "products": [
+        {
+          "product_id": "p10",
+          "title": "Warm white string lights",
+          "brand": "Glow",
+          "color": "White"
+        },
+        {
+          "product_id": "p11",
+          "title": "Pink LED string lights",
+          "brand": "Glow",
+          "color": "Rose blush"
+        },
+        {
+          "product_id": "p12",
+          "title": "Curtains with lights",
+          "brand": "Shade",
+          "color": "Pink"
+        }
+      ]
+    },
+    {
+      "id": "q002",
+      "title": "atlas sewing machine",
+      "query": "atlas sewing machine",
+      "products": [
+        {
+          "product_id": "p20",
+          "title": "Atlas sewing machine manual",
+          "brand": "Library",
+          "color": "Grey"
+        },
+        {
+          "product_id": "p21",
+          "title": "Sewing machine",
+          "brand": "Quilt",
+          "color": "Blue"
+        },
+        {
+          "product_id": "p22",
+          "title": "Sewing machine",
+          "brand": "Atlas",
+          "color": "White"
+        }
+      ]
+    },
+    {
+      "id": "q003",
+      "title": "glass tea pot",
+      "query": "glass tea pot",
+      "products": [
+        {
+          "product_id": "p30",
+          "title": "Glass tea pot",
+          "brand": "Kettle",
+          "color": "Clear"
+        },
+        {
+          "product_id": "p31",
+          "title": "Tea pot",
+          "brand": "Kettle",
+          "color": "White"
+        },
+        {
+          "product_id": "p32",
+          "title": "Glass vase",
+          "brand": "Bloom",
+          "color": "Red"
+        }
+      ]
+    },
+    {
+      "id": "q004",
+      "title": "linen pillow",
+      "query": "linen pillow",
+      "products": [
+        {
+          "product_id": "p40",
+          "title": "Linen pillow cover",
+          "brand": "Nest",
+          "color": "Blue"
+        },
+        {
+          "product_id": "p41",
+          "title": "Linen pillow",
+          "brand": "Nest",
+          "color": "Cream"
+        },
+        {
+          "product_id": "p42",
+          "title": "Cotton pillow",
+          "brand": "Rest",
+          "color": "Green"
+        }
+      ]
+    },
+    {
+      "id": "q005",
+      "title": "orange backpack",
+      "query": "orange backpack",
+      "products": [
+        {
+          "product_id": "p50",
+          "title": "Small orange day backpack",
+          "brand": "Camp",
+          "color": "Rust"
+        },
+        {
+          "product_id": "p51",
+          "title": "Apple juice",
+          "brand": "Farm",
+          "color": "Gold"
+        },
+        {
+          "product_id": "p52",
+          "title": "Day backpack",
+          "brand": "Trail",
+          "color": "Orange"
+        }
+      ]
+    },
+    {
+      "id": "q006",
+      "title": "blue crochet hook case without hooks",
+      "query": "blue crochet hook case without hooks",
+      "products": [
+        {
+          "product_id": "p60",
+          "title": "Travel case for crochet hooks without tools",
+          "brand": "Craft",
+          "color": "Blue"
+        },
+        {
+          "product_id": "p61",
+          "title": "Crochet hook case with hooks",
+          "brand": "Craft",
+          "color": "Red"
+        },
+        {
+          "product_id": "p62",
+          "title": "Cotton yarn",
+          "brand": "Weave",
+          "color": "Blue"
+        }
+      ]
+    },
+    {
+      "id": "q007",
+      "title": "ceramic bowl",
+      "query": "ceramic bowl",
+      "products": [
+        {
+          "product_id": "p70",
+          "title": "Ceramic spoon",
+          "brand": "Clay",
+          "color": "Red"
+        },
+        {
+          "product_id": "p71",
+          "title": "Ceramic bowl",
+          "brand": "Clay",
+          "color": "Blue"
+        },
+        {
+          "product_id": "p72",
+          "title": "Mixing bowl",
+          "brand": "Mix",
+          "color": "White"
+        }
+      ]
+    },
+    {
+      "id": "q008",
+      "title": "green wool scarf",
+      "query": "green wool scarf",
+      "products": [
+        {
+          "product_id": "p80",
+          "title": "Green cotton scarf",
+          "brand": "Cozy",
+          "color": "Green"
+        },
+        {
+          "product_id": "p81",
+          "title": "Wool socks",
+          "brand": "Cozy",
+          "color": "Black"
+        },
+        {
+          "product_id": "p82",
+          "title": "Wool scarf",
+          "brand": "Cozy",
+          "color": "Green"
+        }
+      ]
+    }
+  ],
+  "context": {
+    "stats": {
+      "baseline": [
+        24,
+        2.8333333333333335,
+        {
+          "apple": 1,
+          "atlas": 1,
+          "backpack": 2,
+          "bowl": 2,
+          "case": 2,
+          "ceramic": 2,
+          "cotton": 3,
+          "cover": 1,
+          "crochet": 2,
+          "curtains": 1,
+          "day": 2,
+          "for": 1,
+          "glass": 2,
+          "green": 1,
+          "hook": 1,
+          "hooks": 2,
+          "juice": 1,
+          "led": 1,
+          "lights": 3,
+          "linen": 2,
+          "machine": 3,
+          "manual": 1,
+          "mixing": 1,
+          "orange": 1,
+          "pillow": 3,
+          "pink": 1,
+          "pot": 2,
+          "scarf": 2,
+          "sewing": 3,
+          "small": 1,
+          "socks": 1,
+          "spoon": 1,
+          "string": 2,
+          "tea": 2,
+          "tools": 1,
+          "travel": 1,
+          "vase": 1,
+          "warm": 1,
+          "white": 1,
+          "with": 2,
+          "without": 1,
+          "wool": 2,
+          "yarn": 1
+        }
+      ],
+      "brand": [
+        24,
+        3.8333333333333335,
+        {
+          "apple": 1,
+          "atlas": 2,
+          "backpack": 2,
+          "bloom": 1,
+          "bowl": 2,
+          "camp": 1,
+          "case": 2,
+          "ceramic": 2,
+          "clay": 2,
+          "cotton": 3,
+          "cover": 1,
+          "cozy": 3,
+          "craft": 2,
+          "crochet": 2,
+          "curtains": 1,
+          "day": 2,
+          "farm": 1,
+          "for": 1,
+          "glass": 2,
+          "glow": 2,
+          "green": 1,
+          "hook": 1,
+          "hooks": 2,
+          "juice": 1,
+          "kettle": 2,
+          "led": 1,
+          "library": 1,
+          "lights": 3,
+          "linen": 2,
+          "machine": 3,
+          "manual": 1,
+          "mix": 1,
+          "mixing": 1,
+          "nest": 2,
+          "orange": 1,
+          "pillow": 3,
+          "pink": 1,
+          "pot": 2,
+          "quilt": 1,
+          "rest": 1,
+          "scarf": 2,
+          "sewing": 3,
+          "shade": 1,
+          "small": 1,
+          "socks": 1,
+          "spoon": 1,
+          "string": 2,
+          "tea": 2,
+          "tools": 1,
+          "trail": 1,
+          "travel": 1,
+          "vase": 1,
+          "warm": 1,
+          "weave": 1,
+          "white": 1,
+          "with": 2,
+          "without": 1,
+          "wool": 2,
+          "yarn": 1
+        }
+      ],
+      "attributes": [
+        24,
+        4.875,
+        {
+          "apple": 1,
+          "atlas": 2,
+          "backpack": 2,
+          "black": 1,
+          "bloom": 1,
+          "blue": 5,
+          "blush": 1,
+          "bowl": 2,
+          "camp": 1,
+          "case": 2,
+          "ceramic": 2,
+          "clay": 2,
+          "clear": 1,
+          "cotton": 3,
+          "cover": 1,
+          "cozy": 3,
+          "craft": 2,
+          "cream": 1,
+          "crochet": 2,
+          "curtains": 1,
+          "day": 2,
+          "farm": 1,
+          "for": 1,
+          "glass": 2,
+          "glow": 2,
+          "gold": 1,
+          "green": 3,
+          "grey": 1,
+          "hook": 1,
+          "hooks": 2,
+          "juice": 1,
+          "kettle": 2,
+          "led": 1,
+          "library": 1,
+          "lights": 3,
+          "linen": 2,
+          "machine": 3,
+          "manual": 1,
+          "mix": 1,
+          "mixing": 1,
+          "nest": 2,
+          "orange": 2,
+          "pillow": 3,
+          "pink": 2,
+          "pot": 2,
+          "quilt": 1,
+          "red": 3,
+          "rest": 1,
+          "rose": 1,
+          "rust": 1,
+          "scarf": 2,
+          "sewing": 3,
+          "shade": 1,
+          "small": 1,
+          "socks": 1,
+          "spoon": 1,
+          "string": 2,
+          "tea": 2,
+          "tools": 1,
+          "trail": 1,
+          "travel": 1,
+          "vase": 1,
+          "warm": 1,
+          "weave": 1,
+          "white": 4,
+          "with": 2,
+          "without": 1,
+          "wool": 2,
+          "yarn": 1
+        }
+      ],
+      "color": [
+        24,
+        3.875,
+        {
+          "apple": 1,
+          "atlas": 1,
+          "backpack": 2,
+          "black": 1,
+          "blue": 5,
+          "blush": 1,
+          "bowl": 2,
+          "case": 2,
+          "ceramic": 2,
+          "clear": 1,
+          "cotton": 3,
+          "cover": 1,
+          "cream": 1,
+          "crochet": 2,
+          "curtains": 1,
+          "day": 2,
+          "for": 1,
+          "glass": 2,
+          "gold": 1,
+          "green": 3,
+          "grey": 1,
+          "hook": 1,
+          "hooks": 2,
+          "juice": 1,
+          "led": 1,
+          "lights": 3,
+          "linen": 2,
+          "machine": 3,
+          "manual": 1,
+          "mixing": 1,
+          "orange": 2,
+          "pillow": 3,
+          "pink": 2,
+          "pot": 2,
+          "red": 3,
+          "rose": 1,
+          "rust": 1,
+          "scarf": 2,
+          "sewing": 3,
+          "small": 1,
+          "socks": 1,
+          "spoon": 1,
+          "string": 2,
+          "tea": 2,
+          "tools": 1,
+          "travel": 1,
+          "vase": 1,
+          "warm": 1,
+          "white": 4,
+          "with": 2,
+          "without": 1,
+          "wool": 2,
+          "yarn": 1
+        }
+      ]
+    }
+  }
+}
