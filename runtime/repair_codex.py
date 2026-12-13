@@ -79,7 +79,7 @@ def _require(valid):
 
 
 def context_guard(profile, temp=None, program=None):
-    """Restrict a populated CLI profile to authentication and model metadata.
+    """Allow the CLI to use login, model metadata and local command rules.
 
     ChatGPT login stays with the installed CLI. SideWork never opens, copies
     or links credentials. Sandbox parameters keep paths out of policy syntax.
@@ -99,6 +99,20 @@ def context_guard(profile, temp=None, program=None):
         "CACHE": root / "tmp", "INSTALL": root / "installation_id",
         "MIGRATION": root / ".sandbox_migration",
     }
+    # A configured CLI loads its local command policies before starting a turn.
+    # Grant directory enumeration and exact policy reads, never a subtree grant.
+    rules = root / "rules"
+    if os.path.lexists(rules):
+        if not stat.S_ISDIR(rules.lstat().st_mode):
+            raise ValueError("Check the Codex rules directory.")
+        paths["RULES"] = rules
+        for index, rule in enumerate(sorted(rules.iterdir())):
+            if rule.suffix != ".rules":
+                continue
+            info = rule.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("Check the Codex rule files.")
+            paths[f"RULE_{index}"] = rule
     prefix = [guard]
     for key, path in paths.items():
         prefix.extend(["-D", key + "=" + str(path)])
@@ -116,6 +130,9 @@ def context_guard(profile, temp=None, program=None):
             (literal (param "INSTALL")) (literal (param "MIGRATION"))
             (subpath (param "CACHE")))
     """
+    for key in paths:
+        if key.startswith("RULE"):
+            policy += f'(allow file-read-data (literal (param "{key}")))\n'
     return [*prefix, "-p", policy]
 
 

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -44,6 +45,72 @@ class Transport(unittest.TestCase):
         self.assertIn("PROGRAM=/opt/bin/codex", prefix)
         self.assertNotIn("Do not share", repr(prefix))
         self.assertIn("deny file-read-data file-write*", prefix[-1])
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS profile policy")
+    def test_scoped_cli_can_load_only_standalone_rules(self):
+        profile = Path(os.environ["CODEX_HOME"])
+        rules = profile / "rules"
+        rules.mkdir()
+        (rules / "default.rules").write_text("# local command policy")
+        (rules / "other.rules").write_text("# custom policy")
+        (rules / "side-note.txt").write_text("private")
+        (profile / "AGENTS.md").write_text("private")
+        (profile / "config.toml").write_text("private")
+        (rules / "nested").mkdir()
+        (rules / "nested/child.rules").write_text("private")
+        job = self.root / "job"
+        job.mkdir()
+        program = str(Path(sys.executable).resolve())
+        guard = cli.context_guard(profile, str(job), program)
+        # Run only a synthetic reader. Never call Codex or load a real profile.
+        probe = r"""
+import sys
+from pathlib import Path
+profile = Path(sys.argv[1])
+rules = profile / "rules"
+assert "default.rules" in [p.name for p in rules.iterdir()]
+assert (rules / "default.rules").read_text() == "# local command policy"
+assert (rules / "other.rules").read_text() == "# custom policy"
+for name in ("rules/side-note.txt", "rules/nested/child.rules", "AGENTS.md", "config.toml"):
+    try:
+        (profile / name).read_bytes()
+    except PermissionError:
+        continue
+    raise AssertionError(name)
+for name in ("rules/default.rules", "rules/new.rules"):
+    try:
+        (profile / name).write_text("# changed")
+    except PermissionError:
+        continue
+    raise AssertionError(name)
+"""
+        tested = subprocess.run(
+            [*guard, program, "-IB", "-c", probe, str(profile)],
+            cwd=job, capture_output=True, timeout=10,
+        )
+        if b"sandbox_apply: Operation not permitted" in tested.stderr:
+            self.skipTest("nested macOS sandbox unavailable")
+        self.assertEqual(tested.returncode, 0, tested.stderr.decode(errors="replace"))
+
+    def test_reject_linked_rule_files_and_directories(self):
+        profile = Path(os.environ["CODEX_HOME"])
+        rules = profile / "rules"
+        rules.mkdir()
+        note = profile / "AGENTS.md"
+        note.write_text("private")
+        link = rules / "linked.rules"
+        link.symlink_to(note)
+        with patch.object(sys, "platform", "darwin"), patch.object(os, "access", return_value=True):
+            with self.assertRaises(ValueError):
+                cli.context_guard(profile, "/tmp/job", "/opt/bin/codex")
+            link.unlink()
+            os.link(note, link)
+            with self.assertRaises(ValueError):
+                cli.context_guard(profile, "/tmp/job", "/opt/bin/codex")
+            rules.rename(profile / "elsewhere")
+            rules.symlink_to(profile / "elsewhere")
+            with self.assertRaises(ValueError):
+                cli.context_guard(profile, "/tmp/job", "/opt/bin/codex")
 
     def test_pin_resolved_executable_without_launch(self):
         self.install("open(__file__ + '.launched', 'w').close()")
