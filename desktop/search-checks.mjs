@@ -19,14 +19,27 @@ function title(item, width) {
   return middleText(item.unavailable ? 'Unavailable' : item.name, width - 11) + ' · ' + item.run_id.slice(0, 8);
 }
 
-function context({run, index, pinned}) {
+function context({run, other, index, pinned}) {
   const {candidate, rows, candidates} = run;
   const row = rows[index];
   const result = candidate?.rows.find(item => item.id === row.id);
   const next = candidates[candidate?.version ?? 0];
   const canPin = !candidate && (pinned === index || (pinned < 0 && row.outcome === 'gained'));
   const win = pinned >= 0 ? pinned : rows.findIndex(item => item.outcome === 'gained');
-  return {row, result, next, canPin, win};
+  // Move by verified row ID. Wrapping skips the current case and never changes the grade.
+  let loss = -1, difference = -1;
+  if (candidate) {
+    const byId = new Map(candidate.rows.map(item => [item.id, item.outcome]));
+    const alternate = new Map(other?.candidate.rows.map(item => [item.id, item.outcome]));
+    for (let step = 1; step < rows.length; step++) {
+      const pos = (index + step) % rows.length;
+      const id = rows[pos].id;
+      const outcome = byId.get(id);
+      if (loss < 0 && ['lost_win', 'new_regression'].includes(outcome)) loss = pos;
+      if (difference < 0 && other && alternate.get(id) !== outcome) difference = pos;
+    }
+  }
+  return {row, result, next, canPin, win, loss, difference};
 }
 
 // For similar product IDs reveal the differing characters instead of three identical abbreviations.
@@ -62,7 +75,7 @@ function checkHint(page, panel) {
 function card(add, page, width) {
   const {run, index, pinned} = page;
   const {candidate, counts, total} = run;
-  const {row, result, next, canPin, win} = context(page);
+  const {row, result, next, canPin, win, loss, difference} = context(page);
   const products = productLabels([row.expected, row.after, result ? result.actual : row.before].filter(Boolean), width - 10);
   const value = (label, id) => add(label.padEnd(10) + (products.get(id) ?? '— Missing'));
   const newer = candidate && next ? 'New v' + next.version : '';
@@ -81,7 +94,9 @@ function card(add, page, width) {
     add('Losses fixed ' + c.fixed_loss + ' · Wins lost ' + c.lost_win);
     add('New losses ' + c.new_regression + ' · Missing ' + c.missing);
   }
-  add('› ' + (index + 1) + '/' + total + ' · ' + labels[(result ?? row).outcome], 'selected');
+  const outcome = '› ' + (index + 1) + '/' + total + ' · ' + labels[(result ?? row).outcome];
+  const alt = result && row.alternatives?.includes(result.actual);
+  add(alt && outcome.length + 6 <= width ? outcome + ' · Alt' : outcome, 'selected');
   add(rowText(row.query, width), 'title');
   value('Expected', row.expected);
   if (!result) value('Before', row.before);
@@ -106,7 +121,12 @@ function card(add, page, width) {
   const pinKey = canPin ? (pinned === index ? 'p Unpin' : 'p Pin win')
     : win >= 0 && win !== index ? (pinned >= 0 ? 'w See pin' : 'w First win') : '';
   const switchKey = page.other && newer ? 'c ' + newer : next ? 'c Candidate ' + next.version : candidate ? 'c Original' : '';
-  return ['↑↓ case · Enter inspect', [pinKey, switchKey].filter(Boolean).join(' · '), 'i Files · r Refresh · m Sets'];
+  const both = difference >= 0 && loss >= 0;
+  const move = difference >= 0 ? '↑↓ Enter inspect · d Rule diff'
+    : loss >= 0 ? '↑↓ Enter inspect · n Loss' : '↑↓ case · Enter inspect';
+  const protect = both && pinKey ? (pinned >= 0 ? 'w Pinned' : 'w Win') : pinKey;
+  const choices = [protect, switchKey, both ? 'n Loss' : ''].filter(Boolean).join(' · ');
+  return [move, choices, 'i Files · r Refresh · m Sets'];
 }
 
 function detail(add, page) {
@@ -120,6 +140,9 @@ function detail(add, page) {
   if (result) {
     add('Candidate ' + run.candidate.version, 'title');
     add(result.actual === null ? 'Missing · No reply for this ID' : 'Actual · ' + result.actual);
+    if (row.alternatives?.includes(result.actual)) {
+      add(run.rule === 'accepted' ? 'Approved alternative' : 'Approved under Accepted IDs', 'label');
+    }
     add('Compared with After.');
   }
   if (row.alternatives?.length) add('Also accepted · ' + row.alternatives.join(', '));
@@ -292,7 +315,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
       return;
     }
     const {run, index, pinned} = page;
-    const {row, next, canPin, win} = context(page);
+    const {row, next, canPin, win, loss, difference} = context(page);
     const refresh = change => load(run.run_id, change);
     if (key.return || input === 'i') {
       const view = key.return ? 'case' : 'files';
@@ -300,6 +323,8 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
       return load(run.run_id, {}, false, view);
     }
     if (input === 'a' && page.other) return refresh({rule:page.other.rule});
+    if (input === 'n' && loss >= 0) return refresh({focus:sha(run.rows[loss].id)});
+    if (input === 'd' && difference >= 0) return refresh({focus:sha(run.rows[difference].id)});
     if (input === 'c' && (next || run.candidate)) return refresh({candidate:next?.candidate_id ?? null});
     if (input === 'p' && canPin) return refresh({pin:index === pinned ? null : sha(row.id)});
     const at = input === 'w' ? win : key.home ? 0 : key.end ? run.total - 1
