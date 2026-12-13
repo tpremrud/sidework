@@ -21,14 +21,6 @@ def runs(profile):
         return db.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
 
 
-def search(press):
-    press(b"1", "8 cases", "Enter run")
-    press(ENTER, "6/8", "REVIEW", "q001")
-    press(b"j", "q002", "Pin this result")
-    press(b"p", "KEEP", "q002")
-    return press(b"n", "q006", "KEEP", "q002", "Preview for Codex")
-
-
 def recipient(folder):
     stub = folder / "codex"
     code = runpy.run_path(str(ROOT / "runtime/test_comparison_repair.py"))["STUB"]
@@ -77,7 +69,19 @@ def exercise(folder, size):
         try:
             with terminal(ROOT, profile, *size, with_resize=True) as (fd, resize):
                 see, press = choose(fd, size)
-                search(press)
+                press(b"1", "8 cases", "Enter run")
+                press(ENTER, "6/8", "REVIEW", "q001")
+                press(b"n", "q006", "t  Choose a pass")
+                press(b"t", "Protect a passing case", "q006", "q007", "p Pin")
+                press(ESC, "q006", "Choose a pass")
+                press(b"t", "p Pin")
+                press(b"p", "q006", "KEEP", "q007", "Preview for Codex")
+                press(b"w", "q007", "Unpin")
+                press(b"p", "Pin this result")
+                for case in ("q008", "q001", "q002"):
+                    press(b"j", case)
+                press(b"p", "KEEP", "q002")
+                press(b"n", "q006", "KEEP", "q002", "Preview for Codex")
                 cancellation(fd, resize, size, see, press, folder)
                 press(b"t", "c Ask Codex")
                 press(b"c", "Codex working", "q006", "q002")
@@ -109,7 +113,7 @@ def exercise(folder, size):
                 press(ENTER, "Check revision", "Enter run")
                 press(b"\x1b[F", "Plan ·")
                 press(ENTER, "7/8", "Pair passed", "q006", "KEEP", "REVIEW")
-                press(b"n", "q005", "backpack", "FIX", "q002")
+                press(b"n", "q005", "backpack", "FIX", "q002", "Prior pair")
                 press(b"a", "Local run", "Checked 2 cases", "Reused")
                 press(b"a", "q005", "KEEP")
             [prompt] = (folder / "sent").read_text().splitlines()

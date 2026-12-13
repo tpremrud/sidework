@@ -241,7 +241,7 @@ print(json.dumps(data))
                 time.sleep(.2)
                 info = press(b"i", "Saved grades")
                 if mode == "child":
-                    assert "original run" in info, info
+                    assert "new series" in info, info
                 marker.unlink()
                 press(b"\x1b", "VIEW", "demo", "r rule" if size[0]==34 else "r Change rule")
             press(b"i", "Saved grades")

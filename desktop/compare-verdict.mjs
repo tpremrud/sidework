@@ -18,6 +18,12 @@ function answer(item,room) {
     if (stringWidth(suffix)+2<=room) return '… '+suffix;
     if (/^\w+:\s*\d/.test(suffix)) return '… '+suffix;
   }
+  if (item.snippet && stringWidth(text)>room && split<0) {
+    const words = text.split(' ');
+    while (words.length>1 && stringWidth(words.join(' '))+2>room) words.shift();
+    const tail = words.join(' ');
+    if (stringWidth(tail)>room/2 && stringWidth(tail)+2<=room) return '… '+tail;
+  }
   return text;
 }
 
@@ -25,7 +31,7 @@ function action(row,pin,ready) {
   if (ready) return 't  Preview for Codex';
   if (pin?.id===row.id) return 'p  Unpin this case';
   if (row.ok) return 'p  Pin this result';
-  return 'w  Find a pass to protect';
+  return 't  Choose a pass to protect';
 }
 
 export function verdictCard(state,ui,{ready,switchRule,pairRegression}) {
@@ -42,10 +48,13 @@ export function verdictCard(state,ui,{ready,switchRule,pairRegression}) {
   const counts = job.gained+(job.gained===1?' gain':' gains')+' · '+job.lost+(job.lost===1?' loss':' losses');
   const pair = pairRegression?'Pair pass → full suite fail':r.pair_rule===r.rule?
     'Pair passed · full suite done':'Original pair · '+(r.pair_rule || 'prior rule');
+  const other = r.pair_check?.rows?.length===2 && !r.pair_check.rows.some(t=>t.id===row.id);
+  const priorPair = other && r.pair_rule===r.rule && !pairRegression;
   const parent = 'Parent +'+job.previous_gained+' −'+job.previous_lost+(job.previous_lost>0?' · x losses':'');
   const left = row.ok?'VIEW':'FIX';
   const right = !pin?'PIN':pin.ok?'KEEP':'CHECK';
-  const prompt = action(row,pin,ready);
+  const closed = r.backend==='archil' && (r.parent || r.available_phases?.includes('revise')===false);
+  const prompt = !row.ok && job.passed===0?'No passing case to protect':ready && closed?'t  Preview local repair':action(row,pin,ready);
   const title = verdict.toUpperCase()+'  '+reason;
   const summary = score+'  '+backend(r)+' · '+r.rule;
   const tone = verdict==='Hold'?'warn':verdict==='Pass'?'active':'title';
@@ -61,7 +70,8 @@ export function verdictCard(state,ui,{ready,switchRule,pairRegression}) {
     line(cut(short,width-stringWidth(after))+after,'title');
     const compactPair = revised && !pairRegression && r.pair_rule===r.rule && base.name==='Current release' ?
       'Pair passed · '+change+' vs release' : pair;
-    line(revised?compactPair:counts,pairRegression?'warn':revised?'muted':undefined);
+    const paired = priorPair?'Prior pair OK · '+change+(base.name==='Current release'?' vs release':' vs base'):compactPair;
+    line(revised?paired:counts,pairRegression?'warn':revised?'muted':undefined);
     line(revised?parent:'',job.previous_lost?'warn':'muted');
 
     function block(role,item) {
@@ -96,7 +106,7 @@ export function verdictCard(state,ui,{ready,switchRule,pairRegression}) {
   const first = cut(title,width-stringWidth(heading)-3);
   line(first+' '.repeat(width-stringWidth(first)-stringWidth(heading))+heading,tone);
   line(summary+'    '+change+' vs '+base.name,'muted');
-  if (revised) line(pair,pairRegression?'warn':'muted');
+  if (revised) line(priorPair?'Prior pair passed · '+r.pair_check.rows.map(t=>t.id).join(' + '):pair,pairRegression?'warn':'muted');
   line('');
   line('─'.repeat(width),'muted');
   line('');
@@ -106,7 +116,7 @@ export function verdictCard(state,ui,{ready,switchRule,pairRegression}) {
   for (let i=0;i<Math.max(a.length,b.length);i++) two(a[i]||'',b[i]||'','title');
   two('','');
   two('Got   '+answer(row,half-6),pin?'Got   '+answer(pin,half-6):'w Find a passing case','title');
-  const before = item=>item?.before && item.before!==item.actual?'Was   '+item.before:'';
+  const before = item=>item?.before && item.before!==item.actual?'Was   '+(item.reference || item.before):'';
   two(before(row),before(pin),'muted');
   const why = item=>item?.detail || (item?.expected?'Expected '+item.expected:'');
   two(why(row),why(pin),'muted');
@@ -150,8 +160,9 @@ export function trace(result,{add,line,keys}) {
 
   line(archil?'Archil Disk · recorded':'Local run · '+rule,'title');
   add(count+' cases · '+result.name,'muted');
-  line('');
   if (archil) {
+    const success = operations.filter(j=>j.exit===0).length;
+    add(operations.length+' jobs · '+success+' exited 0',success===operations.length?'muted':'warn');
     const staged = receipts.at(-1).cloud.staged_bytes;
     const first = history[0]?.cloud?.staged_bytes;
     if (Number.isFinite(staged)) add(staged.toLocaleString('en-US')+' bytes staged');
@@ -171,11 +182,7 @@ export function trace(result,{add,line,keys}) {
     add('Reused '+names(jobs.filter(j=>j!==changedJob)));
     if (observed.has('review')) add('Verified revised output');
   }
-  if (archil) {
-    const success = operations.filter(j=>j.exit===0).length;
-    line('');
-    add(operations.length+' jobs · '+success+' exited 0',success===operations.length?'muted':'warn');
-  } else {
+  if (!archil) {
     add('Saved grades · '+result.graded.join(', '));
     if (result.graded.length>1) add('Regraded saved outputs','active');
     for (const j of jobs) add(j.name+' · '+j.state,'muted');

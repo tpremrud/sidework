@@ -98,3 +98,32 @@ test('CI policy and a visible selection at phone width', () => {
   for (const text of ['Skip leak probes','Legacy glob','probe1','test_ink_pool.py','t  Preview for Codex'])
     assert.ok(screen.includes(text),screen);
 });
+
+test('Recorded results support inspection and local export even after series cleanup', () => {
+  const state = fixture();
+  Object.assign(state.result,{parent:null,available_phases:[]});
+  const frame = render(state,30);
+  assert.match(frame,/t  Preview local/);
+  assert.doesNotMatch(frame,/r rule|for Codex/);
+  assert.match(render({...state,panel:'info'},91),/Exact → Irrelevant/);
+  state.result.graded.push('acceptable');
+  assert.match(render(state,30),/r rule/);
+});
+
+for (const width of [30,91]) {
+  test('A different failed case does not inherit a successful pair at '+width, () => {
+    const state = fixture();
+    state.result.pair_check.rows.push({id:'q006',ok:true});
+    state.row.reference='Old product without holes';
+    state.row.expected='Any Exact e.g. Other product with holes';
+    state.row.actual_full='Big beads with holes';
+    const card = render(state,width);
+    assert.match(card,/Prior pair/);
+    if (width===30) assert.match(card,/\+57 vs release/);
+    const detail = render({...state,panel:'detail'},width).split(/\s+/).join(' ');
+    assert.match(detail,/Passed before · Old product without holes/);
+    assert.match(detail,/Expected · Any Exact/);
+    assert.ok(detail.indexOf('Old product') < detail.indexOf('Other product'));
+    assert.match(detail,/Label example · Other product with holes/);
+  });
+}

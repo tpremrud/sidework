@@ -12,11 +12,11 @@ export function ruleChoices(r) {
   const rules = r.rules || [];
   if (rules.length < 2 || !remote(r)) return rules;
   if (r.parent) return [];
-  return r.graded.length >= 2 ? rules.filter(rule=>r.graded.includes(rule)) : rules;
+  return r.graded.length >= 2 || r.available_phases?.includes('regrade')===false ? rules.filter(rule=>r.graded.includes(rule)) : rules;
 }
 
 export function remoteRevision(result) {
-  return remote(result) && Boolean(result.parent);
+  return remote(result) && Boolean(result.parent || result.available_phases?.includes('revise')===false);
 }
 
 export function view(state, width) {
@@ -68,7 +68,7 @@ export function view(state, width) {
     for (const chunk of chunks.slice(-7)) line(chunk,'active');
     keys.push('Enter review · Esc cancel');
   } else if (['repair','saved','payload'].includes(panel)) {
-    handoff(state,{width,line,title,add,keys,clean});
+    handoff(state,{width,line,title,add,keys,clean,closed:remoteRevision(r)});
   } else if (panel==='chat') {
     title('Open linked chat?');
     add(state.link.ref.provider+' · '+(state.link.label || 'Saved session'),'active');
@@ -123,14 +123,34 @@ export function view(state, width) {
     verdictCard(state,{width,line,keys,clean},{
       ready:eligible(state), switchRule:ruleChoices(r).length>1, pairRegression
     });
+  } else if (panel==='suggest') {
+    const suggestion=r.rows.find(item=>item.id===state.suggested);
+    title('Protect a passing case');
+    line('');
+    add('Fix · '+row.id,'warn');
+    add(row.title);
+    line('');
+    add('Pin · '+suggestion.id,'active');
+    add(suggestion.title);
+    add('Got · '+(suggestion.snippet||suggestion.actual));
+    line('');
+    add('Pinning keeps this result beside the failure. Nothing is sent.','muted');
+    keys.push('↑↓ choose · p Pin · Esc back');
   } else if (panel === 'detail') {
     title(label(row)+' · '+row.id);
     if (row.previous_ok && !row.ok) add('Parent pass → fail','warn');
     add(row.title);
-    add('Expected · '+row.expected);
-    add('Actual · '+row.actual,'active');
-    if (row.actual_full && row.actual_full!==row.actual) add(row.actual_full);
+    if (row.snippet && row.snippet!==row.actual_full) add(row.snippet,'active');
+    const split = row.reference?row.expected.indexOf(' e.g. '):-1;
+    add('Expected · '+(split>=0?row.expected.slice(0,split):row.expected));
+    if (row.reference) add('Passed before · '+row.reference,'active');
+    const product = row.actual_full && row.actual.split(' · ')[0];
+    add('Actual · '+(product?product+' · '+row.actual_full:row.actual),'active');
     add(row.detail);
+    if (split>=0) {
+      add('Label example · '+row.expected.slice(split+6),'muted');
+      add('A label can conflict with the title. Check the products.','muted');
+    }
     if (row.previous!=null) add('Parent · '+row.previous+' · '+(row.previous_ok?'Pass':'Fail'));
     add('Baseline · '+row.before+' · '+(row.before_ok?'Pass':'Fail'));
     add(r.jobs[0].name,'muted');
@@ -141,17 +161,20 @@ export function view(state, width) {
       add(pin.actual_full || pin.actual);
     }
     keys.push('a History');
-    keys.push(eligible(state)?'t Prepare repair':row.ok?(pin?.id===row.id?'p Unpin':'p Pin this pass'):'Esc · w find passing case');
+    keys.push(eligible(state)?'t Prepare repair':row.ok?(pin?.id===row.id?'p Unpin':'p Pin this pass'):job.passed?'t Choose a pass to protect':'No passing case · Esc back');
   } else if (panel === 'trace') {
     trace(r,{add,line,keys});
   } else if (panel === 'info') {
     const policy = decision(r);
     add(policy.verdict+' · '+policy.reason,policy.verdict==='Hold'?'warn':'title');
+    if (policy.kind==='search' && policy.verdict!=='Review') {
+      add('Critical = Exact → Irrelevant. Limit 0 vs current release.','muted');
+    }
     for (const check of policy.checks || []) add((check.ok?'Pass':'Fail')+' · '+check.label,check.ok?'muted':'warn');
     title(r.name);
     add(backend(r)+' · '+r.rule+' · '+r.count+' cases','active');
     add('Saved grades · '+r.graded.join(', '));
-    if (remote(r)) add('Rule changes on original run only · one alternate.','muted');
+    if (remote(r)) add(remoteRevision(r)?'Recorded · new series needed to revise.':'Rule changes on original run only · one alternate.','muted');
     if (r.parent) {
       add('Revision of '+r.parent.slice(0,8)+' · '+r.changed);
       const comparePair = pairRegression || (job.id===r.changed && r.pair_rule!==r.rule);
@@ -209,6 +232,7 @@ export function view(state, width) {
   } else if (panel === 'card') {
     title(r.status==='running'?'Comparing…':r.status==='pair_failed'?'Pair failed · suite skipped':'Incomplete · '+r.status);
     add(backend(r)+' · '+r.name);
+    if (r.status!=='running' && r.status!=='pair_failed') add('Full suite · 0/'+r.count+' graded','warn');
     line(r.jobs.filter(j=>j.state==='saved').length+' of '+r.jobs.length+' outputs saved');
     for (const j of r.jobs) add(j.state+' · '+j.name);
     if (r.pair_check) for (const test of r.pair_check.rows) add(test.id+' · '+(test.ok?'Pass':'Fail')+' · '+test.actual);

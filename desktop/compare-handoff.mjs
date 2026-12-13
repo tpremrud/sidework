@@ -1,5 +1,4 @@
 import stringWidth from 'string-width';
-import {wrapParagraph} from './text.mjs';
 
 const labels = {
   working:'Codex working',
@@ -21,7 +20,10 @@ export function matchTask({result, choice}) {
 export function notice(state) {
   const task = matchTask(state);
   if (task) return taskTitle(task.phase)+' · t '+(task.phase==='ready'?'Review':'Open');
-  if (state.result?.repairs?.some(t=>t.loss)) return 'u Find Codex request';
+  if (state.result?.repairs?.some(t=>t.loss)) {
+    if (state.row?.ok) return 'u Find request · p '+(state.row.id===state.choice?.pin?'Unpin':'Pin');
+    return 'u Find request · t Repair';
+  }
 }
 
 // Code and JSON must retain whitespace, including indentation and repeated spaces.
@@ -41,7 +43,7 @@ export function literal(value, width, line, tone) {
   line(part,tone);
 }
 
-export function handoff(state,{width,line,title,add,keys,clean}) {
+export function handoff(state,{width,line,title,add,keys,clean,closed}) {
   const {panel,pair,link,task}=state;
   const saved=panel==='saved';
   const request=!task && pair.offer;
@@ -63,30 +65,35 @@ export function handoff(state,{width,line,title,add,keys,clean}) {
   title(task?taskTitle(task.phase):state.opened?'Chat opened · nothing sent':saved?'Repair saved locally':'Prepare repair');
   if (task) {
     if (task.phase==='working') add('Return anytime. Keep Mac awake.','muted');
-    else if (task.phase==='ready') add('Original unchanged · not run','active');
+    else if (task.phase==='ready') add('Original project unchanged','active');
     else if (task.phase==='unknown') add('It may still be running. No automatic retry.','warn');
     else if (task.phase!=='declined') add('No automatic retry. Check Codex and use manual import.','warn');
     if (task.summary) add('Codex · '+task.summary);
   } else if (request) {
-    line('Codex · ChatGPT · uses quota','warn');
-    add(pair.file+' + 2 cases with answers','muted');
+    line('Fresh Codex job · ChatGPT','warn');
+    line('Uses quota · 2 cases + answers','warn');
+    add('File · '+pair.file,'muted');
   } else {
     add(pair.unavailable || 'Local draft · nothing sent','muted');
   }
   if (!request) add(pair.file+' · '+pair.rule,'muted');
   for (const [role,item] of [['FIX',pair.loss],['KEEP',pair.pin]]) {
-    line('');
-    line(role.padEnd(6)+item.id,role==='FIX'?'warn':'active');
-    for (const part of wrapParagraph(clean(item.title),width-6,2)) line('      '+part,'title');
+    if (!saved || !request) line('');
+    const tone=role==='FIX'?'warn':'active';
+    line(role.padEnd(5)+' '+item.id+'  '+clean(item.title),tone);
+    const prior=role==='FIX' && state.row?.reference;
+    if (item.actual!=null) line('Got   '+clean(role==='FIX' && state.row?.snippet || item.actual),'title');
+    if (prior) line('Was   '+clean(prior),'muted');
+    else if (item.expected!=null) line('Want  '+clean(item.expected),'muted');
   }
   if (request) {
     keys.push('c Ask Codex · o View request');
-    line('');line('Fresh task · nothing sent','muted');
+    line('Nothing sent yet','muted');
   }
   if (!saved) keys.push('Enter save only · Esc back');
   else {
     if (task?.phase==='ready') keys.push('Enter review diff · Esc later');
-    if (state.result.parent && state.result.backend==='archil') keys.push('New comparison required');
+    if (closed) keys.push('New comparison required');
     else keys.push('v Check revision · End hashes');
     if (link) keys.push('g Review linked chat');
   }
@@ -94,6 +101,10 @@ export function handoff(state,{width,line,title,add,keys,clean}) {
   for (const [label,item] of [['Fix',pair.loss],['Protect',pair.pin]]) {
     add(label+' · '+item.id,'title');
     add(item.title);
+    if (label==='Fix' && state.row?.reference) {
+      add('Passed before · '+state.row.reference,'active');
+      add('Saved label example follows. Check the title before sharing.','muted');
+    }
     add('Expected · '+item.expected);
     add('Actual · '+item.actual);
     add(item.detail,'muted');

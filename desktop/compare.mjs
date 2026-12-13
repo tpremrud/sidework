@@ -88,11 +88,11 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     if (choice && choice.run===r.run) assertCurrent();
     return {panel:page,choice:save(next),...current};
   }
-  function select(next,pin=choice.pin) {
+  function select(next,pin=choice.pin,page=panel) {
     try {
       assertCurrent();
       const choiceNext = save({...choice,focus:next.id,pin});
-      go({...state,row:next,choice:choiceNext,protectedRow:result.rows.find(r=>r.id===pin)});
+      go({...state,panel:page,row:next,choice:choiceNext,protectedRow:result.rows.find(r=>r.id===pin)});
     } catch { go({panel:'error',error:'Selection changed. Reopen the saved run.'}); }
   }
   function changeRule() {
@@ -150,7 +150,8 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     if (panel==='menu' || panel==='path') {
       if (state.wait) perform(menu);
     } else if (panel==='plan' || panel==='changes') perform(menu);
-    else if (['grade','retry','chat','revision','repair','payload'].includes(panel)) perform(live=>load(live,choice));
+    else if (['grade','retry','chat','revision','repair','payload','suggest'].includes(panel) ||
+      (panel==='saved' && state.pair.offer && !state.task)) perform(live=>load(live,choice));
     else if (choice) perform(live=>load(live,choice,panel,true));
     return () => { epoch.current++; };
   },[active,short,width,height]);
@@ -182,6 +183,14 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
       const plan = await compare('revise',result.run,state.path,'--pair',state.pair.digest);
       return {...state,plan,panel:'revision'};
     },'Comparing source…');
+  }
+  function suggest(step) {
+    const rows=result.rows;
+    const cursor=rows.findIndex(item=>item.id===(state.suggested || row.id));
+    for (let i=1;i<rows.length;i++) {
+      const item=rows[(cursor+i*step+rows.length)%rows.length];
+      if (item.ok) return go({...state,panel:'suggest',suggested:item.id});
+    }
   }
   function repair() {
     perform(async live=>{
@@ -343,7 +352,13 @@ export function Compare({active,width,height,onClose,canHandleInput,deferInput,o
     } else if (panel==='error' && input==='r') perform(menu);
     else if (panel==='saved' && input==='v' && !remoteRevision(result)) edit(true);
     else if (panel==='saved' && input==='g' && state.link) go({...state,panel:'chat'});
-    else if ((panel==='card'||panel==='detail') && input==='t' && eligible(state)) repair();
+    else if (panel==='suggest' && step) suggest(step);
+    else if (panel==='suggest' && input==='p') select(row,state.suggested,'card');
+    else if ((panel==='card'||panel==='detail') && input==='t' && row && !row.ok) {
+      if (eligible(state)) repair();
+      else if (job.passed>0) suggest(1);
+    }
+    else if (panel==='detail' && input==='w') cardKey(input,step);
     else if ((panel==='card'||panel==='detail') && input==='p' && row?.ok)
       select(row,protectedRow===row?null:row.id);
     else if (panel==='card' && (row || input==='r')) cardKey(input,step);

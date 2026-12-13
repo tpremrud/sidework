@@ -20,6 +20,8 @@ for (const width of [30,91]) {
     for(const text of ['q006','q002','a.py','Codex','quota','c Ask Codex','Enter save','2 cases'])
       assert.ok(preview.includes(text),preview);
     assert.match(screen('payload'),/One private preview/);
+    for (const item of ['Wrong kit','Empty case','Atlas machine']) assert.ok(preview.includes(item),preview);
+    assert.match(preview,/Fresh Codex job/);
     const waiting=screen('saved',{task:{phase:'working'}});
     assert.match(waiting,/Codex working/);
     assert.doesNotMatch(waiting,/c Ask Codex|Enter run|Nothing sent/);
