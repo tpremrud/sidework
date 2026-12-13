@@ -29,11 +29,15 @@ export function hasChecks() {
   }
 }
 
-async function read(args, signal) {
+async function output(args, signal) {
   requireCheck(inspect(store)?.isDirectory());
   const {stdout} = await execute(python, ['-IB', join(root, 'runtime/search_checks.py'), ...args],
-    {env, signal, timeout:5000, killSignal:'SIGKILL', maxBuffer:2 * 1024 * 1024});
-  const result = JSON.parse(stdout);
+    {env, signal, encoding:'buffer', timeout:5000, killSignal:'SIGKILL', maxBuffer:2 * 1024 * 1024});
+  return stdout;
+}
+
+async function read(args, signal) {
+  const result = JSON.parse(await output(args, signal));
   requireCheck(result.schema === 'sidework.search-checks.v1' && result.status === 'verified');
   return result;
 }
@@ -167,6 +171,18 @@ function revision({seen, ...choice}) {
 }
 
 export class SelectionChanged extends Error {}
+
+// Compare the entire CLI response including its final LF. Recheck the persisted choice
+// after the process returns, so a concurrent change of pin, rule or case cancels a save.
+export async function readPair(packet, expected, signal) {
+  const {run_id, candidate_id, rule, cases} = packet;
+  const bytes = await output(['pair', run_id, '--candidate', candidate_id, '--rule', rule,
+    '--case=' + cases[0].id, '--pin=' + cases[1].id], signal);
+  requireCheck(bytes.equals(Buffer.from(JSON.stringify(packet) + '\n')));
+  const current = readView(join(views, run_id));
+  if (!current || revision(current.fields).selection !== expected.selection) throw new SelectionChanged();
+  return bytes;
+}
 
 export async function openCheck(id, signal, change = {}) {
   requireCheck(digest(id));

@@ -1,5 +1,6 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {Box, Text, useInput} from 'ink';
+import {Box, Text, useInput, usePaste} from 'ink';
+import {pairFor, pairView, verifyPair} from './search-checks-pair.mjs';
 import {sha} from './search-review-data.mjs';
 import {listChecks, openCheck, SelectionChanged} from './search-checks-data.mjs';
 import {middleText, rowText, wrapParagraph} from './text.mjs';
@@ -182,6 +183,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
   const target = useRef('auto');
   const retained = useRef(null);
   const pending = useRef(null);
+  const inputCount = useRef(0);
   const short = width < 30 || height < 14;
 
   // Commit the footer with the card. Even a single stale frame could expose a withdrawn score.
@@ -191,7 +193,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
   }
 
   // Resolve an explicit run and candidate before showing any count or detail.
-  function load(id, change = {}, quiet = false, view = panel) {
+  function load(id, change = {}, quiet = false, view = panel, save = false) {
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
@@ -207,7 +209,9 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
         target.current = id;
       }
       const expected = retained.current?.id === id ? retained.current.revision : undefined;
-      return openCheck(id, signal, {expected, ...change});
+      const result = await openCheck(id, signal, {expected, ...change});
+      if (view === 'pair') result.pair = await verifyPair(result, signal, retained.current?.pair, save);
+      return result;
     }
     read().then(result => {
       if (signal.aborted) return;
@@ -215,7 +219,7 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
         target.current = null;
         setCursor(last => last ?? result.items[0]?.run_id ?? null);
       } else {
-        retained.current = {id:result.run.run_id, revision:result.revision};
+        retained.current = {id:result.run.run_id, revision:result.revision, pair:result.pair};
       }
       display(result, view);
     }, error => {
@@ -273,29 +277,50 @@ export function SearchChecks({active, width, height, canHandleInput, deferInput,
   } else if (panel === 'card') {
     actions = card(add, {...page, tall:height >= 20}, width);
   } else {
-    if (panel === 'case') detail(add, page);
-    else files(add, page);
-    actions = ['↑↓ scroll · Home/End'];
+    if (panel === 'pair') actions = pairView(add, page.pair, labels);
+    else if (panel === 'case') {
+      detail(add, page);
+      actions = [pairFor(page) ? '↑↓ Home/End · t Preview pair' : '↑↓ scroll · Home/End'];
+    } else {
+      files(add, page);
+      actions = ['↑↓ scroll · Home/End'];
+    }
   }
   const space = height - actions.length;
   const last = Math.max(0, lines.length - space);
   const start = Math.min(scroll, last);
 
+  usePaste(() => { inputCount.current++; deferInput(); }, {isActive:active && panel !== 'card'});
   useInput((input, key) => {
+    const event = ++inputCount.current;
     if (!canHandleInput() || key.eventType === 'release' || key.meta || key.ctrl || key.tab) return;
     const step = key.upArrow || input === 'k' ? -1 : key.downArrow || input === 'j' ? 1 : 0;
     if (key.eventType === 'repeat' && !step) return;
     deferInput();
     if (key.escape) {
       if (panel === 'card' || short) return onClose();
-      setPanel('card');
+      const back = panel === 'pair' ? 'case' : 'card';
+      setPanel(back);
       setScroll(0);
-      return load(target.current, {}, false, 'card');
+      return load(target.current, {}, false, back);
     }
     if (short || !page) return;
     if (panel !== 'card') {
+      const preview = panel === 'case' && input === 't' && pairFor(page);
+      const save = panel === 'pair' && key.return && !page.pair.saved && !page.pair.conflict;
+      if ((preview || save) && !key.shift && !key.super && !key.hyper) {
+        // An Enter sharing a terminal read with any other key cannot confirm a disclosure.
+        queueMicrotask(() => {
+          if (event !== inputCount.current || pending.current?.signal.aborted) return;
+          setPanel('pair');
+          setScroll(0);
+          load(target.current, {}, false, 'pair', save);
+        });
+        return;
+      }
       if (key.home || key.end) setScroll(key.home ? 0 : last);
-      if (step) setScroll(Math.max(0, Math.min(last, start + step)));
+      const by = key.pageUp ? -space : key.pageDown ? space : step;
+      if (by) setScroll(Math.max(0, Math.min(last, start + by)));
       return;
     }
     if (input === 'r') {
