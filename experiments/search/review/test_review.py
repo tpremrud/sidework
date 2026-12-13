@@ -1,5 +1,6 @@
 """Offline end-to-end checks with the compact historical fixture."""
 
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -51,7 +52,7 @@ class SearchReviewTest(unittest.TestCase):
             self.assertEqual(expected, self.invoke("verify", "--rule", "priority", packet=packet))
 
     def test_public_handoff_and_offline_reply(self):
-        task = self.invoke("handoff", "--case", "us:80253", "--case", "us:91984")
+        task = self.invoke("handoff", "--version", 1, "--case", "us:80253", "--case", "us:91984")
         self.assertEqual(task, json.loads((FIXTURE / "assignment.json").read_bytes()))
         for case in task["cases"]:
             for item in case["products"]:
@@ -59,6 +60,79 @@ class SearchReviewTest(unittest.TestCase):
         grade = self.invoke("grade", "--assignment", FIXTURE / "assignment.json", "--reply", FIXTURE / "reply.json")
         self.assertEqual(grade, json.loads((FIXTURE / "grade.json").read_bytes()))
         self.assertEqual((grade["correct"], grade["expected"]), (2, 2))
+
+    def test_fixed_position_scores_one_in_both_case_orders(self):
+        forward = ("us:80253", "us:91984")
+        first_ids = {}
+        for order in (forward, tuple(reversed(forward))):
+            task = self.invoke("handoff", "--case", order[0], "--case", order[1])
+            self.assertEqual(task["schema"], "sidework.search-review.assignment.v2")
+            expected = {
+                row["id"]: sorted(item["product_id"] for item in row["products"])
+                for row in task["cases"]
+            }
+            self.assertEqual(
+                [[item["product_id"] for item in row["products"]] for row in task["cases"]],
+                [expected[order[0]], list(reversed(expected[order[1]]))],
+            )
+            if first_ids:
+                for row in task["cases"]:
+                    self.assertNotEqual(row["products"][0]["product_id"], first_ids[row["id"]])
+            first_ids = {row["id"]: row["products"][0]["product_id"] for row in task["cases"]}
+            with tempfile.TemporaryDirectory() as directory:
+                task_file = Path(directory) / "assignment.json"
+                reply_file = Path(directory) / "reply.json"
+                data = (json.dumps(task, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode()
+                task_file.write_bytes(data)
+                for position in (0, 1):
+                    digest = hashlib.sha256(data).hexdigest()
+                    reply_file.write_text(json.dumps({
+                        "schema": "sidework.search-review.reply.v2", "run_id": task["run_id"],
+                        "assignment_sha256": digest,
+                        "choices": {row["id"]: row["products"][position]["product_id"] for row in task["cases"]},
+                    }))
+                    grade = self.invoke("grade", "--assignment", task_file, "--reply", reply_file)
+                    self.assertEqual((grade["correct"], grade["expected"]), (1, 2))
+                    self.assertEqual(grade["assignment_sha256"], digest)
+
+    def test_v2_fixtures_bind_the_exact_assignment_file(self):
+        task_path = FIXTURE / "assignment-v2.json"
+        reply_path = FIXTURE / "reply-v2.json"
+        self.assertEqual(
+            self.invoke("handoff", "--version", 2, "--case", "us:80253", "--case", "us:91984"),
+            json.loads(task_path.read_bytes()),
+        )
+        for case in json.loads(task_path.read_bytes())["cases"]:
+            self.assertEqual(set(case), {"id", "query", "products"})
+            for product in case["products"]:
+                self.assertEqual(set(product), {"product_id", "title", "brand", "color"})
+        grade = self.invoke("grade", "--assignment", task_path, "--reply", reply_path)
+        self.assertEqual(grade, json.loads((FIXTURE / "grade-v2.json").read_bytes()))
+        self.assertEqual(grade["assignment_sha256"], hashlib.sha256(task_path.read_bytes()).hexdigest())
+        self.assertEqual((grade["correct"], grade["expected"]), (2, 2))
+        for assignment, reply in ((task_path, FIXTURE / "reply.json"), (FIXTURE / "assignment.json", reply_path)):
+            self.assertEqual(self.invoke("grade", "--assignment", assignment, "--reply", reply, status=1)["status"],
+                             "invalid")
+
+    def test_v2_rejects_reformatted_and_reordered_assignments(self):
+        original = (FIXTURE / "assignment-v2.json").read_bytes()
+        reply = json.loads((FIXTURE / "reply-v2.json").read_bytes())
+        with tempfile.TemporaryDirectory() as directory:
+            task_file = Path(directory) / "assignment.json"
+            reply_file = Path(directory) / "reply.json"
+            reordered = json.loads(original)
+            reordered["cases"][0]["products"].reverse()
+            reordered.pop("assignment_sha256")
+            raw = (json.dumps(reordered, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n")
+            reordered["assignment_sha256"] = hashlib.sha256(raw.encode()).hexdigest()
+            reordered_bytes = (json.dumps(reordered, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode()
+            for changed in (original + b" ", reordered_bytes):
+                task_file.write_bytes(changed)
+                reply["assignment_sha256"] = hashlib.sha256(changed).hexdigest()
+                reply_file.write_text(json.dumps(reply))
+                result = self.invoke("grade", "--assignment", task_file, "--reply", reply_file, status=1)
+                self.assertEqual(set(result), {"status", "error"})
+                self.assertEqual(result["status"], "invalid")
 
     def test_excessive_json_depth_has_a_closed_failure(self):
         with tempfile.TemporaryDirectory() as tmp:

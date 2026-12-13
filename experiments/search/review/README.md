@@ -22,12 +22,12 @@ The three public examples are `us:80253` (LED strips to blackout curtains), `us:
 ```bash
 examples=experiments/search/review/fixtures
 python3 -IB runtime/search_review.py handoff "$packet" --sha256 "$pin" \
-  --case us:80253 --case us:91984
+  --version 2 --case us:80253 --case us:91984
 python3 -IB runtime/search_review.py grade "$packet" --sha256 "$pin" \
-  --assignment "$examples/assignment.json" --reply "$examples/reply.json"
+  --assignment "$examples/assignment-v2.json" --reply "$examples/reply-v2.json"
 ```
 
-`handoff` supplies query text and two public product records for each requested case. The recipient sees neither ESCI labels nor before/after roles. The reply supplies `schema`, `run_id`, `assignment_sha256`, and `choices` keyed by case ID. The grader reconstructs the handoff from the pinned packet and rejects incomplete or mismatched replies. The supplied reply is a scripted control, and its grade is recorded in `grade.json`.
+`handoff` supplies query text and two public product records for each requested case. The recipient sees neither ESCI labels nor before/after roles. The reply supplies `schema`, `run_id`, `assignment_sha256`, and `choices` keyed by case ID. The grader reconstructs the handoff from the pinned packet and rejects incomplete or mismatched replies. V2 sorts product IDs ascending and descending in alternating case positions. Either fixed-position choice gets 1 of 2 on these two cases. The reply's `assignment_sha256` hashes the exact exported UTF-8 JSON file including its final newline. The assignment's embedded digest covers its canonical body before the digest field is added. The supplied v2 reply and grade are scripted exchange and repair fixtures. They measure whether a returned answer survives the file handoff. Saved v1 assignments and replies still grade with their original binding. Export v1 explicitly with `handoff --version 1`.
 
 ## Separate prospective study
 
