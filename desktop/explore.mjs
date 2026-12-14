@@ -63,6 +63,12 @@ function previewLayout(reading, {width, space, following, png, graphics}) {
   const room = Math.max(0, space - neighbors);
   const measure = Math.min(width, 64);
   const parts = readingLines(visibleText(reading.summary), measure);
+  if (reading.summaryOnly) {
+    const count = Math.max(1, Math.min(width < 52 ? 3 : 5, room));
+    const summary = parts.slice(0, count);
+    if (parts.length > count) summary[count - 1] = rowText(summary[count - 1] + '…', measure);
+    return {summary, caption: [], imageHeight: 0};
+  }
   const credits = readingLines(reading.credit, width);
   const spare = room - credits.length - Math.min(3, parts.length);
   const photo = png && graphics && width >= 52 && spare >= 4;
@@ -129,7 +135,7 @@ function Reader({active, articleRow, update, delivery, width, height, top, left}
   if (!reading) add('availability', 'LINK ONLY', 'label');
   if (source) {
     add('title', source.title, 'title');
-    add('byline', `${source.publisher} · ${source.publishedAt}`, 'quiet');
+    add('byline', [source.publisher, source.publishedAt].filter(Boolean).join(' · '), 'quiet');
   } else {
     add('byline', new URL(url).host, 'quiet');
     if (articleRow.title && articleRow.title !== url && articleRow.title !== original) {
@@ -147,14 +153,19 @@ function Reader({active, articleRow, update, delivery, width, height, top, left}
       add('body-heading', reading === article ? 'FIELD NOTES' : 'NASA TEXT', 'label');
       add('p0', reading.body[0], undefined, measure);
     }
-    add('before-image', '');
-    imageRow = lines.length;
-    const graphics = supportsGraphics(stdout) && !screenReader;
-    imageHeight = graphics && png ? Math.min(8, Math.max(0, height - 2)) : 0;
-    for (let i = 0; i < imageHeight; i++) lines.push({graphic: true, block: 'image', offset: i});
-    if (!imageHeight) add('image', (png ? '' : 'Still unavailable. ') + reading.alt, 'quiet', measure);
-    add('caption', reading.caption, undefined, measure);
-    add('credit', reading.credit, 'quiet', measure);
+    if (reading.summaryOnly) {
+      add('before-detail', '');
+      add('detail', reading.detail, undefined, measure);
+    } else {
+      add('before-image', '');
+      imageRow = lines.length;
+      const graphics = supportsGraphics(stdout) && !screenReader;
+      imageHeight = graphics && png ? Math.min(8, Math.max(0, height - 2)) : 0;
+      for (let i = 0; i < imageHeight; i++) lines.push({graphic: true, block: 'image', offset: i});
+      if (!imageHeight) add('image', (png ? '' : 'Still unavailable. ') + reading.alt, 'quiet', measure);
+      add('caption', reading.caption, undefined, measure);
+      add('credit', reading.credit, 'quiet', measure);
+    }
     for (let i = 1; i < (reading.body?.length ?? 0); i++) {
       add('before-p' + i, '');
       if (reading === earthrise) add('caption-heading', 'Original Caption', 'title');
@@ -168,6 +179,7 @@ function Reader({active, articleRow, update, delivery, width, height, top, left}
   }
   add('before-original', '');
   add('original-heading', reading === article ? 'ORIGINAL  ·  bundled article' : 'ORIGINAL', 'label');
+  if (reading?.summaryOnly) add('original-title', reading.originalTitle, undefined, measure);
   if (reading !== article) add('original', original);
   const visible = Math.max(1, height - 1);
   const last = Math.max(0, lines.length - visible);
@@ -597,11 +609,11 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       pick(firstLine + (nextLine && !wrapTitle ? '…' : ''), true);
       if (wrapTitle) add('  ' + nextLine + (more.length ? '…' : ''), 'selected');
       const included = width < 28 ? 'Readable' : 'Included · Readable';
-      const availability = reading === earthrise ? included : reading ? 'Contents saved' : 'Link only';
+      const availability = reading?.summaryOnly ? 'Summary' : reading === earthrise ? included : reading ? 'Contents saved' : 'Link only';
       const stage = item.is_read ? 'Read' : 'Unread';
       if (compact) {
         // Leave the title in place when feedback takes the third row.
-        let status = reading ? stage : 'Link only';
+        let status = reading?.summaryOnly ? 'Summary' : reading ? stage : 'Link only';
         if (item.url === article.url) status = 'Sample';
         if (eligible && canRequest) status = 'f via Exa';
         if (reading?.bodyHash && !reading.summary && filter !== 'Dismissed') {
@@ -624,7 +636,7 @@ export function Explore({active, detail, setDetail, editing, setEditing, width, 
       if (reading?.summary) {
         const availability = reading.origin ? ' · ' + reading.origin : width < 52 ? ' · o original' : '';
         const status = width < 30 && !reading.origin ? 'Summary' : 'Summary available';
-        add(status + availability, 'quiet');
+        add(reading.summaryOnly ? reading.publisher + ' · o original' : status + availability, 'quiet');
         const {summary, caption, imageHeight} = previewLayout(reading, {
           width, space: count - lines.length + articleIndex, following: entries.length - articleIndex - 1,
           png: previewPng, graphics,

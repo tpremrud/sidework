@@ -1,8 +1,12 @@
 import {fileURLToPath} from 'node:url';
 import record from './articles/earthrise.json' with {type: 'json'};
 import volcano from './articles/mutnovsky.json' with {type: 'json'};
+import summaries from './articles/summaries.json' with {type: 'json'};
 import stringWidth from 'string-width';
 import {wrapParagraph} from './text.mjs';
+
+// These are original notes on five exact URLs. A related link stays link-only.
+const notes = new Map(summaries.map(note => [note.url, {...note, summaryOnly: true}]));
 
 const graphemes = new Intl.Segmenter();
 
@@ -77,6 +81,7 @@ export function readingFor(value, saved) {
   if (value === article.url) return article;
   if (value === mutnovsky.url) return saved;
   if (typeof value !== 'string') return;
+  if (notes.has(value)) return notes.get(value);
   const page = value.split(/[?#]/, 1)[0];
   if (page !== earthrise.url && page !== earthrise.url.slice(0, -1)) return;
   const url = new URL(value);
