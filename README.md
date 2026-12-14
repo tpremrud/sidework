@@ -2,9 +2,23 @@
 
 SideWork is an experimentation sidecar for coding agents in Rex. Keep your agent working in one pane while you compare implementations in another. Pin a result the fix must protect, then check the returned code against both examples and the full suite.
 
+## What caught us by surprise
+
+A signed-in Codex repair fixed a search for a crochet hook case without hooks and kept a sewing machine at number one. The same phrase bonus pushed a Dell laptop above a software DVD for “Windows 7 Professional 64 bit”. The DVD listing spelled it “Window”.
+
+**SideWork recommended HOLD.** Across 8,956 previously examined Amazon ESCI US queries, Exact first results rose from 5,681 to 5,722 against the current release. We gained 210 and lost 169 for **+41** overall. The losses included **36** Exact-to-Irrelevant changes. Our rule allowed zero. Of those 36, 28 were already present in A and eight were new. This rule flags cases for human review. It does not deploy code.
+
+### How we checked the repair on Archil
+
+1. We staged one set of cases on Archil Disk. Three disposable workers ranked the same products with Current, A and B. They had no label mount. A fourth worker checked the saved outputs against the labels.
+2. We chose the crochet failure and pinned the sewing machine. After approval, SideWork sent A’s source and those two labeled cases to the signed-in Codex CLI. SideWork collected the returned file automatically. We reviewed the diff and separately approved execution on the same Disk.
+3. One worker ran the two examples. The Mac checked both answers. A sixth worker ran revised A across all queries. A fresh grader reused the saved Current and B results. The SHA-256 of the returned source, staged file and executed revision matched in our records (`35dbf8639b2b` prefix).
+
+This is a recorded experiment. The [Archil operator guide](examples/compare/archil.md) covers grants, costs, an awake controller and cleanup. The [earlier +57 run](examples/compare/search/run.md) used a different patch passed to a coding chat by hand.
+
 ## Try SideWork without an account
 
-[Set up the checkout](#set-up-the-private-checkout) once, then [start SideWork](#start-sidework). In **Projects**, select **Compare implementations** and press **Enter**.
+[Set up the checkout](#set-up-the-checkout) once, then [start SideWork](#start-sidework). In **Projects**, select **Compare implementations** and press **Enter**.
 
 ### Which search fix would you keep?
 
@@ -12,7 +26,6 @@ Choose **1** to [run eight invented queries locally](examples/compare/search/REA
 
 - **FIX** and **KEEP** show what to change and what to protect. **t** previews both. **Enter** on that preview saves a local request. Try the [supplied repair](examples/compare/search/repaired.py) with **v**.
 - **a** on a result shows what ran and what was reused. **i** explains the grade and any release checks. **Review** means you still need to decide. A passing pair alone cannot authorize a release.
-- In a [separate recorded Archil run](examples/compare/search/run.md), the revision gained 57 Exact first results across 8,956 queries. SideWork says **Hold** because 36 previously Exact results became Irrelevant.
 
 **Optional Codex handoff** uses a separate ChatGPT sign-in and quota. [Review the scope and limitations](examples/compare/README.md#ask-codex-for-one-revision) before pressing **c**. On a result, **c** switches candidates. On the request preview, **c** sends the file and two labeled cases to Codex. If a proposal arrives, SideWork finds the diff for you. Running it requires separate confirmation.
 
@@ -116,9 +129,9 @@ Press **Esc** until the **Projects** list appears and open **Run experiment**. O
 
 Leave `sidework-try-data` in place. Keep the output folder beside the YAML. The bundled experiment writes to `examples/experiments/results/`. In **Run experiment**, move down from **Choose YAML** to the saved run. Match its six characters to the result you want. **Enter** rechecks the receipt and outputs for **$0**. If you see **Evidence unavailable**, restore the original receipt and outputs before reopening.
 
-## Set up the private checkout
+## Set up the checkout
 
-For this private review, start at the root of the supplied Git checkout. On macOS 15 or later, use a local terminal or [Rex](https://www.superlogical.com/rex/docs/installation) pane at least 34 columns by 18 rows. Use Git, [Node.js 24](https://nodejs.org/en/download) with npm, and Python 3.11 or later for this walkthrough. Check which versions the pane uses.
+On macOS 15 or later, use a local terminal or [Rex](https://www.superlogical.com/rex/docs/installation) pane at least 34 columns by 18 rows. Use Git, [Node.js 24](https://nodejs.org/en/download) with npm, and Python 3.11 or later for this walkthrough. Check which versions the pane uses.
 
 ```sh
 node --version
@@ -128,14 +141,15 @@ python3 --version
 
 If `python3` is older, select Python 3.11 or later in your shell first. The desktop also accepts `SIDEWORK_PYTHON` as the full path to an interpreter. That setting leaves the shell’s `python3` unchanged.
 
-Use two new sibling folders, `sidework-try` and `sidework-try-data`. The clone copies the current local commit and skips uncommitted edits. Stop if a command fails or the two commit IDs differ.
+From a directory with room for two new sibling folders, `sidework-try` and `sidework-try-data`, clone the repository. During draft review, add `--branch codex/sidework-submission` immediately after `git clone` to select this version. The default command is for the released main branch.
 
 ```sh
-git rev-parse HEAD
-git clone --no-hardlinks --single-branch . ../sidework-try
-cd ../sidework-try
+git clone https://github.com/tpremrud/sidework.git sidework-try
+cd sidework-try
 git rev-parse HEAD
 ```
+
+If you already have the intended revision checked out, you can use `git clone --no-hardlinks --single-branch . ../sidework-try` from its root instead. Run `cd ../sidework-try` and check that the commit matches the source checkout.
 
 Install the desktop dependencies. npm may contact the registry. With all packages cached, add `--offline` to the npm command. Create a private library outside the checkout.
 
@@ -155,6 +169,24 @@ env -u ARCHIL_API_KEY -u ARCHIL_REGION -u ARCHIL_DISK_ID \
 ```
 
 In **Projects**, open **Compare implementations** and [start with search](#which-search-fix-would-you-keep) or [try CI](#can-you-trust-a-ci-selector-that-picks-the-right-number-of-files). To [replay 100 saved search results](#replay-100-saved-search-results), load the sample before launching.
+
+### Read five prepared summaries while a comparison runs
+
+From `sidework-try`, use the same local library as the desktop. The following optional import saves five links as unread on a fresh profile. Importing existing links saves them again and restores dismissed entries.
+
+```sh
+node -e "for (const item of require('./desktop/articles/summaries.json')) console.log(item.url)" | env SIDEWORK_DATA_DIR="$PWD/../sidework-try-data" python3 -B s3jobs/feed.py import
+```
+
+Press **Tab** for Explore and **x** once from Inbox for Saved. Select a story and press **Enter**. **Tab** returns to Projects. Press **Tab** again to resume reading. **o** opens the publisher in your browser.
+
+These five SideWork summaries were prepared in advance from public pages fetched through Exa. They work offline. No scheduler or live model call is needed.
+
+- [One rule, 27 minutes down](https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/) · Cloudflare
+- [43 seconds, a day to fix](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/) · GitHub
+- [When should agents stop?](https://www.anthropic.com/engineering/building-effective-agents) · Anthropic
+- [Ship this search change?](https://www.google.com/search/howsearchworks/how-search-works/rigorous-testing/) · Google Search
+- [Patching Voyager 1](https://www.jpl.nasa.gov/news/nasas-voyager-1-resumes-sending-engineering-updates-to-earth/) · NASA JPL
 
 ### Read an article or check a restored game
 
