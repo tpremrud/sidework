@@ -1,0 +1,47 @@
+{
+  "fetched": "2026-12-10",
+  "api_version": "v1",
+  "published_series": "Daily Treasury Statement fiscal year 2025 quarter 1 (calendar 2024 Q4)",
+  "license": "U.S. Treasury Fiscal Data permits copying, adaptation, redistribution and other commercial or noncommercial use.",
+  "source": "https://fiscaldata.treasury.gov/datasets/daily-treasury-statement/",
+  "license_url": "https://fiscaldata.treasury.gov/api-documentation/",
+  "unit": "USD millions, source rounded",
+  "files": [
+    {
+      "file": "treasury-cash.json",
+      "url": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance?filter=record_date:gte:2024-10-01,record_date:lte:2024-12-31&page[size]=10000",
+      "bytes": 120546,
+      "sha256": "5168ab7554c6b340505bb10b67f18ef75630aa855d5e546280f05c11f204054a",
+      "count": 248,
+      "total_count": 248,
+      "total_pages": 1
+    },
+    {
+      "file": "treasury-flow.json",
+      "url": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/deposits_withdrawals_operating_cash?filter=record_date:gte:2024-10-01,record_date:lte:2024-12-31&page[size]=10000",
+      "bytes": 5446993,
+      "sha256": "5077cadf1c6949da9c9d5925a92769c41fa5808750657210fdc4abc44bd262aa",
+      "count": 10000,
+      "total_count": 11346,
+      "total_pages": 2
+    },
+    {
+      "file": "treasury-flow2.json",
+      "url": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/deposits_withdrawals_operating_cash?filter=record_date:gte:2024-10-01,record_date:lte:2024-12-31&page[size]=10000&page[number]=2",
+      "bytes": 736281,
+      "sha256": "f900461630c6838ca1e433847be8df94755e5bc2f51bf0bd9b07ea6748ac7b23",
+      "count": 1346,
+      "total_count": 11346,
+      "total_pages": 2
+    },
+    {
+      "file": "treasury-debt.json",
+      "url": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/adjustment_public_debt_transactions_cash_basis?filter=record_date:gte:2024-10-01,record_date:lte:2024-12-31&page[size]=10000",
+      "bytes": 401336,
+      "sha256": "c8cc79b31f829587478f645cac2bc5c006e808c348734f66fd8f448a99f98416",
+      "count": 806,
+      "total_count": 806,
+      "total_pages": 1
+    }
+  ]
+}

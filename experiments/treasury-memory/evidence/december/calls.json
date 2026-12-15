@@ -1,0 +1,643 @@
+{
+  "base-case-01": {
+    "name": "base-case-01",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891483967625000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-01",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/base/case-01",
+        false
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"7b309b86-3ad3-4d9d-86d4-a41d48c8472a\", \"started_ns\": 1796891484321263186, \"ended_ns\": 1796891488417996516, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891488485742000
+  },
+  "base-case-02": {
+    "name": "base-case-02",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891483985288000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-02",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/base/case-02",
+        false
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"ac05ac64-657f-4bde-9edf-2c123d5e44d8\", \"started_ns\": 1796891484323754329, \"ended_ns\": 1796891488588936430, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891488642286000
+  },
+  "base-case-03": {
+    "name": "base-case-03",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891488036352000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-03",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/base/case-03",
+        false
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"a355fc9f-dfd0-479f-b594-2ce813903b8e\", \"started_ns\": 1796891488362880532, \"ended_ns\": 1796891492638325920, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891492695931000
+  },
+  "base-case-04": {
+    "name": "base-case-04",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891488663658000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-04",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/base/case-04",
+        false
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"aac78ea2-bbe5-4e95-a723-9431b76a1c27\", \"started_ns\": 1796891488981339377, \"ended_ns\": 1796891492940664539, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891493001545000
+  },
+  "base-case-05": {
+    "name": "base-case-05",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891492106725000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-05",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/base/case-05",
+        false
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"8020f118-f287-439a-a5f1-ebe3191a0d89\", \"started_ns\": 1796891492493400901, \"ended_ns\": 1796891496812296610, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891496865866000
+  },
+  "base-case-06": {
+    "name": "base-case-06",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891493026900000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-06",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/base/case-06",
+        false
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"69986cc0-bb57-41af-b371-86ee22769179\", \"started_ns\": 1796891493344255202, \"ended_ns\": 1796891497238203707, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891497302556000
+  },
+  "base-case-07": {
+    "name": "base-case-07",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891496434277000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-07",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/base/case-07",
+        false
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"f6b737ca-8fb4-4110-a38a-e22870c94ca8\", \"started_ns\": 1796891496812830649, \"ended_ns\": 1796891500827334340, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891500928020000
+  },
+  "base-case-08": {
+    "name": "base-case-08",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891497326596000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-08",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/base/case-08",
+        false
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"c1e7d5d6-2682-438c-a6a7-15c1d2b12fa2\", \"started_ns\": 1796891497648459242, \"ended_ns\": 1796891501764510716, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891501827284000
+  },
+  "base-case-09": {
+    "name": "base-case-09",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891500717095000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-09",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/base/case-09",
+        false
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"c6fc4590-c107-48f7-ac0a-30bce8984eb2\", \"started_ns\": 1796891501069534347, \"ended_ns\": 1796891505098467329, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891505158883000
+  },
+  "base-case-10": {
+    "name": "base-case-10",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891501850552000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-10",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/base/case-10",
+        false
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"cd9d8c9a-f18a-49c0-9489-d50f84bc89d5\", \"started_ns\": 1796891502170997706, \"ended_ns\": 1796891506379771176, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891506434347000
+  },
+  "book-case-01": {
+    "name": "book-case-01",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891483998586000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-01",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/book/case-01",
+        false
+      ],
+      "memory": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/memory",
+        true
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"103cec8a-b408-4b1b-845b-a8e7b75fcd04\", \"started_ns\": 1796891484383444372, \"ended_ns\": 1796891487980754825, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891488040019000
+  },
+  "book-case-02": {
+    "name": "book-case-02",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891483998486000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-02",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/book/case-02",
+        false
+      ],
+      "memory": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/memory",
+        true
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"76edf33a-3ab5-4e68-84e6-ab00a0b7a3ba\", \"started_ns\": 1796891484327544448, \"ended_ns\": 1796891487943100734, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891487999651000
+  },
+  "book-case-03": {
+    "name": "book-case-03",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891488061853000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-03",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/book/case-03",
+        false
+      ],
+      "memory": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/memory",
+        true
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"a0e4eb58-e9b6-4299-a59f-7f1daef73f48\", \"started_ns\": 1796891488374688950, \"ended_ns\": 1796891492013739053, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891492080344000
+  },
+  "book-case-04": {
+    "name": "book-case-04",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891488509928000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-04",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/book/case-04",
+        false
+      ],
+      "memory": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/memory",
+        true
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"fa6d1828-90c5-4fd1-9361-7b0b00e21fa8\", \"started_ns\": 1796891488844891906, \"ended_ns\": 1796891492282493424, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891492335211000
+  },
+  "book-case-05": {
+    "name": "book-case-05",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891492363072000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-05",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/book/case-05",
+        false
+      ],
+      "memory": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/memory",
+        true
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"28f29be1-bdc8-41c8-9933-111dc269bc84\", \"started_ns\": 1796891492661900317, \"ended_ns\": 1796891496338799217, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891496406824000
+  },
+  "book-case-06": {
+    "name": "book-case-06",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891492726105000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-06",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/book/case-06",
+        false
+      ],
+      "memory": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/memory",
+        true
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"9c79b94d-2adc-44e0-9a0b-fbabc15f7fb2\", \"started_ns\": 1796891493032506207, \"ended_ns\": 1796891496604896272, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891496664862000
+  },
+  "book-case-07": {
+    "name": "book-case-07",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891496686188000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-07",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/book/case-07",
+        false
+      ],
+      "memory": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/memory",
+        true
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"611e0cdb-df25-422b-86bc-9796ccf1ee9d\", \"started_ns\": 1796891497059919028, \"ended_ns\": 1796891500728307122, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891500825583000
+  },
+  "book-case-08": {
+    "name": "book-case-08",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891496889252000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-08",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/book/case-08",
+        false
+      ],
+      "memory": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/memory",
+        true
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"ab7dc6e0-14bc-4019-a9d3-7013f36f6dc0\", \"started_ns\": 1796891497200843560, \"ended_ns\": 1796891500638393729, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891500691440000
+  },
+  "book-case-09": {
+    "name": "book-case-09",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891500850175000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-09",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/book/case-09",
+        false
+      ],
+      "memory": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/memory",
+        true
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"453807f5-b9e5-4405-9e39-b2bec9f084b8\", \"started_ns\": 1796891501149428064, \"ended_ns\": 1796891504718988437, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891504773814000
+  },
+  "book-case-10": {
+    "name": "book-case-10",
+    "command": "python3 -B /mnt/archil/common/worker.py",
+    "submitted_ns": 1796891500949557000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "data": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-10",
+        true
+      ],
+      "common": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/common",
+        true
+      ],
+      "weights": [
+        "sidework-treasury-20261210/weights/fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+        true
+      ],
+      "out": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1/book/case-10",
+        false
+      ],
+      "memory": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/memory",
+        true
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"boot_id\": \"4097b98a-e84a-4bd1-aa30-71a4c03520e6\", \"started_ns\": 1796891501277425304, \"ended_ns\": 1796891504960030098, \"failure\": null}\n",
+    "stderr": "",
+    "returned_ns": 1796891505017431000
+  },
+  "verify": {
+    "name": "verify",
+    "command": "python3 -B /mnt/archil/grade/verifier.py",
+    "submitted_ns": 1796891506481805000,
+    "disk": "dsk-0000000000270a97",
+    "mounts": {
+      "attempt": [
+        "sidework-treasury-20261210/attempts/trial-06e77468d1",
+        true
+      ],
+      "grade": [
+        "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/grade",
+        true
+      ]
+    },
+    "state": "completed",
+    "exit_code": 0,
+    "stdout": "{\"correct\": {\"base\": 0, \"book\": 10}, \"expected\": 20, \"observed\": 20, \"pairs\": {\"case-01\": {\"base\": false, \"book\": true}, \"case-02\": {\"base\": false, \"book\": true}, \"case-03\": {\"base\": false, \"book\": true}, \"case-04\": {\"base\": false, \"book\": true}, \"case-05\": {\"base\": false, \"book\": true}, \"case-06\": {\"base\": false, \"book\": true}, \"case-07\": {\"base\": false, \"book\": true}, \"case-08\": {\"base\": false, \"book\": true}, \"case-09\": {\"base\": false, \"book\": true}, \"case-10\": {\"base\": false, \"book\": true}}, \"sha256\": \"d5e14c922969fe00495ec346de0172952be8f27aa6797bd29f167f0d15ae2d36\"}\n",
+    "stderr": "",
+    "returned_ns": 1796891506830141000
+  }
+}

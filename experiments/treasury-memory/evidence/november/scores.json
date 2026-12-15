@@ -1,0 +1,51 @@
+{
+  "correct": {
+    "base": 0,
+    "book": 0
+  },
+  "expected": 20,
+  "observed": 20,
+  "pairs": {
+    "case-01": {
+      "base": false,
+      "book": false
+    },
+    "case-02": {
+      "base": false,
+      "book": false
+    },
+    "case-03": {
+      "base": false,
+      "book": false
+    },
+    "case-04": {
+      "base": false,
+      "book": false
+    },
+    "case-05": {
+      "base": false,
+      "book": false
+    },
+    "case-06": {
+      "base": false,
+      "book": false
+    },
+    "case-07": {
+      "base": false,
+      "book": false
+    },
+    "case-08": {
+      "base": false,
+      "book": false
+    },
+    "case-09": {
+      "base": false,
+      "book": false
+    },
+    "case-10": {
+      "base": false,
+      "book": false
+    }
+  },
+  "sha256": "d370433290fcb3dd697810f75c8e3866f31f572e6bcfe5b12d395a1c3fffde7c"
+}

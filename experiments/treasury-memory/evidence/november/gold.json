@@ -1,0 +1,77 @@
+{
+  "book_sha256": "af1c332ffb48280e217a16eaa8917591fd21a5b9173351717b49dcefc44d6759",
+  "cases": {
+    "case-01": {
+      "amount": 819229,
+      "date": "2024-11-01",
+      "input_sha256": "ed7f2618d6a21947d5c943bd3389fc769a216cf91dcafa5dd366d145492c2286",
+      "opening": 921042,
+      "published_close": 819229
+    },
+    "case-02": {
+      "amount": 840227,
+      "date": "2024-11-06",
+      "input_sha256": "f780bd320b9ee0e246339ec14be4dac85b77aefb07122d4d33d747ea805f30b4",
+      "opening": 838800,
+      "published_close": 840227
+    },
+    "case-03": {
+      "amount": 754133,
+      "date": "2024-11-18",
+      "input_sha256": "3937342adc7e2627121648b50b29e753ad85801773f6af971b4757f78d647ca6",
+      "opening": 730911,
+      "published_close": 754133
+    },
+    "case-04": {
+      "amount": 779696,
+      "date": "2024-11-21",
+      "input_sha256": "52520990dc1f4c5e2f897e514a6b9396eba536005738f71724a3de644c0959ac",
+      "opening": 737834,
+      "published_close": 779696
+    },
+    "case-05": {
+      "amount": 758663,
+      "date": "2024-11-22",
+      "input_sha256": "e8394a3f2b745797840fa9f8659fda5dd9eebfafadd369c199393c05cffa5bed",
+      "opening": 779696,
+      "published_close": 758663
+    },
+    "case-06": {
+      "amount": 762717,
+      "date": "2024-11-19",
+      "input_sha256": "b7a5bdd5c6bcc68d986ec2e1a6944da9e4c0d85fb6d03c3f4fbbbd9791757932",
+      "opening": 754133,
+      "published_close": 762717
+    },
+    "case-07": {
+      "amount": 831278,
+      "date": "2024-11-08",
+      "input_sha256": "f812947aeb6dea2760adf2b210bc15aa7f690f700496a5d31eccaf8f442e2f8f",
+      "opening": 839963,
+      "published_close": 831278
+    },
+    "case-08": {
+      "amount": 782704,
+      "date": "2024-11-27",
+      "input_sha256": "03f5b5605decccb9f5bffd5567b1d72b77ff72e1d7fd3551ec8f66fb1e3a8585",
+      "opening": 811242,
+      "published_close": 782704
+    },
+    "case-09": {
+      "amount": 838800,
+      "date": "2024-11-05",
+      "input_sha256": "96291570ead6ff7ed2243cb94d6e11acbd314d83cae2c09e6612fc021d6c67d5",
+      "opening": 836603,
+      "published_close": 838800
+    },
+    "case-10": {
+      "amount": 851371,
+      "date": "2024-11-12",
+      "input_sha256": "45c9a6671d347e66d134f6c06ef5a1afa1652e6d8569401a4c988df4c3628953",
+      "opening": 831278,
+      "published_close": 851371
+    }
+  },
+  "model_sha256": "fffa2c856422c743e572e3e926b191708ade54ff2fbb71b4c302648ce0f8d143",
+  "tolerance": 1
+}

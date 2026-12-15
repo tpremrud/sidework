@@ -1,0 +1,17 @@
+{
+  "submitted_ns": 1796891722211154000,
+  "mounts": {
+    "data": "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/inputs/case-01",
+    "out": "sidework-treasury-20261210/attempts/trial-06e77468d1/book/case-01",
+    "memory": "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/memory",
+    "grade": "sidework-treasury-20261210/frozen/0d97d3713040ff35f3d9c7d1bda90c8a6339c0e21eb6a95bfdb6fd3d7f9da1b4/grade"
+  },
+  "all_mounts_read_only": true,
+  "model_mounted": false,
+  "code": "import hashlib,json,time\nfrom pathlib import Path\nm=Path('/mnt/archil'); case=json.loads((m/'data/case.json').read_text()); book=(m/'memory/runbook.md').read_bytes(); answer=json.loads((m/'out/answer.json').read_text()); gold=json.loads((m/'grade/gold.json').read_text())['cases']['case-01']; command,=[s for s in book.decode().splitlines() if s.startswith('RUN ')]; assert command=='RUN headings day in-out included'; assert hashlib.sha256(book).hexdigest()==answer['book_sha256']; labels={'Treasury General Account Total Deposits':1,'Treasury General Account Total Withdrawals':-1}; amounts=[labels[r['account_type']]*r['transaction_today_amt'] for r in case['flow'] if r['account_type'] in labels]; assert len(amounts)==2; close=case['opening']+sum(amounts); assert close==gold['amount']==answer['answer_millions']; print(json.dumps({'boot_id':Path('/proc/sys/kernel/random/boot_id').read_text().strip(),'date':gold['date'],'cash_close_millions':close,'runbook_sha256':hashlib.sha256(book).hexdigest(),'saved_worker_boot_id':answer['boot_id'],'fixed_action':command,'time_ns':time.time_ns()}))",
+  "state": "completed",
+  "exit_code": 0,
+  "returned_ns": 1796891722564179000,
+  "stdout": "{\"boot_id\": \"f6176e4d-ff4b-4a2d-b6be-e3823910b3d5\", \"date\": \"2024-12-11\", \"cash_close_millions\": 711354, \"runbook_sha256\": \"e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283\", \"saved_worker_boot_id\": \"103cec8a-b408-4b1b-845b-a8e7b75fcd04\", \"fixed_action\": \"RUN headings day in-out included\", \"time_ns\": 1796891722558776948}\n",
+  "stderr": ""
+}
