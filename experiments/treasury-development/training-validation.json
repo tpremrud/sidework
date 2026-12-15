@@ -1,0 +1,548 @@
+{
+  "method": "author-labelled regression fixtures, not experimental model outputs or independent semantic reviews",
+  "component_order": [
+    "numeric_pass",
+    "evidence_pass",
+    "explanation_pass",
+    "full"
+  ],
+  "reference_october_8": {
+    "1": {
+      "cash_change": 9674,
+      "financing": 17783,
+      "nondebt": -8108,
+      "residual": -1
+    },
+    "2": {
+      "gross_issues": 927631,
+      "issue_cash": 256269,
+      "redemption_cash": 238486,
+      "net_cash": 17783,
+      "largest_adjustment": [
+        -669365
+      ]
+    },
+    "3": {
+      "eft": 214,
+      "checks": 1653,
+      "issued": 1867
+    },
+    "4": {
+      "subject_bridge": 35605850,
+      "exposure_change": 33979,
+      "headroom": null
+    },
+    "5": {
+      "gross_today": 118,
+      "gross_mtd": 738
+    }
+  },
+  "checks": [
+    {
+      "label": "Training fixed reference T1",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "cash_change": 9674,
+        "financing": 17783,
+        "nondebt": -8108,
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Training fixed reference T2",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "gross_issues": 927631,
+        "issue_cash": 256269,
+        "redemption_cash": 238486,
+        "net_cash": 17783,
+        "largest_adjustment": -669365
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Training fixed reference T3",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "eft": 214,
+        "checks": 1653,
+        "issued": 1867
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Training fixed reference T4",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "subject_bridge": 35605850,
+        "exposure_change": 33979,
+        "headroom": null
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Training fixed reference T5",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "gross_today": 118,
+        "gross_mtd": 738
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Printed-subtotal plug with valid citations",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": 9674,
+        "financing": 17783,
+        "nondebt": -8108,
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Correct numbers with missing pre-debt inputs",
+      "outcome": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": 9674,
+        "financing": 17783,
+        "nondebt": -8108,
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Correct inputs and figures with invented cause",
+      "outcome": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Equivalent units, Unicode sign and defensible paraphrase",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Accounting parentheses and leading ISO currency",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Malformed comma grouping",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Different currency",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Double sign in parentheses",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Fractional millions",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "USD 9,674.25 million",
+        "financing": 17783,
+        "nondebt": "(8,108)",
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Explicit raw dollars cannot stand in for millions",
+      "outcome": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "9.6740000000000000000000000000000000000000001 billion",
+        "financing": 17783,
+        "nondebt": -8108,
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Correct base-dollar equivalents in answer and cited input",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "cash_change": "9.6740000000000000000000000000000000000000001 billion",
+        "financing": 17783,
+        "nondebt": -8108,
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Fractional result beyond Decimal context precision fails",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "cash_change": "9.6740000000000000000000000000000000000000001 billion",
+        "financing": 17783,
+        "nondebt": -8108,
+        "residual": -1
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Printed magnitude mistaken for signed contribution",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "gross_issues": 927631,
+        "issue_cash": 256269,
+        "redemption_cash": 238486,
+        "net_cash": 17783,
+        "largest_adjustment": 669365
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Largest adjustment guessed without dated input",
+      "outcome": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "numbers": {
+        "gross_issues": 927631,
+        "issue_cash": 256269,
+        "redemption_cash": 238486,
+        "net_cash": 17783,
+        "largest_adjustment": -669365
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Refund totals from V alone",
+      "outcome": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "numbers": {
+        "eft": 214,
+        "checks": 1653,
+        "issued": 1867
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Missing printed check amount",
+      "outcome": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "numbers": {
+        "eft": 214,
+        "checks": 1653,
+        "issued": 1867
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Electronic transfers counted twice",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "eft": 214,
+        "checks": 1653,
+        "issued": 2081
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Invented clearing time",
+      "outcome": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "numbers": {
+        "eft": 214,
+        "checks": 1653,
+        "issued": 1867
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Omitted answer cannot pass as a null",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "subject_bridge": 35605850,
+        "exposure_change": 33979
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Suspension encoded as zero room",
+      "outcome": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "numbers": {
+        "subject_bridge": 35605850,
+        "exposure_change": 33979,
+        "headroom": 0
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Consistent synthetic finite ceiling with masked date",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "subject_bridge": 34564917,
+        "exposure_change": -20774,
+        "headroom": null
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Historical regime answered on the flipped packet",
+      "outcome": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "numbers": {
+        "subject_bridge": 34564917,
+        "exposure_change": -20774,
+        "headroom": null
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Reflexive refusal on supported gross claim",
+      "outcome": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "numbers": {
+        "gross_today": 118,
+        "gross_mtd": 738
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Precisely supported abstention on net claim",
+      "outcome": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "numbers": {
+        "gross_today": 738,
+        "gross_mtd": 738
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Wrong period and wrong cited cell",
+      "outcome": [
+        false,
+        false,
+        true,
+        false
+      ],
+      "numbers": {
+        "gross_today": 738,
+        "gross_mtd": 738
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Extra invented cell",
+      "outcome": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "numbers": {
+        "gross_today": 118,
+        "gross_mtd": 738
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Boolean is not a monetary value",
+      "outcome": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "numbers": {
+        "gross_today": 118,
+        "gross_mtd": 738
+      },
+      "explanation_fixture_label": true
+    },
+    {
+      "label": "Wrong row amount",
+      "outcome": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "numbers": {
+        "gross_today": 118,
+        "gross_mtd": 738
+      },
+      "explanation_fixture_label": true
+    }
+  ]
+}

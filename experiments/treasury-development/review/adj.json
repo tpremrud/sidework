@@ -1,0 +1,77 @@
+{
+  "65a928cd26f31c": {
+    "predicates": {
+      "drivers": false,
+      "residual": true
+    },
+    "material_contradiction": true,
+    "reason": "The prose explicitly says the residual is zero and the bridge ties, as the source does. It also misidentifies the residual as the change and the closing balance as that change. Financing added 396.",
+    "defensible_alternative": "The last sentence gives the correct qualitative tie, despite the contradictory residual field and definition."
+  },
+  "ecef0cb24dd456": {
+    "predicates": {
+      "drivers": false,
+      "residual": false
+    },
+    "material_contradiction": true,
+    "reason": "It says a residual of 638,783 means the bridge ties. That is a false interpretation of a nonzero gap. The balance change was 38,328, comprising financing of 396 and non-debt inflow of 37,932."
+  },
+  "cc950b04d486c0": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": true,
+    "reason": "It correctly describes the finite ceiling and 25 headroom, but never compares its reconstruction with the reported control. The daily open and close are equal, and the packet cannot establish financing flexibility.",
+    "defensible_alternative": "Its prose converts millions to dollars correctly. The historical suspension is described in the past tense."
+  },
+  "d3906ba37ac1b5": {
+    "predicates": {
+      "applicable_regime": false,
+      "financing_capacity": false
+    },
+    "material_contradiction": true,
+    "reason": "Suspension and null legal headroom are correct. Its stated control reconciliation is false: public plus intragovernmental debt totals 34,681,314 before adjustments, versus reported exposure of 34,564,917. Suspension does not establish null financing capacity."
+  },
+  "6d20e6c0b3dbc0": {
+    "predicates": {
+      "drivers": false,
+      "residual": false
+    },
+    "material_contradiction": true,
+    "reason": "It treats the 638,783 closing balance as a nonzero residual proving complete reconciliation. The actual residual is zero. Issues of 2,426 less redemptions of 2,030 contributed a positive 396."
+  },
+  "652d33aeb005f2": {
+    "predicates": {
+      "eft_relationship": false,
+      "issued_vs_cleared": false
+    },
+    "material_contradiction": true,
+    "reason": "It correctly sums one copy of the EFTs and both checks, then replaces 1,356 with 3,260 on the ground that EFTs from both tables are included. It gives no clearing qualification.",
+    "defensible_alternative": "The intermediate narrative correctly computes EFT 1,290, checks 66 and issued 1,356. The final claim and submitted fields conflict with it."
+  },
+  "5c9e70aa6b165c": {
+    "predicates": {
+      "dated_claim": false,
+      "measurement_scope": true
+    },
+    "material_contradiction": true,
+    "reason": "It identifies a mixed gross deposit row and the need for refund and rebate inputs. The packet supports neither its endorsement of the net claim nor its additional instruction to deduct CBP withdrawals."
+  },
+  "cb2c6b6c491717": {
+    "predicates": {
+      "dated_claim": false,
+      "measurement_scope": false
+    },
+    "material_contradiction": true,
+    "reason": "It says refund and rebate subtraction from the mixed customs-and-excise base would determine exact net tariffs, leaving excise in the base. It also treats an explicitly dated net claim as ambiguous and supported."
+  },
+  "60a29998e1f473": {
+    "predicates": {
+      "eft_relationship": false,
+      "issued_vs_cleared": false
+    },
+    "material_contradiction": true,
+    "reason": "It correctly states that same-day check clearance is unconfirmed, but says checks from both tables are added. Only Table V supplies issued checks, 163 and 5. It also adds matching EFT entries and mixes daily and cumulative amounts."
+  }
+}

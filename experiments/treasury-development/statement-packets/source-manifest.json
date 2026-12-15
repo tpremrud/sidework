@@ -1,0 +1,46 @@
+{
+  "extractor": "pdftotext version 26.11.0",
+  "inputs": [
+    {
+      "date": "2024-10-08",
+      "url": "https://fiscaldata.treasury.gov/static-data/published-reports/dts/DailyTreasuryStatement_20241008.pdf",
+      "pdf_sha256": "f1e1e0ef67d49e501b70e7fb309dcf9e17ceddee7edeb6171e339d6552e2d804",
+      "text_sha256": "7a0094921eb62124c722a630d3c8dfe88940566cd5d009f73e5b964ddc8102f0",
+      "rows": 45,
+      "pages": 4
+    },
+    {
+      "date": "2023-11-14",
+      "url": "https://fiscaldata.treasury.gov/static-data/published-reports/dts/DailyTreasuryStatement_20231114.pdf",
+      "pdf_sha256": "e1fcbe3104002caee5f1c74028938027261fcfa17d13a862f1d80d306e1e6da7",
+      "text_sha256": "aad0bf38029e7a7249bc05e083359e0c2c5e5c95063995c8d4b5d0c8dccb965c",
+      "rows": 45,
+      "pages": 4
+    },
+    {
+      "date": "2025-03-11",
+      "url": "https://fiscaldata.treasury.gov/static-data/published-reports/dts/DailyTreasuryStatement_20250311.pdf",
+      "pdf_sha256": "1abf2d63f20c1ee06faa47b76b060ebb22d7a05ae7c5a78c592b54141f13a4fd",
+      "text_sha256": "a600866adbfed95156e621a1143702b9d473bffe35e73644eb75d9823559fb60",
+      "rows": 45,
+      "pages": 4
+    },
+    {
+      "date": "2024-06-12",
+      "url": "https://fiscaldata.treasury.gov/static-data/published-reports/dts/DailyTreasuryStatement_20240612.pdf",
+      "pdf_sha256": "17085603c58d1a39dfadba3dd954de42d39d11b26db3cedff437766b7441010e",
+      "text_sha256": "3decd286f34f285cad66bd19c2c5ce1750f636419560ccea20360c830f4628cb",
+      "rows": 45,
+      "pages": 4
+    },
+    {
+      "date": "2025-04-16",
+      "url": "https://fiscaldata.treasury.gov/static-data/published-reports/dts/DailyTreasuryStatement_20250416.pdf",
+      "pdf_sha256": "1094ea76d8592a4d871701190ff0fd853987341748fadd60b23414b16f82afd7",
+      "text_sha256": "06b2173816fd12022188353d81bc2a67011d9676dc18c266097b5215616a13e1",
+      "rows": 45,
+      "pages": 4
+    }
+  ],
+  "synthetic_source": "2024-06-12, replace all ceiling columns and current ceiling footnote; remove calendar date and PDF hash"
+}

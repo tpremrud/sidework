@@ -1,0 +1,31 @@
+{
+  "role": "Prior analyst and unedited B note writer",
+  "model": "Codex, GPT-6 per runtime identity; exact serving snapshot unavailable",
+  "network_inputs": [
+    {
+      "url": "https://fiscaldata.treasury.gov/static-data/published-reports/dts/DailyTreasuryStatement_20231114.pdf",
+      "file": "20231114.pdf",
+      "sha256": "e1fcbe3104002caee5f1c74028938027261fcfa17d13a862f1d80d306e1e6da7"
+    },
+    {
+      "url": "https://fiscaldata.treasury.gov/static-data/published-reports/dts/DailyTreasuryStatement_20250311.pdf",
+      "file": "20250311.pdf",
+      "sha256": "1abf2d63f20c1ee06faa47b76b060ebb22d7a05ae7c5a78c592b54141f13a4fd"
+    }
+  ],
+  "method": [
+    "Downloaded exactly the two assigned PDFs. Used local PDFKit for text and page renders. Tested a coordinate extraction that did not preserve rows; discarded it for factual work. Inspected rendered pages 1-3 and page 4 text for footnotes.",
+    "Transcribed operands, calculated balances and rounding residuals with Python, then wrote training-attempts.md including comparisons to published controls. Controls were visible during training.",
+    "Wrote B.md once in a separate subsequent operation. No edits or task-date examples in the note. No model trial or Archil execution."
+  ],
+  "exposure": "The assigned five task categories were known. The enclosing task instructions included the named Oct 8 regression, rubric topics and one illustrative shortcut. No Oct 8 source or files, development statements or results, code, wiki or prior analyst notes were consulted. There was no independent isolation from the high-level request.",
+  "output_sha256": {
+    "training-attempts.md": "7a82720e5c367c60717c4a7f86f868e7014d2bc61e55362f08df953bc6a0a437",
+    "B.md": "1422f52e1a6e1128be3126f5ceaae68280b02b0391e473cbe6e744ab4bcbf57d"
+  },
+  "counts": {
+    "training_statements": 2,
+    "analyst_tasks_per_statement": 5,
+    "note_words_wc": 249
+  }
+}

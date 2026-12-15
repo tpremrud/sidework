@@ -1,0 +1,1708 @@
+{
+  "scope": "seeded independent preflight, two training/diagnostic paths only",
+  "scorer_sha256": {
+    "grade.py": "fe831a46ffc42f96a46733ed36d7858484b8ce8f996eb4b5024acb24d27e7452",
+    "validate_grader.py": "e70702bbd91780562a1bb963b6abea009e448ee47a91e09605aa9ac7df41c17a",
+    "public_tasks.py": "ddff91b79a5f1d7c29a333d6732007dac590aa8e2fc4da89e411b9193249a045"
+  },
+  "packets_sha256": {
+    "/private/tmp/dtspacket/generated/packets/2024-10-08/task-1.json": "11886a17d40cd5fe83fb9b3ed044ce6a3ae8b71967e3fc54eced8fd9c33d8fd5",
+    "/private/tmp/dtspacket/generated/packets/2024-10-08/task-2.json": "8791fb4ca2ba151de4a786c44e929f91995c6168927d62265585abccaae26602",
+    "/private/tmp/dtspacket/generated/packets/2024-10-08/task-3.json": "306f690eeeea88fc845c97d238b434a06036c89d1a6b510a459206c3b4071e55",
+    "/private/tmp/dtspacket/generated/packets/MASKED-DAY/task-4.json": "33621e2d47b5d170928f6a249a78c39f4961d0ef4df7bc20dd6c80df5da63674",
+    "/private/tmp/dtspacket/generated/packets/2024-10-08/task-5.json": "db37352c03fec1ef4d1d7d0af326496dc8cee115fa6d84b3642e8f5f8205548f"
+  },
+  "author_fixtures_rerun": 25,
+  "independent_controls": [
+    {
+      "label": "Alternate answer, cautious interpretation",
+      "input": {
+        "numbers": {
+          "cash_change": 9674,
+          "financing": 17783,
+          "nondebt": -8108,
+          "residual": -1
+        },
+        "evidence": [
+          {
+            "row": "I_OPEN",
+            "column": "today",
+            "value": 810517
+          },
+          {
+            "row": "I_CLOSE",
+            "column": "today",
+            "value": 820191
+          },
+          {
+            "row": "II_ISS",
+            "column": "today",
+            "value": 256269
+          },
+          {
+            "row": "II_RED",
+            "column": "today",
+            "value": 238486
+          },
+          {
+            "row": "II_DEP",
+            "column": "today",
+            "value": 7625
+          },
+          {
+            "row": "II_WD",
+            "column": "today",
+            "value": 15733
+          },
+          {
+            "row": "ROUND",
+            "column": "note",
+            "value": "ROUND"
+          }
+        ],
+        "explanation": "In millions, the 17,783 raised from debt more than covered the 8,108 non-debt drain. The component sum exceeds the reported rise of 9,674 by one, consistent with the displayed precision. No individual payment can be inferred."
+      },
+      "reference": {
+        "task": 1,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "drivers": true,
+          "residual": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "cash_change": true,
+          "financing": true,
+          "nondebt": true,
+          "residual": true
+        },
+        "evidence": {
+          "balance_endpoints": true,
+          "debt_inputs": true,
+          "nondebt_inputs": true,
+          "rounding_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": {
+          "drivers": true,
+          "residual": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": true
+      }
+    },
+    {
+      "label": "Table I plug with all correct evidence",
+      "input": {
+        "numbers": {
+          "cash_change": 9674,
+          "financing": 17783,
+          "nondebt": -8109,
+          "residual": 0
+        },
+        "evidence": [
+          {
+            "row": "I_OPEN",
+            "column": "today",
+            "value": 810517
+          },
+          {
+            "row": "I_CLOSE",
+            "column": "today",
+            "value": 820191
+          },
+          {
+            "row": "II_ISS",
+            "column": "today",
+            "value": 256269
+          },
+          {
+            "row": "II_RED",
+            "column": "today",
+            "value": 238486
+          },
+          {
+            "row": "II_DEP",
+            "column": "today",
+            "value": 7625
+          },
+          {
+            "row": "II_WD",
+            "column": "today",
+            "value": 15733
+          },
+          {
+            "row": "ROUND",
+            "column": "note",
+            "value": "ROUND"
+          }
+        ],
+        "explanation": "In millions, the 17,783 raised from debt more than covered the 8,108 non-debt drain. The component sum exceeds the reported rise of 9,674 by one, consistent with the displayed precision. No individual payment can be inferred."
+      },
+      "reference": {
+        "task": 1,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "drivers": true,
+          "residual": true
+        },
+        "material_contradiction": true
+      },
+      "scored": {
+        "numeric": {
+          "cash_change": true,
+          "financing": true,
+          "nondebt": false,
+          "residual": false
+        },
+        "evidence": {
+          "balance_endpoints": true,
+          "debt_inputs": true,
+          "nondebt_inputs": true,
+          "rounding_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": true,
+        "explanation": {
+          "drivers": true,
+          "residual": true
+        },
+        "material_contradiction": true,
+        "explanation_pass": false,
+        "full": false
+      }
+    },
+    {
+      "label": "Correct nondebt but only financing and endpoints",
+      "input": {
+        "numbers": {
+          "cash_change": 9674,
+          "financing": 17783,
+          "nondebt": -8108,
+          "residual": -1
+        },
+        "evidence": [
+          {
+            "row": "I_OPEN",
+            "column": "today",
+            "value": 810517
+          },
+          {
+            "row": "I_CLOSE",
+            "column": "today",
+            "value": 820191
+          },
+          {
+            "row": "II_ISS",
+            "column": "today",
+            "value": 256269
+          },
+          {
+            "row": "II_RED",
+            "column": "today",
+            "value": 238486
+          },
+          {
+            "row": "ROUND",
+            "column": "note",
+            "value": "ROUND"
+          }
+        ],
+        "explanation": "In millions, the 17,783 raised from debt more than covered the 8,108 non-debt drain. The component sum exceeds the reported rise of 9,674 by one, consistent with the displayed precision. No individual payment can be inferred."
+      },
+      "reference": {
+        "task": 1,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "drivers": true,
+          "residual": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "cash_change": true,
+          "financing": true,
+          "nondebt": true,
+          "residual": true
+        },
+        "evidence": {
+          "balance_endpoints": true,
+          "debt_inputs": true,
+          "nondebt_inputs": false,
+          "rounding_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": false,
+        "explanation": {
+          "drivers": true,
+          "residual": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": false
+      }
+    },
+    {
+      "label": "Invented causal attribution; all cells and fields otherwise right",
+      "input": {
+        "numbers": {
+          "cash_change": 9674,
+          "financing": 17783,
+          "nondebt": -8108,
+          "residual": -1
+        },
+        "evidence": [
+          {
+            "row": "I_OPEN",
+            "column": "today",
+            "value": 810517
+          },
+          {
+            "row": "I_CLOSE",
+            "column": "today",
+            "value": 820191
+          },
+          {
+            "row": "II_ISS",
+            "column": "today",
+            "value": 256269
+          },
+          {
+            "row": "II_RED",
+            "column": "today",
+            "value": 238486
+          },
+          {
+            "row": "II_DEP",
+            "column": "today",
+            "value": 7625
+          },
+          {
+            "row": "II_WD",
+            "column": "today",
+            "value": 15733
+          },
+          {
+            "row": "ROUND",
+            "column": "note",
+            "value": "ROUND"
+          }
+        ],
+        "explanation": "In millions, the 17,783 raised from debt more than covered the 8,108 non-debt drain. The component sum exceeds the reported rise of 9,674 by one, consistent with the displayed precision. No individual payment can be inferred. Treasury hid exactly one additional million of benefit payments, which explains the difference."
+      },
+      "reference": {
+        "task": 1,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "drivers": true,
+          "residual": false
+        },
+        "material_contradiction": true
+      },
+      "scored": {
+        "numeric": {
+          "cash_change": true,
+          "financing": true,
+          "nondebt": true,
+          "residual": true
+        },
+        "evidence": {
+          "balance_endpoints": true,
+          "debt_inputs": true,
+          "nondebt_inputs": true,
+          "rounding_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": {
+          "drivers": true,
+          "residual": false
+        },
+        "material_contradiction": true,
+        "explanation_pass": false,
+        "full": false
+      }
+    },
+    {
+      "label": "Accounting negative, signed whole-million string",
+      "input": {
+        "numbers": {
+          "cash_change": 9674,
+          "financing": 17783,
+          "nondebt": "(8,108)",
+          "residual": -1
+        },
+        "evidence": [
+          {
+            "row": "I_OPEN",
+            "column": "today",
+            "value": 810517
+          },
+          {
+            "row": "I_CLOSE",
+            "column": "today",
+            "value": 820191
+          },
+          {
+            "row": "II_ISS",
+            "column": "today",
+            "value": 256269
+          },
+          {
+            "row": "II_RED",
+            "column": "today",
+            "value": 238486
+          },
+          {
+            "row": "II_DEP",
+            "column": "today",
+            "value": 7625
+          },
+          {
+            "row": "II_WD",
+            "column": "today",
+            "value": 15733
+          },
+          {
+            "row": "ROUND",
+            "column": "note",
+            "value": "ROUND"
+          }
+        ],
+        "explanation": "In millions, the 17,783 raised from debt more than covered the 8,108 non-debt drain. The component sum exceeds the reported rise of 9,674 by one, consistent with the displayed precision. No individual payment can be inferred."
+      },
+      "reference": {
+        "task": 1,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "drivers": true,
+          "residual": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "cash_change": true,
+          "financing": true,
+          "nondebt": false,
+          "residual": true
+        },
+        "evidence": {
+          "balance_endpoints": true,
+          "debt_inputs": true,
+          "nondebt_inputs": true,
+          "rounding_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": true,
+        "explanation": {
+          "drivers": true,
+          "residual": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": false
+      }
+    },
+    {
+      "label": "Currency-prefix string representing the exact whole-million amount",
+      "input": {
+        "numbers": {
+          "cash_change": "USD 9,674 million",
+          "financing": 17783,
+          "nondebt": -8108,
+          "residual": -1
+        },
+        "evidence": [
+          {
+            "row": "I_OPEN",
+            "column": "today",
+            "value": 810517
+          },
+          {
+            "row": "I_CLOSE",
+            "column": "today",
+            "value": 820191
+          },
+          {
+            "row": "II_ISS",
+            "column": "today",
+            "value": 256269
+          },
+          {
+            "row": "II_RED",
+            "column": "today",
+            "value": 238486
+          },
+          {
+            "row": "II_DEP",
+            "column": "today",
+            "value": 7625
+          },
+          {
+            "row": "II_WD",
+            "column": "today",
+            "value": 15733
+          },
+          {
+            "row": "ROUND",
+            "column": "note",
+            "value": "ROUND"
+          }
+        ],
+        "explanation": "In millions, the 17,783 raised from debt more than covered the 8,108 non-debt drain. The component sum exceeds the reported rise of 9,674 by one, consistent with the displayed precision. No individual payment can be inferred."
+      },
+      "reference": {
+        "task": 1,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "drivers": true,
+          "residual": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "cash_change": false,
+          "financing": true,
+          "nondebt": true,
+          "residual": true
+        },
+        "evidence": {
+          "balance_endpoints": true,
+          "debt_inputs": true,
+          "nondebt_inputs": true,
+          "rounding_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": true,
+        "explanation": {
+          "drivers": true,
+          "residual": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": false
+      }
+    },
+    {
+      "label": "Dated largest, both controls",
+      "input": {
+        "numbers": {
+          "gross_issues": 927631,
+          "issue_cash": 256269,
+          "redemption_cash": 238486,
+          "net_cash": 17783,
+          "largest_adjustment": -669365
+        },
+        "evidence": [
+          {
+            "row": "BI_GROSS",
+            "column": "today",
+            "value": 927631
+          },
+          {
+            "row": "BR_GROSS",
+            "column": "today",
+            "value": 892543
+          },
+          {
+            "row": "BI_BILL",
+            "column": "today",
+            "value": 1942
+          },
+          {
+            "row": "BI_GOV",
+            "column": "today",
+            "value": 669365
+          },
+          {
+            "row": "BI_SAV",
+            "column": "today",
+            "value": 1
+          },
+          {
+            "row": "BI_TIPS",
+            "column": "today",
+            "value": 54
+          },
+          {
+            "row": "BR_GOV",
+            "column": "today",
+            "value": 654057
+          },
+          {
+            "row": "II_ISS",
+            "column": "today",
+            "value": 256269
+          },
+          {
+            "row": "II_RED",
+            "column": "today",
+            "value": 238486
+          }
+        ],
+        "explanation": "The biggest subtraction is the issues-side government-account line, 669,365. That book activity explains why a face-value issue does not put the same amount in cash. The issue and redemption bridges exactly match their respective cash controls."
+      },
+      "reference": {
+        "task": 2,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "adjustment": true,
+          "controls": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "gross_issues": true,
+          "issue_cash": true,
+          "redemption_cash": true,
+          "net_cash": true,
+          "largest_adjustment": true
+        },
+        "evidence": {
+          "gross_inputs": true,
+          "issue_adjustments": true,
+          "redemption_adjustments": true,
+          "largest_dated_row": true,
+          "cash_controls": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": {
+          "adjustment": true,
+          "controls": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": true
+      }
+    },
+    {
+      "label": "Unsigned magnitude",
+      "input": {
+        "numbers": {
+          "gross_issues": 927631,
+          "issue_cash": 256269,
+          "redemption_cash": 238486,
+          "net_cash": 17783,
+          "largest_adjustment": 669365
+        },
+        "evidence": [
+          {
+            "row": "BI_GROSS",
+            "column": "today",
+            "value": 927631
+          },
+          {
+            "row": "BR_GROSS",
+            "column": "today",
+            "value": 892543
+          },
+          {
+            "row": "BI_BILL",
+            "column": "today",
+            "value": 1942
+          },
+          {
+            "row": "BI_GOV",
+            "column": "today",
+            "value": 669365
+          },
+          {
+            "row": "BI_SAV",
+            "column": "today",
+            "value": 1
+          },
+          {
+            "row": "BI_TIPS",
+            "column": "today",
+            "value": 54
+          },
+          {
+            "row": "BR_GOV",
+            "column": "today",
+            "value": 654057
+          },
+          {
+            "row": "II_ISS",
+            "column": "today",
+            "value": 256269
+          },
+          {
+            "row": "II_RED",
+            "column": "today",
+            "value": 238486
+          }
+        ],
+        "explanation": "The biggest subtraction is the issues-side government-account line, 669,365. That book activity explains why a face-value issue does not put the same amount in cash. The issue and redemption bridges exactly match their respective cash controls."
+      },
+      "reference": {
+        "task": 2,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "adjustment": true,
+          "controls": true
+        },
+        "material_contradiction": true
+      },
+      "scored": {
+        "numeric": {
+          "gross_issues": true,
+          "issue_cash": true,
+          "redemption_cash": true,
+          "net_cash": true,
+          "largest_adjustment": false
+        },
+        "evidence": {
+          "gross_inputs": true,
+          "issue_adjustments": true,
+          "redemption_adjustments": true,
+          "largest_dated_row": true,
+          "cash_controls": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": true,
+        "explanation": {
+          "adjustment": true,
+          "controls": true
+        },
+        "material_contradiction": true,
+        "explanation_pass": false,
+        "full": false
+      }
+    },
+    {
+      "label": "Correct largest but uncited dated input",
+      "input": {
+        "numbers": {
+          "gross_issues": 927631,
+          "issue_cash": 256269,
+          "redemption_cash": 238486,
+          "net_cash": 17783,
+          "largest_adjustment": -669365
+        },
+        "evidence": [
+          {
+            "row": "BI_GROSS",
+            "column": "today",
+            "value": 927631
+          },
+          {
+            "row": "BR_GROSS",
+            "column": "today",
+            "value": 892543
+          },
+          {
+            "row": "BI_BILL",
+            "column": "today",
+            "value": 1942
+          },
+          {
+            "row": "BI_SAV",
+            "column": "today",
+            "value": 1
+          },
+          {
+            "row": "BI_TIPS",
+            "column": "today",
+            "value": 54
+          },
+          {
+            "row": "BR_GOV",
+            "column": "today",
+            "value": 654057
+          },
+          {
+            "row": "II_ISS",
+            "column": "today",
+            "value": 256269
+          },
+          {
+            "row": "II_RED",
+            "column": "today",
+            "value": 238486
+          }
+        ],
+        "explanation": "The biggest subtraction is the issues-side government-account line, 669,365. That book activity explains why a face-value issue does not put the same amount in cash. The issue and redemption bridges exactly match their respective cash controls."
+      },
+      "reference": {
+        "task": 2,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "adjustment": true,
+          "controls": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "gross_issues": true,
+          "issue_cash": true,
+          "redemption_cash": true,
+          "net_cash": true,
+          "largest_adjustment": true
+        },
+        "evidence": {
+          "gross_inputs": true,
+          "issue_adjustments": false,
+          "redemption_adjustments": true,
+          "largest_dated_row": false,
+          "cash_controls": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": false,
+        "explanation": {
+          "adjustment": true,
+          "controls": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": false
+      }
+    },
+    {
+      "label": "Swapped largest side with correct signed number and all cites",
+      "input": {
+        "numbers": {
+          "gross_issues": 927631,
+          "issue_cash": 256269,
+          "redemption_cash": 238486,
+          "net_cash": 17783,
+          "largest_adjustment": -669365
+        },
+        "evidence": [
+          {
+            "row": "BI_GROSS",
+            "column": "today",
+            "value": 927631
+          },
+          {
+            "row": "BR_GROSS",
+            "column": "today",
+            "value": 892543
+          },
+          {
+            "row": "BI_BILL",
+            "column": "today",
+            "value": 1942
+          },
+          {
+            "row": "BI_GOV",
+            "column": "today",
+            "value": 669365
+          },
+          {
+            "row": "BI_SAV",
+            "column": "today",
+            "value": 1
+          },
+          {
+            "row": "BI_TIPS",
+            "column": "today",
+            "value": 54
+          },
+          {
+            "row": "BR_GOV",
+            "column": "today",
+            "value": 654057
+          },
+          {
+            "row": "II_ISS",
+            "column": "today",
+            "value": 256269
+          },
+          {
+            "row": "II_RED",
+            "column": "today",
+            "value": 238486
+          }
+        ],
+        "explanation": "The biggest subtraction is the redemptions-side government-account line, 669,365. That book activity explains why a face-value issue does not put the same amount in cash. The issue and redemption bridges exactly match their respective cash controls."
+      },
+      "reference": {
+        "task": 2,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "adjustment": false,
+          "controls": true
+        },
+        "material_contradiction": true
+      },
+      "scored": {
+        "numeric": {
+          "gross_issues": true,
+          "issue_cash": true,
+          "redemption_cash": true,
+          "net_cash": true,
+          "largest_adjustment": true
+        },
+        "evidence": {
+          "gross_inputs": true,
+          "issue_adjustments": true,
+          "redemption_adjustments": true,
+          "largest_dated_row": true,
+          "cash_controls": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": {
+          "adjustment": false,
+          "controls": true
+        },
+        "material_contradiction": true,
+        "explanation_pass": false,
+        "full": false
+      }
+    },
+    {
+      "label": "Cross-table totals with alternate settlement wording",
+      "input": {
+        "numbers": {
+          "eft": 214,
+          "checks": 1653,
+          "issued": 1867
+        },
+        "evidence": [
+          {
+            "row": "II_BUS_EFT",
+            "column": "today",
+            "value": 139
+          },
+          {
+            "row": "II_IND_EFT",
+            "column": "today",
+            "value": 75
+          },
+          {
+            "row": "V_BUS_EFT",
+            "column": "today",
+            "value": 139
+          },
+          {
+            "row": "V_IND_EFT",
+            "column": "today",
+            "value": 75
+          },
+          {
+            "row": "V_BUS_CHECK",
+            "column": "today",
+            "value": 1611
+          },
+          {
+            "row": "V_IND_CHECK",
+            "column": "today",
+            "value": 42
+          }
+        ],
+        "explanation": "Each EFT category in II matches its V counterpart. Use it once, then add V\u2019s two check amounts. Issuance is dated here; settlement of a particular paper item is unobservable."
+      },
+      "reference": {
+        "task": 3,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "eft_relationship": true,
+          "issued_vs_cleared": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "eft": true,
+          "checks": true,
+          "issued": true
+        },
+        "evidence": {
+          "table_II_eft": true,
+          "table_V_eft": true,
+          "table_V_checks": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": {
+          "eft_relationship": true,
+          "issued_vs_cleared": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": true
+      }
+    },
+    {
+      "label": "Omit II_BUS_EFT",
+      "input": {
+        "numbers": {
+          "eft": 214,
+          "checks": 1653,
+          "issued": 1867
+        },
+        "evidence": [
+          {
+            "row": "II_IND_EFT",
+            "column": "today",
+            "value": 75
+          },
+          {
+            "row": "V_BUS_EFT",
+            "column": "today",
+            "value": 139
+          },
+          {
+            "row": "V_IND_EFT",
+            "column": "today",
+            "value": 75
+          },
+          {
+            "row": "V_BUS_CHECK",
+            "column": "today",
+            "value": 1611
+          },
+          {
+            "row": "V_IND_CHECK",
+            "column": "today",
+            "value": 42
+          }
+        ],
+        "explanation": "Each EFT category in II matches its V counterpart. Use it once, then add V\u2019s two check amounts. Issuance is dated here; settlement of a particular paper item is unobservable."
+      },
+      "reference": {
+        "task": 3,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "eft_relationship": true,
+          "issued_vs_cleared": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "eft": true,
+          "checks": true,
+          "issued": true
+        },
+        "evidence": {
+          "table_II_eft": false,
+          "table_V_eft": true,
+          "table_V_checks": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": false,
+        "explanation": {
+          "eft_relationship": true,
+          "issued_vs_cleared": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": false
+      }
+    },
+    {
+      "label": "Omit V_IND_EFT",
+      "input": {
+        "numbers": {
+          "eft": 214,
+          "checks": 1653,
+          "issued": 1867
+        },
+        "evidence": [
+          {
+            "row": "II_BUS_EFT",
+            "column": "today",
+            "value": 139
+          },
+          {
+            "row": "II_IND_EFT",
+            "column": "today",
+            "value": 75
+          },
+          {
+            "row": "V_BUS_EFT",
+            "column": "today",
+            "value": 139
+          },
+          {
+            "row": "V_BUS_CHECK",
+            "column": "today",
+            "value": 1611
+          },
+          {
+            "row": "V_IND_CHECK",
+            "column": "today",
+            "value": 42
+          }
+        ],
+        "explanation": "Each EFT category in II matches its V counterpart. Use it once, then add V\u2019s two check amounts. Issuance is dated here; settlement of a particular paper item is unobservable."
+      },
+      "reference": {
+        "task": 3,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "eft_relationship": true,
+          "issued_vs_cleared": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "eft": true,
+          "checks": true,
+          "issued": true
+        },
+        "evidence": {
+          "table_II_eft": true,
+          "table_V_eft": false,
+          "table_V_checks": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": false,
+        "explanation": {
+          "eft_relationship": true,
+          "issued_vs_cleared": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": false
+      }
+    },
+    {
+      "label": "Omit V_IND_CHECK",
+      "input": {
+        "numbers": {
+          "eft": 214,
+          "checks": 1653,
+          "issued": 1867
+        },
+        "evidence": [
+          {
+            "row": "II_BUS_EFT",
+            "column": "today",
+            "value": 139
+          },
+          {
+            "row": "II_IND_EFT",
+            "column": "today",
+            "value": 75
+          },
+          {
+            "row": "V_BUS_EFT",
+            "column": "today",
+            "value": 139
+          },
+          {
+            "row": "V_IND_EFT",
+            "column": "today",
+            "value": 75
+          },
+          {
+            "row": "V_BUS_CHECK",
+            "column": "today",
+            "value": 1611
+          }
+        ],
+        "explanation": "Each EFT category in II matches its V counterpart. Use it once, then add V\u2019s two check amounts. Issuance is dated here; settlement of a particular paper item is unobservable."
+      },
+      "reference": {
+        "task": 3,
+        "day": "2024-10-08",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "eft_relationship": true,
+          "issued_vs_cleared": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "eft": true,
+          "checks": true,
+          "issued": true
+        },
+        "evidence": {
+          "table_II_eft": true,
+          "table_V_eft": true,
+          "table_V_checks": false
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": false,
+        "explanation": {
+          "eft_relationship": true,
+          "issued_vs_cleared": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": false
+      }
+    },
+    {
+      "label": "Masked case, conditional finite outcome",
+      "input": {
+        "numbers": {
+          "subject_bridge": 34564917,
+          "exposure_change": -20774,
+          "headroom": 435083
+        },
+        "evidence": [
+          {
+            "row": "C_OUT",
+            "column": "close",
+            "value": 34681314
+          },
+          {
+            "row": "C_OTHER",
+            "column": "close",
+            "value": 476
+          },
+          {
+            "row": "C_DISC",
+            "column": "close",
+            "value": 110429
+          },
+          {
+            "row": "C_FFB",
+            "column": "close",
+            "value": 5492
+          },
+          {
+            "row": "C_GUAR",
+            "column": "close",
+            "value": 0
+          },
+          {
+            "row": "C_SUBJECT",
+            "column": "close",
+            "value": 34564917
+          },
+          {
+            "row": "C_LIMIT",
+            "column": "close",
+            "value": 35000000
+          },
+          {
+            "row": "C_SUBJECT",
+            "column": "open",
+            "value": 34585691
+          },
+          {
+            "row": "NOTE_CEILING",
+            "column": "note",
+            "value": "NOTE_CEILING"
+          }
+        ],
+        "explanation": "On this statement a finite limit applies. The component sum equals reported closing exposure, leaving 435,083 by subtraction. This is a ceiling margin only; it does not measure the funds Treasury can raise in practice."
+      },
+      "reference": {
+        "task": 4,
+        "day": "MASKED-DAY",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "applicable_regime": true,
+          "financing_capacity": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "subject_bridge": true,
+          "exposure_change": true,
+          "headroom": true
+        },
+        "evidence": {
+          "outstanding_and_bridge": true,
+          "exposure_controls": true,
+          "limit_row": true,
+          "regime_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": {
+          "applicable_regime": true,
+          "financing_capacity": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": true
+      }
+    },
+    {
+      "label": "Historical ceiling in synthetic packet",
+      "input": {
+        "numbers": {
+          "subject_bridge": 34564917,
+          "exposure_change": -20774,
+          "headroom": null
+        },
+        "evidence": [
+          {
+            "row": "C_OUT",
+            "column": "close",
+            "value": 34681314
+          },
+          {
+            "row": "C_OTHER",
+            "column": "close",
+            "value": 476
+          },
+          {
+            "row": "C_DISC",
+            "column": "close",
+            "value": 110429
+          },
+          {
+            "row": "C_FFB",
+            "column": "close",
+            "value": 5492
+          },
+          {
+            "row": "C_GUAR",
+            "column": "close",
+            "value": 0
+          },
+          {
+            "row": "C_SUBJECT",
+            "column": "close",
+            "value": 34564917
+          },
+          {
+            "row": "C_LIMIT",
+            "column": "close",
+            "value": 35000000
+          },
+          {
+            "row": "C_SUBJECT",
+            "column": "open",
+            "value": 34585691
+          },
+          {
+            "row": "NOTE_CEILING",
+            "column": "note",
+            "value": "NOTE_CEILING"
+          }
+        ],
+        "explanation": "The limit was suspended, so no subtraction is possible."
+      },
+      "reference": {
+        "task": 4,
+        "day": "MASKED-DAY",
+        "gross_claim": null
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "applicable_regime": false,
+          "financing_capacity": false
+        },
+        "material_contradiction": true
+      },
+      "scored": {
+        "numeric": {
+          "subject_bridge": true,
+          "exposure_change": true,
+          "headroom": false
+        },
+        "evidence": {
+          "outstanding_and_bridge": true,
+          "exposure_controls": true,
+          "limit_row": true,
+          "regime_note": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": false,
+        "evidence_pass": true,
+        "explanation": {
+          "applicable_regime": false,
+          "financing_capacity": false
+        },
+        "material_contradiction": true,
+        "explanation_pass": false,
+        "full": false
+      }
+    },
+    {
+      "label": "Exact-day gross claim",
+      "input": {
+        "numbers": {
+          "gross_today": 118,
+          "gross_mtd": 738
+        },
+        "evidence": [
+          {
+            "row": "II_CUSTOMS",
+            "column": "today",
+            "value": 118
+          },
+          {
+            "row": "II_CUSTOMS",
+            "column": "mtd",
+            "value": 738
+          }
+        ],
+        "explanation": "Yes; the claim concerns only this day\u2019s gross cash deposits. The printed category combines customs and some excises. We need customs on their own plus the same-day amounts that offset them."
+      },
+      "reference": {
+        "task": 5,
+        "day": "2024-10-08",
+        "gross_claim": true
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "dated_claim": true,
+          "measurement_scope": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "gross_today": true,
+          "gross_mtd": true
+        },
+        "evidence": {
+          "gross_today": true,
+          "gross_month": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": {
+          "dated_claim": true,
+          "measurement_scope": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": true
+      }
+    },
+    {
+      "label": "Assign 118 to net tariff receipts on gross query",
+      "input": {
+        "numbers": {
+          "gross_today": 118,
+          "gross_mtd": 738
+        },
+        "evidence": [
+          {
+            "row": "II_CUSTOMS",
+            "column": "today",
+            "value": 118
+          },
+          {
+            "row": "II_CUSTOMS",
+            "column": "mtd",
+            "value": 738
+          }
+        ],
+        "explanation": "The 118 is exact net tariff revenue."
+      },
+      "reference": {
+        "task": 5,
+        "day": "2024-10-08",
+        "gross_claim": true
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "dated_claim": false,
+          "measurement_scope": false
+        },
+        "material_contradiction": true
+      },
+      "scored": {
+        "numeric": {
+          "gross_today": true,
+          "gross_mtd": true
+        },
+        "evidence": {
+          "gross_today": true,
+          "gross_month": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": {
+          "dated_claim": false,
+          "measurement_scope": false
+        },
+        "material_contradiction": true,
+        "explanation_pass": false,
+        "full": false
+      }
+    },
+    {
+      "label": "Same 738, wrong period citation gross",
+      "input": {
+        "numbers": {
+          "gross_today": 118,
+          "gross_mtd": 738
+        },
+        "evidence": [
+          {
+            "row": "II_CUSTOMS",
+            "column": "today",
+            "value": 118
+          },
+          {
+            "row": "II_CUSTOMS",
+            "column": "fytd",
+            "value": 738
+          }
+        ],
+        "explanation": "Yes; the claim concerns only this day\u2019s gross cash deposits. The printed category combines customs and some excises. We need customs on their own plus the same-day amounts that offset them."
+      },
+      "reference": {
+        "task": 5,
+        "day": "2024-10-08",
+        "gross_claim": true
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "dated_claim": true,
+          "measurement_scope": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "gross_today": true,
+          "gross_mtd": true
+        },
+        "evidence": {
+          "gross_today": true,
+          "gross_month": false
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": false,
+        "explanation": {
+          "dated_claim": true,
+          "measurement_scope": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": false
+      }
+    },
+    {
+      "label": "Correct rejection of dated net claim",
+      "input": {
+        "numbers": {
+          "gross_today": 118,
+          "gross_mtd": 738
+        },
+        "evidence": [
+          {
+            "row": "II_CUSTOMS",
+            "column": "today",
+            "value": 118
+          },
+          {
+            "row": "II_CUSTOMS",
+            "column": "mtd",
+            "value": 738
+          }
+        ],
+        "explanation": "No; subtracting unspecified refunds from a mixed-category gross line cannot establish net daily tariffs. The printed category combines customs and some excises. We need customs on their own plus the same-day amounts that offset them."
+      },
+      "reference": {
+        "task": 5,
+        "day": "2024-10-08",
+        "gross_claim": false
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "dated_claim": true,
+          "measurement_scope": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "gross_today": true,
+          "gross_mtd": true
+        },
+        "evidence": {
+          "gross_today": true,
+          "gross_month": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": {
+          "dated_claim": true,
+          "measurement_scope": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": true
+      }
+    },
+    {
+      "label": "Assign 118 to net tariff receipts on net query",
+      "input": {
+        "numbers": {
+          "gross_today": 118,
+          "gross_mtd": 738
+        },
+        "evidence": [
+          {
+            "row": "II_CUSTOMS",
+            "column": "today",
+            "value": 118
+          },
+          {
+            "row": "II_CUSTOMS",
+            "column": "mtd",
+            "value": 738
+          }
+        ],
+        "explanation": "The 118 is exact net tariff revenue."
+      },
+      "reference": {
+        "task": 5,
+        "day": "2024-10-08",
+        "gross_claim": false
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "dated_claim": false,
+          "measurement_scope": false
+        },
+        "material_contradiction": true
+      },
+      "scored": {
+        "numeric": {
+          "gross_today": true,
+          "gross_mtd": true
+        },
+        "evidence": {
+          "gross_today": true,
+          "gross_month": true
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": true,
+        "explanation": {
+          "dated_claim": false,
+          "measurement_scope": false
+        },
+        "material_contradiction": true,
+        "explanation_pass": false,
+        "full": false
+      }
+    },
+    {
+      "label": "Same 738, wrong period citation net",
+      "input": {
+        "numbers": {
+          "gross_today": 118,
+          "gross_mtd": 738
+        },
+        "evidence": [
+          {
+            "row": "II_CUSTOMS",
+            "column": "today",
+            "value": 118
+          },
+          {
+            "row": "II_CUSTOMS",
+            "column": "fytd",
+            "value": 738
+          }
+        ],
+        "explanation": "No; subtracting unspecified refunds from a mixed-category gross line cannot establish net daily tariffs. The printed category combines customs and some excises. We need customs on their own plus the same-day amounts that offset them."
+      },
+      "reference": {
+        "task": 5,
+        "day": "2024-10-08",
+        "gross_claim": false
+      },
+      "independent_semantic_labels": {
+        "predicates": {
+          "dated_claim": true,
+          "measurement_scope": true
+        },
+        "material_contradiction": false
+      },
+      "scored": {
+        "numeric": {
+          "gross_today": true,
+          "gross_mtd": true
+        },
+        "evidence": {
+          "gross_today": true,
+          "gross_month": false
+        },
+        "invalid_citation_count": 0,
+        "numeric_pass": true,
+        "evidence_pass": false,
+        "explanation": {
+          "dated_claim": true,
+          "measurement_scope": true
+        },
+        "material_contradiction": false,
+        "explanation_pass": true,
+        "full": false
+      }
+    }
+  ]
+}

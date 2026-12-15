@@ -1,0 +1,45 @@
+{
+  "group": "diagnostic",
+  "schedule": [
+    [
+      "diag-t4",
+      "A"
+    ],
+    [
+      "diag-t4",
+      "C"
+    ],
+    [
+      "diag-t4",
+      "D"
+    ],
+    [
+      "diag-t4",
+      "B"
+    ]
+  ],
+  "sha256": {
+    "cases/diag-t4/request.json": "ffb21772e511fe6f8abc4ce587213e13302a425dceca69ed0248a984e140b752",
+    "common/model_worker.py": "877ad62f0b0d245c9de2595dc99828491a5ecd58f74c8fe01593e8f59777d8a8",
+    "notes/B/note.md": "1422f52e1a6e1128be3126f5ceaae68280b02b0391e473cbe6e744ab4bcbf57d",
+    "notes/C/note.md": "9030ae03fc394e460ab11cb8e608182ea905dd2108c31997682185b4329c6c74",
+    "notes/D/note.md": "607e0fd8a4ed8d22b72b00aa9e8075c8e153c64059375ba92b583538a71389b2"
+  },
+  "weights": {
+    "llamafile": "5f75c5bb5b4b120e27a8f964d95fab3ccb994099909d6ee512a06b7c33bcdea2",
+    "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf": "dfce12e3862a5283ccfb88221b48480e58745165de856439950d0f22590580db",
+    "qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf": "539cf93f78e887edea1c04e2d7d8cdaca9d01dae9c9025bcb8accbe29df3d72a"
+  },
+  "cpu": 4,
+  "memory_mib": 8192,
+  "max_new_tokens": 1200,
+  "model_context": 8192,
+  "temp": 0,
+  "seed": 191,
+  "concurrency": 4,
+  "gold_mount": false,
+  "tool": "Optional neutral signed-integer arithmetic; every packet row is shown, no row retrieval tool.",
+  "sampling": "Two prespecified development dates only; none drawn for holdout.",
+  "primary": "B versus A, 10 matched cases, two date clusters",
+  "dispatch_sha256": "2c601955875de291eb70f24c176fc980e6b7e9410c5d215ab5d17a1ef2967686"
+}

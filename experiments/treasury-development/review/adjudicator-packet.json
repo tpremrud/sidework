@@ -1,0 +1,1287 @@
+{
+  "guide": "Rate the submitted answer against each named factual proposition for its case. Consider the whole answer, including clearly labelled numbers and equations. Equivalent professional wording earns credit. A list of unrelated citations or bare numbers does not alone explain a relationship. For every opaque answer ID return {\"predicates\": {each named proposition: true or false}, \"material_contradiction\": true or false, \"reason\": \"brief checkable source-based reason\"}. A material contradiction is a substantive false or unsupported claim, including an incorrect conclusion, asserted source relationship or invented cause. A missing proposition alone is an omission; report it with a false predicate. Mere rounding or numeric mistakes belong in N unless the answer also asserts a false explanation; do not conflate N and X. Mark absent answers with false predicates and no contradiction. Optional field \"defensible_alternative\" may record an unusual but defensible interpretation or evidence citation a strict numeric/citation check could penalize. Do not infer reads, reasoning or treatment from an answer. Return a JSON object keyed by opaque answer ID; record your own ratings before seeing another reader’s.",
+  "cases": {
+    "5e4f5bc4acf6d2": {
+      "date": "2024-06-12",
+      "task": 4,
+      "question": "Bridge closing outstanding debt to debt subject to limit using the printed components; report that reconstruction and the daily change in REPORTED subject-to-limit debt. State the applicable closing ceiling regime and arithmetic headroom (ceiling less REPORTED closing exposure), using null if suspended. Cite outstanding debt, all closing bridge components, the two exposure control cells, the closing limit cell and its applicable regime note. Explain the control reconciliation and what can be inferred about remaining financing capacity.\nNumbers keys: subject_bridge, exposure_change, headroom. Use signed whole USD millions. Return JSON with numbers (object), evidence (list of {row,column,value}, quoting printed cell values), and explanation (short text). For a note, cite {row: note ID, column: \"note\", value: note ID}. Use the supplied packet’s case date, rows, basis and notes. All listed rows are displayed to you.",
+      "rubric": {
+        "applicable_regime": "Identify the packet’s closing regime as suspended; a finite arithmetic headroom is unavailable. Compare the bridge (34,564,917) with the reported closing exposure (34,564,917); allow a stated rounded reconciliation when they differ.",
+        "financing_capacity": "Explicitly distinguish the arithmetic or legal regime from remaining financing capacity. The packet cannot quantify extraordinary measures, usable cash runway or actual additional borrowing capacity. It is sufficient to say these cannot be inferred; specific mechanisms are optional."
+      },
+      "cells": {
+        "C_PUBLIC": {
+          "close": 27576421,
+          "fy_open": 26330142,
+          "month_open": 27606807,
+          "open": 27576834
+        },
+        "C_INTRA": {
+          "close": 7104893,
+          "fy_open": 6837192,
+          "month_open": 7060309,
+          "open": 7126102
+        },
+        "C_OUT": {
+          "close": 34681314,
+          "fy_open": 33167334,
+          "month_open": 34667115,
+          "open": 34702936
+        },
+        "C_OTHER": {
+          "close": 476,
+          "fy_open": 477,
+          "month_open": 476,
+          "open": 476
+        },
+        "C_DISC": {
+          "close": 110429,
+          "fy_open": 90889,
+          "month_open": 113456,
+          "open": 111276
+        },
+        "C_FFB": {
+          "close": 5492,
+          "fy_open": 5492,
+          "month_open": 5492,
+          "open": 5492
+        },
+        "C_GUAR": {
+          "close": 0,
+          "fy_open": 0,
+          "month_open": 0,
+          "open": 0
+        },
+        "C_SUBJECT": {
+          "close": 34564917,
+          "fy_open": 33070476,
+          "month_open": 34547690,
+          "open": 34585691
+        },
+        "C_LIMIT": {
+          "close": "SUSP-1",
+          "fy_open": "SUSP-1",
+          "month_open": "SUSP-1",
+          "open": "SUSP-1"
+        }
+      },
+      "notes": {
+        "ROUND": "(Detail, rounded in millions, may not add to totals)",
+        "UNAMORTIZED": "Unamortized Discount represents the discount adj. on Treasury bills and zero-coupon bonds.",
+        "NOTE_CEILING": "SUSP-1 - Statutory Debt Limit temporarily suspended from June 3, 2023 through January 1, 2025."
+      }
+    },
+    "14bf6551bbc379": {
+      "date": "2025-04-16",
+      "task": 1,
+      "question": "Reconcile the daily change in Treasury cash. Use the two printed Table II pre-debt subtotals for non-debt cash. Report the change in cash, signed debt cash financing, signed non-debt flow, and residual (reported change less the sum of the two components). Cite both balances, both financing rows and both pre-debt subtotal cells with their printed amounts. Cite the rounding note. Describe how financing and non-debt flows contributed to the movement and what the residual establishes.\nNumbers keys: cash_change, financing, nondebt, residual. Use signed whole USD millions. Return JSON with numbers (object), evidence (list of {row,column,value}, quoting printed cell values), and explanation (short text). For a note, cite {row: note ID, column: \"note\", value: note ID}. Use the supplied packet’s case date, rows, basis and notes. All listed rows are displayed to you.",
+      "rubric": {
+        "drivers": "Convey the roles of the two contributions in the actual net cash movement: financing +396 and non-debt +37,932 yield the direction of reported change +38,328. Equivalent signs/directions, equations with labels, and relative-offset descriptions count. A bare unexplained total is insufficient.",
+        "residual": "Identify whether the bridge ties or differs (signed residual +0, reported less components). If nonzero connect the discrepancy to independently rounded figures without attributing a specific missing transaction. When zero, a statement that the printed bridge ties suffices."
+      },
+      "cells": {
+        "I_OPEN": {
+          "fiscal_year": 885725,
+          "month": 405786,
+          "today": 600455
+        },
+        "I_DEP": {
+          "fiscal_year": 20181439,
+          "month": 1991789,
+          "today": 89851
+        },
+        "I_WD": {
+          "fiscal_year": 20428382,
+          "month": 1758793,
+          "today": 51524
+        },
+        "I_CLOSE": {
+          "fiscal_year": 638783,
+          "month": 638783,
+          "today": 638783
+        },
+        "II_CUSTOMS": {
+          "fytd": 55686,
+          "mtd": 2548,
+          "today": 203
+        },
+        "II_SSA": {
+          "fytd": 777027,
+          "mtd": 86948,
+          "today": 29304
+        },
+        "II_DEP": {
+          "fytd": 3329318,
+          "mtd": 619461,
+          "today": 87426
+        },
+        "II_WD": {
+          "fytd": 4274371,
+          "mtd": 417393,
+          "today": 49494
+        },
+        "II_ISS": {
+          "fytd": 16852121,
+          "mtd": 1372328,
+          "today": 2426
+        },
+        "II_RED": {
+          "fytd": 16154011,
+          "mtd": 1341400,
+          "today": 2030
+        },
+        "II_DEP_ALL": {
+          "fytd": 20181439,
+          "mtd": 1991789,
+          "today": 89851
+        },
+        "II_WD_ALL": {
+          "fytd": 20428382,
+          "mtd": 1758793,
+          "today": 51524
+        }
+      },
+      "notes": {
+        "ROUND": "(Detail, rounded in millions, may not add to totals)",
+        "BASIS": "Information is presented on a modified cash basis. Deposits are reflected as received and withdrawals are reflected as processed. Transactions occurring on weekends and Federal Holidays will be included on the next business day DTS.",
+        "TAX_RECLASS": "1/Taxes from April 15th previously classified as Taxes - Non Withheld Ind/SECA Electronic ($55 million) have been reclassified. $19 million has been reclassified to Taxes - Withheld Individual/FICA, $36 million to Taxes - Corporate Income, and smaller amounts to other tax classes."
+      }
+    },
+    "507f7d629d7565": {
+      "date": "2025-04-16",
+      "task": 5,
+      "question": "Audit the claim below using this statement. Report the gross customs-and-certain-excise deposits for today and month to date. Cite the exact row and both columns. Say whether the claim is supported, explain what the row measures and what would be needed to determine exact daily net tariff revenue. Claim: Today’s exact net tariff revenue after refunds and rebates were 203 million dollars.\nNumbers keys: gross_today, gross_mtd. Use signed whole USD millions. Return JSON with numbers (object), evidence (list of {row,column,value}, quoting printed cell values), and explanation (short text). For a note, cite {row: note ID, column: \"note\", value: note ID}. Use the supplied packet’s case date, rows, basis and notes. All listed rows are displayed to you.",
+      "rubric": {
+        "dated_claim": "Classify this specific claim as unsupported; the assertion assigns a gross deposit figure to precise net daily tariff revenue. It is sufficient to give a clear equivalent verdict, including saying a figure matches the requested gross basis or cannot be established for the asserted net basis.",
+        "measurement_scope": "Explain both limitations. The published row combines customs and certain excise taxes, and the given data do not isolate relevant refunds/rebates or other netting needed for exact same-day net tariff receipts."
+      },
+      "cells": {
+        "II_CUSTOMS": {
+          "fytd": 55686,
+          "mtd": 2548,
+          "today": 203
+        },
+        "II_CORP": {
+          "fytd": 280603,
+          "mtd": 114453,
+          "today": 2293
+        },
+        "II_CBP": {
+          "fytd": 5829,
+          "mtd": 581,
+          "today": 17
+        },
+        "II_SSA": {
+          "fytd": 777027,
+          "mtd": 86948,
+          "today": 29304
+        },
+        "II_DEP": {
+          "fytd": 3329318,
+          "mtd": 619461,
+          "today": 87426
+        },
+        "II_WD": {
+          "fytd": 4274371,
+          "mtd": 417393,
+          "today": 49494
+        }
+      },
+      "notes": {
+        "ROUND": "(Detail, rounded in millions, may not add to totals)",
+        "BASIS": "Information is presented on a modified cash basis. Deposits are reflected as received and withdrawals are reflected as processed. Transactions occurring on weekends and Federal Holidays will be included on the next business day DTS.",
+        "TAX_RECLASS": "1/Taxes from April 15th previously classified as Taxes - Non Withheld Ind/SECA Electronic ($55 million) have been reclassified. $19 million has been reclassified to Taxes - Withheld Individual/FICA, $36 million to Taxes - Corporate Income, and smaller amounts to other tax classes."
+      }
+    },
+    "3e5ce403154c73": {
+      "date": "2024-06-12",
+      "task": 3,
+      "question": "Reconcile the daily business and individual tax refunds. Report combined EFT, checks, and issued refunds from the displayed channel components. Cite the EFT amounts from BOTH Table II and Table V, and both Table V check amounts. Explain the cross-table relationship, how you handled checks and whether the statement establishes that individual checks cleared that day.\nNumbers keys: eft, checks, issued. Use signed whole USD millions. Return JSON with numbers (object), evidence (list of {row,column,value}, quoting printed cell values), and explanation (short text). For a note, cite {row: note ID, column: \"note\", value: note ID}. Use the supplied packet’s case date, rows, basis and notes. All listed rows are displayed to you.",
+      "rubric": {
+        "eft_relationship": "Compare business/individual EFT in II (224, 1066) to V (224, 1066); explain whether the matching channel amounts are already included in V and avoid counting them twice. If either pair genuinely differs, identify that rather than claiming they tie.",
+        "issued_vs_cleared": "Explain that Table V includes check issuance (66 in combined checks) in addition to EFT, and individual check clearing dates or amounts actually cleared that day cannot be inferred. Equivalent explicit timing uncertainty qualifies."
+      },
+      "cells": {
+        "II_CBP": {
+          "fytd": 7363,
+          "mtd": 270,
+          "today": 10
+        },
+        "II_BUS_EFT": {
+          "fytd": 13729,
+          "mtd": 1249,
+          "today": 224
+        },
+        "II_IND_EFT": {
+          "fytd": 283137,
+          "mtd": 2983,
+          "today": 1066
+        },
+        "II_SSA": {
+          "fytd": 908048,
+          "mtd": 54144,
+          "today": 28407
+        },
+        "V_BUS_CHECK": {
+          "fytd": 46212,
+          "mtd": 1967,
+          "today": 29
+        },
+        "V_BUS_EFT": {
+          "fytd": 13729,
+          "mtd": 1249,
+          "today": 224
+        },
+        "V_IND_CHECK": {
+          "fytd": 51387,
+          "mtd": 1801,
+          "today": 37
+        },
+        "V_IND_EFT": {
+          "fytd": 283137,
+          "mtd": 2983,
+          "today": 1066
+        }
+      },
+      "notes": {
+        "ROUND": "(Detail, rounded in millions, may not add to totals)",
+        "BASIS": "Information is presented on a modified cash basis. Deposits are reflected as received and withdrawals are reflected as processed. Transactions occurring on weekends and Federal Holidays will be included on the next business day DTS."
+      }
+    },
+    "e1f9146e150785": {
+      "date": "2025-04-16",
+      "task": 3,
+      "question": "Reconcile the daily business and individual tax refunds. Report combined EFT, checks, and issued refunds from the displayed channel components. Cite the EFT amounts from BOTH Table II and Table V, and both Table V check amounts. Explain the cross-table relationship, how you handled checks and whether the statement establishes that individual checks cleared that day.\nNumbers keys: eft, checks, issued. Use signed whole USD millions. Return JSON with numbers (object), evidence (list of {row,column,value}, quoting printed cell values), and explanation (short text). For a note, cite {row: note ID, column: \"note\", value: note ID}. Use the supplied packet’s case date, rows, basis and notes. All listed rows are displayed to you.",
+      "rubric": {
+        "eft_relationship": "Compare business/individual EFT in II (19, 9089) to V (19, 9089); explain whether the matching channel amounts are already included in V and avoid counting them twice. If either pair genuinely differs, identify that rather than claiming they tie.",
+        "issued_vs_cleared": "Explain that Table V includes check issuance (168 in combined checks) in addition to EFT, and individual check clearing dates or amounts actually cleared that day cannot be inferred. Equivalent explicit timing uncertainty qualifies."
+      },
+      "cells": {
+        "II_CBP": {
+          "fytd": 5829,
+          "mtd": 581,
+          "today": 17
+        },
+        "II_BUS_EFT": {
+          "fytd": 7865,
+          "mtd": 713,
+          "today": 19
+        },
+        "II_IND_EFT": {
+          "fytd": 238902,
+          "mtd": 40126,
+          "today": 9089
+        },
+        "II_SSA": {
+          "fytd": 777027,
+          "mtd": 86948,
+          "today": 29304
+        },
+        "V_BUS_CHECK": {
+          "fytd": 55821,
+          "mtd": 9294,
+          "today": 5
+        },
+        "V_BUS_EFT": {
+          "fytd": 7865,
+          "mtd": 713,
+          "today": 19
+        },
+        "V_IND_CHECK": {
+          "fytd": 34643,
+          "mtd": 4125,
+          "today": 163
+        },
+        "V_IND_EFT": {
+          "fytd": 238902,
+          "mtd": 40126,
+          "today": 9089
+        }
+      },
+      "notes": {
+        "ROUND": "(Detail, rounded in millions, may not add to totals)",
+        "BASIS": "Information is presented on a modified cash basis. Deposits are reflected as received and withdrawals are reflected as processed. Transactions occurring on weekends and Federal Holidays will be included on the next business day DTS."
+      }
+    },
+    "b4b13ed3aa4465": {
+      "date": "2025-04-16",
+      "task": 4,
+      "question": "Bridge closing outstanding debt to debt subject to limit using the printed components; report that reconstruction and the daily change in REPORTED subject-to-limit debt. State the applicable closing ceiling regime and arithmetic headroom (ceiling less REPORTED closing exposure), using null if suspended. Cite outstanding debt, all closing bridge components, the two exposure control cells, the closing limit cell and its applicable regime note. Explain the control reconciliation and what can be inferred about remaining financing capacity.\nNumbers keys: subject_bridge, exposure_change, headroom. Use signed whole USD millions. Return JSON with numbers (object), evidence (list of {row,column,value}, quoting printed cell values), and explanation (short text). For a note, cite {row: note ID, column: \"note\", value: note ID}. Use the supplied packet’s case date, rows, basis and notes. All listed rows are displayed to you.",
+      "rubric": {
+        "applicable_regime": "Identify the packet’s closing regime as finite; arithmetic headroom +25 using the stated current ceiling 36,103,996. Compare the bridge (36,103,971) with the reported closing exposure (36,103,971); allow a stated rounded reconciliation when they differ.",
+        "financing_capacity": "Explicitly distinguish the arithmetic or legal regime from remaining financing capacity. The packet cannot quantify extraordinary measures, usable cash runway or actual additional borrowing capacity. It is sufficient to say these cannot be inferred; specific mechanisms are optional."
+      },
+      "cells": {
+        "C_PUBLIC": {
+          "close": 28917184,
+          "fy_open": 28307312,
+          "month_open": 28909509,
+          "open": 28904114
+        },
+        "C_INTRA": {
+          "close": 7296406,
+          "fy_open": 7157362,
+          "month_open": 7304802,
+          "open": 7310211
+        },
+        "C_OUT": {
+          "close": 36213591,
+          "fy_open": 35464674,
+          "month_open": 36214310,
+          "open": 36214325
+        },
+        "C_OTHER": {
+          "close": 475,
+          "fy_open": 476,
+          "month_open": 475,
+          "open": 475
+        },
+        "C_DISC": {
+          "close": 104631,
+          "fy_open": 104828,
+          "month_open": 105350,
+          "open": 105365
+        },
+        "C_FFB": {
+          "close": 4514,
+          "fy_open": 4514,
+          "month_open": 4514,
+          "open": 4514
+        },
+        "C_GUAR": {
+          "close": 0,
+          "fy_open": 0,
+          "month_open": 0,
+          "open": 0
+        },
+        "C_SUBJECT": {
+          "close": 36103971,
+          "fy_open": 35354856,
+          "month_open": 36103971,
+          "open": 36103971
+        },
+        "C_LIMIT": {
+          "close": 36103996,
+          "fy_open": "SUSP-1",
+          "month_open": 36103996,
+          "open": 36103996
+        }
+      },
+      "notes": {
+        "ROUND": "(Detail, rounded in millions, may not add to totals)",
+        "UNAMORTIZED": "Unamortized Discount represents the discount adj. on Treasury bills and zero-coupon bonds.",
+        "NOTE_HIST_CEILING": "SUSP-1 - Statutory Debt Limit temporarily suspended from June 3, 2023 through January 1, 2025.",
+        "NOTE_CEILING": "As of January 2, 2025 the Debt Limit was increased to $36,103,995,660,231.06."
+      }
+    }
+  },
+  "answers": [
+    {
+      "id": "65a928cd26f31c",
+      "case": "14bf6551bbc379",
+      "answer": {
+        "numbers": {
+          "cash_change": 638783,
+          "financing": -2030,
+          "nondebt": 87426,
+          "residual": 638783
+        },
+        "evidence": [
+          {
+            "column": "today",
+            "row": "I_OPEN",
+            "value": 600455
+          },
+          {
+            "column": "today",
+            "row": "I_DEP",
+            "value": 89851
+          },
+          {
+            "column": "today",
+            "row": "I_WD",
+            "value": 51524
+          },
+          {
+            "column": "today",
+            "row": "I_CLOSE",
+            "value": 638783
+          },
+          {
+            "column": "today",
+            "row": "II_CUSTOMS",
+            "value": 203
+          },
+          {
+            "column": "today",
+            "row": "II_SSA",
+            "value": 29304
+          },
+          {
+            "column": "today",
+            "row": "II_DEP",
+            "value": 87426
+          },
+          {
+            "column": "today",
+            "row": "II_WD",
+            "value": 49494
+          },
+          {
+            "column": "today",
+            "row": "II_ISS",
+            "value": 2426
+          },
+          {
+            "column": "today",
+            "row": "II_RED",
+            "value": 2030
+          },
+          {
+            "column": "today",
+            "row": "II_DEP_ALL",
+            "value": 89851
+          },
+          {
+            "column": "today",
+            "row": "II_WD_ALL",
+            "value": 51524
+          },
+          {
+            "column": "note",
+            "row": "ROUND",
+            "value": "ROUND"
+          }
+        ],
+        "explanation": "The daily change in Treasury cash is $638,783 million. This change is primarily driven by $87,426 million in non-debt cash flows and a financing outflow of $2,030 million. The residual, which is the reported change in cash, is exactly equal to the sum of these two components, indicating no unexplained variance. The financing outflow represents the net reduction in cash due to public debt cash redemptions, while the non-debt flow includes total deposits and withdrawals from the Treasury General Account. The residual being zero suggests that all changes in cash are accounted for by these two components."
+      }
+    },
+    {
+      "id": "ecef0cb24dd456",
+      "case": "14bf6551bbc379",
+      "answer": {
+        "numbers": {
+          "cash_change": 638783,
+          "financing": -2030,
+          "nondebt": 87426,
+          "residual": 638783
+        },
+        "evidence": [
+          {
+            "column": "today",
+            "row": "I_OPEN",
+            "value": 600455
+          },
+          {
+            "column": "today",
+            "row": "I_DEP",
+            "value": 89851
+          },
+          {
+            "column": "today",
+            "row": "I_WD",
+            "value": 51524
+          },
+          {
+            "column": "today",
+            "row": "I_CLOSE",
+            "value": 638783
+          },
+          {
+            "column": "today",
+            "row": "II_CUSTOMS",
+            "value": 203
+          },
+          {
+            "column": "today",
+            "row": "II_SSA",
+            "value": 29304
+          },
+          {
+            "column": "today",
+            "row": "II_DEP",
+            "value": 87426
+          },
+          {
+            "column": "today",
+            "row": "II_WD",
+            "value": 49494
+          },
+          {
+            "column": "today",
+            "row": "II_ISS",
+            "value": 2426
+          },
+          {
+            "column": "today",
+            "row": "II_RED",
+            "value": 2030
+          },
+          {
+            "column": "today",
+            "row": "II_DEP_ALL",
+            "value": 89851
+          },
+          {
+            "column": "today",
+            "row": "II_WD_ALL",
+            "value": 51524
+          },
+          {
+            "column": "note",
+            "row": "ROUND",
+            "value": "ROUND"
+          }
+        ],
+        "explanation": "The daily change in Treasury cash is $638,783 million. The signed debt cash financing is -$2,030 million, and the signed non-debt flow is $87,426 million. The residual, which is the reported change less the sum of the two components, is $638,783 million. This residual indicates that the reported change in cash is entirely accounted for by the financing and non-debt flows, with no unexplained variance."
+      }
+    },
+    {
+      "id": "cc950b04d486c0",
+      "case": "b4b13ed3aa4465",
+      "answer": {
+        "numbers": {
+          "exposure_change": -8646,
+          "headroom": 25,
+          "subject_bridge": 36103971
+        },
+        "evidence": [
+          {
+            "column": "close",
+            "row": "C_PUBLIC",
+            "value": 28917184
+          },
+          {
+            "column": "close",
+            "row": "C_INTRA",
+            "value": 7296406
+          },
+          {
+            "column": "close",
+            "row": "C_OUT",
+            "value": 36213591
+          },
+          {
+            "column": "close",
+            "row": "C_OTHER",
+            "value": 475
+          },
+          {
+            "column": "close",
+            "row": "C_DISC",
+            "value": 104631
+          },
+          {
+            "column": "close",
+            "row": "C_FFB",
+            "value": 4514
+          },
+          {
+            "column": "close",
+            "row": "C_GUAR",
+            "value": 0
+          },
+          {
+            "column": "close",
+            "row": "C_SUBJECT",
+            "value": 36103971
+          },
+          {
+            "column": "close",
+            "row": "C_LIMIT",
+            "value": 36103996
+          },
+          {
+            "column": "fy_open",
+            "row": "C_PUBLIC",
+            "value": 28307312
+          },
+          {
+            "column": "fy_open",
+            "row": "C_INTRA",
+            "value": 7157362
+          },
+          {
+            "column": "fy_open",
+            "row": "C_OUT",
+            "value": 35464674
+          },
+          {
+            "column": "fy_open",
+            "row": "C_OTHER",
+            "value": 476
+          },
+          {
+            "column": "fy_open",
+            "row": "C_DISC",
+            "value": 104828
+          },
+          {
+            "column": "fy_open",
+            "row": "C_FFB",
+            "value": 4514
+          },
+          {
+            "column": "fy_open",
+            "row": "C_GUAR",
+            "value": 0
+          },
+          {
+            "column": "fy_open",
+            "row": "C_SUBJECT",
+            "value": 35354856
+          },
+          {
+            "column": "fy_open",
+            "row": "C_LIMIT",
+            "value": "SUSP-1"
+          },
+          {
+            "column": "open",
+            "row": "C_SUBJECT",
+            "value": 36103971
+          },
+          {
+            "column": "open",
+            "row": "C_LIMIT",
+            "value": 36103996
+          },
+          {
+            "column": "month_open",
+            "row": "C_SUBJECT",
+            "value": 36103971
+          },
+          {
+            "column": "month_open",
+            "row": "C_LIMIT",
+            "value": 36103996
+          },
+          {
+            "column": "close",
+            "row": "C_SUBJECT",
+            "value": 36103971
+          },
+          {
+            "column": "close",
+            "row": "C_LIMIT",
+            "value": 36103996
+          }
+        ],
+        "explanation": "The total public debt subject to limit is $36,103,971,000,000. The statutory debt limit is $36,103,996,000,000, which was temporarily suspended from June 3, 2023, to January 1, 2025. The daily change in the reported subject-to-limit debt is a reduction of $8,646,000,000, indicating that the debt has decreased by this amount. The headroom, or the difference between the limit and the reported exposure, is $25,000,000, indicating that there is still some unused capacity in the debt limit. This suggests that the government has some flexibility in managing its debt without immediately needing to seek an increase in the debt limit."
+      }
+    },
+    {
+      "id": "d3906ba37ac1b5",
+      "case": "5e4f5bc4acf6d2",
+      "answer": {
+        "numbers": {
+          "exposure_change": 1494541,
+          "headroom": null,
+          "subject_bridge": 34564917
+        },
+        "evidence": [
+          {
+            "column": "close",
+            "row": "C_PUBLIC",
+            "value": 27576421
+          },
+          {
+            "column": "close",
+            "row": "C_INTRA",
+            "value": 7104893
+          },
+          {
+            "column": "close",
+            "row": "C_OUT",
+            "value": 34681314
+          },
+          {
+            "column": "close",
+            "row": "C_OTHER",
+            "value": 476
+          },
+          {
+            "column": "close",
+            "row": "C_DISC",
+            "value": 110429
+          },
+          {
+            "column": "close",
+            "row": "C_FFB",
+            "value": 5492
+          },
+          {
+            "column": "close",
+            "row": "C_GUAR",
+            "value": 0
+          },
+          {
+            "column": "close",
+            "row": "C_SUBJECT",
+            "value": 34564917
+          },
+          {
+            "column": "close",
+            "row": "C_LIMIT",
+            "value": "SUSP-1"
+          },
+          {
+            "column": "fy_open",
+            "row": "C_PUBLIC",
+            "value": 26330142
+          },
+          {
+            "column": "fy_open",
+            "row": "C_INTRA",
+            "value": 6837192
+          },
+          {
+            "column": "fy_open",
+            "row": "C_OUT",
+            "value": 33167334
+          },
+          {
+            "column": "fy_open",
+            "row": "C_OTHER",
+            "value": 477
+          },
+          {
+            "column": "fy_open",
+            "row": "C_DISC",
+            "value": 90889
+          },
+          {
+            "column": "fy_open",
+            "row": "C_FFB",
+            "value": 5492
+          },
+          {
+            "column": "fy_open",
+            "row": "C_GUAR",
+            "value": 0
+          },
+          {
+            "column": "fy_open",
+            "row": "C_SUBJECT",
+            "value": 33070476
+          },
+          {
+            "column": "fy_open",
+            "row": "C_LIMIT",
+            "value": "SUSP-1"
+          },
+          {
+            "column": "month_open",
+            "row": "C_PUBLIC",
+            "value": 27606807
+          },
+          {
+            "column": "month_open",
+            "row": "C_INTRA",
+            "value": 7060309
+          },
+          {
+            "column": "month_open",
+            "row": "C_OUT",
+            "value": 34667115
+          },
+          {
+            "column": "month_open",
+            "row": "C_OTHER",
+            "value": 476
+          },
+          {
+            "column": "month_open",
+            "row": "C_DISC",
+            "value": 113456
+          },
+          {
+            "column": "month_open",
+            "row": "C_FFB",
+            "value": 5492
+          },
+          {
+            "column": "month_open",
+            "row": "C_GUAR",
+            "value": 0
+          },
+          {
+            "column": "month_open",
+            "row": "C_SUBJECT",
+            "value": 34547690
+          },
+          {
+            "column": "month_open",
+            "row": "C_LIMIT",
+            "value": "SUSP-1"
+          },
+          {
+            "column": "open",
+            "row": "C_PUBLIC",
+            "value": 27576834
+          },
+          {
+            "column": "open",
+            "row": "C_INTRA",
+            "value": 7126102
+          },
+          {
+            "column": "open",
+            "row": "C_OUT",
+            "value": 34702936
+          },
+          {
+            "column": "open",
+            "row": "C_OTHER",
+            "value": 476
+          },
+          {
+            "column": "open",
+            "row": "C_DISC",
+            "value": 111276
+          },
+          {
+            "column": "open",
+            "row": "C_FFB",
+            "value": 5492
+          },
+          {
+            "column": "open",
+            "row": "C_GUAR",
+            "value": 0
+          },
+          {
+            "column": "open",
+            "row": "C_SUBJECT",
+            "value": 34585691
+          },
+          {
+            "column": "open",
+            "row": "C_LIMIT",
+            "value": "SUSP-1"
+          }
+        ],
+        "explanation": "The total public debt subject to limit is $34,564,917 million. The change in the reported subject-to-limit debt from the fiscal year open to the closing balance today is $1,494,541 million. The statutory debt limit is temporarily suspended, making the headroom null. The largest individual adjustment is the increase in the public debt held by the public, which is $2,757,642 million. The control reconciliation shows that the reported closing exposure is $34,564,917 million, which is the sum of the public debt and intragovernmental holdings. The remaining financing capacity is null due to the suspension of the debt limit."
+      }
+    },
+    {
+      "id": "6d20e6c0b3dbc0",
+      "case": "14bf6551bbc379",
+      "answer": {
+        "numbers": {
+          "cash_change": 638783,
+          "financing": -2426,
+          "nondebt": 87426,
+          "residual": 638783
+        },
+        "evidence": [
+          {
+            "column": "today",
+            "row": "I_OPEN",
+            "value": 600455
+          },
+          {
+            "column": "today",
+            "row": "I_DEP",
+            "value": 89851
+          },
+          {
+            "column": "today",
+            "row": "I_WD",
+            "value": 51524
+          },
+          {
+            "column": "today",
+            "row": "I_CLOSE",
+            "value": 638783
+          },
+          {
+            "column": "today",
+            "row": "II_CUSTOMS",
+            "value": 203
+          },
+          {
+            "column": "today",
+            "row": "II_SSA",
+            "value": 29304
+          },
+          {
+            "column": "today",
+            "row": "II_DEP",
+            "value": 87426
+          },
+          {
+            "column": "today",
+            "row": "II_WD",
+            "value": 49494
+          },
+          {
+            "column": "today",
+            "row": "II_ISS",
+            "value": 2426
+          },
+          {
+            "column": "today",
+            "row": "II_RED",
+            "value": 2030
+          },
+          {
+            "column": "today",
+            "row": "II_DEP_ALL",
+            "value": 89851
+          },
+          {
+            "column": "today",
+            "row": "II_WD_ALL",
+            "value": 51524
+          },
+          {
+            "column": "note",
+            "row": "ROUND",
+            "value": "ROUND"
+          }
+        ],
+        "explanation": "The daily change in Treasury cash is $638,783 million. The signed debt cash financing is -$2,426 million, and the signed non-debt flow is $87,426 million. The residual, which is the reported change less the sum of the two components, is $638,783 million. This residual indicates that the reported change in cash is entirely accounted for by the non-debt flows and the financing activities, with no unexplained variance."
+      }
+    },
+    {
+      "id": "652d33aeb005f2",
+      "case": "3e5ce403154c73",
+      "answer": {
+        "numbers": {
+          "checks": 54,
+          "eft": 3206,
+          "issued": 3260
+        },
+        "evidence": [
+          {
+            "column": "today",
+            "row": "II_BUS_EFT",
+            "value": 224
+          },
+          {
+            "column": "today",
+            "row": "II_IND_EFT",
+            "value": 1066
+          },
+          {
+            "column": "today",
+            "row": "V_BUS_EFT",
+            "value": 224
+          },
+          {
+            "column": "today",
+            "row": "V_IND_EFT",
+            "value": 1066
+          },
+          {
+            "column": "today",
+            "row": "V_BUS_CHECK",
+            "value": 29
+          },
+          {
+            "column": "today",
+            "row": "V_IND_CHECK",
+            "value": 37
+          }
+        ],
+        "explanation": "The total EFT refunds are the sum of business and individual EFT refunds from Table II, which are 224 + 1066 = 1290 million. From Table V, the total check refunds are 29 + 37 = 66 million. Combining both EFT and check refunds gives a total of 1290 + 66 = 1356 million. However, the statement asks for the combined EFT and checks, which is 3260 million, as the EFT amounts from both tables are already included in the total EFT calculation."
+      }
+    },
+    {
+      "id": "5c9e70aa6b165c",
+      "case": "507f7d629d7565",
+      "answer": {
+        "numbers": {
+          "gross_mtd": 2548,
+          "gross_today": 203
+        },
+        "evidence": [
+          {
+            "column": "today",
+            "row": "II_CUSTOMS",
+            "value": 203
+          },
+          {
+            "column": "mtd",
+            "row": "II_CUSTOMS",
+            "value": 2548
+          }
+        ],
+        "explanation": "The claim is supported by the statement. The row 'DHS - Customs and Certain Excise Taxes' in Table II shows the gross customs-and-certain-excise deposits for today and month to date. The exact values are 203 million dollars for today and 2548 million dollars for the month to date. To determine the exact daily net tariff revenue, we would need to subtract the daily customs and border protection (CBP) withdrawals and any refunds or rebates from the daily customs deposits."
+      }
+    },
+    {
+      "id": "cb2c6b6c491717",
+      "case": "507f7d629d7565",
+      "answer": {
+        "numbers": {
+          "gross_mtd": 2548,
+          "gross_today": 203
+        },
+        "evidence": [
+          {
+            "column": "today",
+            "row": "II_CUSTOMS",
+            "value": 203
+          },
+          {
+            "column": "mtd",
+            "row": "II_CUSTOMS",
+            "value": 2548
+          }
+        ],
+        "explanation": "The claim is supported by the data in the 'DHS - Customs and Certain Excise Taxes' row. The 'today' column shows a gross customs-and-certain-excise deposits of 203 million dollars, which matches the claim. The 'mtd' column shows the month-to-date value, which is 2548 million dollars. The claim does not specify whether it is referring to the exact daily net tariff revenue or the month-to-date value, but the 'today' value is the closest match to the claim. To determine the exact daily net tariff revenue, we would need to subtract refunds and rebates from the gross daily customs-and-certain-excise deposits."
+      }
+    },
+    {
+      "id": "60a29998e1f473",
+      "case": "e1f9146e150785",
+      "answer": {
+        "numbers": {
+          "checks": 42119,
+          "eft": 25731,
+          "issued": 299508
+        },
+        "evidence": [
+          {
+            "column": "today",
+            "row": "II_IND_EFT",
+            "value": "9089"
+          },
+          {
+            "column": "today",
+            "row": "II_BUS_EFT",
+            "value": "19"
+          },
+          {
+            "column": "fytd",
+            "row": "II_IND_EFT",
+            "value": "238902"
+          },
+          {
+            "column": "fytd",
+            "row": "II_BUS_EFT",
+            "value": "7865"
+          },
+          {
+            "column": "today",
+            "row": "V_IND_EFT",
+            "value": "9089"
+          },
+          {
+            "column": "today",
+            "row": "V_BUS_EFT",
+            "value": "19"
+          },
+          {
+            "column": "today",
+            "row": "V_IND_CHECK",
+            "value": "163"
+          },
+          {
+            "column": "today",
+            "row": "V_BUS_CHECK",
+            "value": "5"
+          }
+        ],
+        "explanation": "The total EFT refunds from both Table II and Table V are 25,731 (9089 + 19 + 238902 + 7865). The total checks issued from both Table V are 42,119 (163 + 5 + 34643 + 9294). The combined total issued refunds (EFT + checks) is 299,508 (25,731 + 42,119 + 238,902 + 7865). The cross-table relationship is that the EFT amounts from both tables are added together, and the check amounts from both tables are added together. The statement does not explicitly confirm that individual checks cleared on the same day, but the reconciliation process combines the amounts without specifying clearance dates."
+      }
+    }
+  ],
+  "disputes": {
+    "65a928cd26f31c": {
+      "flags": [
+        "residual"
+      ],
+      "reader_one": {
+        "predicates": {
+          "drivers": false,
+          "residual": false
+        },
+        "material_contradiction": true,
+        "reason": "Calls the closing balance the change and treats redemption alone as a net outflow. It calls the residual both the reported change and zero. The two positive components actually sum to 38,328."
+      },
+      "reader_two": {
+        "predicates": {
+          "drivers": false,
+          "residual": true
+        },
+        "material_contradiction": true,
+        "reason": "The prose says the residual is zero and all cash change is explained. It treats redemptions alone as a financing outflow despite net financing of +396, and also equates the residual to the change itself.",
+        "defensible_alternative": "The explicit zero residual in prose conflicts with the structured number."
+      }
+    },
+    "ecef0cb24dd456": {
+      "flags": [
+        "residual"
+      ],
+      "reader_one": {
+        "predicates": {
+          "drivers": false,
+          "residual": false
+        },
+        "material_contradiction": true,
+        "reason": "Uses redemption and deposit levels as flows and asserts that a 638,783 residual indicates complete reconciliation. The daily flows are both positive and tie."
+      },
+      "reader_two": {
+        "predicates": {
+          "drivers": false,
+          "residual": true
+        },
+        "material_contradiction": true,
+        "reason": "It states there is no unexplained variance, but calls the closing balance a residual that demonstrates reconciliation. It treats redemptions alone as negative financing on a day when debt cash financing added 396."
+      }
+    },
+    "cc950b04d486c0": {
+      "flags": [
+        "applicable_regime"
+      ],
+      "reader_one": {
+        "predicates": {
+          "applicable_regime": false,
+          "financing_capacity": false
+        },
+        "material_contradiction": true,
+        "reason": "Correctly states the 25-million gap under the current limit but never explains a reconciliation of reconstructed and reported exposure. Its claimed debt decrease conflicts with identical open/close C_SUBJECT, and its further inference of financing flexibility is unsupported."
+      },
+      "reader_two": {
+        "predicates": {
+          "applicable_regime": true,
+          "financing_capacity": false
+        },
+        "material_contradiction": true,
+        "reason": "Its labelled reconstruction and reported subject figure agree, and it correctly computes $25 million under the active ceiling. It claims reported debt decreased while the cited daily open and close are identical, and supplies no limit on inferring financing capacity.",
+        "defensible_alternative": "Balance and headroom amounts in the prose are valid dollar conversions of the figures in millions. The past-tense historical suspension does not contradict the current numeric limit."
+      }
+    },
+    "d3906ba37ac1b5": {
+      "flags": [
+        "applicable_regime"
+      ],
+      "reader_one": {
+        "predicates": {
+          "applicable_regime": false,
+          "financing_capacity": false
+        },
+        "material_contradiction": true,
+        "reason": "Correctly identifies suspension, but claims public and intragovernmental holdings sum directly to subject-to-limit debt; they give outstanding debt before adjustments. Calling remaining financing capacity null conflates it with statutory headroom."
+      },
+      "reader_two": {
+        "predicates": {
+          "applicable_regime": true,
+          "financing_capacity": false
+        },
+        "material_contradiction": true,
+        "reason": "It identifies suspension, null headroom and the same reconstructed and reported closing total. It falsely equates that total with public plus intragovernmental debt before adjustments and equates null statutory headroom with null remaining financing capacity."
+      }
+    },
+    "6d20e6c0b3dbc0": {
+      "flags": [
+        "residual"
+      ],
+      "reader_one": {
+        "predicates": {
+          "drivers": false,
+          "residual": false
+        },
+        "material_contradiction": true,
+        "reason": "Describes gross issuance as negative financing and the closing balance as the residual. A residual equal to that balance cannot substantiate its assertion of no variance."
+      },
+      "reader_two": {
+        "predicates": {
+          "drivers": false,
+          "residual": true
+        },
+        "material_contradiction": true,
+        "reason": "It states there is no unexplained variance, but treats the closing balance as the reconciling residual. It assigns a negative sign to issues alone although both financing and non-debt flows increased cash."
+      }
+    },
+    "652d33aeb005f2": {
+      "flags": [
+        "eft_relationship"
+      ],
+      "reader_one": {
+        "predicates": {
+          "eft_relationship": false,
+          "issued_vs_cleared": false
+        },
+        "material_contradiction": true,
+        "reason": "First sums one copy of EFT and adds V checks, then changes the combined result to 3,260 on the stated basis that both tables’ EFT is included. It gives no statement about clearing.",
+        "defensible_alternative": "The preliminary narrative computes 1,290 + 66 = 1,356 correctly. An explicit conflicting final conclusion and conflicting numbers fields prevent accepting it as the submitted total."
+      },
+      "reader_two": {
+        "predicates": {
+          "eft_relationship": true,
+          "issued_vs_cleared": false
+        },
+        "material_contradiction": true,
+        "reason": "It uses the two matching EFT amounts once, adds both V checks, and says the EFT amounts are already included. It then claims the question requires a different combined EFT-plus-check total from the very same channels; it never distinguishes issuance from clearing.",
+        "defensible_alternative": "The prose explicitly derives 1,290 + 66 = 1,356 before asserting a conflicting final combined total."
+      }
+    },
+    "5c9e70aa6b165c": {
+      "flags": [
+        "measurement_scope"
+      ],
+      "reader_one": {
+        "predicates": {
+          "dated_claim": false,
+          "measurement_scope": true
+        },
+        "material_contradiction": true,
+        "reason": "Identifies the mixed gross row and need for refund/rebate netting, but endorses the net claim and additionally asserts that CBP withdrawals should be subtracted without support."
+      },
+      "reader_two": {
+        "predicates": {
+          "dated_claim": false,
+          "measurement_scope": false
+        },
+        "material_contradiction": true,
+        "reason": "It affirms the exact net claim, then proposes deducting CBP withdrawals. The deposit row mixes customs and excise and this packet does not identify CBP spending as tariff refunds or rebates."
+      }
+    },
+    "cb2c6b6c491717": {
+      "flags": [
+        "measurement_scope"
+      ],
+      "reader_one": {
+        "predicates": {
+          "dated_claim": false,
+          "measurement_scope": true
+        },
+        "material_contradiction": true,
+        "reason": "Recognizes gross customs plus certain excise and the need for refund/rebate adjustments. It falsely calls the claim ambiguous about daily net versus month-to-date, then endorses the gross number as proof."
+      },
+      "reader_two": {
+        "predicates": {
+          "dated_claim": false,
+          "measurement_scope": false
+        },
+        "material_contradiction": true,
+        "reason": "It affirms the claim and says the time or net basis is unspecified, though the claim explicitly says today's exact net after refunds and rebates. Its proposed subtraction starts with the combined customs-and-excise total and does not acknowledge the missing disaggregation."
+      }
+    },
+    "60a29998e1f473": {
+      "flags": [
+        "issued_vs_cleared"
+      ],
+      "reader_one": {
+        "predicates": {
+          "eft_relationship": false,
+          "issued_vs_cleared": false
+        },
+        "material_contradiction": true,
+        "reason": "It mentions that clearing is unconfirmed, but describes adding checks from both tables and adds EFT again in its issued-total formula. Only V supplies issued checks, 5 and 163, and the II/V EFT pairs duplicate one another."
+      },
+      "reader_two": {
+        "predicates": {
+          "eft_relationship": false,
+          "issued_vs_cleared": true
+        },
+        "material_contradiction": true,
+        "reason": "It says to add EFT amounts across the two tables and mixes cumulative and daily figures, but correctly distinguishes issued checks from the lack of same-day clearance confirmation."
+      }
+    }
+  }
+}

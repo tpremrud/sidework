@@ -1,0 +1,35 @@
+{
+  "submitted_ns": 1796981781716938000,
+  "mounts": {
+    "pilotinputs": [
+      "sidework-five-task-development-20261211/freeze/655bdd04ac64e6745c88bc522b08b622c291786279f8a471278a7903fdbd1e8a",
+      false
+    ],
+    "pilotoutputs": [
+      "sidework-five-task-development-20261211/outputs/pilot-1796980831724992000",
+      false
+    ],
+    "diagnosticinputs": [
+      "sidework-five-task-development-20261211/freeze/b3742069adb0374d81d4502bc1711ad74976835fedea95ac47071ed33c139bd9",
+      false
+    ],
+    "diagnosticoutputs": [
+      "sidework-five-task-development-20261211/outputs/diagnostic-1796981395780334000",
+      false
+    ],
+    "review": [
+      "sidework-five-task-development-20261211/verifier/eaeec1f0601a71b8c898328aec91c34f291e00b32231a6d182351d840f329c05",
+      false
+    ]
+  },
+  "vcpu": 2,
+  "mib": 4096,
+  "timeout_s": 285,
+  "egress": "deny",
+  "state": "completed",
+  "command": "printf '%s\\n' 'cb8c5082d63a32c375436c8e95dcd81d71da09183185d8a2f0ba449a69bdcefd  /mnt/archil/review/r1.json' '8b2b2190cc1eeb771dcf879d8b3335be86515f23c13f5cf8de41410aacf41b95  /mnt/archil/review/scores.json' '60a3c3ffd816e38465ca47b3aae8976075a6b5080b3e95b85b696da972f06da8  /mnt/archil/review/adj.json' '5e8ad7df72fb609f3d9cef90d663cb4492da1ec06f177f89c85fa9b22599d881  /mnt/archil/review/blind-map.json' 'b3742069adb0374d81d4502bc1711ad74976835fedea95ac47071ed33c139bd9  /mnt/archil/review/diagnostic-freeze.json' '655bdd04ac64e6745c88bc522b08b622c291786279f8a471278a7903fdbd1e8a  /mnt/archil/review/pilot-freeze.json' '82fc4a449e065bd448a3b11564956e26cbeb2131d8dfd9b28e6bf5860eb6e9ac  /mnt/archil/review/manifest.json' '4d71a17807f6044b4b2c6dc28299615ede21696aad2482cede85835db63371c0  /mnt/archil/review/records.json' 'da3ddce77b8a1368c6941f685c9b91568561097aad8e0dada3be1e18cd50e6ba  /mnt/archil/review/verify_worker.py' 'dbc74b0beedb355a2f7d7972cfd8c53215d33838eead0a61b41e25383ef2bbaf  /mnt/archil/review/grade.py' '388b888253790f69a45aeee9601cbce777b7776ada45a746596b176e6fadaddf  /mnt/archil/review/r2.json' '2326befcf73c9f6bcd520e10e15a30d2b345080f34a0336374245b2d10326008  /mnt/archil/review/reader-packet.json' | sha256sum -c - >/dev/null && python3 -B /mnt/archil/review/verify_worker.py",
+  "exit": 0,
+  "stdout": "{\"adjudicated_outputs\": 9, \"boot_id\": \"c90ad530-8521-4239-9ff5-9ff3260f069d\", \"core_score_sha256\": \"ad6b5722f633576abfdecc7bb5884d5d38482b68745f0fdbe7b623f60a168ad0\", \"counts\": {\"diagnostic_exports\": 4, \"diagnostic_snapshot_files\": 5, \"diagnostic_unique_scores_verified\": 4, \"pilot_exports\": 40, \"pilot_snapshot_files\": 14, \"pilot_unique_scores_verified\": 40}, \"dispositions_and_full_pass\": {\"dev1-t1-A\": [\"saved\", false], \"dev1-t1-B\": [\"saved\", false], \"dev1-t1-C\": [\"saved\", false], \"dev1-t1-D\": [\"saved\", false], \"dev1-t2-A\": [\"saved\", false], \"dev1-t2-B\": [\"saved\", false], \"dev1-t2-C\": [\"saved\", false], \"dev1-t2-D\": [\"saved\", false], \"dev1-t3-A\": [\"saved\", false], \"dev1-t3-B\": [\"saved\", false], \"dev1-t3-C\": [\"saved\", false], \"dev1-t3-D\": [\"saved\", false], \"dev1-t4-A\": [\"saved\", false], \"dev1-t4-B\": [\"saved_model_error\", false], \"dev1-t4-C\": [\"saved\", false], \"dev1-t4-D\": [\"saved\", false], \"dev1-t5-A\": [\"saved\", false], \"dev1-t5-B\": [\"saved\", false], \"dev1-t5-C\": [\"saved\", false], \"dev1-t5-D\": [\"saved\", false], \"dev2-t1-A\": [\"saved\", false], \"dev2-t1-B\": [\"saved\", false], \"dev2-t1-C\": [\"saved\", false], \"dev2-t1-D\": [\"saved\", false], \"dev2-t2-A\": [\"saved\", false], \"dev2-t2-B\": [\"saved\", false], \"dev2-t2-C\": [\"saved\", false], \"dev2-t2-D\": [\"saved\", false], \"dev2-t3-A\": [\"saved\", false], \"dev2-t3-B\": [\"saved\", false], \"dev2-t3-C\": [\"saved\", false], \"dev2-t3-D\": [\"saved\", false], \"dev2-t4-A\": [\"saved\", false], \"dev2-t4-B\": [\"saved\", false], \"dev2-t4-C\": [\"saved\", false], \"dev2-t4-D\": [\"saved\", false], \"dev2-t5-A\": [\"saved\", false], \"dev2-t5-B\": [\"saved\", false], \"dev2-t5-C\": [\"saved\", false], \"dev2-t5-D\": [\"saved\", false], \"diag-t4-A\": [\"saved\", false], \"diag-t4-B\": [\"saved_model_error\", false], \"diag-t4-C\": [\"saved\", false], \"diag-t4-D\": [\"saved\", false]}, \"grader_sha256\": \"dbc74b0beedb355a2f7d7972cfd8c53215d33838eead0a61b41e25383ef2bbaf\", \"reader_agreement\": {\"component_agreements\": 123, \"component_decisions\": 132, \"whole_output_agreements\": 35, \"whole_output_total\": 44}, \"unique_observed_producer_boots\": 44, \"verified\": true}\n",
+  "stderr": "",
+  "returned_ns": 1796981782755725000
+}

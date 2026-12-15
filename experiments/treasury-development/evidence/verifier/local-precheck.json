@@ -1,0 +1,201 @@
+{
+  "verified": true,
+  "boot_id": null,
+  "grader_sha256": "dbc74b0beedb355a2f7d7972cfd8c53215d33838eead0a61b41e25383ef2bbaf",
+  "counts": {
+    "pilot_snapshot_files": 14,
+    "pilot_exports": 40,
+    "pilot_unique_scores_verified": 40,
+    "diagnostic_snapshot_files": 5,
+    "diagnostic_exports": 4,
+    "diagnostic_unique_scores_verified": 4
+  },
+  "core_score_sha256": "ad6b5722f633576abfdecc7bb5884d5d38482b68745f0fdbe7b623f60a168ad0",
+  "unique_observed_producer_boots": 44,
+  "adjudicated_outputs": 9,
+  "reader_agreement": {
+    "component_decisions": 132,
+    "component_agreements": 123,
+    "whole_output_agreements": 35,
+    "whole_output_total": 44
+  },
+  "dispositions_and_full_pass": {
+    "dev2-t1-D": [
+      "saved",
+      false
+    ],
+    "dev1-t3-C": [
+      "saved",
+      false
+    ],
+    "dev1-t2-C": [
+      "saved",
+      false
+    ],
+    "dev1-t3-A": [
+      "saved",
+      false
+    ],
+    "dev2-t1-B": [
+      "saved",
+      false
+    ],
+    "dev2-t4-C": [
+      "saved",
+      false
+    ],
+    "dev1-t5-D": [
+      "saved",
+      false
+    ],
+    "dev2-t1-C": [
+      "saved",
+      false
+    ],
+    "dev1-t5-B": [
+      "saved",
+      false
+    ],
+    "dev2-t5-D": [
+      "saved",
+      false
+    ],
+    "dev2-t2-D": [
+      "saved",
+      false
+    ],
+    "dev2-t5-A": [
+      "saved",
+      false
+    ],
+    "dev1-t2-B": [
+      "saved",
+      false
+    ],
+    "dev1-t4-C": [
+      "saved",
+      false
+    ],
+    "dev1-t2-A": [
+      "saved",
+      false
+    ],
+    "dev1-t5-C": [
+      "saved",
+      false
+    ],
+    "dev2-t2-A": [
+      "saved",
+      false
+    ],
+    "dev1-t5-A": [
+      "saved",
+      false
+    ],
+    "dev1-t1-A": [
+      "saved",
+      false
+    ],
+    "dev2-t5-C": [
+      "saved",
+      false
+    ],
+    "dev2-t3-D": [
+      "saved",
+      false
+    ],
+    "dev2-t1-A": [
+      "saved",
+      false
+    ],
+    "dev1-t1-C": [
+      "saved",
+      false
+    ],
+    "dev2-t3-B": [
+      "saved",
+      false
+    ],
+    "dev2-t2-C": [
+      "saved",
+      false
+    ],
+    "dev1-t4-B": [
+      "saved_model_error",
+      false
+    ],
+    "dev1-t3-D": [
+      "saved",
+      false
+    ],
+    "dev1-t4-D": [
+      "saved",
+      false
+    ],
+    "dev1-t4-A": [
+      "saved",
+      false
+    ],
+    "dev1-t1-B": [
+      "saved",
+      false
+    ],
+    "dev2-t3-A": [
+      "saved",
+      false
+    ],
+    "dev1-t2-D": [
+      "saved",
+      false
+    ],
+    "dev1-t1-D": [
+      "saved",
+      false
+    ],
+    "dev2-t3-C": [
+      "saved",
+      false
+    ],
+    "dev2-t2-B": [
+      "saved",
+      false
+    ],
+    "dev1-t3-B": [
+      "saved",
+      false
+    ],
+    "dev2-t5-B": [
+      "saved",
+      false
+    ],
+    "dev2-t4-A": [
+      "saved",
+      false
+    ],
+    "dev2-t4-D": [
+      "saved",
+      false
+    ],
+    "dev2-t4-B": [
+      "saved",
+      false
+    ],
+    "diag-t4-A": [
+      "saved",
+      false
+    ],
+    "diag-t4-C": [
+      "saved",
+      false
+    ],
+    "diag-t4-D": [
+      "saved",
+      false
+    ],
+    "diag-t4-B": [
+      "saved_model_error",
+      false
+    ]
+  },
+  "execution": "local rehearsal"
+}

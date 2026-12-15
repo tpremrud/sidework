@@ -1,0 +1,35 @@
+{
+  "submitted_ns": 1796981396091493000,
+  "mounts": {
+    "common": [
+      "sidework-five-task-development-20261211/freeze/b3742069adb0374d81d4502bc1711ad74976835fedea95ac47071ed33c139bd9/common",
+      false
+    ],
+    "input": [
+      "sidework-five-task-development-20261211/freeze/b3742069adb0374d81d4502bc1711ad74976835fedea95ac47071ed33c139bd9/cases/diag-t4",
+      false
+    ],
+    "weights": [
+      "sidework-five-task-development-20261211/model",
+      false
+    ],
+    "output": [
+      "sidework-five-task-development-20261211/outputs/diagnostic-1796981395780334000/diag-t4-B",
+      true
+    ],
+    "memory": [
+      "sidework-five-task-development-20261211/freeze/b3742069adb0374d81d4502bc1711ad74976835fedea95ac47071ed33c139bd9/notes/B",
+      false
+    ]
+  },
+  "vcpu": 4,
+  "mib": 8192,
+  "timeout_s": 285,
+  "egress": "deny",
+  "state": "completed",
+  "command": "python3 -B /mnt/archil/common/model_worker.py",
+  "exit": 0,
+  "stdout": "{\"boot_id\": \"5a2c140f-e83f-498a-8812-e740c34f82c3\", \"start_ns\": 1796981396597824118, \"end_ns\": 1796981502209063047, \"error\": \"Expecting ',' delimiter: line 51 column 60 (char 2833)\", \"sha256\": \"2c5d1698a2cbe850352751d489a7a6fc83f641c6e9916efb5c1d292085c9afde\"}\n",
+  "stderr": "",
+  "returned_ns": 1796981502170170000
+}

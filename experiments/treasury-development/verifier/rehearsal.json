@@ -1,0 +1,19 @@
+{
+  "type": "synthetic_local_rehearsal",
+  "provider_calls": 0,
+  "counts": {
+    "pilot_snapshot_files": 14,
+    "pilot_exports": 39,
+    "pilot_unique_scores_verified": 40,
+    "diagnostic_snapshot_files": 5,
+    "diagnostic_exports": 4,
+    "diagnostic_unique_scores_verified": 4
+  },
+  "disputes_handled": 1,
+  "negative_tests_passed": [
+    "edited score fails independent recompute",
+    "corrupt saved bytes fail producer SHA",
+    "altered note fails frozen SHA",
+    "reused verifier boot rejected"
+  ]
+}

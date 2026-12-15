@@ -1,0 +1,26 @@
+[
+  {
+    "label": "Explicit smaller dollar amount accepted",
+    "numeric_text": "9,674 USD",
+    "citation_text": "256,269 USD",
+    "numeric_pass": true,
+    "evidence_pass": true,
+    "full_given_fixed_semantic_labels": true
+  },
+  {
+    "label": "Correct dollar equivalents rejected",
+    "numeric_text": "9,674,000,000 USD",
+    "citation_text": "256,269,000,000 USD",
+    "numeric_pass": false,
+    "evidence_pass": false,
+    "full_given_fixed_semantic_labels": false
+  },
+  {
+    "label": "Non-whole equivalent slips through Decimal context",
+    "numeric_text": "9.6740000000000000000000000000000000000000001 billion",
+    "citation_text": 256269,
+    "numeric_pass": true,
+    "evidence_pass": true,
+    "full_given_fixed_semantic_labels": true
+  }
+]

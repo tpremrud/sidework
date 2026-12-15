@@ -1,0 +1,37 @@
+{
+  "successful_execs": 47,
+  "default_size_units": 93,
+  "list_compute_usd": 0.0046500000000000005,
+  "first_month_retained_bytes": 971912,
+  "first_month_retained_usd": 0.00020533051722793582,
+  "temporary_model_runtime_bytes": 4990749587,
+  "temporary_hours_upper": 0.4139459913888889,
+  "temporary_storage_usd_upper": 0.0006494814394962885,
+  "exported_answer_bytes": 177763,
+  "returned_stdio_bytes": 14140,
+  "outgoing_transfer_allowance_bytes": 10000000,
+  "list_estimate_including_transfer_allowance_usd": 0.006204811956724225,
+  "meter_before": {
+    "utc": "2026-12-11T09:11:50.428830+00:00",
+    "gross": 0.08,
+    "billed": 0.0,
+    "credits": 109.92,
+    "account_serverless_units": 118,
+    "sandbox_states": {
+      "stopped": 7
+    },
+    "sidework_disk_exists": true
+  },
+  "meter_after": {
+    "utc": "2026-12-11T09:36:41.750732+00:00",
+    "gross": 0.08,
+    "billed": 0.0,
+    "credits": 109.92,
+    "account_serverless_units": 202,
+    "sandbox_states": {
+      "stopped": 7
+    },
+    "sidework_disk_exists": true
+  },
+  "method": "Account totals are shared and may lag. Storage assumes one month active and archived for all surviving prefix objects, original runtime fully active from first budget check through cleanup, and a short 28-day billing month. Transfer has an estimated allowance and is not provider-attributed. Codex subscription share unallocated; model inference ran inside Archil CPU exec. No forecast holdout calls."
+}
