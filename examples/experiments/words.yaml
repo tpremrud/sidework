@@ -1,0 +1,21 @@
+version: 1
+name: Check two word counts
+task: word-count-v1
+dataset:
+  path: ./words.jsonl
+  cases: 1
+runner: score-saved-v1
+variants:
+  - id: estimate
+  - id: count
+grader: whitespace-count-v1
+compute:
+  backend: local
+  max_parallel: 2
+  timeout_seconds: 15
+  retries_per_job: 0
+results:
+  path: ./results
+limits:
+  max_jobs: 2
+  max_cost_usd: "0.00"

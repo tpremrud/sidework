@@ -8,7 +8,7 @@ export const root = fileURLToPath(new URL('..', import.meta.url));
 export function dataRoot() {
   return process.env.SIDEWORK_DATA_DIR || join(process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'sidework');
 }
-export function pythonJob(file, args = [], input = '') {
+export function pythonJob(file, args = [], input = '', signal) {
   return new Promise((resolve, reject) => {
     const child = execFile(process.env.SIDEWORK_PYTHON || 'python3', ['-B',join(root,file),...args],
       {timeout:150_000, maxBuffer:8*1024*1024}, (error, stdout, stderr) => {
@@ -19,6 +19,13 @@ export function pythonJob(file, args = [], input = '') {
           reject(new Error(message.slice(0,300)));
         } else resolve(result);
       });
+    if (signal) {
+      // Stop this read-only process even if it ignores the default termination signal.
+      const stop = () => child.kill('SIGKILL');
+      if (signal.aborted) stop();
+      else signal.addEventListener('abort', stop, {once: true});
+      child.once('close', () => signal.removeEventListener('abort', stop));
+    }
     child.stdin.on('error', () => {});
     child.stdin.end(input);
   });
@@ -33,4 +40,9 @@ export function wakeCollector(topic) {
 }
 export const hasRuntime = () => existsSync(join(root,'runtime/sidework.py'));
 export const runtime = (args) => pythonJob('runtime/sidework.py', args);
-export const visibleText = value => String(value ?? '').replace(/[\p{Cc}\p{Cf}]/gu,' ').trim();
+// Preserve emoji sequences such as 👩‍💻 while keeping other format and terminal controls out.
+const controls = /(?<=\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]?)(\u200d)(?=\p{Extended_Pictographic})|[\p{Cc}\p{Cf}]/gu;
+export function visibleText(value) {
+  if (typeof value === 'object') return '';
+  return String(value ?? '').replace(controls, (_, joiner) => joiner ?? ' ').trim();
+}

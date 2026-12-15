@@ -1,0 +1,17 @@
+{
+  "date": "2024-12-11",
+  "units": "USD millions",
+  "inputSha256": "0e4a8c891882e282c57f337b51275b88938a802e64d162b97fa751c75d6bebcc",
+  "withoutRunbook": 845261,
+  "withRunbook": 711354,
+  "publishedClose": 711354,
+  "verification": {
+    "close": 711354,
+    "readOnly": true,
+    "modelMounted": false,
+    "distinctBoot": true,
+    "operation": "RUN headings day in-out included",
+    "runbookSha256": "e4a56aaddf5f99c6028a42cf3cda3464a0e2d757fb09d64c1471945430a80283",
+    "originalSha256": "26528ace48a38ca6650e2dd74870b380ac9bf07c6ab14050dcb727ac5629f6af"
+  }
+}

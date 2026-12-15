@@ -8,6 +8,7 @@ from pathlib import Path
 import pty
 import re
 import select
+import signal
 import shutil
 import struct
 import subprocess
@@ -44,18 +45,37 @@ def read_frame(master, width, height, ready):
             continue
         received.extend(os.read(master, 65536))
         clean = CSI.sub(b"", received).decode(errors="replace").replace("\r", "")
-        header = clean.rfind("  SideWork ")
+        header = max(clean.rfind(f"  SideWork{gap}Projects{badge}{gap}Explore")
+                     for gap in (" ", "  ") for badge in ("", "•"))
         if header < 0:
             continue
         frame = clean[header:].rstrip("\n")
         rows = frame.split("\n")
-        if len(rows) == height and all(len(row) <= width for row in rows) and ready(frame):
+        # Ink may leave the final help row empty. Only accept that case after the full rule.
+        if len(rows) == height - 1 and rows[-1].strip() == '─' * (width - 4):
+            rows.append('')
+        # Adjacent widths fit the same character bound. Wait for the new header rule after a resize.
+        if len(rows) != height or rows[1].strip() != '─' * (width - 4):
+            continue
+        if all(len(row.replace("\u200d", "")) <= width for row in rows) and ready(frame):
             return frame
     raise AssertionError(f"Timed out waiting for the {width} × {height} viewport:\n{frame}")
 
 
+def controls(fd, width, height):
+    """Read whole Ink frames after a real key or a group of keys in one terminal write."""
+    def see(*words):
+        return read_frame(fd, width, height, lambda frame: all(word in frame for word in words))
+
+    def press(keys, *words):
+        os.write(fd, keys)
+        return see(*words)
+
+    return see, press
+
+
 @contextmanager
-def terminal(app, library, width, height):
+def terminal(app, library, width, height, *, with_resize=False):
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
     env = dict(os.environ, SIDEWORK_DATA_DIR=str(library), SIDEWORK_PYTHON=sys.executable,
@@ -63,8 +83,12 @@ def terminal(app, library, width, height):
     child = subprocess.Popen(["node", "desktop/main.mjs"], cwd=app, stdin=slave, stdout=slave,
                              stderr=slave, env=env, start_new_session=True)
     os.close(slave)
+    def resize(columns, rows):
+        fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+        child.send_signal(signal.SIGWINCH)
+
     try:
-        yield master
+        yield (master, resize) if with_resize else master
         os.write(master, b"q")
         # Ink flushes the final frame on exit. Keep draining the PTY so it can finish.
         deadline = time.monotonic() + 3

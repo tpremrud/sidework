@@ -1,0 +1,86 @@
+[
+  {
+    "variant": "documents",
+    "answer": {
+      "evidence": [
+        {
+          "column": "today",
+          "row": "II_BUS_EFT",
+          "value": 224
+        },
+        {
+          "column": "today",
+          "row": "II_IND_EFT",
+          "value": 1066
+        },
+        {
+          "column": "today",
+          "row": "V_BUS_EFT",
+          "value": 224
+        },
+        {
+          "column": "today",
+          "row": "V_IND_EFT",
+          "value": 1066
+        },
+        {
+          "column": "today",
+          "row": "V_BUS_CHECK",
+          "value": 29
+        },
+        {
+          "column": "today",
+          "row": "V_IND_CHECK",
+          "value": 37
+        }
+      ],
+      "numbers": {
+        "checks": 66,
+        "eft": 1290,
+        "issued": 1356
+      }
+    }
+  },
+  {
+    "variant": "with-note",
+    "answer": {
+      "evidence": [
+        {
+          "column": "Today",
+          "row": "II_BUS_EFT",
+          "value": 224
+        },
+        {
+          "column": "Today",
+          "row": "II_IND_EFT",
+          "value": 1066
+        },
+        {
+          "column": "Today",
+          "row": "V_BUS_EFT",
+          "value": 224
+        },
+        {
+          "column": "Today",
+          "row": "V_IND_EFT",
+          "value": 1066
+        },
+        {
+          "column": "Today",
+          "row": "V_BUS_CHECK",
+          "value": 29
+        },
+        {
+          "column": "Today",
+          "row": "V_IND_CHECK",
+          "value": 37
+        }
+      ],
+      "numbers": {
+        "checks": 66,
+        "eft": 1290,
+        "issued": 1356
+      }
+    }
+  }
+]

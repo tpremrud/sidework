@@ -1,0 +1,5 @@
+{"id":"lamp","query":"blue desk lamp","expected":"lamp-blue","before":"lamp-blue","after":"lamp-red"}
+{"id":"kettle","query":"steel kettle","expected":"kettle-steel","before":"kettle-glass","after":"kettle-steel"}
+{"id":"chair","query":"oak chair","expected":"chair-oak","before":"chair-oak","after":"chair-oak"}
+{"id":"mug","query":"white mug","expected":"mug-white","before":"mug-red","after":"mug-glass"}
+{"id":"thermos","query":"insulated thermos","expected":"thermos-steel","before":"thermos-steel","after":"thermos-glass"}

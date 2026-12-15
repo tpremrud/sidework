@@ -1,0 +1,289 @@
+{
+  "cleanup": {
+    "completed": "2026-12-13T00:03:12.122Z",
+    "deleted": 9,
+    "incomplete_uploads": 0,
+    "remaining": 0,
+    "second_listing": true
+  },
+  "inputs": {
+    "audit/assignment.json": {
+      "sha": "dad4f3b31089f8b6b8340934df58b402213437611c38789c1261fd06ab05eb6b",
+      "size": 61940
+    },
+    "audit/packet.json": {
+      "sha": "678fd9a96dc98fbe9fc7b1af3bd262787eefc9837adab168b683f436139c4fa0",
+      "size": 4267
+    },
+    "input/evidence.py": {
+      "sha": "b2bf0dac755bd8d57c9d70e27845242ae139324d2c877a963c901d4f7051c8af",
+      "size": 10157
+    },
+    "input/history.gz": {
+      "sha": "708bd26741942d54672440fbae0d0da3ad46a4208b1ce707b6bbf00b207a32c6",
+      "size": 6280981
+    },
+    "input/replies.jsonl": {
+      "sha": "192c746a9ee8e4b341d5b761fa27b8cca60fd19debd50b1b11a5e46e2e719c0a",
+      "size": 405636
+    },
+    "left/ready": {
+      "sha": "4b654bd1437066b13498661f3ca14774daf1066d072036beffaf06f0c014250e",
+      "size": 9
+    },
+    "right/ready": {
+      "sha": "03ba707f6af93167d1d7ea4586a79582e900d9c745f385a7dfd4a2f0ecddd314",
+      "size": 11
+    }
+  },
+  "jobs": [
+    {
+      "command_sha256": "a01efb5d13f861b35c6bac16da8fbae4ce8759301eea8e1ede0503eeb3c61617",
+      "completed": "2026-12-13T00:02:01.323Z",
+      "exit": 0,
+      "intent": "2026-12-13T00:01:58.742Z",
+      "mounts": [
+        {
+          "conditional": false,
+          "folder": "input",
+          "path": "input",
+          "read_only": true
+        },
+        {
+          "conditional": true,
+          "folder": "left",
+          "path": "output",
+          "read_only": false
+        }
+      ],
+      "reply": {
+        "boot": "cc0bd2c7745dbc5e0664fe7e52e48840748b8df16691baefca27e04148a36f4d",
+        "challenge": "7ef6abf9e13c5a5ff3f7ef11cec1aee663390399f61cef5bed1a8165c536cba0",
+        "parent": "-",
+        "result": {
+          "sha": "f86ddd92d07e98e8e1374b35431d848d7d96394dfa268fa5d959ff10e8120539",
+          "size": 230769
+        },
+        "task": "baseline"
+      },
+      "reply_bytes": 283,
+      "reply_sha256": "f723f6276b99d0ed2386b3d9857f8138fd55a29ccaad7c1e0c015bb0a0cf72a1",
+      "started": "2026-12-13T00:02:00.777Z",
+      "task": "baseline"
+    },
+    {
+      "command_sha256": "2c4537430ba113763a2d088c386e97e33ad64cfbc3c8832693331c398825427b",
+      "completed": "2026-12-13T00:02:04.916Z",
+      "exit": 0,
+      "intent": "2026-12-13T00:02:01.388Z",
+      "mounts": [
+        {
+          "conditional": false,
+          "folder": "input",
+          "path": "input",
+          "read_only": true
+        },
+        {
+          "conditional": true,
+          "folder": "right",
+          "path": "output",
+          "read_only": false
+        }
+      ],
+      "reply": {
+        "boot": "df5fe2087dcf528e8cf4a8f155e01b48c07675e4b103615d76f26c0e83759f9f",
+        "challenge": "ce0bcb3d85b50d7730f00fe6125569c6207194c126c2d5689f50f5cd31f3bb92",
+        "parent": "-",
+        "result": {
+          "sha": "2b085d283e5b26c271ede0029a8af38e67a1203cddd6c28209b64a02b25679b0",
+          "size": 230762
+        },
+        "task": "attributes"
+      },
+      "reply_bytes": 285,
+      "reply_sha256": "ed87dfdd5e064704e9058e4ac58acdca0d3d0db5d07af7b0a2336127f2a1eb92",
+      "started": "2026-12-13T00:02:02.713Z",
+      "task": "attributes"
+    },
+    {
+      "command_sha256": "88f9fc764c880bb190d3ffe14b63eec6a5fb49d7705b204fc5cfdb1052e088c4",
+      "completed": "2026-12-13T00:02:31.119Z",
+      "exit": 0,
+      "intent": "2026-12-13T00:02:23.615Z",
+      "mounts": [
+        {
+          "conditional": false,
+          "folder": "input",
+          "path": "input",
+          "read_only": true
+        },
+        {
+          "conditional": false,
+          "folder": "audit",
+          "path": "audit",
+          "read_only": true
+        },
+        {
+          "conditional": false,
+          "folder": "left",
+          "path": "left",
+          "read_only": true
+        },
+        {
+          "conditional": false,
+          "folder": "right",
+          "path": "right",
+          "read_only": true
+        }
+      ],
+      "reply": {
+        "boot": "04e3969dcdd5872041b592584917c1ff3716101594a35942bfed0352c2d55dac",
+        "challenge": "98070bf6f4eedccf9154b3600d4264c33d15ae81f08a2c33374482738e8dd30a",
+        "parent": "-",
+        "result": {
+          "archive": "cda2f4c55ec4c6077eb0c305dbf766c73b3d90b407676ab8ac39a41517e133b9",
+          "artifacts": [
+            "f86ddd92d07e98e8e1374b35431d848d7d96394dfa268fa5d959ff10e8120539",
+            "2b085d283e5b26c271ede0029a8af38e67a1203cddd6c28209b64a02b25679b0"
+          ],
+          "diagnostic": {
+            "assisted": 3,
+            "manual": 0,
+            "reverse": 1
+          },
+          "historical": {
+            "changed": 1455,
+            "gains": 114,
+            "losses": 107,
+            "pairs": 181701,
+            "queries": 8956
+          },
+          "invalid": [
+            {
+              "id": "pair-117-2",
+              "sums": [
+                100,
+                102
+              ]
+            }
+          ],
+          "packet": "678fd9a96dc98fbe9fc7b1af3bd262787eefc9837adab168b683f436139c4fa0",
+          "queue": "d7b58cdf65bd197beba536a39d2324466f186edb4bfa7c670b3a67718c371dd4",
+          "responses": "192c746a9ee8e4b341d5b761fa27b8cca60fd19debd50b1b11a5e46e2e719c0a",
+          "rule": "priority",
+          "status": "withheld"
+        },
+        "task": "priority"
+      },
+      "reply_bytes": 874,
+      "reply_sha256": "807541ee1f6ef504db8e3c7becd03705b857ef58d1aeeefd320098d032637fb7",
+      "started": "2026-12-13T00:02:30.115Z",
+      "task": "priority"
+    },
+    {
+      "command_sha256": "b6cb26bd46de8b6d16bbfac3f9b76a566f068989ab4cedf13cdb6f957612c856",
+      "completed": "2026-12-13T00:02:50.556Z",
+      "exit": 0,
+      "intent": "2026-12-13T00:02:44.035Z",
+      "mounts": [
+        {
+          "conditional": false,
+          "folder": "input",
+          "path": "input",
+          "read_only": true
+        },
+        {
+          "conditional": false,
+          "folder": "audit",
+          "path": "audit",
+          "read_only": true
+        },
+        {
+          "conditional": false,
+          "folder": "left",
+          "path": "left",
+          "read_only": true
+        },
+        {
+          "conditional": false,
+          "folder": "right",
+          "path": "right",
+          "read_only": true
+        }
+      ],
+      "reply": {
+        "boot": "0e9e0fe02da17a54b8f4a3a28433a1c3afad43477557edcadd3a39a5cd47bcfe",
+        "challenge": "e11b1bc66c25de1550762e870158678a9df378973f47a7546d71a14b535ccb89",
+        "parent": "184325f4a08adf8728fa15261f35cc6a04a2ffb5b8e964ed7b622915ae5fdc6e",
+        "result": {
+          "archive": "cda2f4c55ec4c6077eb0c305dbf766c73b3d90b407676ab8ac39a41517e133b9",
+          "artifacts": [
+            "f86ddd92d07e98e8e1374b35431d848d7d96394dfa268fa5d959ff10e8120539",
+            "2b085d283e5b26c271ede0029a8af38e67a1203cddd6c28209b64a02b25679b0"
+          ],
+          "diagnostic": {
+            "assisted": 2,
+            "manual": 0,
+            "reverse": 1
+          },
+          "historical": {
+            "changed": 1455,
+            "gains": 75,
+            "losses": 80,
+            "pairs": 181701,
+            "queries": 8956
+          },
+          "invalid": [
+            {
+              "id": "pair-117-2",
+              "sums": [
+                100,
+                102
+              ]
+            }
+          ],
+          "packet": "678fd9a96dc98fbe9fc7b1af3bd262787eefc9837adab168b683f436139c4fa0",
+          "queue": "d7b58cdf65bd197beba536a39d2324466f186edb4bfa7c670b3a67718c371dd4",
+          "responses": "192c746a9ee8e4b341d5b761fa27b8cca60fd19debd50b1b11a5e46e2e719c0a",
+          "rule": "irrelevant",
+          "status": "withheld"
+        },
+        "task": "irrelevant"
+      },
+      "reply_bytes": 939,
+      "reply_sha256": "d5d24bb996c5038e79070f46967637e21c48ac10e4df8ca8eef8f8d649533ba4",
+      "started": "2026-12-13T00:02:48.832Z",
+      "task": "irrelevant"
+    }
+  ],
+  "operator_sha256": "79dcf4da722f156d4076191fd880c5ecad0863743419e6efda4cb8540f9e8c59",
+  "operator_steps": [
+    "inventory",
+    "stage",
+    "process",
+    "priority",
+    "irrelevant",
+    "clean",
+    "inventory"
+  ],
+  "outputs": {
+    "left/snapshot.json": {
+      "sha": "f86ddd92d07e98e8e1374b35431d848d7d96394dfa268fa5d959ff10e8120539",
+      "size": 230769
+    },
+    "right/snapshot.json": {
+      "sha": "2b085d283e5b26c271ede0029a8af38e67a1203cddd6c28209b64a02b25679b0",
+      "size": 230762
+    }
+  },
+  "plan_sha256": "f0f283aea97456ae120e439c618f65ce3d7b42df14d0db6866177371093dd8bc",
+  "requested": {
+    "egress": "deny",
+    "memory_mib": 8192,
+    "timeout_seconds": 285,
+    "vcpu": 4
+  },
+  "schema": "sidework.review-record.v1",
+  "staged": "2026-12-13T00:01:46.478Z",
+  "worker_sha256": "b2bf0dac755bd8d57c9d70e27845242ae139324d2c877a963c901d4f7051c8af"
+}

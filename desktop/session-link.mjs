@@ -7,6 +7,7 @@ import {delimiter, dirname, isAbsolute, join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
+import {getApp} from '../apps/registry.mjs';
 
 const exec = promisify(execFile);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,24 +33,35 @@ function projectFile(project) {
 
 async function checkCwd(cwd) {
   if (typeof cwd !== 'string' || !isAbsolute(cwd)) throw new Error('Supply the absolute path to your project folder.');
-  if (!(await stat(cwd)).isDirectory()) throw new Error('The linked project folder must be a directory.');
-  return realpath(cwd);
+  try {
+    if ((await stat(cwd)).isDirectory()) return await realpath(cwd);
+  } catch {
+    // Filesystem errors include paths that do not belong in the notice.
+  }
+  throw new Error('The linked project folder is unavailable.');
 }
 
-export async function getProjectSession(project) {
-  let data;
+function validLabel(label) {
+  return label == null || (typeof label === 'string' && !/\p{Cc}/u.test(label));
+}
+
+export async function getProjectSession(project, projectRoot) {
+  const invalid = new Error('Chat link invalid. Relink this project.');
+  let record;
   try {
-    data = await readFile(projectFile(project), 'utf8');
+    record = JSON.parse(await readFile(projectFile(project), 'utf8'));
   } catch (error) {
     if (error.code === 'ENOENT') return null;
-    throw error;
+    throw invalid;
   }
-  const record = JSON.parse(data);
-  const ref = parseSessionLink(record.link);
-  if (record.project !== project || !ref || typeof record.cwd !== 'string' || !isAbsolute(record.cwd)) {
-    throw new Error('Invalid local chat binding. Bind this project again.');
+  const ref = parseSessionLink(record?.link);
+  if (!ref || record.project !== project || typeof record.cwd !== 'string' || !isAbsolute(record.cwd) ||
+      /\p{Cc}/u.test(record.cwd) || !validLabel(record.label)) {
+    throw invalid;
   }
-  return {ref, cwd: record.cwd};
+  const cwd = await checkCwd(record.cwd);
+  if (projectRoot != null && cwd !== await checkCwd(projectRoot)) throw invalid;
+  return {ref, cwd, ...(record.label ? {label: record.label} : {})};
 }
 
 async function executable(name, fallback) {
@@ -76,7 +88,11 @@ export async function openSessionLink(ref, {cwd}) {
   const program = await executable(ref.provider);
   const rex = await executable('rex', process.platform === 'darwin' ? bundledRex : undefined);
   const action = ref.provider === 'codex' ? 'resume' : '--resume';
-  await exec(rex, ['split', '-b', block, '-c', project, '--shell=none', '--label', `${ref.provider} chat`, '--', program, action, ref.sessionId], {timeout: 12000});
+  try {
+    await exec(rex, ['split', '-b', block, '-c', project, '--shell=none', '--label', `${ref.provider} chat`, '--', program, action, ref.sessionId], {timeout: 12000});
+  } catch {
+    throw new Error('Could not open the linked chat in Rex.');
+  }
 }
 
 export async function listProjectChats(cwd) {
@@ -112,6 +128,7 @@ export async function listProjectChats(cwd) {
       } catch {
         return;
       }
+      if (!reply || finished) return;
       if (reply.id === 1 && reply.result) {
         send({method:'initialized'});
         send({id:2, method:'thread/list', params:{cwd:folder, limit:30, sortKey:'updated_at', useStateDbOnly:true}});
@@ -123,14 +140,18 @@ export async function listProjectChats(cwd) {
     });
     send({id:1, method:'initialize', params:{clientInfo:{name:'sidework',version:'0.1.0'}}});
   });
-  return threads.filter(thread => thread.cwd === folder && uuid.test(thread.id))
-    .map(thread => ({id:thread.id, label:thread.name || thread.preview || 'Untitled Codex chat'}));
+  return threads.filter(thread => thread?.cwd === folder && typeof thread.id === 'string' &&
+    uuid.test(thread.id) && validLabel(thread.name))
+    .map(thread => {
+      const updated = Number.isFinite(thread.updatedAt) ? new Date(thread.updatedAt * 1000).toLocaleString() : '';
+      return {id:thread.id, label:thread.name?.trim() || ['Untitled chat',updated].filter(Boolean).join(' · ')};
+    });
 }
 
-export async function bindProjectSession(project, cwd, link) {
+export async function bindProjectSession(project, cwd, link, label) {
   const ref = parseSessionLink(link);
-  if (!ref) throw new Error('Choose an existing chat.');
-  const record = {project, cwd: await checkCwd(cwd), link};
+  if (!ref || !validLabel(label)) throw new Error('Choose an existing chat.');
+  const record = {project, cwd: await checkCwd(cwd), link, ...(label ? {label} : {})};
   const dest = projectFile(project);
   await mkdir(dirname(dest), {recursive: true, mode: 0o700});
   const temp = join(dirname(dest), `.${randomUUID()}.tmp`);
@@ -143,6 +164,17 @@ export async function bindProjectSession(project, cwd, link) {
 }
 
 async function cli([action, project, flag, cwd, link, ...extra]) {
+  if (['bind-app', 'unbind-app'].includes(action)) {
+    const binding = action === 'bind-app';
+    if (!project || cwd !== undefined || (binding ? !parseSessionLink(flag) : flag !== undefined)) {
+      throw new Error("Use bind-app /absolute/app 'codex UUID' (or 'claude UUID'), or unbind-app /absolute/app.");
+    }
+    const app = await getApp(await checkCwd(project));
+    const appProject = 'app-' + app.id;
+    if (binding) await bindProjectSession(appProject, app.root, flag);
+    else await rm(projectFile(appProject), {force: true});
+    return;
+  }
   if (action === 'unbind' && project && flag === undefined) {
     await rm(projectFile(project), {force: true});
     return;

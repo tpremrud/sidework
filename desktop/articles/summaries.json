@@ -1,0 +1,46 @@
+[
+  {
+    "title": "Patching Voyager 1",
+    "publisher": "NASA JPL",
+    "publishedAt": "2024-04-22",
+    "originalTitle": "NASA’s Voyager 1 Resumes Sending Engineering Updates to Earth",
+    "summary": "A chip failed. The code had to move, but no single gap in memory could hold it.",
+    "detail": "NASA engineers split the code across several gaps in memory and updated the pointers that led to it. They moved the part that packages spacecraft health data first. Each radio message took about 22½ hours one way. On April 20, the team could read the spacecraft’s status for the first time in five months.",
+    "url": "https://www.jpl.nasa.gov/news/nasas-voyager-1-resumes-sending-engineering-updates-to-earth/"
+  },
+  {
+    "title": "One rule, 27 minutes down",
+    "publisher": "Cloudflare",
+    "publishedAt": "2019-07-12",
+    "originalTitle": "Details of the Cloudflare outage on July 2, 2019",
+    "summary": "A firewall rule passed its tests, then ate up the CPU needed to serve web traffic.",
+    "detail": "The rule ran in simulation mode. It blocked no requests, but its pattern matcher still had to run on real traffic. The matcher kept retracing its steps, exhausting processors around the world. Cloudflare planned to test how much work each rule costs and roll out routine changes in stages.",
+    "url": "https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/"
+  },
+  {
+    "title": "Ship this search change?",
+    "publisher": "Google Search",
+    "originalTitle": "Improving Search with rigorous testing",
+    "summary": "One query, two sets of results. Which would you choose, and why?",
+    "detail": "Google asks raters to compare the existing ranking with a proposed change. Their feedback helps evaluate the system. In a separate test, a small share of people use the new version. Engineers compare behavior such as abandoned searches and time to the first click against a control group.",
+    "url": "https://www.google.com/search/howsearchworks/how-search-works/rigorous-testing/"
+  },
+  {
+    "title": "When should agents stop?",
+    "publisher": "Anthropic",
+    "publishedAt": "2024-12-19",
+    "originalTitle": "Building effective agents",
+    "summary": "A failed test tells an agent to try again. What tells it to stop?",
+    "detail": "Anthropic describes giving an agent evidence from its tools after each step. For code, that can be a test result. A limit on attempts bounds the work, and a human can step in when the agent gets stuck. Review still matters because passing tests cover only part of what a change needs to do.",
+    "url": "https://www.anthropic.com/engineering/building-effective-agents"
+  },
+  {
+    "title": "43 seconds, a day to fix",
+    "publisher": "GitHub",
+    "publishedAt": "2018-10-30",
+    "originalTitle": "October 21 post-incident analysis",
+    "summary": "The network came back in 43 seconds. Service problems lasted over 24 hours.",
+    "detail": "While the connection was down, writes moved to the US West Coast. Some recent changes existed only on the East Coast. Switching straight back would have left newer work behind. The team had to reconcile two histories while users were seeing stale information.",
+    "url": "https://github.blog/news-insights/company-news/oct21-post-incident-analysis/"
+  }
+]

@@ -1,0 +1,23 @@
+# Replay only the numeric fields of two saved submissions from run 070e39.
+# Keep the adjacent refunds.jsonl. No new model or provider calls.
+version: 1
+name: Recheck the two June answers
+task: daily-refunds-v1
+dataset:
+  path: ./refunds.jsonl
+  cases: 1
+runner: score-saved-v1
+variants:
+  - id: documents
+  - id: with-note
+grader: refund-numbers-v1
+compute:
+  backend: local
+  max_parallel: 2
+  timeout_seconds: 15
+  retries_per_job: 0
+results:
+  path: ./results
+limits:
+  max_jobs: 2
+  max_cost_usd: "0.00"

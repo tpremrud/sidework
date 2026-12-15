@@ -1,0 +1,17 @@
+Playable preview opened · Private Mac loopback tunnel
+Game saved to Archil Disk · Round 1 · score 1 · move 2 · heading down
+Sandbox stopped · Archil confirmed stopped
+Sandbox restarted · Same sandbox · new game server
+Saved game restored · Round 1 · score 1 · exact board and revision matched
+Play continued · Round 1 · move 3 · score 1
+Game saved to Archil Disk · Round 2 · score 1 · move 2 · heading up
+Sandbox stopped · Archil confirmed stopped
+Sandbox restarted · Same sandbox · new game server
+Saved game restored · Round 2 · score 1 · exact board and revision matched
+Play continued · Round 2 · move 3 · score 1
+Game saved to Archil Disk · Round 3 · score 1 · move 2 · heading right
+Sandbox stopped · Archil confirmed stopped
+Sandbox restarted · Same sandbox · new game server
+Saved game restored · Round 3 · score 1 · exact board and revision matched
+Play continued · Round 3 · move 3 · score 1
+Sandbox stopped · Sandbox is inactive

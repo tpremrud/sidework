@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "daily-statements-exposed-v1",
+  "cases": [
+    {
+      "id": "2024-06-12",
+      "file": "2024-06-12.json",
+      "sha256": "e822a7250d6333ee7b3eb36161283089da1c42c8016959d2a1ad045338920b73"
+    },
+    {
+      "id": "2025-04-16",
+      "file": "2025-04-16.json",
+      "sha256": "ea56bd15e2fe90177ebb7a3b69f7e775e8987c7d2b65fed100f31cd5b7bee8a0"
+    }
+  ]
+}

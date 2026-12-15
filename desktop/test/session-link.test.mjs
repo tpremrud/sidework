@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
-import {chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile} from 'node:fs/promises';
+import {chmod, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -55,6 +55,12 @@ test('a local binding survives restart and Rex receives literal arguments in the
   await rm(join(bin, 'claude'));
   await assert.rejects(run(process.execPath, ['--input-type=module', '-e', open, project], {env}), /claude is unavailable/);
   await assert.rejects(run(process.execPath, ['--input-type=module', '-e', open, project], {env: {...env, REX_BLOCK: ''}}), /Open SideWork in Rex/);
+  await rm(cwd, {recursive: true});
+  await assert.rejects(run(process.execPath, ['--input-type=module', '-e', open, project], {env}), error => {
+    assert.match(error.stderr, /The linked project folder is unavailable/);
+    assert.ok(!error.stderr.includes(cwd));
+    return true;
+  });
   await run(process.execPath, [cli, 'unbind', project], {env});
   assert.equal((await run(process.execPath, ['--input-type=module', '-e', read, project], {env})).stdout.trim(), 'null');
 });
@@ -69,11 +75,18 @@ test('local chat discovery asks for the folder and discards other results', asyn
 const lines = require('node:readline').createInterface({input:process.stdin});
 lines.on('line', line => {
   const request = JSON.parse(line);
-  if (request.method === 'initialize') console.log(JSON.stringify({id:request.id,result:{}}));
+  if (request.method === 'initialize') {
+    console.log('null');
+    console.log(JSON.stringify({id:request.id,result:{}}));
+  }
   if (request.method === 'thread/list') {
     require('node:assert/strict').equal(request.params.cwd, process.cwd());
     const id = ${JSON.stringify(id)};
-    const data = [{id,cwd:process.cwd(),name:'Snake design'},
+    const data = [null,
+      {id:[id],cwd:process.cwd(),name:'PRIVATE_ID'},
+      {id,cwd:process.cwd(),name:{private:'PRIVATE_CHAT'}},
+      {id,cwd:process.cwd(),name:'PRIVATE_CHAT\\u001b'},
+      {id,cwd:process.cwd(),name:'Snake design'},
       {id,cwd:'/other/workspace',name:'Other project'}];
     console.log(JSON.stringify({id:request.id,result:{data}}));
   }
@@ -85,4 +98,57 @@ lines.on('line', line => {
   const {stdout} = await run(process.execPath, ['--input-type=module', '-e', script, base],
     {env:{...process.env,PATH:bin}});
   assert.deepEqual(JSON.parse(stdout), [{id,label:'Snake design'}]);
+});
+
+test('a prepared app can bind or clear a chat by folder in a fresh library', async t => {
+  const base = await mkdtemp(join(tmpdir(), 'sidework-app-chat-'));
+  t.after(() => rm(base, {recursive: true, force: true}));
+  const cwd = join(base, 'project with spaces');
+  await mkdir(cwd);
+  await writeFile(join(cwd, 'sidework-app.json'), JSON.stringify({
+    name: 'Test app', image: 'node:24', command: 'node server.mjs', port: 3000, files: ['server.mjs'],
+  }));
+  await writeFile(join(cwd, 'server.mjs'), '// fixture');
+  const env = {...process.env, SIDEWORK_DATA_DIR: join(base, 'library')};
+  const registryURL = new URL('../../apps/registry.mjs', import.meta.url);
+  const register = `import {registerApp} from ${JSON.stringify(registryURL.href)};
+    const app = await registerApp(process.argv[1]);
+    console.log('app-' + app.id);`;
+  const {stdout} = await run(process.execPath, ['--input-type=module', '-e', register, cwd], {env});
+  const project = stdout.trim();
+  const read = `import {getProjectSession} from ${JSON.stringify(moduleURL.href)};
+    console.log(JSON.stringify(await getProjectSession(process.argv[1])));`;
+  for (const [provider, link] of [['codex', `codex://threads/${id}`], ['claude', `claude ${id}`]]) {
+    await run(process.execPath, [cli, 'bind-app', cwd, link], {env});
+    const {stdout: result} = await run(process.execPath, ['--input-type=module', '-e', read, project], {env});
+    const binding = JSON.parse(result);
+    assert.deepEqual(binding.ref, {provider, sessionId: id});
+    assert.equal(binding.cwd, await realpath(cwd));
+  }
+  await run(process.execPath, [cli, 'unbind-app', cwd], {env});
+  const {stdout: cleared} = await run(process.execPath, ['--input-type=module', '-e', read, project], {env});
+  assert.equal(cleared.trim(), 'null');
+});
+
+test('bad local bindings never echo their contents and can be replaced', async t => {
+  const base = await mkdtemp(join(tmpdir(), 'sidework-invalid-'));
+  t.after(() => rm(base, {recursive:true, force:true}));
+  const env = {...process.env, SIDEWORK_DATA_DIR:base};
+  const read = `import {getProjectSession} from ${JSON.stringify(moduleURL.href)};
+    try { await getProjectSession('Garden'); } catch (error) { console.log(error.message); }`;
+  const bind = () => run(process.execPath, [cli, 'bind', 'Garden', '--cwd', base, 'codex '+id], {env});
+  await bind();
+  const dir = join(base, 'session-links');
+  const path = join(dir, (await readdir(dir))[0]);
+  const valid = JSON.parse(await readFile(path, 'utf8'));
+  for (const broken of ['PRIVATE_CHAT malformed', 'null', JSON.stringify({...valid, label:{private:'PRIVATE_CHAT'}}),
+    JSON.stringify({...valid, label:'PRIVATE_CHAT\u001b'}), JSON.stringify({...valid, link:'PRIVATE_CHAT'}),
+    JSON.stringify({...valid, project:'Wrong'})]) {
+    await writeFile(path, broken);
+    const result = await run(process.execPath, ['--input-type=module','-e',read], {env});
+    assert.equal(result.stdout.trim(), 'Chat link invalid. Relink this project.');
+    assert.equal(result.stderr, '');
+  }
+  await bind();
+  assert.equal((await run(process.execPath, ['--input-type=module','-e',read], {env})).stdout, '');
 });

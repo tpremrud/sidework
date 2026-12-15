@@ -1,0 +1,1470 @@
+{
+  "flow": [
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Agriculture (USDA) - misc",
+      "transaction_fytd_amt": 794,
+      "transaction_mtd_amt": 130,
+      "transaction_today_amt": 11,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "USDA - Commodity Credit Corporation",
+      "transaction_fytd_amt": 1088,
+      "transaction_mtd_amt": 221,
+      "transaction_today_amt": 33,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "USDA - Federal Crop Insurance Corp Fund",
+      "transaction_fytd_amt": 16,
+      "transaction_mtd_amt": 2,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "USDA - Loan Repayments",
+      "transaction_fytd_amt": 1040,
+      "transaction_mtd_amt": 154,
+      "transaction_today_amt": 17,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Commerce (DOC)",
+      "transaction_fytd_amt": 915,
+      "transaction_mtd_amt": 138,
+      "transaction_today_amt": 16,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Defense (DoD) - misc",
+      "transaction_fytd_amt": 3721,
+      "transaction_mtd_amt": 482,
+      "transaction_today_amt": 42,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DoD - Health",
+      "transaction_fytd_amt": 541,
+      "transaction_mtd_amt": 41,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Education (ED)",
+      "transaction_fytd_amt": 10604,
+      "transaction_mtd_amt": 1922,
+      "transaction_today_amt": 162,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Energy (DOE)",
+      "transaction_fytd_amt": 1621,
+      "transaction_mtd_amt": 122,
+      "transaction_today_amt": 7,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Health & Human Serv (HHS) - misc",
+      "transaction_fytd_amt": 1767,
+      "transaction_mtd_amt": 170,
+      "transaction_today_amt": 21,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Marketplace Receipts",
+      "transaction_fytd_amt": 108,
+      "transaction_mtd_amt": 14,
+      "transaction_today_amt": 6,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Medicare Premiums",
+      "transaction_fytd_amt": 10436,
+      "transaction_mtd_amt": 1213,
+      "transaction_today_amt": 137,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Homeland Security (DHS) - misc",
+      "transaction_fytd_amt": 1547,
+      "transaction_mtd_amt": 251,
+      "transaction_today_amt": 32,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DHS - Customs and Certain Excise Taxes",
+      "transaction_fytd_amt": 18343,
+      "transaction_mtd_amt": 1000,
+      "transaction_today_amt": 149,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DHS - Fed Emergency Mgmt Agency (FEMA)",
+      "transaction_fytd_amt": 633,
+      "transaction_mtd_amt": 111,
+      "transaction_today_amt": 9,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DHS - Seized Assets",
+      "transaction_fytd_amt": 125,
+      "transaction_mtd_amt": 31,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DHS - Transportation Security Admn (TSA)",
+      "transaction_fytd_amt": 810,
+      "transaction_mtd_amt": 26,
+      "transaction_today_amt": 15,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Housing & Urban Dev (HUD) - misc",
+      "transaction_fytd_amt": 1414,
+      "transaction_mtd_amt": 364,
+      "transaction_today_amt": 56,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HUD - Federal Housing Admin (FHA)",
+      "transaction_fytd_amt": 5000,
+      "transaction_mtd_amt": 1209,
+      "transaction_today_amt": 82,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Interior (DOI) - misc",
+      "transaction_fytd_amt": 343,
+      "transaction_mtd_amt": 59,
+      "transaction_today_amt": 2,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOI - Fish and Wildlife and Parks",
+      "transaction_fytd_amt": 136,
+      "transaction_mtd_amt": 14,
+      "transaction_today_amt": 2,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOI - Gas and Oil Lease Sales Proceeds",
+      "transaction_fytd_amt": 2397,
+      "transaction_mtd_amt": 286,
+      "transaction_today_amt": 12,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOI - Land and Minerals Management",
+      "transaction_fytd_amt": 178,
+      "transaction_mtd_amt": 14,
+      "transaction_today_amt": 2,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOI - Water and Science",
+      "transaction_fytd_amt": 104,
+      "transaction_mtd_amt": 10,
+      "transaction_today_amt": 1,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Justice (DOJ)",
+      "transaction_fytd_amt": 3235,
+      "transaction_mtd_amt": 1106,
+      "transaction_today_amt": 18,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Labor (DOL) - misc",
+      "transaction_fytd_amt": 115,
+      "transaction_mtd_amt": 28,
+      "transaction_today_amt": 2,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOL - Pension Benefit Guaranty Corp.",
+      "transaction_fytd_amt": 3891,
+      "transaction_mtd_amt": 4,
+      "transaction_today_amt": 1,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of State (DOS)",
+      "transaction_fytd_amt": 566,
+      "transaction_mtd_amt": 93,
+      "transaction_today_amt": 15,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Transportation (DOT)",
+      "transaction_fytd_amt": 798,
+      "transaction_mtd_amt": 49,
+      "transaction_today_amt": 3,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Treasury (TREAS) - misc",
+      "transaction_fytd_amt": 88,
+      "transaction_mtd_amt": 20,
+      "transaction_today_amt": 1,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - Bureau of Engraving and Printing",
+      "transaction_fytd_amt": 244,
+      "transaction_mtd_amt": 71,
+      "transaction_today_amt": 71,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - Comptroller of the Currency",
+      "transaction_fytd_amt": 452,
+      "transaction_mtd_amt": 0,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - Federal Financing Bank",
+      "transaction_fytd_amt": 1169,
+      "transaction_mtd_amt": 4,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - GSE Proceeds",
+      "transaction_fytd_amt": 4,
+      "transaction_mtd_amt": 0,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - United States Mint",
+      "transaction_fytd_amt": 913,
+      "transaction_mtd_amt": 106,
+      "transaction_today_amt": 13,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Taxes - Corporate Income",
+      "transaction_fytd_amt": 31267,
+      "transaction_mtd_amt": 5883,
+      "transaction_today_amt": 2175,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Taxes - Estate and Gift",
+      "transaction_fytd_amt": 4841,
+      "transaction_mtd_amt": 399,
+      "transaction_today_amt": 1,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Taxes - Federal Unemployment (FUTA)",
+      "transaction_fytd_amt": 686,
+      "transaction_mtd_amt": 14,
+      "transaction_today_amt": 2,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Taxes - IRS Collected Estate, Gift, misc",
+      "transaction_fytd_amt": 700,
+      "transaction_mtd_amt": 354,
+      "transaction_today_amt": 1,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Taxes - Miscellaneous Excise",
+      "transaction_fytd_amt": 19099,
+      "transaction_mtd_amt": 917,
+      "transaction_today_amt": 563,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Taxes - Non Withheld Ind/SECA Electronic",
+      "transaction_fytd_amt": 38922,
+      "transaction_mtd_amt": 4342,
+      "transaction_today_amt": 555,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Taxes - Non Withheld Ind/SECA Other",
+      "transaction_fytd_amt": 29257,
+      "transaction_mtd_amt": 2753,
+      "transaction_today_amt": 802,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Taxes - Railroad Retirement",
+      "transaction_fytd_amt": 1275,
+      "transaction_mtd_amt": 187,
+      "transaction_today_amt": 45,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Taxes - Withheld Individual/FICA",
+      "transaction_fytd_amt": 623991,
+      "transaction_mtd_amt": 109782,
+      "transaction_today_amt": 12938,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Veterans Affairs (VA)",
+      "transaction_fytd_amt": 1611,
+      "transaction_mtd_amt": 249,
+      "transaction_today_amt": 35,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "District of Columbia",
+      "transaction_fytd_amt": 69,
+      "transaction_mtd_amt": 0,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Environmental Protection Agency (EPA)",
+      "transaction_fytd_amt": 96,
+      "transaction_mtd_amt": 13,
+      "transaction_today_amt": 3,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Export-Import Bank",
+      "transaction_fytd_amt": 136,
+      "transaction_mtd_amt": 61,
+      "transaction_today_amt": 1,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Federal Communications Commission (FCC)",
+      "transaction_fytd_amt": 319,
+      "transaction_mtd_amt": 49,
+      "transaction_today_amt": 2,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "FCC - Universal Service Fund",
+      "transaction_fytd_amt": 1856,
+      "transaction_mtd_amt": 456,
+      "transaction_today_amt": 191,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Federal Deposit Insurance Corp (FDIC)",
+      "transaction_fytd_amt": 3472,
+      "transaction_mtd_amt": 1,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Federal Reserve Earnings",
+      "transaction_fytd_amt": 802,
+      "transaction_mtd_amt": 192,
+      "transaction_today_amt": 64,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Federal Retirement Thrift Savings Plan",
+      "transaction_fytd_amt": 6258,
+      "transaction_mtd_amt": 566,
+      "transaction_today_amt": 10,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Federal Trade Commission (FTC)",
+      "transaction_fytd_amt": 179,
+      "transaction_mtd_amt": 19,
+      "transaction_today_amt": 1,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "General Services Administration (GSA)",
+      "transaction_fytd_amt": 438,
+      "transaction_mtd_amt": 36,
+      "transaction_today_amt": 4,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Independent Agencies - misc",
+      "transaction_fytd_amt": 2595,
+      "transaction_mtd_amt": 23,
+      "transaction_today_amt": 1,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "International Monetary Fund (IMF)",
+      "transaction_fytd_amt": 2591,
+      "transaction_mtd_amt": 754,
+      "transaction_today_amt": 79,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Int'l Assistance Programs (IAP) - misc",
+      "transaction_fytd_amt": 0,
+      "transaction_mtd_amt": 0,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "IAP - Agency for Int'l Development (AID)",
+      "transaction_fytd_amt": 24,
+      "transaction_mtd_amt": 5,
+      "transaction_today_amt": 1,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "IAP - Foreign Military Sales",
+      "transaction_fytd_amt": 10680,
+      "transaction_mtd_amt": 2718,
+      "transaction_today_amt": 10,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "IAP - US Int'l Devlop Finance Corp (DFC)",
+      "transaction_fytd_amt": 363,
+      "transaction_mtd_amt": 16,
+      "transaction_today_amt": 6,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Judicial Branch - Courts",
+      "transaction_fytd_amt": 1803,
+      "transaction_mtd_amt": 60,
+      "transaction_today_amt": 4,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Legislative Branch - misc",
+      "transaction_fytd_amt": 25,
+      "transaction_mtd_amt": 1,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Legislative Branch - Library of Congress",
+      "transaction_fytd_amt": 15,
+      "transaction_mtd_amt": 2,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "National Credit Union Admin (NCUA)",
+      "transaction_fytd_amt": 475,
+      "transaction_mtd_amt": 2,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "National Science Foundation (NSF)",
+      "transaction_fytd_amt": 9,
+      "transaction_mtd_amt": 6,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Office of Personnel Mgmt (OPM) - misc",
+      "transaction_fytd_amt": 1,
+      "transaction_mtd_amt": 0,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "OPM - Federal Employee Insurance Receipt",
+      "transaction_fytd_amt": 381,
+      "transaction_mtd_amt": 92,
+      "transaction_today_amt": 27,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "RRB - Natl Railroad Retirement Inv Trust",
+      "transaction_fytd_amt": 247,
+      "transaction_mtd_amt": 170,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "RRB - Unemployment Insurance",
+      "transaction_fytd_amt": 13,
+      "transaction_mtd_amt": 1,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Securities and Exchange Commission (SEC)",
+      "transaction_fytd_amt": 577,
+      "transaction_mtd_amt": 42,
+      "transaction_today_amt": 1,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Small Business Administration (SBA)",
+      "transaction_fytd_amt": 4750,
+      "transaction_mtd_amt": 842,
+      "transaction_today_amt": 71,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Social Security Admin (SSA) - misc",
+      "transaction_fytd_amt": 184,
+      "transaction_mtd_amt": 24,
+      "transaction_today_amt": 4,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "SSA - Supplemental Security Income",
+      "transaction_fytd_amt": 624,
+      "transaction_mtd_amt": 1,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "State Unemployment Insurance Deposits",
+      "transaction_fytd_amt": 5380,
+      "transaction_mtd_amt": 199,
+      "transaction_today_amt": 16,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "United States Postal Service (USPS)",
+      "transaction_fytd_amt": 21158,
+      "transaction_mtd_amt": 4064,
+      "transaction_today_amt": 411,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "US Army Corps of Engineers",
+      "transaction_fytd_amt": 211,
+      "transaction_mtd_amt": 43,
+      "transaction_today_amt": 0,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Unclassified - Deposits",
+      "transaction_fytd_amt": 1574,
+      "transaction_mtd_amt": 87,
+      "transaction_today_amt": 6,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Public Debt Cash Issues (Table IIIB)",
+      "transaction_fytd_amt": 6271954,
+      "transaction_mtd_amt": 941347,
+      "transaction_today_amt": 1695,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account Total Deposits",
+      "transaction_catg": "null",
+      "transaction_fytd_amt": 7166065,
+      "transaction_mtd_amt": 1086241,
+      "transaction_today_amt": 20665,
+      "transaction_type": "Deposits"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Corporation for Public Broadcasting",
+      "transaction_fytd_amt": 535,
+      "transaction_mtd_amt": 0,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Agriculture (USDA) - misc",
+      "transaction_fytd_amt": 7226,
+      "transaction_mtd_amt": 1037,
+      "transaction_today_amt": 80,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "USDA - Child Nutrition",
+      "transaction_fytd_amt": 6562,
+      "transaction_mtd_amt": 1242,
+      "transaction_today_amt": 229,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "USDA - Commodity Credit Corporation",
+      "transaction_fytd_amt": 6128,
+      "transaction_mtd_amt": 825,
+      "transaction_today_amt": 106,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "USDA - Federal Crop Insurance Corp Fund",
+      "transaction_fytd_amt": 8373,
+      "transaction_mtd_amt": 922,
+      "transaction_today_amt": 92,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "USDA - Loan Payments",
+      "transaction_fytd_amt": 2721,
+      "transaction_mtd_amt": 448,
+      "transaction_today_amt": 60,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "USDA - Other Farm Service",
+      "transaction_fytd_amt": 426,
+      "transaction_mtd_amt": 21,
+      "transaction_today_amt": 2,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "USDA - Supp Nutrition Assist Prog (SNAP)",
+      "transaction_fytd_amt": 22150,
+      "transaction_mtd_amt": 3780,
+      "transaction_today_amt": 412,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "USDA - Supp Nutrition Assist Prog (WIC)",
+      "transaction_fytd_amt": 1530,
+      "transaction_mtd_amt": 290,
+      "transaction_today_amt": 65,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Commerce (DOC)",
+      "transaction_fytd_amt": 3732,
+      "transaction_mtd_amt": 366,
+      "transaction_today_amt": 44,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Defense (DoD) - misc",
+      "transaction_fytd_amt": 91478,
+      "transaction_mtd_amt": 16818,
+      "transaction_today_amt": 2933,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DoD - Health",
+      "transaction_fytd_amt": 5939,
+      "transaction_mtd_amt": 850,
+      "transaction_today_amt": 67,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DoD - Military Active Duty Pay",
+      "transaction_fytd_amt": 21455,
+      "transaction_mtd_amt": 104,
+      "transaction_today_amt": 12,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DoD - Military Retirement",
+      "transaction_fytd_amt": 17499,
+      "transaction_mtd_amt": 437,
+      "transaction_today_amt": 3,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Education (ED)",
+      "transaction_fytd_amt": 38162,
+      "transaction_mtd_amt": 5589,
+      "transaction_today_amt": 518,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Energy (DOE)",
+      "transaction_fytd_amt": 12300,
+      "transaction_mtd_amt": 1629,
+      "transaction_today_amt": 175,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Health & Human Serv (HHS) - misc",
+      "transaction_fytd_amt": 2018,
+      "transaction_mtd_amt": 249,
+      "transaction_today_amt": 48,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Centers for Disease Control (CDC)",
+      "transaction_fytd_amt": 3212,
+      "transaction_mtd_amt": 458,
+      "transaction_today_amt": 75,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Federal Hospital Insr Trust Fund",
+      "transaction_fytd_amt": 90516,
+      "transaction_mtd_amt": 6442,
+      "transaction_today_amt": 740,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Federal Supple Med Insr Trust Fund",
+      "transaction_fytd_amt": 124089,
+      "transaction_mtd_amt": 8663,
+      "transaction_today_amt": 1023,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Grants to States for Medicaid",
+      "transaction_fytd_amt": 131426,
+      "transaction_mtd_amt": 27646,
+      "transaction_today_amt": 5694,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Health Resources & Services Admin",
+      "transaction_fytd_amt": 2739,
+      "transaction_mtd_amt": 438,
+      "transaction_today_amt": 50,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Indian Health Service",
+      "transaction_fytd_amt": 3300,
+      "transaction_mtd_amt": 162,
+      "transaction_today_amt": 25,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Marketplace Payments",
+      "transaction_fytd_amt": 20818,
+      "transaction_mtd_amt": 0,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Medicare Prescription Drugs",
+      "transaction_fytd_amt": 32859,
+      "transaction_mtd_amt": 16,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - National Institutes of Health",
+      "transaction_fytd_amt": 8939,
+      "transaction_mtd_amt": 1307,
+      "transaction_today_amt": 225,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Other Public Health Services",
+      "transaction_fytd_amt": 2100,
+      "transaction_mtd_amt": 305,
+      "transaction_today_amt": 42,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Othr Admin for Children & Families",
+      "transaction_fytd_amt": 5568,
+      "transaction_mtd_amt": 800,
+      "transaction_today_amt": 153,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Othr Cent Medicare & Medicaid Serv",
+      "transaction_fytd_amt": 15501,
+      "transaction_mtd_amt": 1258,
+      "transaction_today_amt": 240,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Payments to States",
+      "transaction_fytd_amt": 5917,
+      "transaction_mtd_amt": 889,
+      "transaction_today_amt": 108,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HHS - Temp Assistance for Needy Families",
+      "transaction_fytd_amt": 3458,
+      "transaction_mtd_amt": 614,
+      "transaction_today_amt": 120,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Homeland Security (DHS) - misc",
+      "transaction_fytd_amt": 3429,
+      "transaction_mtd_amt": 554,
+      "transaction_today_amt": 52,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DHS - Customs & Border Protection (CBP)",
+      "transaction_fytd_amt": 2069,
+      "transaction_mtd_amt": 308,
+      "transaction_today_amt": 13,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DHS - Fed Emergency Mgmt Agency (FEMA)",
+      "transaction_fytd_amt": 13351,
+      "transaction_mtd_amt": 3372,
+      "transaction_today_amt": 850,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DHS - Transportation Security Admn (TSA)",
+      "transaction_fytd_amt": 509,
+      "transaction_mtd_amt": 70,
+      "transaction_today_amt": 8,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Housing & Urban Dev (HUD) - misc",
+      "transaction_fytd_amt": 19159,
+      "transaction_mtd_amt": 5469,
+      "transaction_today_amt": 118,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "HUD - Federal Housing Admin (FHA)",
+      "transaction_fytd_amt": 3404,
+      "transaction_mtd_amt": 649,
+      "transaction_today_amt": 44,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Interior (DOI) - misc",
+      "transaction_fytd_amt": 3483,
+      "transaction_mtd_amt": 468,
+      "transaction_today_amt": 55,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOI - Fish and Wildlife and Parks",
+      "transaction_fytd_amt": 982,
+      "transaction_mtd_amt": 211,
+      "transaction_today_amt": 24,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOI - Land and Minerals Management",
+      "transaction_fytd_amt": 400,
+      "transaction_mtd_amt": 98,
+      "transaction_today_amt": 12,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOI - Water and Science",
+      "transaction_fytd_amt": 694,
+      "transaction_mtd_amt": 131,
+      "transaction_today_amt": 41,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Justice (DOJ)",
+      "transaction_fytd_amt": 4272,
+      "transaction_mtd_amt": 730,
+      "transaction_today_amt": 30,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Labor (DOL) - misc",
+      "transaction_fytd_amt": 3454,
+      "transaction_mtd_amt": 442,
+      "transaction_today_amt": 72,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOL - Pension Benefit Guaranty Corp.",
+      "transaction_fytd_amt": 2885,
+      "transaction_mtd_amt": 737,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOL - Unemployment Benefits",
+      "transaction_fytd_amt": 6922,
+      "transaction_mtd_amt": 1340,
+      "transaction_today_amt": 155,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of State (DOS)",
+      "transaction_fytd_amt": 4779,
+      "transaction_mtd_amt": 661,
+      "transaction_today_amt": 94,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Transportation (DOT) - misc",
+      "transaction_fytd_amt": 1028,
+      "transaction_mtd_amt": 181,
+      "transaction_today_amt": 48,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOT - Federal Aviation Administration",
+      "transaction_fytd_amt": 2650,
+      "transaction_mtd_amt": 440,
+      "transaction_today_amt": 47,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOT - Federal Highway Administration",
+      "transaction_fytd_amt": 13207,
+      "transaction_mtd_amt": 1932,
+      "transaction_today_amt": 238,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOT - Federal Railroad Administration",
+      "transaction_fytd_amt": 841,
+      "transaction_mtd_amt": 682,
+      "transaction_today_amt": 92,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "DOT - Federal Transit Administration",
+      "transaction_fytd_amt": 3448,
+      "transaction_mtd_amt": 503,
+      "transaction_today_amt": 63,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Treasury (TREAS) - misc",
+      "transaction_fytd_amt": 2076,
+      "transaction_mtd_amt": 460,
+      "transaction_today_amt": 63,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - Bureau of Engraving and Printing",
+      "transaction_fytd_amt": 162,
+      "transaction_mtd_amt": 26,
+      "transaction_today_amt": 3,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - Claims Judgments and Relief Acts",
+      "transaction_fytd_amt": 1001,
+      "transaction_mtd_amt": 37,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - Comptroller of the Currency",
+      "transaction_fytd_amt": 90,
+      "transaction_mtd_amt": 5,
+      "transaction_today_amt": 2,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - Federal Financing Bank",
+      "transaction_fytd_amt": 20596,
+      "transaction_mtd_amt": 20027,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - IRS Refunds for Puerto Rico",
+      "transaction_fytd_amt": 216,
+      "transaction_mtd_amt": 13,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - Pmt to Resolution Funding Corp",
+      "transaction_fytd_amt": 244,
+      "transaction_mtd_amt": 0,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "TREAS - United States Mint",
+      "transaction_fytd_amt": 863,
+      "transaction_mtd_amt": 91,
+      "transaction_today_amt": 6,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Taxes - Business Tax Refunds (EFT)",
+      "transaction_fytd_amt": 2985,
+      "transaction_mtd_amt": 349,
+      "transaction_today_amt": 37,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Taxes - Individual Tax Refunds (EFT)",
+      "transaction_fytd_amt": 19092,
+      "transaction_mtd_amt": 849,
+      "transaction_today_amt": 479,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "ESF - Economic Recovery Programs",
+      "transaction_fytd_amt": -1288,
+      "transaction_mtd_amt": 2,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Dept of Veterans Affairs (VA)",
+      "transaction_fytd_amt": 21014,
+      "transaction_mtd_amt": 3173,
+      "transaction_today_amt": 441,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "VA - Benefits",
+      "transaction_fytd_amt": 47922,
+      "transaction_mtd_amt": 525,
+      "transaction_today_amt": 75,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "District of Columbia",
+      "transaction_fytd_amt": 139,
+      "transaction_mtd_amt": 15,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Environmental Protection Agency (EPA)",
+      "transaction_fytd_amt": 18439,
+      "transaction_mtd_amt": 452,
+      "transaction_today_amt": 126,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Export-Import Bank",
+      "transaction_fytd_amt": 69,
+      "transaction_mtd_amt": 3,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Federal Communications Commission (FCC)",
+      "transaction_fytd_amt": 651,
+      "transaction_mtd_amt": 148,
+      "transaction_today_amt": 2,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "FCC - Universal Service Fund",
+      "transaction_fytd_amt": 1571,
+      "transaction_mtd_amt": 128,
+      "transaction_today_amt": 8,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Federal Deposit Insurance Corp (FDIC)",
+      "transaction_fytd_amt": 227,
+      "transaction_mtd_amt": 23,
+      "transaction_today_amt": 4,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Federal Retirement Thrift Savings Plan",
+      "transaction_fytd_amt": 14605,
+      "transaction_mtd_amt": 2068,
+      "transaction_today_amt": 675,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Federal Salaries (EFT)",
+      "transaction_fytd_amt": 48172,
+      "transaction_mtd_amt": 8489,
+      "transaction_today_amt": 135,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Federal Trade Commission (FTC)",
+      "transaction_fytd_amt": 129,
+      "transaction_mtd_amt": 14,
+      "transaction_today_amt": 1,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "General Services Administration (GSA)",
+      "transaction_fytd_amt": 7459,
+      "transaction_mtd_amt": 1408,
+      "transaction_today_amt": 38,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Independent Agencies - misc",
+      "transaction_fytd_amt": 3320,
+      "transaction_mtd_amt": 176,
+      "transaction_today_amt": 16,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Interest on Treasury Securities",
+      "transaction_fytd_amt": 120155,
+      "transaction_mtd_amt": 19375,
+      "transaction_today_amt": 38,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "International Monetary Fund (IMF)",
+      "transaction_fytd_amt": 4039,
+      "transaction_mtd_amt": 418,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Int'l Assistance Programs (IAP) - misc",
+      "transaction_fytd_amt": 135,
+      "transaction_mtd_amt": 24,
+      "transaction_today_amt": 1,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "IAP - Agency for Int'l Development (AID)",
+      "transaction_fytd_amt": 9026,
+      "transaction_mtd_amt": 2124,
+      "transaction_today_amt": 334,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "IAP - Foreign Military Sales",
+      "transaction_fytd_amt": 5211,
+      "transaction_mtd_amt": 725,
+      "transaction_today_amt": 82,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "IAP - Multilateral Assistance",
+      "transaction_fytd_amt": 36,
+      "transaction_mtd_amt": 5,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "IAP - US Int'l Devlop Finance Corp (DFC)",
+      "transaction_fytd_amt": 719,
+      "transaction_mtd_amt": 214,
+      "transaction_today_amt": 70,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Judicial Branch - Courts",
+      "transaction_fytd_amt": 678,
+      "transaction_mtd_amt": 126,
+      "transaction_today_amt": 3,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Legislative Branch - misc",
+      "transaction_fytd_amt": 446,
+      "transaction_mtd_amt": 57,
+      "transaction_today_amt": 13,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Legislative Branch - Library of Congress",
+      "transaction_fytd_amt": 91,
+      "transaction_mtd_amt": 14,
+      "transaction_today_amt": 2,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "NASA",
+      "transaction_fytd_amt": 4974,
+      "transaction_mtd_amt": 1070,
+      "transaction_today_amt": 111,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "National Credit Union Admin (NCUA)",
+      "transaction_fytd_amt": 112,
+      "transaction_mtd_amt": 3,
+      "transaction_today_amt": 1,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "National Science Foundation (NSF)",
+      "transaction_fytd_amt": 1710,
+      "transaction_mtd_amt": 236,
+      "transaction_today_amt": 49,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Office of Personnel Mgmt (OPM) - misc",
+      "transaction_fytd_amt": 122,
+      "transaction_mtd_amt": 21,
+      "transaction_today_amt": 4,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "OPM - Civil Serv Retirement & Disability",
+      "transaction_fytd_amt": 21228,
+      "transaction_mtd_amt": 7041,
+      "transaction_today_amt": 3,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "OPM - Federal Employee Insurance Payment",
+      "transaction_fytd_amt": 16029,
+      "transaction_mtd_amt": 2043,
+      "transaction_today_amt": 273,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Railroad Retirement Board (RRB) - misc",
+      "transaction_fytd_amt": 11,
+      "transaction_mtd_amt": 3,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "RRB - Benefit Payments",
+      "transaction_fytd_amt": 3860,
+      "transaction_mtd_amt": 1279,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Securities and Exchange Commission (SEC)",
+      "transaction_fytd_amt": 270,
+      "transaction_mtd_amt": 17,
+      "transaction_today_amt": 3,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Small Business Administration (SBA)",
+      "transaction_fytd_amt": 1381,
+      "transaction_mtd_amt": 157,
+      "transaction_today_amt": 17,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Social Security Admin (SSA) - misc",
+      "transaction_fytd_amt": 1045,
+      "transaction_mtd_amt": 181,
+      "transaction_today_amt": 28,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "SSA - Benefits Payments",
+      "transaction_fytd_amt": 276584,
+      "transaction_mtd_amt": 54478,
+      "transaction_today_amt": 28878,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "SSA - Supplemental Security Income",
+      "transaction_fytd_amt": 15599,
+      "transaction_mtd_amt": 212,
+      "transaction_today_amt": 14,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "United States Postal Service (USPS)",
+      "transaction_fytd_amt": 8622,
+      "transaction_mtd_amt": 1693,
+      "transaction_today_amt": 164,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "US Army Corps of Engineers",
+      "transaction_fytd_amt": 5566,
+      "transaction_mtd_amt": 978,
+      "transaction_today_amt": 0,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Unclassified",
+      "transaction_fytd_amt": 51672,
+      "transaction_mtd_amt": 8284,
+      "transaction_today_amt": 948,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account (TGA)",
+      "transaction_catg": "Public Debt Cash Redemp. (Table IIIB)",
+      "transaction_fytd_amt": 5791724,
+      "transaction_mtd_amt": 889928,
+      "transaction_today_amt": 9075,
+      "transaction_type": "Withdrawals"
+    },
+    {
+      "account_type": "Treasury General Account Total Withdrawals",
+      "transaction_catg": "null",
+      "transaction_fytd_amt": 7340436,
+      "transaction_mtd_amt": 1131765,
+      "transaction_today_amt": 57620,
+      "transaction_type": "Withdrawals"
+    }
+  ],
+  "opening": 748309,
+  "target": "close"
+}
